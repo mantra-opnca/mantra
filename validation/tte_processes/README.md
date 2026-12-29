@@ -30,6 +30,13 @@ wrong likelihood's estimate from the right one's, on the same data sets.
 
 ![Estimates by arm, under the declared and the wrong likelihood](assets/recovery.png)
 
+A first full run, of 60 data sets an arm, lost 2 of its 60 assessed fits. In each, one subject missed
+every visit but a late last one, after the end of follow-up the study had declared: the fit converged,
+and the simulation that follows it then had no visit to find that subject at. The study now declares
+the end its visits can reach, and MANTRA refuses such a record by name before it fits. The other five
+arms had met every criterion. The run above has 40 data sets an arm, the two that were lost among them,
+to stay within the machine time set for it.
+
 ## Simulation
 
 Simulated event times against their exact marginal law, and the arm's own structure: the visit an

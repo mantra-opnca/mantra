@@ -138,7 +138,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   its own hazard; the hazards must sum to the prediction, by structure. A delayed entry needs a declared entry law
   (`mantra-engine`'s `time_to_event::declare_entry_law`: `entrant_population` or `origin_population`), and a
   subject scored without one is refused. Refused by name: recurrence with causes or assessments, causes with
-  assessments, an event outside its risk windows, an unknown cause, resets, non-single-level simulation, a
+  assessments, an event outside its risk windows or found after the declared end of follow-up, an unknown cause, resets, non-single-level simulation, a
   processed value's window anchored on an `event`, a causal joint route over an event process, and a prospective FREM
   prediction whose risk markers lie after its cutoff. `validation/tte_processes` is the evidence. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
   |pred|^power`) and `combined_sd_normal` (SD-additive `sigma = sigma_add + sigma_prop*|pred|`, vs.

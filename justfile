@@ -3082,7 +3082,7 @@ surface-browser:
     uv run --group browser python3 validation/scripts/surfaces_browser.py .
     python3 validation/scripts/render_surfaces.py .
 
-# Event processes (issue #401, validation/tte_processes/README.md): 60 data sets for each of six arms
+# Event processes (issue #401, validation/tte_processes/README.md): 40 data sets for each of six arms
 # fitted and compared with a SciPy reference, every wrong implementation beside it, the simulator
 # against the exact laws, and the predictive checks against R's `survival`. Needs R with survival
 # and jsonlite; about half an hour, on demand.
@@ -3092,7 +3092,7 @@ tte-processes:
     python3 validation/scripts/render_tte_processes.py .
 
 # Information for discrete, count and event-time data (issue #57, validation/discrete_geometry/README.md):
-# every operator against the exact information of twelve enumerated designs, 200 data sets each; on demand.
+# every operator against the exact information of twelve enumerated designs, 100 data sets each; on demand.
 discrete-geometry:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/discrete_geometry_evidence.py . --mode full

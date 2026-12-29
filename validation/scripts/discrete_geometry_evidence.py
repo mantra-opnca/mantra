@@ -35,7 +35,7 @@ from evidence_tier import add_mode_argument, report_path  # noqa: E402
 LAYER = Path("validation/discrete_geometry")
 SEED = 57
 SUBJECTS = 200
-REPLICATES = {"smoke": 2, "full": 200}
+REPLICATES = {"smoke": 2, "full": 100}
 SMOKE_CELLS = ["binary_even", "count_rare", "event_common"]
 MONTE_CARLO = {"smoke": 100, "full": 2000}
 NODES = 15

@@ -25,7 +25,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0001",
@@ -77,7 +77,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0002",
@@ -137,7 +137,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0003",
@@ -197,7 +197,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0004",
@@ -257,7 +257,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0005",
@@ -317,7 +317,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0006",
@@ -384,7 +384,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0007",
@@ -452,7 +452,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0008",
@@ -520,7 +520,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0009",
@@ -571,7 +571,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0010",
@@ -630,7 +630,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0011",
@@ -690,7 +690,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0012",
@@ -742,7 +742,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0013",
@@ -810,7 +810,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0014",
@@ -878,7 +878,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0015",
@@ -946,7 +946,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0016",
@@ -1014,7 +1014,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0017",
@@ -1082,7 +1082,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0018",
@@ -1142,7 +1142,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0019",
@@ -1194,7 +1194,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0020",
@@ -1254,7 +1254,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0021",
@@ -1322,7 +1322,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0022",
@@ -1389,7 +1389,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0023",
@@ -1457,7 +1457,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0024",
@@ -1525,7 +1525,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0025",
@@ -1593,7 +1593,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0026",
@@ -1653,7 +1653,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0027",
@@ -1721,7 +1721,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0028",
@@ -1781,7 +1781,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0029",
@@ -1849,7 +1849,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0030",
@@ -1917,7 +1917,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0031",
@@ -1984,7 +1984,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0032",
@@ -2044,7 +2044,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0033",
@@ -2104,7 +2104,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0034",
@@ -2172,7 +2172,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0035",
@@ -2239,7 +2239,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0036",
@@ -2299,7 +2299,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0037",
@@ -2350,7 +2350,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0038",
@@ -2401,7 +2401,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0039",
@@ -2469,7 +2469,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0040",
@@ -2529,7 +2529,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0041",
@@ -2597,7 +2597,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0042",
@@ -2664,7 +2664,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0043",
@@ -2724,7 +2724,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0044",
@@ -2776,7 +2776,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0045",
@@ -2844,7 +2844,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0046",
@@ -2911,7 +2911,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0047",
@@ -2971,7 +2971,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0048",
@@ -3039,7 +3039,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0049",
@@ -3099,7 +3099,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0050",
@@ -3167,7 +3167,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0051",
@@ -3227,7 +3227,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0052",
@@ -3287,7 +3287,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0053",
@@ -3338,7 +3338,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0054",
@@ -3398,7 +3398,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0055",
@@ -3466,7 +3466,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0056",
@@ -3526,7 +3526,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0057",
@@ -3585,7 +3585,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0058",
@@ -3644,7 +3644,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0059",
@@ -3704,7 +3704,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0060",
@@ -3763,7 +3763,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0061",
@@ -3822,7 +3822,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0062",
@@ -3882,7 +3882,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0063",
@@ -3950,7 +3950,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0064",
@@ -4018,7 +4018,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0065",
@@ -4078,7 +4078,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0066",
@@ -4121,7 +4121,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0067",
@@ -4172,7 +4172,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0068",
@@ -4240,7 +4240,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0069",
@@ -4299,7 +4299,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0070",
@@ -4351,7 +4351,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0071",
@@ -4411,7 +4411,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0072",
@@ -4471,7 +4471,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0073",
@@ -4522,7 +4522,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0074",
@@ -4573,7 +4573,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0075",
@@ -4641,7 +4641,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0076",
@@ -4708,7 +4708,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0077",
@@ -4759,7 +4759,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0078",
@@ -4826,7 +4826,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0079",
@@ -4885,7 +4885,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0080",
@@ -4952,7 +4952,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0081",
@@ -5019,7 +5019,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0082",
@@ -5086,7 +5086,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0083",
@@ -5146,7 +5146,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0084",
@@ -5205,7 +5205,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0085",
@@ -5248,7 +5248,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0086",
@@ -5299,7 +5299,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0087",
@@ -5358,7 +5358,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0088",
@@ -5426,7 +5426,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0089",
@@ -5494,7 +5494,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0090",
@@ -5546,7 +5546,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0091",
@@ -5605,7 +5605,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0092",
@@ -5665,7 +5665,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0093",
@@ -5732,7 +5732,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0094",
@@ -5792,7 +5792,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0095",
@@ -5852,7 +5852,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0096",
@@ -5911,7 +5911,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0097",
@@ -5970,7 +5970,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0098",
@@ -6038,7 +6038,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0099",
@@ -6090,7 +6090,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0100",
@@ -6150,7 +6150,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0101",
@@ -6194,7 +6194,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0102",
@@ -6253,7 +6253,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0103",
@@ -6313,7 +6313,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0104",
@@ -6381,7 +6381,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0105",
@@ -6449,7 +6449,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0106",
@@ -6517,7 +6517,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0107",
@@ -6584,7 +6584,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0108",
@@ -6644,7 +6644,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0109",
@@ -6711,7 +6711,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0110",
@@ -6771,7 +6771,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0111",
@@ -6823,7 +6823,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0112",
@@ -6866,7 +6866,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0113",
@@ -6926,7 +6926,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0114",
@@ -6994,7 +6994,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0115",
@@ -7045,7 +7045,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0116",
@@ -7097,7 +7097,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0117",
@@ -7165,7 +7165,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0118",
@@ -7225,7 +7225,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0119",
@@ -7292,7 +7292,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0120",
@@ -7344,7 +7344,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0121",
@@ -7404,7 +7404,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0122",
@@ -7471,7 +7471,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0123",
@@ -7531,7 +7531,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0124",
@@ -7583,7 +7583,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0125",
@@ -7642,7 +7642,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0126",
@@ -7710,7 +7710,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0127",
@@ -7762,7 +7762,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0128",
@@ -7813,7 +7813,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0129",
@@ -7872,7 +7872,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0130",
@@ -7932,7 +7932,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0131",
@@ -7984,7 +7984,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0132",
@@ -8044,7 +8044,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0133",
@@ -8112,7 +8112,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0134",
@@ -8180,7 +8180,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0135",
@@ -8248,7 +8248,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0136",
@@ -8308,7 +8308,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0137",
@@ -8376,7 +8376,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0138",
@@ -8444,7 +8444,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0139",
@@ -8512,7 +8512,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0140",
@@ -8580,7 +8580,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0141",
@@ -8639,7 +8639,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0142",
@@ -8699,7 +8699,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0143",
@@ -8759,7 +8759,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0144",
@@ -8811,7 +8811,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0145",
@@ -8855,7 +8855,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0146",
@@ -8915,7 +8915,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0147",
@@ -8982,7 +8982,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0148",
@@ -9042,7 +9042,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0149",
@@ -9093,7 +9093,7 @@
    "order": null,
    "kind": "covariate_value",
    "covariate": "FU",
-   "value": 20.0
+   "value": 20.5
   },
   {
    "subject": "S0150",

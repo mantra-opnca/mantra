@@ -27,6 +27,14 @@ ESTIMATES_OMEGA = {"recurrent_total", "recurrent_gap"}
 TRUTH = {"H0": 0.08, "G": 0.1, "OMEGA": 0.6}
 FOLLOW_UP = 20.0
 VISITS = np.array([2.0, 4.0, 7.0, 11.0, 16.0, 20.0])
+VISIT_JITTER = 0.5
+
+
+def follow_up_end(arm):
+    """The end of follow-up the arm's events declare: the last visit may come late, and an event
+    found after the declared end is refused."""
+    return FOLLOW_UP + VISIT_JITTER if arm == "assessed" else FOLLOW_UP
+
 
 _GRID = np.linspace(-9.0, 9.0, 721)
 _WEIGHT = np.exp(-0.5 * _GRID**2) / math.sqrt(2 * math.pi) * (_GRID[1] - _GRID[0])
@@ -89,7 +97,7 @@ def simulate(arm, subjects, rng, theta=TRUTH, redrawn_frailty=False):
         else:
             t = crossing(theta, start + rng.exponential() / math.exp(eta))
             if arm == "assessed":
-                jitter = VISITS + rng.uniform(-0.5, 0.5, VISITS.size)
+                jitter = VISITS + rng.uniform(-VISIT_JITTER, VISIT_JITTER, VISITS.size)
                 kept = rng.uniform(size=VISITS.size) > 0.15
                 visits = jitter[kept] if kept.any() else jitter[-1:]
                 subject["visits"] = [float(v) for v in visits]

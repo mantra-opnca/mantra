@@ -16,7 +16,7 @@
 <!-- recovery:start -->
 | arm | planned | fitted | converged | largest difference from the reference estimate | parameter | mean log error | SE | RMSE (log) | shift under the wrong likelihood |
 |---|---:|---:|---:|---:|---|---:|---:|---:|---:|
-| assessed (interval-censored) | 1 | 1 | 1 | 4.8e-07 | `G` | +0.834 | - | 0.834 | +2.111 |
+| assessed (interval-censored) | 1 | 1 | 1 | 4.3e-07 | `G` | +0.834 | - | 0.834 | +2.111 |
 |  |  |  |  |  | `H0` | -0.236 | - | 0.236 | -2.008 |
 | competing causes | 1 | 1 | 1 | 8.1e-08 | `G` | -0.140 | - | 0.140 | +0.644 |
 |  |  |  |  |  | `H0` | +0.026 | - | 0.026 | -0.227 |

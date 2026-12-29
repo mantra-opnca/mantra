@@ -2579,7 +2579,7 @@ With `G` the hazard accumulated while the subject was at risk, up to the record,
     terminal event as excluded, with the reason.
 
 Refused by name: causes or assessments of a recurrent process; causes with assessments; an event before
-entry or inside a gap; two events at one time; a recurrent history with no closing record; a missing or
+entry or inside a gap; an event found at an assessment after the declared `end_of_follow_up`; two events at one time; a recurrent history with no closing record; a missing or
 undeclared cause; a reset; and simulation of a plan that is not single-level.
 
 `mantra vpc` checks each process by its own curve (`docs/vpc.md`, "Event processes"), and

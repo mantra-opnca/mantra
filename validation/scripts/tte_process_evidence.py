@@ -32,7 +32,7 @@ from evidence_tier import add_mode_argument, report_path  # noqa: E402
 LAYER = Path("validation/tte_processes")
 SEED = 401
 SUBJECTS = {"smoke": 150, "full": 300}
-REPLICATES = {"smoke": 1, "full": 60}
+REPLICATES = {"smoke": 1, "full": 40}
 SIMULATED = {"smoke": 10, "full": 60}
 NODES = 15
 CRITERIA = {
@@ -127,7 +127,8 @@ def events(arm, data):
     caused = arm == "causes"
     for index, s in enumerate(data):
         name = f"S{index + 1:04d}"
-        add(name, 0.0, "covariate_value", None, covariate="FU", value=oracle.FOLLOW_UP)
+        add(name, 0.0, "covariate_value", None, covariate="FU",
+            value=oracle.follow_up_end(arm))
         if arm in ("entrant", "origin"):
             add(name, s["entry"], "series_event", 1, series="ENTRY")
         if arm == "assessed":

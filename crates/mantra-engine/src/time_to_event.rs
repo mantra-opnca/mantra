@@ -1035,6 +1035,24 @@ fn check_risk(
                 ),
             ));
         }
+        // A simulation reads the assessments up to the declared end alone, so a later one would be
+        // scored under one design and simulated under another, or under none.
+        let declared = compiled.end_of_follow_up.as_ref().and_then(|covariate| {
+            crate::covariates::resolve_subject_covariates(subject)
+                .get(covariate)
+                .copied()
+        });
+        if let Some(end) = declared.filter(|end| upper > *end) {
+            return Err(refuse_subject(
+                subject,
+                endpoint,
+                format!(
+                    "the record at source row {} finds its event at an assessment at {upper}, \
+                     after the declared end of follow-up {end}",
+                    record.source_row
+                ),
+            ));
+        }
         let from = lower.unwrap_or(entry);
         if from >= upper || from < entry || within(&spans, from, upper).is_empty() {
             return Err(refuse_subject(

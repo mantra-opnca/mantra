@@ -642,6 +642,18 @@ fn records_outside_the_declared_process_are_refused_by_name() {
         vec![mark("VISIT", 4.0), between(4.0, 9.0)],
         "not both assessments",
     );
+    // Its only assessment is past its follow-up of 24: scored, it could not be simulated.
+    refuses(
+        &visits,
+        vec![mark("VISIT", 24.5), found_at(24.5)],
+        "after the declared end of follow-up 24",
+    );
+    assert!(nll(
+        &visits,
+        &population(&[vec![mark("VISIT", 24.0), found_at(24.0)]], 24.0),
+        0.0
+    )
+    .is_ok());
     let again = plan(total(), recurrent("total"));
     refuses(
         &again,
