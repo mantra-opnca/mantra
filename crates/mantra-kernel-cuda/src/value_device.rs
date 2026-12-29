@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, PushKernelArg};
 use mantra_engine::value_batch::{
-    ValueBatchBackend, ValueEnd, ValueItems, ValueProblem, ValueStep, ValueTables,
+    ValueAnswer, ValueBatchBackend, ValueEnd, ValueItems, ValueProblem, ValueStep, ValueTables,
 };
 use mantra_exec::split::Lap;
 
@@ -50,14 +50,15 @@ impl DeviceValues {
         let mut source = crate::value::source(problem).map_err(DeviceError::Refused)?;
         source.push_str(&format!(
             "extern \"C\" __global__ void run(const Step *steps, const int *ranges, \
-             const double *inputs, const int *lanes, const double *effects, double *values, \
-             int *ends, int first, int count) {{\n\
+             const double *inputs, const int *lanes, const double *effects, \
+             const int *firsts, double *values, int *ends, int first, int count) {{\n\
              int at = blockIdx.x * blockDim.x + threadIdx.x;\n\
              if (at >= count) return;\n\
              at += first;\n\
              int lane = lanes[at];\n\
              ends[at] = value_item(steps, ranges[2 * lane], ranges[2 * lane + 1], \
-             inputs + (long long)lane * {}, effects + (long long)at * {}, values + at);\n}}\n",
+             inputs + (long long)lane * {}, effects + (long long)at * {}, \
+             values + firsts[at]);\n}}\n",
             problem.lane_width(),
             problem.item_width(),
         ));
@@ -92,10 +93,15 @@ impl DeviceValues {
         problem: &ValueProblem,
         tables: &Arc<ValueTables>,
         items: &ValueItems<'_>,
-    ) -> Result<Vec<ValueEnd>, DeviceError> {
+    ) -> Result<ValueAnswer, DeviceError> {
         let count = items.lane.len();
         // The kernel's places are 32-bit.
-        for entries in [count, tables.steps.len(), 2 * items.ranges.len()] {
+        for entries in [
+            count,
+            tables.steps.len(),
+            2 * items.ranges.len(),
+            items.numbers,
+        ] {
             if i32::try_from(entries).is_err() {
                 return Err(DeviceError::Failed(format!(
                     "{entries} entries in one batch"
@@ -103,7 +109,10 @@ impl DeviceValues {
             }
         }
         if count == 0 {
-            return Ok(Vec::new());
+            return Ok(ValueAnswer {
+                ends: Vec::new(),
+                numbers: Vec::new(),
+            });
         }
         let device = &self.device;
         device.bind()?;
@@ -127,9 +136,11 @@ impl DeviceValues {
             .flat_map(|&(first, last)| [first as i32, last as i32])
             .collect();
         let lanes: Vec<i32> = items.lane.iter().map(|&lane| lane as i32).collect();
+        let firsts: Vec<i32> = items.first.iter().map(|&first| first as i32).collect();
+        let firsts = device.up(&firsts)?;
         let (ranges, lanes) = (device.up(&ranges)?, device.up(&lanes)?);
         let (inputs, effects) = (device.up(items.inputs)?, device.up(items.per_item)?);
-        let mut values = device.zeros::<f64>(count)?;
+        let mut values = device.zeros::<f64>(items.numbers.max(1))?;
         let mut ends = device.zeros::<i32>(count)?;
         let length = |item: usize| {
             let (first, last) = items.ranges[items.lane[item] as usize];
@@ -152,12 +163,13 @@ impl DeviceValues {
                 .arg(&inputs)
                 .arg(&lanes)
                 .arg(&effects)
+                .arg(&firsts)
                 .arg(&mut values)
                 .arg(&mut ends)
                 .arg(&from)
                 .arg(&points);
             // SAFETY: the kernel's parameters are these; an item reads its lane's entries, which
-            // the engine laid out, and writes its own two.
+            // the engine laid out, and writes its own end and its own numbers.
             unsafe { launch.launch(device.over(end - first)) }
                 .map_err(|error| failed("launching")(&error))?;
             first = end;
@@ -166,16 +178,18 @@ impl DeviceValues {
         device.lap(&mut split, "values: kernel")?;
         let (values, ends) = (device.down(&values)?, device.down(&ends)?);
         split.end("values: copy down");
-        Ok(values
+        let mut numbers = values;
+        numbers.truncate(items.numbers);
+        let ends = ends
             .into_iter()
-            .zip(ends)
-            .map(|(value, end)| match end {
-                0 => ValueEnd::Value(value),
+            .map(|end| match end {
+                0 => ValueEnd::Value,
                 1 => ValueEnd::NoArm,
                 3 => ValueEnd::NoStep,
                 _ => ValueEnd::Unfinished,
             })
-            .collect())
+            .collect();
+        Ok(ValueAnswer { ends, numbers })
     }
 }
 
@@ -189,7 +203,7 @@ impl ValueBatchBackend for DeviceValues {
         problem: &ValueProblem,
         tables: &Arc<ValueTables>,
         items: &ValueItems<'_>,
-    ) -> Result<Vec<ValueEnd>, String> {
+    ) -> Result<ValueAnswer, String> {
         self.run(problem, tables, items)
             .map_err(|error| error.to_string())
     }

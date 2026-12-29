@@ -46,7 +46,7 @@ pub use crate::explicit_flat::ExplicitTableau;
 use crate::explicit_flat::FlatJet;
 
 use crate::value_batch::{
-    ValueBatch, ValueBatchBackend, ValueEnd, ValueItems, ValueProblem, ValueTables,
+    ValueAnswer, ValueBatch, ValueBatchBackend, ValueItems, ValueProblem, ValueTables,
 };
 use records::{Call, Key, Known, LaneScore, OdeRecords, OdeScoring, ReadPlace, Table};
 use terms::TermBatch;
@@ -267,6 +267,22 @@ enum Active {
     Noted(Option<f64>),
     /// The pass is stopped at its observation term, whose random effects are kept.
     Term(TermCapture),
+    /// The pass is stopped where it asks for its subject's predictions, whose random effects are
+    /// kept.
+    Predict(TermCapture),
+    /// The predictions the pass asks for are these numbers.
+    Predicted(Predicted),
+    /// The engine's own pass, the predictions it asked for noted.
+    NotedPredictions(Option<Vec<f64>>),
+}
+
+/// A pass's predictions in hand.
+struct Predicted {
+    effects: Vec<f64>,
+    numbers: Vec<f64>,
+    taken: bool,
+    /// Whether the pass asked for anything more.
+    more: bool,
 }
 
 /// What a pass run to its observation term is asked for there ([`terms`]).
@@ -502,8 +518,57 @@ pub(crate) fn score(
             scored.taken = true;
             Some(Ok(scored.value))
         }
-        Active::Replay(_) | Active::Noted(_) => None,
+        Active::Predicted(predicted) => {
+            predicted.more = true;
+            None
+        }
+        Active::Replay(_) | Active::Noted(_) | Active::Predict(_) | Active::NotedPredictions(_) => {
+            None
+        }
     })
+}
+
+/// The predictions of `subject` under `plan` at `effects`, one per record that has one in their
+/// order, where the batch in force has them already (issue #480). A pass run to them is stopped
+/// here by an error whose result is never read.
+pub(crate) fn predictions(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    effects: &[f64],
+) -> Option<Result<Vec<f64>>> {
+    ACTIVE.with(|active| match active.borrow_mut().as_mut()? {
+        Active::Predict(capture) => {
+            capture.calls += 1;
+            let is_the_item_s = capture.plan == std::ptr::from_ref(plan) as usize
+                && capture.subject == std::ptr::from_ref(subject) as usize;
+            if capture.calls > 1 || !is_the_item_s {
+                return None;
+            }
+            capture.effects = Some(effects.to_vec());
+            Some(Err(MantraError::Numerical(
+                "the pass was stopped at its predictions".into(),
+            )))
+        }
+        Active::Predicted(predicted) => {
+            if predicted.taken || !same(effects.iter().copied(), &predicted.effects) {
+                predicted.more = true;
+                return None;
+            }
+            predicted.taken = true;
+            Some(Ok(predicted.numbers.clone()))
+        }
+        _ => None,
+    })
+}
+
+/// Tells the batch in force the predictions the engine found itself where [`predictions`] had
+/// none.
+pub(crate) fn note_predictions(found: impl Iterator<Item = f64>) {
+    ACTIVE.with(|active| {
+        if let Some(Active::NotedPredictions(noted @ None)) = active.borrow_mut().as_mut() {
+            *noted = Some(found.collect());
+        }
+    });
 }
 
 /// Tells the batch in force the observation term the engine found itself.
@@ -563,7 +628,14 @@ pub(crate) fn solved<T: BatchedJet>(solve: &Solve<'_, T>) -> Option<Result<Vec<V
                 scored.more = true;
                 None
             }
-            Active::Noted(_) | Active::Term(_) => None,
+            Active::Predicted(predicted) => {
+                predicted.more = true;
+                None
+            }
+            Active::Noted(_)
+            | Active::Term(_)
+            | Active::Predict(_)
+            | Active::NotedPredictions(_) => None,
         }
     })
 }
@@ -1743,7 +1815,7 @@ impl ValueBatchBackend for ClockedValues {
         problem: &ValueProblem,
         tables: &Arc<ValueTables>,
         items: &ValueItems<'_>,
-    ) -> std::result::Result<Vec<ValueEnd>, String> {
+    ) -> std::result::Result<ValueAnswer, String> {
         let evaluate = || self.values.evaluate(problem, tables, items);
         self.clock.clock.during(evaluate)
     }
@@ -1757,6 +1829,8 @@ pub struct Installed {
     values: Option<Arc<dyn ValueBatchBackend>>,
     /// One batch of whole terms per closed form and solver options: its tables are kept.
     terms: Mutex<Vec<(GenericOdeSolverPolicy, Arc<TermBatch>)>>,
+    /// The same of predictions.
+    predictions: Mutex<Vec<(GenericOdeSolverPolicy, Arc<TermBatch>)>>,
     /// One batch per right-hand side, solver options and order: their arms are kept across calls.
     batches: Mutex<Vec<(BatchKey, Arc<OdeBatch>)>>,
     /// Each gradient problem asked (issue #484), before it had arms and with those met so far.
@@ -1796,6 +1870,7 @@ impl Installed {
             backend,
             values,
             terms: Mutex::default(),
+            predictions: Mutex::default(),
             batches: Mutex::default(),
             sweeps: Mutex::default(),
             report: Mutex::default(),
@@ -1882,22 +1957,41 @@ impl Installed {
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
     ) -> Result<Arc<TermBatch>> {
+        self.whole(plan, solver, false)
+    }
+
+    /// [`Self::terms`], or with `predictions` the batch of a subject's predictions.
+    fn whole(
+        &self,
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+        predictions: bool,
+    ) -> Result<Arc<TermBatch>> {
         let refused = |why: String| {
             MantraError::Unsupported(format!("{} does not run this model: {why}", self.name()))
         };
         let Some(values) = &self.values else {
             return Err(refused(OdeBatchRefusal::Plan(NO_ODE.into()).to_string()));
         };
-        let mut terms = self.terms.lock().expect("the batches of terms");
+        let kept = if predictions {
+            &self.predictions
+        } else {
+            &self.terms
+        };
+        let mut terms = kept.lock().expect("the batches of terms");
         let known = terms
             .iter()
             .find(|(of, batch)| of == solver && batch.is_of(plan));
         if let Some((_, batch)) = known {
             return Ok(Arc::clone(batch));
         }
-        let batch = ValueBatch::new(Arc::clone(values), plan, *solver)
-            .map_err(|why| refused(why.to_string()))?;
-        let batch = Arc::new(TermBatch::new(batch));
+        let batch = if predictions {
+            ValueBatch::of_predictions(Arc::clone(values), plan, *solver)
+        } else {
+            ValueBatch::new(Arc::clone(values), plan, *solver)
+        };
+        let batch = batch.map_err(|why| refused(why.to_string()))?;
+        let batch = Arc::new(TermBatch::new(batch, predictions));
         terms.push((*solver, Arc::clone(&batch)));
         Ok(batch)
     }
@@ -1920,6 +2014,30 @@ pub fn batched_terms<R: Send>(
     match (installed, subjects.first()) {
         (Some(installed), Some((plan, _))) if !has_ode(plan) => {
             let batch = installed.terms(plan, solver)?;
+            let (found, report) = batch.evaluate(subjects, items, work);
+            installed.count(&report);
+            Ok(found)
+        }
+        _ => batched(axis, solver, subjects, items, work),
+    }
+}
+
+/// [`batched`] of a simulation's items, each a subject's predictions at the random effects it
+/// drew. A plan with a `generic_ode` component goes as [`batched`] sends it. A closed form's
+/// predictions are the installed back end's where it has a form of the plan
+/// ([`crate::value_batch`], issue #480), bit for bit the engine's; a closed form it has no form
+/// of is refused by name.
+pub fn batched_predictions<R: Send>(
+    axis: impl Into<mantra_exec::Axes>,
+    solver: &GenericOdeSolverPolicy,
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    items: &[usize],
+    work: impl Fn(usize) -> R + Sync + Send,
+) -> Result<Vec<R>> {
+    let installed = mantra_exec::context::<Installed>();
+    match (installed, subjects.first()) {
+        (Some(installed), Some((plan, _))) if !has_ode(plan) => {
+            let batch = installed.whole(plan, solver, true)?;
             let (found, report) = batch.evaluate(subjects, items, work);
             installed.count(&report);
             Ok(found)

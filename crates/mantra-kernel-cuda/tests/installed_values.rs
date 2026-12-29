@@ -463,20 +463,37 @@ fn a_closed_form_with_no_batched_form_is_refused_by_name() {
         said.contains("does not run this model") && said.contains("has no batched closed form"),
         "{said}"
     );
-    // A simulation is no observation term: the solves' own refusal stands.
-    let (plan, population) = example(ORAL, 3);
-    let simulated = installed("values-simulate").run(|| {
-        mantra_engine::simulate::simulate_population_stochastic(
-            &plan,
-            &population,
-            &mantra_engine::simulate::SimulationConfig::default(),
-            &policy,
-            "hash",
-        )
-    });
-    let said = simulated.unwrap_err().to_string();
-    assert!(
-        said.contains("the plan has no generic_ode component"),
-        "{said}"
-    );
+}
+
+/// A simulation of a closed form (issue #480): each replicate's predictions are the back end's,
+/// the residual draws the engine's on its keyed streams, and the report the same bytes at any
+/// number of threads.
+#[test]
+fn a_simulation_of_a_closed_form_is_the_same_bytes() {
+    for (name, example_name) in [
+        ("values-simulate", ORAL),
+        ("values-simulate-infusion", INFUSION),
+        ("values-simulate-modes", "two-compartment-oral"),
+        (
+            "values-simulate-matrix",
+            "fixtures/two_compartment_matrix_exponential",
+        ),
+    ] {
+        let (plan, population) = example(example_name, 6);
+        let config = mantra_engine::simulate::SimulationConfig {
+            replicates: 3,
+            ..Default::default()
+        };
+        let report = held(name, |policy| {
+            let report = mantra_engine::simulate::simulate_population_stochastic(
+                &plan,
+                &population,
+                &config,
+                policy,
+                "hash",
+            );
+            serde_json::to_value(report.unwrap()).unwrap()
+        });
+        assert!(report.engine.is_empty(), "{name}: {report:?}");
+    }
 }

@@ -26,6 +26,9 @@ pub fn source(problem: &ValueProblem) -> Result<String, EmitRefusal> {
     if let Some(inflow) = kernel.inflow {
         text.push_str(&format!("#define INFLOW {inflow}\n"));
     }
+    if problem.predictions {
+        text.push_str("#define PREDICT\n");
+    }
     if let Some(inflow) = kernel.depot_inflow {
         text.push_str(&format!("#define DEPOT_INFLOW {inflow}\n"));
     }

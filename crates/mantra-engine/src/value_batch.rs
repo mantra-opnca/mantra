@@ -228,8 +228,13 @@ pub struct ValueProblem {
     /// The kernel's programs. Under [`ValueSeed::Given`] they are recorded from the first item
     /// that has a seed, and a problem is handed to a back end only once they are.
     pub kernel: ValueKernel,
-    /// Each endpoint's law and its terms.
+    /// Each endpoint's law and its terms; none where the items' predictions are asked for.
     pub terms: Vec<(GaussianLaw, LawTerms)>,
+    /// The plan's endpoints.
+    pub endpoints: usize,
+    /// Whether an item's answer is the prediction at each of its reads, in their order, in
+    /// place of its observation term: a simulation's items.
+    pub predictions: bool,
 }
 
 /// A number no other call of this process gets.
@@ -366,12 +371,28 @@ pub struct ValueItems<'a> {
     /// Per item in turn, its numbers ([`ValueProblem::item_width`] of them): its random effects,
     /// or its carriers.
     pub per_item: &'a [f64],
+    /// Per item, where its answer starts among the batch's numbers: one number an item, or under
+    /// [`ValueProblem::predictions`] one a read of its lane.
+    pub first: &'a [u32],
+    /// The batch's numbers.
+    pub numbers: usize,
+}
+
+/// What a back end made of a batch.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ValueAnswer {
+    /// One end per item, in order.
+    pub ends: Vec<ValueEnd>,
+    /// The batch's numbers ([`ValueItems::numbers`] of them): each item's from its
+    /// [`ValueItems::first`] on, where it ended [`ValueEnd::Value`].
+    pub numbers: Vec<f64>,
 }
 
 /// How an item ended at the back end.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ValueEnd {
-    Value(f64),
+    /// The item's numbers are its answer.
+    Value,
     /// No recorded path of the individual parameters held: recording one there may answer it.
     NoArm,
     /// No recorded arm of the kernel's step held at one of the item's steps, likewise.
@@ -383,19 +404,20 @@ pub enum ValueEnd {
 /// A back end that evaluates items whole with the engine's bits.
 pub trait ValueBatchBackend: Send + Sync {
     fn name(&self) -> String;
-    /// One end per item, in order. `Err` where the back end itself failed or has no form of the
-    /// problem: every item is then the engine's.
+    /// `Err` where the back end itself failed or has no form of the problem: every item is then
+    /// the engine's.
     fn evaluate(
         &self,
         problem: &ValueProblem,
         tables: &Arc<ValueTables>,
         items: &ValueItems<'_>,
-    ) -> std::result::Result<Vec<ValueEnd>, String>;
+    ) -> std::result::Result<ValueAnswer, String>;
 }
 
 pub(crate) fn problem(
     plan: &ExecutableModelPlan,
     solver: GenericOdeSolverPolicy,
+    predictions: bool,
 ) -> std::result::Result<ValueProblem, ValueRefusal> {
     let refused = |why: String| ValueRefusal::Plan(why);
     let no_form = || {
@@ -414,14 +436,16 @@ pub(crate) fn problem(
     if !crate::kernel_program::has_stepped_seed(plan) {
         return Err(no_form());
     }
-    if !plan.residual_effect_bindings.is_empty() {
+    if !predictions && !plan.residual_effect_bindings.is_empty() {
         return Err(refused("a residual scale has a random effect".into()));
     }
     if plan.declares_state_values() {
         return Err(refused("the model declares initial amounts".into()));
     }
-    let terms: Vec<(GaussianLaw, LawTerms)> = plan
-        .endpoints
+    // A prediction is read before any residual law.
+    let scored = if predictions { 0 } else { plan.endpoints.len() };
+    let endpoints = plan.endpoints.len();
+    let terms: Vec<(GaussianLaw, LawTerms)> = plan.endpoints[..scored]
         .iter()
         .map(|endpoint| {
             let Some((law, _)) = GaussianLaw::of(&endpoint.residual) else {
@@ -450,6 +474,8 @@ pub(crate) fn problem(
             effects,
             kernel: ValueKernel::default(),
             terms,
+            endpoints,
+            predictions,
         });
     };
     let parameters = [2.0, 10.0, 1.5];
@@ -458,7 +484,7 @@ pub(crate) fn problem(
         OneCompartment::record_seed(depot, parameters).map_err(|why| refused(why.to_string()))?;
     let amounts = at.len() - 3;
     at[amounts..].copy_from_slice(&[12.0, 40.0, 3.0]);
-    let kernel = ValueKernel::of(&OneCompartment { depot, at }, terms.len()).map_err(refused)?;
+    let kernel = ValueKernel::of(&OneCompartment { depot, at }, endpoints).map_err(refused)?;
     Ok(ValueProblem {
         identity: identity(),
         seed: ValueSeed::Recorded(RecordedSeed {
@@ -472,14 +498,18 @@ pub(crate) fn problem(
         effects,
         kernel,
         terms,
+        endpoints,
+        predictions,
     })
 }
 
-/// The steps of `subject` under its bound `plan`.
+/// The steps of `subject` under its bound `plan`: its records as scored, or with `predictions`
+/// every record that has a prediction as a read of it.
 fn steps(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     solver: GenericOdeSolverPolicy,
+    predictions: bool,
 ) -> std::result::Result<Vec<ValueStep>, ValueRefusal> {
     let refused = |why: &str| ValueRefusal::Subject(why.into());
     if !plan.series_backed_covariates.is_empty()
@@ -556,6 +586,14 @@ fn steps(
             _ if is_observation_class(kind) => {
                 let row = rows.next().ok_or_else(faulted)?;
                 match (row.record_state, row.observation) {
+                    (PredictionRecordState::Aggregate, _) => {
+                        return Err(refused("an aggregate record"))
+                    }
+                    _ if predictions => {
+                        step.action = ValueAction::Read as i32;
+                        step.number = 0.0;
+                        step.endpoint = row.endpoint as i32;
+                    }
                     (PredictionRecordState::Observed, Some(observation)) => {
                         step.action = ValueAction::Read as i32;
                         step.number = observation;
@@ -569,9 +607,6 @@ fn steps(
                         step.action = ValueAction::ReadBelow as i32;
                         step.number = limit;
                         step.endpoint = row.endpoint as i32;
-                    }
-                    (PredictionRecordState::Aggregate, _) => {
-                        return Err(refused("an aggregate record"))
                     }
                     (PredictionRecordState::Observed, None) => return Err(faulted()),
                 }
@@ -681,6 +716,7 @@ pub struct ValueBatch {
     solver: GenericOdeSolverPolicy,
     /// The plan's kernel: a plan of another is not this batch's.
     kernel: CompiledComponent,
+    predictions: bool,
     problem: Mutex<Arc<ValueProblem>>,
 }
 
@@ -690,11 +726,31 @@ impl ValueBatch {
         plan: &ExecutableModelPlan,
         solver: GenericOdeSolverPolicy,
     ) -> std::result::Result<Self, ValueRefusal> {
+        Self::of(backend, plan, solver, false)
+    }
+
+    /// A plan's batched predictions: an item's answer is [`crate::simulate_subject_predictions`]'
+    /// numbers ([`Self::answers`]).
+    pub fn of_predictions(
+        backend: Arc<dyn ValueBatchBackend>,
+        plan: &ExecutableModelPlan,
+        solver: GenericOdeSolverPolicy,
+    ) -> std::result::Result<Self, ValueRefusal> {
+        Self::of(backend, plan, solver, true)
+    }
+
+    fn of(
+        backend: Arc<dyn ValueBatchBackend>,
+        plan: &ExecutableModelPlan,
+        solver: GenericOdeSolverPolicy,
+        predictions: bool,
+    ) -> std::result::Result<Self, ValueRefusal> {
         Ok(Self {
             backend,
             solver,
             kernel: plan.kernel.clone(),
-            problem: Mutex::new(Arc::new(problem(plan, solver)?)),
+            predictions,
+            problem: Mutex::new(Arc::new(problem(plan, solver, predictions)?)),
         })
     }
 
@@ -713,7 +769,7 @@ impl ValueBatch {
         plan: &ExecutableModelPlan,
         subject: &SubjectEvents,
     ) -> std::result::Result<Vec<ValueStep>, ValueRefusal> {
-        steps(plan, subject, self.solver)
+        steps(plan, subject, self.solver, self.predictions)
     }
 
     /// Whether `plan` is one of this batch's: its lanes are then read by [`Self::lanes`].
@@ -775,6 +831,22 @@ impl ValueBatch {
         Vec<std::result::Result<f64, Cow<'a, str>>>,
         [std::time::Duration; 2],
     ) {
+        let (ends, times) = self.answers(lanes, items, effects);
+        let first = |numbers: Vec<f64>| numbers[0];
+        (ends.into_iter().map(|end| end.map(first)).collect(), times)
+    }
+
+    /// [`Self::ends`] with every number of an item's answer: its term, or under
+    /// [`Self::of_predictions`] the prediction of each record that has one, in their order.
+    pub(crate) fn answers<'a>(
+        &self,
+        lanes: &'a ValueLanes<'_>,
+        items: &[u32],
+        effects: &[f64],
+    ) -> (
+        Vec<std::result::Result<Vec<f64>, Cow<'a, str>>>,
+        [std::time::Duration; 2],
+    ) {
         let mut clock = std::time::Instant::now();
         let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
@@ -789,7 +861,7 @@ impl ValueBatch {
             inputs,
         } = lanes;
         // What each item came to; `None` is the engine's, for the reason beside it.
-        let mut ends: Vec<std::result::Result<f64, Cow<'_, str>>> = items
+        let mut ends: Vec<std::result::Result<Vec<f64>, Cow<'_, str>>> = items
             .iter()
             .map(|&lane| match &places[lane as usize] {
                 Ok(_) => Err("the back end was not asked".into()),
@@ -841,7 +913,7 @@ impl ValueBatch {
                 if problem.kernel.steps.is_empty() {
                     let first = pending.iter().zip(&seeded).find(|(_, seed)| seed.is_some());
                     if let Some(template) = first.and_then(|(&item, _)| seed(item)) {
-                        match ValueKernel::of(template.as_ref(), problem.terms.len()) {
+                        match ValueKernel::of(template.as_ref(), problem.endpoints) {
                             Ok(kernel) => {
                                 let problem = Arc::make_mut(&mut problem);
                                 problem.kernel = kernel;
@@ -887,6 +959,30 @@ impl ValueBatch {
         let prepared = lap();
         while !pending.is_empty() {
             let lane: Vec<u32> = pending.iter().map(|&item| place(item)).collect();
+            // An item's numbers: its term, or a prediction a read.
+            let predictions = problem.predictions;
+            let reads = move |item: usize| match predictions {
+                false => 1,
+                true => steps_of(item)
+                    .iter()
+                    .filter(|step| step.action == ValueAction::Read as i32)
+                    .count(),
+            };
+            let mut numbers = 0;
+            let first: Vec<u32> = pending
+                .iter()
+                .map(|&item| {
+                    let first = numbers;
+                    numbers += reads(item);
+                    first as u32
+                })
+                .collect();
+            if u32::try_from(numbers).is_err() {
+                for &item in &pending {
+                    ends[item] = Err("the batch's numbers are too many".into());
+                }
+                break;
+            }
             let kept: Vec<f64>;
             let request = ValueItems {
                 ranges,
@@ -905,10 +1001,12 @@ impl ValueBatch {
                     kept = pending.iter().flat_map(|&i| of_item(i)).copied().collect();
                     &kept
                 },
+                first: &first,
+                numbers,
             };
             let found = self.backend.evaluate(&problem, tables, &request);
             let found = found.and_then(|found| {
-                if found.len() == pending.len() {
+                if found.ends.len() == pending.len() && found.numbers.len() == numbers {
                     Ok(found)
                 } else {
                     Err(format!("{} did not answer every item", self.backend.name()))
@@ -929,10 +1027,17 @@ impl ValueBatch {
             };
             let arms = problem.kernel.steps.len();
             let mut again = Vec::new();
-            for (&item, end) in pending.iter().zip(found) {
+            let ValueAnswer {
+                ends: found,
+                numbers: found_numbers,
+            } = found;
+            for (at, (&item, end)) in pending.iter().zip(found).enumerate() {
+                let answer = &found_numbers[first[at] as usize..][..reads(item)];
                 ends[item] = match end {
-                    ValueEnd::Value(value) if value.is_finite() => Ok(value),
-                    ValueEnd::Value(_) | ValueEnd::Unfinished => {
+                    ValueEnd::Value if answer.iter().all(|number| number.is_finite()) => {
+                        Ok(answer.to_vec())
+                    }
+                    ValueEnd::Value | ValueEnd::Unfinished => {
                         Err("the term is not a finite number there".into())
                     }
                     ValueEnd::NoArm => {
@@ -1013,7 +1118,7 @@ impl ValueBatch {
 
 /// A lane's fixed leaves and each endpoint's scales; `None` for a plan of another program.
 fn lane_inputs(problem: &ValueProblem, plan: &ExecutableModelPlan) -> Option<Vec<f64>> {
-    if plan.endpoints.len() != problem.terms.len() {
+    if plan.endpoints.len() != problem.endpoints {
         return None;
     }
     let mut out = match &problem.seed {

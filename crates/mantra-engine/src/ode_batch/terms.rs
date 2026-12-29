@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use mantra_data::SubjectEvents;
 use mantra_model::ExecutableModelPlan;
 
-use super::{under, Active, OdeBatchReport, Scored, TermCapture, NOT_HELD};
+use super::{under, Active, OdeBatchReport, Predicted, Scored, TermCapture, NOT_HELD};
 use crate::value_batch::{ValueBatch, ValueLane, ValueRefusal, ValueStep, ValueTables};
 
 /// The bodies whose subjects' steps are kept: a sampler's proposals are each a new body.
@@ -57,6 +57,7 @@ impl Store {
                 [
                     step.interval.to_bits(),
                     step.inflow.to_bits(),
+                    step.depot_inflow.to_bits(),
                     step.number.to_bits(),
                     step.action as u32 as u64,
                     step.endpoint as u32 as u64,
@@ -92,6 +93,8 @@ struct Placed {
 /// A plan's whole observation terms at one back end.
 pub(super) struct TermBatch {
     values: ValueBatch,
+    /// Whether an item is its subject's predictions, not its observation term.
+    predictions: bool,
     store: Mutex<Store>,
 }
 
@@ -102,9 +105,10 @@ enum Item<R> {
 }
 
 impl TermBatch {
-    pub(super) fn new(values: ValueBatch) -> Self {
+    pub(super) fn new(values: ValueBatch, predictions: bool) -> Self {
         Self {
             values,
+            predictions,
             store: Mutex::default(),
         }
     }
@@ -225,8 +229,13 @@ impl TermBatch {
                 effects: None,
                 calls: 0,
             };
-            let (result, left) = under(Active::Term(capture), || work(item));
-            let Some(Active::Term(capture)) = left else {
+            let active = if self.predictions {
+                Active::Predict(capture)
+            } else {
+                Active::Term(capture)
+            };
+            let (result, left) = under(active, || work(item));
+            let Some(Active::Term(capture) | Active::Predict(capture)) = left else {
                 unreachable!("the capture in force")
             };
             match capture.effects {
@@ -256,7 +265,29 @@ impl TermBatch {
                 effects.extend_from_slice(at);
             }
         }
-        let of_asked: Vec<_> = asked.iter().map(|&subject| subjects[subject]).collect();
+        // A simulation's plan is not yet bound to its subject's covariates, as a term's is.
+        let bound: Vec<Option<ExecutableModelPlan>> = match self.predictions {
+            false => Vec::new(),
+            true => mantra_exec::map(mantra_exec::Axis::Subject, &asked, |&subject| {
+                let (plan, subject) = subjects[subject];
+                // A subject whose covariates do not bind is the engine's to report: its records
+                // are then no table's, since the unbound plan is not the one it is simulated by.
+                crate::covariates::bind_subject_covariates(plan, subject)
+                    .ok()
+                    .flatten()
+            }),
+        };
+        let of_asked: Vec<_> = asked
+            .iter()
+            .enumerate()
+            .map(|(at, &subject)| {
+                let (plan, subject) = subjects[subject];
+                (
+                    bound.get(at).and_then(Option::as_ref).unwrap_or(plan),
+                    subject,
+                )
+            })
+            .collect();
         let placed = self.place(&of_asked);
         split.end("terms: tables");
         let lanes = of_asked.iter().zip(&placed.places);
@@ -268,9 +299,9 @@ impl TermBatch {
             })
             .collect();
         let lanes = self.values.lanes(&placed.tables, lanes);
-        let (ends, _) = self.values.ends(&lanes, &lane, &effects);
+        let (ends, _) = self.values.answers(&lanes, &lane, &effects);
         split.end("terms: the back end");
-        let mut ends: Vec<std::result::Result<f64, String>> = ends
+        let mut ends: Vec<std::result::Result<Vec<f64>, String>> = ends
             .into_iter()
             .map(|end| end.map_err(std::borrow::Cow::into_owned))
             .collect();
@@ -284,9 +315,15 @@ impl TermBatch {
             }
         }
         let same = mantra_exec::map(mantra_exec::Axis::Point, &first, |&(at, _)| {
+            let value = ends[at].as_ref().expect("a first number");
+            let bits = |numbers: &[f64]| numbers.iter().map(|n| n.to_bits()).collect::<Vec<_>>();
+            if self.predictions {
+                let (_, left) = under(Active::NotedPredictions(None), || work(terms[at]));
+                return matches!(left, Some(Active::NotedPredictions(Some(noted)))
+                    if bits(&noted) == bits(value));
+            }
             let (_, left) = under(Active::Noted(None), || work(terms[at]));
-            let value = *ends[at].as_ref().expect("a first number");
-            matches!(left, Some(Active::Noted(Some(noted))) if noted.to_bits() == value.to_bits())
+            matches!(left, Some(Active::Noted(Some(noted))) if noted.to_bits() == value[0].to_bits())
         });
         let mut held = placed.held.clone();
         {
@@ -327,10 +364,23 @@ impl TermBatch {
             let pass = passes[item].lock().expect("one pass an item").take();
             match pass.expect("one pass an item") {
                 (Item::Done(result, why), _) => (result, Some(why.to_string())),
+                (Item::Term(effects), Some(Ok(numbers))) if self.predictions => {
+                    let predicted = Predicted {
+                        effects,
+                        numbers,
+                        taken: false,
+                        more: false,
+                    };
+                    let (result, left) = under(Active::Predicted(predicted), || work(item));
+                    let whole = matches!(left, Some(Active::Predicted(predicted))
+                        if predicted.taken && !predicted.more);
+                    let why = "the item is more than its subject's predictions";
+                    (result, (!whole).then(|| why.into()))
+                }
                 (Item::Term(effects), Some(Ok(value))) => {
                     let scored = Scored {
                         effects,
-                        value,
+                        value: value[0],
                         taken: false,
                         more: false,
                     };

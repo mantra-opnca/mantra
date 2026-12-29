@@ -605,6 +605,34 @@ impl SharedSubject<'_> {
             self.shared.subjects[self.index].get_or_init(|| program.subject(subject).ok());
         program.predictions(prepared.as_ref()?, subject, eta)
     }
+
+    /// [`Self::predictions`] where a batch in force holds the numbers (issue #480): the
+    /// program's rows with them, or the error that stops a pass run only to here.
+    fn batched(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Option<Result<Vec<crate::Prediction>>> {
+        if !std::ptr::eq(self.shared.model, model) || !std::ptr::eq(self.subject, subject) {
+            return None;
+        }
+        let program = &self.shared.program;
+        let prepared =
+            self.shared.subjects[self.index].get_or_init(|| program.subject(subject).ok());
+        let rows = prepared.as_ref()?.rows();
+        match crate::ode_batch::predictions(model, subject, eta)? {
+            Err(stopped) => Some(Err(stopped)),
+            Ok(numbers) if numbers.len() == rows.len() => {
+                let mut rows = rows.to_vec();
+                for (row, number) in rows.iter_mut().zip(numbers) {
+                    row.prediction = number;
+                }
+                Some(Ok(rows))
+            }
+            Ok(_) => None,
+        }
+    }
 }
 
 /// [`simulate_subject_stochastic`] with what its guards read and the draws a caller supplies
@@ -728,12 +756,18 @@ fn simulate_drawn_subject(
             || predictions_with_grid(model, subject, &eta, config),
         )?
     } else {
-        match shared
-            .filter(|_| !has_grid(subject, config))
-            .and_then(|shared| shared.predictions(model, subject, &eta))
-        {
-            Some(predictions) => predictions,
-            None => predictions_with_grid(model, subject, &eta, config)?,
+        let shared = shared.filter(|_| !has_grid(subject, config));
+        match shared.and_then(|shared| shared.batched(model, subject, &eta)) {
+            Some(batched) => batched?,
+            None => {
+                let found = match shared.and_then(|shared| shared.predictions(model, subject, &eta))
+                {
+                    Some(predictions) => predictions,
+                    None => predictions_with_grid(model, subject, &eta, config)?,
+                };
+                crate::ode_batch::note_predictions(found.iter().map(|row| row.prediction));
+                found
+            }
         }
     };
     add_residual_noise(
@@ -1900,7 +1934,7 @@ fn simulate_population_stochastic_replicates_drawn(
         for (part, subjects) in subjects.chunks(TASKS_AT_ONCE).enumerate() {
             let first = part * TASKS_AT_ONCE;
             let items: Vec<usize> = (0..subjects.len()).collect();
-            outcomes.extend(crate::ode_batch::batched(
+            outcomes.extend(crate::ode_batch::batched_predictions(
                 REPLICATE_SUBJECT,
                 &config.generic_ode_solver,
                 subjects,

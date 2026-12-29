@@ -15,7 +15,7 @@ FN int value_item(const Step *steps, int first, int last, const double *fixed,
                   const double *item, double *value) {
   double at[K + 1], kept[CARRIED + 1], end[2], sum = 0.0, inflow = 0.0, depot = 0.0;
   const double *scales = fixed + F;
-  int known[ARMS], i, arm, set = 0;
+  int known[ARMS], i, arm, set = 0, reads = 0;
   i = seed(fixed, item, at);
   if (i != VALUE) return i;
   for (i = first; i < last; i++) {
@@ -48,15 +48,23 @@ FN int value_item(const Step *steps, int first, int last, const double *fixed,
     if (step->action == 3 || step->action == 4) {
       double prediction;
       if (!read_out(step->endpoint, at, &prediction)) return UNFINISHED;
+#ifdef PREDICT
+      /* A simulation's item: the prediction of each record that has one, in their order. */
+      value[reads++] = prediction;
+#else
       if (!term(step->endpoint, step->action == 4, step->number, prediction,
                 scales + 2 * step->endpoint, end))
         return UNFINISHED;
       if (end[1] != 0.0) return UNFINISHED;
       sum += end[0];
+#endif
     } else if (step->action != 0) {
       if (!dose(step->action, at, step->number)) return UNFINISHED;
     }
   }
+#ifndef PREDICT
   *value = sum;
+#endif
+  (void)scales; (void)end; (void)sum; (void)reads;
   return VALUE;
 }
