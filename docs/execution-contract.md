@@ -935,16 +935,23 @@ gradient on the same stepper to rounding, at any solver tolerance.
   product, and no matrix. The steps agree to the asymmetry that forming the matrix takes off, not to
   the bit. It is declared, never chosen by size.
   `validation/contracted_curvature/` holds the predeclared comparison and its decision.
-- **What it covers.** One Gaussian subject-level random-effect block of 1 to 8, 12 or 16 effects, one
+- **What it covers.** One Gaussian subject-level random-effect block of any number of effects, one
   `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and
   continuous endpoints scored record by record; boluses, fixed-rate infusions and resets at recorded
   times; step-valued series covariates; declared initial states and state assignments.
 - **Widths** (issue #502, `validation/contracted_adjoint_width/`). The forward solve carries the
-  random effects' second-order jets as fixed-size arrays, so the pass is compiled once for each
-  width: 1 to 6 as before, with the same bytes, and 7, 8, 12 and 16
-  (`contracted_adjoint::compiled_for`). A plan of 9 to 11, 13 to 15 or more than 16 effects is
-  refused by name before anything runs. The curvature and the device batch do not dispatch on the
-  width. A whole fit at such a width on a few subjects also meets `mantra-fit`'s rule that a
+  random effects' second-order jets. The width is no limit: the pass is written over a width
+  (`mantra-model`'s `SweepWidth`) and no number of effects is refused. A copy with its jets as
+  fixed-size arrays on the stack is compiled for 1 to 8, 12 and 16 effects
+  (`contracted_adjoint::compiled_for`; 1 to 6 with the bytes they had before the issue), and every
+  other width runs one copy whose jets are sized as the pass starts and live on the heap
+  (`AnyWidth`). Both run the same operations in the same order, so a compiled width has the same
+  bits on either (`the_run_time_width_gives_a_compiled_width_its_bits`, at value and along
+  tangents). The copy sized as it starts took 1.6 times a compiled copy's time at 16 effects and
+  3.4 times at 2, which is why the compiled ones are kept; one subject's pass on the study's
+  network took 9 ms at 16 effects, 28 ms at 32 and 129 ms at 64. The earlier cap was the end of
+  a hand-written list, not a measured limit. The curvature and the device batch do not dispatch
+  on the width. A whole fit at such a width on a few subjects also meets `mantra-fit`'s rule that a
   population have as many subjects as Omega has free coordinates; the declared way on is
   `--allow-fewer-subjects-than-omega-coordinates` (`FitConfig::allow_fewer_subjects_than_omega_coordinates`),
   which the result names in its boundary diagnostics.

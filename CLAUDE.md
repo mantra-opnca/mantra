@@ -94,7 +94,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   in closed form) are declared.
   The contracted adjoint (#455, `--ode-gradient contracted_adjoint`) is declared: the Laplace
   gradient, and its Hessian by tangents, by one backward sweep per subject, for many weights;
-  1 to 8, 12 or 16 random effects (#502, `validation/contracted_adjoint_width/`), others refused.
+  any number of random effects (#502, `validation/contracted_adjoint_width/`), none refused.
 
 Analysis requests and research capabilities:
 

@@ -2,8 +2,8 @@
 //! `validation/contracted_adjoint_width/protocol.json`): the gradient at 7, 8, 12 and 16 effects
 //! against an oracle written here in closed form (W2), against differences of the engine's
 //! objective with every mode solved again (W3), at 1, 2 and 8 threads (W4), and its Hessian's
-//! action against differences of the gradient (W6). A width the pass is not compiled for is
-//! still refused by name.
+//! action against differences of the gradient (W6). No width is refused: one with no compiled copy
+//! of the pass runs the copy sized as it starts, which gives a compiled width its bits.
 
 use mantra_data::SegmentedPopulation;
 use mantra_information::contracted_curvature::PopulationContractedCurvature;
@@ -449,6 +449,16 @@ fn wide_network(effects: usize) -> (ExecutableModelPlan, SegmentedPopulation) {
             }
         }
     }
+    // A carrier the fixture gives an effect that this width does not keep reads its typical value.
+    for (name, effect) in carriers.iter().skip(effects) {
+        for individual in scientific["individual_parameters"].as_array_mut().unwrap() {
+            if individual["id"] == format!("{name}_i")
+                && individual["expression"].to_string().contains(effect)
+            {
+                individual["expression"] = json!({"op": "fixed", "id": name});
+            }
+        }
+    }
     let extra = effects.saturating_sub(carriers.len());
     let network = &mut scientific["networks"][0];
     network.as_object_mut().unwrap().remove("initialization");
@@ -661,26 +671,104 @@ fn eight_effects_have_the_hessian_of_their_gradient() {
     assert!(gap < 1e-6, "{gap:e}");
 }
 
-/// A width between the compiled ones, and one past the widest, is refused by name before
-/// anything runs.
+/// No width is refused: the widths between the compiled ones, and two past the widest, hold to
+/// the oracle on the copy of the pass sized as it starts.
 #[test]
-fn a_width_that_is_not_compiled_is_refused_by_name() {
-    for effects in [9, 17] {
-        let oracle = Sum::of(effects);
-        let (model, events) = oracle.package(0.2);
-        let population = population(&events);
-        let plan = compile(&model, &population);
-        let error = population_laplace_nll_implicit_adjoint_gradient_contracted(
-            &plan,
-            &population,
-            &policy(GenericOdeSolverMethod::Tsit45Jet),
-            None,
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(
-            error.contains(&format!("{effects} random effects")) && error.contains("compiled for"),
-            "{error}"
-        );
+fn nine_effects_hold_to_the_closed_form_oracle() {
+    holds_to_the_oracle(9);
+}
+
+#[test]
+fn thirteen_effects_hold_to_the_closed_form_oracle() {
+    holds_to_the_oracle(13);
+}
+
+#[test]
+fn twenty_effects_hold_to_the_closed_form_oracle() {
+    holds_to_the_oracle(20);
+}
+
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn thirty_two_effects_hold_to_the_closed_form_oracle() {
+    holds_to_the_oracle(32);
+}
+
+/// The copy sized as it starts gives every compiled width its bits: the pass, and the pass with
+/// its derivatives along two directions.
+#[test]
+fn the_run_time_width_gives_a_compiled_width_its_bits() {
+    use mantra_engine::contracted_adjoint::{compiled_for, ContractedAdjoint};
+    use mantra_model::Tangent;
+    for effects in (1..=16).filter(|q| compiled_for(*q)) {
+        let (plan, population) = wide_network(effects);
+        let subject = &population.subjects[0];
+        let solver = policy(GenericOdeSolverMethod::Tsit45Jet).generic_ode_solver;
+        let compiled = ContractedAdjoint::new(&plan, solver).unwrap();
+        let sized = compiled.clone().at_run_time_width();
+        let eta: Vec<f64> = (0..effects).map(|e| 0.07 * deviation(e)).collect();
+        // Directions that are not the identity, so that every entry of a jet is read.
+        let directions = |q: usize| -> Vec<Vec<f64>> {
+            (0..q)
+                .map(|a| {
+                    (0..q)
+                        .map(|j| {
+                            if a == j {
+                                0.9
+                            } else {
+                                0.03 * (a + 2 * j) as f64
+                            }
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        let pass = |pass: &ContractedAdjoint| {
+            pass.pass(&plan, subject, &eta, solver, &mut |g| {
+                Ok(directions(g.len()))
+            })
+            .unwrap()
+        };
+        let (one, two) = (pass(&compiled), pass(&sized));
+        let bits = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        assert_eq!(one.observation_nll.to_bits(), two.observation_nll.to_bits());
+        assert_eq!(bits(&one.direct), bits(&two.direct), "{effects} effects");
+        assert_eq!(bits(&one.stop), bits(&two.stop), "{effects} effects");
+        for (a, b) in one.mixed.iter().zip(&two.mixed) {
+            assert_eq!(bits(a), bits(b), "{effects} effects");
+        }
+        assert_eq!(one.work, two.work);
+        assert!(one.stop.iter().any(|entry| *entry != 0.0));
+
+        let theta = plan.fixed_parameter_ids.len() + plan.residual_parameter_count();
+        let along_theta: Vec<[f64; 2]> = (0..theta)
+            .map(|x| [0.3 + 0.1 * x as f64, -0.2 + 0.05 * x as f64])
+            .collect();
+        let along = |pass: &ContractedAdjoint| {
+            let eta: Vec<Tangent<2>> = eta
+                .iter()
+                .enumerate()
+                .map(|(e, &value)| Tangent {
+                    value,
+                    along: [0.1 * (e + 1) as f64, -0.05 * e as f64],
+                })
+                .collect();
+            pass.pass_along(&plan, subject, eta, &along_theta, solver, &mut |g| {
+                Ok(directions(g.len())
+                    .into_iter()
+                    .map(|row| {
+                        row.into_iter()
+                            .map(|value| Tangent {
+                                value,
+                                along: [0.0; 2],
+                            })
+                            .collect()
+                    })
+                    .collect())
+            })
+            .unwrap()
+        };
+        let (one, two) = (along(&compiled), along(&sized));
+        assert_eq!(one, two, "{effects} effects along two directions");
     }
 }

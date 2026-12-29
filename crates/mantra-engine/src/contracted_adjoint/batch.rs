@@ -512,13 +512,13 @@ impl SweepItem<'_> {
             .map(|(_, value)| value)
             .collect();
         let mut observation_nll = 0.0;
-        let mut scored: Vec<Option<ScoredRecord<0, 1, f64>>> = Vec::new();
+        let mut scored: Vec<Option<ScoredRecord<Compiled<0, 1, 1>, f64>>> = Vec::new();
         for (record, &prediction) in self.records.iter().zip(predictions) {
             let of = match record {
                 None => None,
                 Some(record) => {
                     let record = &mut self.timeline.records[*record];
-                    let prediction = EtaJet::constant(prediction);
+                    let prediction = EtaJet::<0, 1>::constant(prediction);
                     self.solve
                         .score(record, prediction, Vec::new(), 0, &sigma)?
                 }
@@ -581,7 +581,7 @@ impl SweepItem<'_> {
                 .zip(jets(values))
                 .collect::<BTreeMap<_, _>>()
         };
-        let leaf = LeafCotangents::<1, f64> {
+        let leaf = LeafCotangents::<Compiled<0, 1, 1>, f64> {
             fixed: by_id(self.fixed_leaves, fixed),
             random: by_id(self.random_leaves, random),
         };

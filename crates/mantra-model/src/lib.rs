@@ -131,8 +131,9 @@ pub use higher_order_dual::{
 pub use higher_order_fixed::HigherOrderFixed;
 pub use network_fusion::{FusedPattern, NetworkFusion};
 pub use tape_contracted::{
-    ContractedJet, ContractedTape, EtaJet, SmoothJet, SweepFunction, SweepOp, SweepProgram,
-    SweepScalar, Tangent, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+    AnyWidth, Compiled, ContractedJet, ContractedTape, Cotangent, EtaJet, SecondOrderJet,
+    SmoothJet, SweepFunction, SweepOp, SweepProgram, SweepScalar, SweepWidth, Tangent,
+    WideContracted, WideEta, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
 };
 pub use tape_loops::TapeWalk;
 pub use tensor::{

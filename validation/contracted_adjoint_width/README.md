@@ -9,8 +9,24 @@ measurement; where the run departs from it is listed at the end.
 
 **Recommendation: supported.** The pass is now compiled for 7, 8, 12 and 16 random effects beside 1
 to 6. Every part the protocol named holds at each new width, the widths compiled before give the same
-bytes as before, and the build stays inside its caps. Widths 9 to 11, 13 to 15 and above 16 are still
-refused by name: each width is another copy of the solve in the binary, and nothing asked for them.
+bytes as before, and the build stays inside its caps.
+
+**After the study: no width is refused.** The study found no resource limit at 16, so the cap that
+was left (9 to 11, 13 to 15 and above 16 refused) was only the end of a hand-written list of compiled
+widths. The pass is now written over a width, and a width with no compiled copy runs one copy whose
+jets are sized as the pass starts and live on the heap. This was done after the protocol and is not
+one of its cells:
+
+| | |
+|:---|:---|
+| a compiled width's bits on the copy sized as it starts | the same at 1 to 8, 12 and 16, at value and along two tangents (`the_run_time_width_gives_a_compiled_width_its_bits`) |
+| the compiled widths against the build before this change, w125 network, both steppers | same bytes at 1, 2, 4, 6, 7, 8, 12 and 16; one pass's time within 2% |
+| 9, 13, 20 and 32 effects against the closed-form oracle (W2's test) | within 2e-7 (32 in the heavy tier) |
+| one subject's pass, copy sized as it starts over compiled copy | 3.4x at 2 effects, 2.5x at 6, 2.3x at 8, 1.9x at 12, 1.6x at 16 |
+| one subject's pass at widths with no compiled copy | 17 ms at 24, 28 ms at 32, 66 ms at 48, 129 ms at 64 |
+
+The compiled copies are kept because they are faster, not because anything needs them. Times are
+from an Apple M4 Pro on a machine that was not idle.
 
 <!-- recommendation:start -->
 | random effects | every contracted run within 600 s and 8 GiB | W1, worst gap | W1 within 1e-8 | pass ends on a worker's stack | all |
