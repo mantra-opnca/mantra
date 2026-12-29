@@ -533,6 +533,37 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   with a covariate interpolated smoothly, or whose doses depend on its parameters, is evaluated by
   the engine, as is an item that runs out of steps. Every such item is counted
   with its reason on stderr at the end of the run.
+  A simulation with occasion-level random effects makes no batch and is refused by name too
+  (issue #480: it used to run on the threads and end with "0 of 0 items solved on the device").
+- **Why the refusals stay** (issue #480). Each is a case the device has no form of with the
+  engine's bits, and none was built:
+  - *Functions.* A device function is the engine's own algorithm generated as source, at value and
+    first order: `sin`, `cos`, `sqrt`, `abs`, `log1p`, `erf`, `ln_ndtr`, `expm1`, `tanh`, `softplus`
+    and `expit` beside the arithmetic. `asin`, `atan`, `lgamma`, `digamma` and `trigamma` have none,
+    so a right-hand side that reads one is refused. No model of the example library reads one.
+  - *Solves whose schedule is not fixed before the launch.* A lane is one subject's solve over stops
+    known when the batch is built. Model-triggered events move their stops with the state, a delay
+    reads the state's history, an algebraic state needs a nonlinear solve inside every stage, and
+    transit dosing and the affine split are other steppers. Each would be a second integrator loop
+    on the device, held to the engine's bytes separately.
+  - *Items the engine keeps one at a time.* A covariate interpolated smoothly within a subject and
+    a dose that depends on the item's parameters change the lane's inputs along the solve; such
+    items run on the threads and are counted with their reason.
+  - *Plans with no stepper solve.* A closed-form component, and a linear `generic_ode` executed by
+    the matrix exponential, make no solve to batch. Whole closed-form items have a device form
+    (below) that no command uses.
+
+  Over the example library's 49 models (`simulate --device cuda`, four replicates, an RTX 4070
+  SUPER; `docs/accelerator-followup/data/library-4070.jsonl`): 12 run wholly on the device; 16 are
+  closed forms and are refused by name; 11 make no stepper solve; 3 have doses that depend on the
+  item and 2 a smoothly varying covariate (all on the threads, counted); 1 has model events and 1
+  is a FREM model `simulate` refuses with or without a device; 1 has occasion effects (refused by
+  name since this issue); 1 is solved on the device for 5 of its 120 items, the rest stopping at a
+  time that is not the schedule's; and 1 is stiff and runs out of steps on the processor too
+  (issue #483).
+- **More than one card.** One run uses the machine's first device. Several runs on several cards,
+  one each by `CUDA_VISIBLE_DEVICES`, should work as any CUDA program does and is untested: no
+  machine with two cards was used.
 - **Whole items** (`mantra_engine::value_batch`, issue #480; no command uses it yet). Here the
   device computes an item's whole observation term: random effects go in and one number comes out.
   A population's records are uploaded once, and parameter values, covariates and residual scales
