@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just on-demand discrete-geometry`; a smoke run never writes it.
 
 <!-- stamp:start -->
-Computed at `c88d69301f`. Each cell: 2 data sets of 200 subjects, half in each arm.
+Computed at `3d7afc2b9d`. Each cell: 2 data sets of 200 subjects, half in each arm.
 <!-- stamp:end -->
 
 <!-- cells:start -->
@@ -31,7 +31,7 @@ Computed at `c88d69301f`. Each cell: 2 data sets of 200 subjects, half in each a
 
 | fits under | diagnostic that unqualifies the report | data sets |
 |---|---|---:|
-| Laplace | the trust region found no step the objective could resolve, with the current point evaluat | 3 |
+| Laplace | the trust region found no step the objective could resolve | 3 |
 <!-- fits:end -->
 
 <!-- coverage:start -->
@@ -48,9 +48,9 @@ Computed at `c88d69301f`. Each cell: 2 data sets of 200 subjects, half in each a
 <!-- curvature:start -->
 | cell | largest standard error | smallest eigenvalue at unit diagonal | scalar curvature of the exact metric (one subject) | of the conditional metric | worst Wald limit, factor off the likelihood |
 |---|---:|---:|---:|---:|---:|
-| `binary_even` | 0.15 | 0.30 | -1.75 | 5e-13 | 1.21 |
-| `count_rare` | 0.23 | 0.20 | -6.10 | 4e-04 | 1.53 |
-| `event_common` | 0.19 | 0.28 | -3.40 | 2e-05 | 1.50 |
+| `binary_even` | 0.15 | 0.30 | -1.75 | 1e-11 | 1.21 |
+| `count_rare` | 0.23 | 0.20 | -6.10 | 2e-05 | 1.53 |
+| `event_common` | 0.19 | 0.28 | -3.40 | 2e-06 | 1.50 |
 <!-- curvature:end -->
 
 <!-- controls:start -->

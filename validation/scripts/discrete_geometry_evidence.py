@@ -530,7 +530,7 @@ def conditional_curvature(mantra, cell):
         "ill_condition_threshold": 1e8, "fixed_chart_radius": 0.1, "information_distance": 1.0,
         "information_scaled_chart_radius_cap": 0.5, "weak_direction_count": 1,
         "curvature": {
-            "metric_derivative_step": 1e-2, "refinement_factor": 2.0, "stability_tolerance": 0.05,
+            "metric_derivative_step": 2.5e-3, "refinement_factor": 2.0, "stability_tolerance": 0.05,
             "stability_absolute_floor": 1e-3, "sectional_plane_rule": "weak_vs_strongest",
             "direction_count": 1, "geodesic_information_distance": None,
             "geodesic_integration_steps": 16, "max_path_samples": 9,

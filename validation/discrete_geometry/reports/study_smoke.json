@@ -3,7 +3,7 @@
  "issue": 57,
  "mode": "smoke",
  "provenance": {
-  "head": "c88d69301f8839494e6eb3e53f42356afb32c29d",
+  "head": "3d7afc2b9de5adcc5505a0cef48654b18eda6d9f",
   "working_tree_dirty": true
  },
  "seed": 57,
@@ -454,7 +454,7 @@
      }
     }
    ],
-   "conditional_scalar_curvature": 4.68798757411771e-13,
+   "conditional_scalar_curvature": 1.001585860347878e-11,
    "wald": {
     "scalar_curvature_one_subject": -1.747879003287607,
     "curvature_step_difference": 0.00012689276583408411,
@@ -713,7 +713,7 @@
       "class": "degraded",
       "converged_factor_90": 1.1276128080763386,
       "fit_diagnostics": {
-       "the trust region found no step the objective could resolve, with the current point evaluat": 1
+       "the trust region found no step the objective could resolve": 1
       },
       "coverage": {
        "B0": {
@@ -754,7 +754,7 @@
       "class": "unsupported",
       "converged_factor_90": 2.831984039331919,
       "fit_diagnostics": {
-       "the trust region found no step the objective could resolve, with the current point evaluat": 1
+       "the trust region found no step the objective could resolve": 1
       },
       "coverage": {
        "B0": {
@@ -922,7 +922,7 @@
         "qualified": false,
         "metric": "positive_definite",
         "fit_diagnostics": [
-         "the trust region found no step the objective could resolve, with the current point evaluat"
+         "the trust region found no step the objective could resolve"
         ],
         "smallest_unit_eigenvalue": 0.1694134263153284,
         "standard_error": [
@@ -941,7 +941,7 @@
         "qualified": false,
         "metric": "positive_definite",
         "fit_diagnostics": [
-         "the trust region found no step the objective could resolve, with the current point evaluat"
+         "the trust region found no step the objective could resolve"
         ],
         "smallest_unit_eigenvalue": 0.24884145445919087,
         "standard_error": [
@@ -986,7 +986,7 @@
      }
     }
    ],
-   "conditional_scalar_curvature": 0.0003870709006723865,
+   "conditional_scalar_curvature": 2.419054050153359e-05,
    "wald": {
     "scalar_curvature_one_subject": -6.10225902998945,
     "curvature_step_difference": 0.0005309844843972031,
@@ -1223,7 +1223,7 @@
       "compared": 0,
       "converged_factor_90": 1.085197111803657,
       "fit_diagnostics": {
-       "the trust region found no step the objective could resolve, with the current point evaluat": 2
+       "the trust region found no step the objective could resolve": 2
       }
      },
      "blocks": {
@@ -1295,7 +1295,7 @@
         "qualified": false,
         "metric": "positive_definite",
         "fit_diagnostics": [
-         "the trust region found no step the objective could resolve, with the current point evaluat"
+         "the trust region found no step the objective could resolve"
         ],
         "smallest_unit_eigenvalue": 0.29395712430809573,
         "standard_error": [
@@ -1355,7 +1355,7 @@
         "qualified": false,
         "metric": "positive_definite",
         "fit_diagnostics": [
-         "the trust region found no step the objective could resolve, with the current point evaluat"
+         "the trust region found no step the objective could resolve"
         ],
         "smallest_unit_eigenvalue": 0.2841236554849628,
         "standard_error": [
@@ -1400,7 +1400,7 @@
      }
     }
    ],
-   "conditional_scalar_curvature": 2.429428315857701e-05,
+   "conditional_scalar_curvature": 1.5213787197337316e-06,
    "wald": {
     "scalar_curvature_one_subject": -3.402701857239131,
     "curvature_step_difference": 2.961801414406449e-05,

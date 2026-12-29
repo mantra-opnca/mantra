@@ -82,17 +82,22 @@ def _outcomes(cell, theta, x, at):
             yield s, 1.0, s * np.log(mean) - mean - gammaln(s + 1), with_predictor(s - mean)
     elif family == "ordinal":
         c1, c2 = t["C1"], t["C1"] + math.exp(t["D2"])
+        # Written so that a category whose probability underflows at a far node keeps a finite
+        # logarithm and score: the middle one is F(c2)(1 - F(c1))(1 - exp(c1 - c2)).
         f1, f2 = expit(c1 - l), expit(c2 - l)
-        g1, g2 = f1 * (1 - f1), f2 * (1 - f2)
-        p = [f1, f2 - f1, 1 - f2]
-        dl = [-g1 / p[0], (g1 - g2) / p[1], g2 / p[2]]
-        dc1 = [g1 / p[0], (g2 - g1) / p[1], -g2 / p[2]]
-        dc2 = [np.zeros_like(l), g2 / p[1], -g2 / p[2]]
+        below, above = (lambda v: -np.logaddexp(0, -v)), (lambda v: -np.logaddexp(0, v))
+        gap = -math.expm1(c1 - c2)
+        log_p = [below(c1 - l), below(c2 - l) + above(c1 - l) + math.log(gap), above(c2 - l)]
+        low = np.exp(below(c1 - l) - below(c2 - l)) / gap  # F'(c1) over the middle probability
+        high = np.exp(above(c2 - l) - above(c1 - l)) / gap  # F'(c2) over it
+        dl = [f1 - 1, low - high, f2]
+        dc1 = [1 - f1, high - low, -f2]
+        dc2 = [np.zeros_like(l), high, -f2]
         d2 = math.exp(t["D2"])
         for a in range(n + 1):
             for b in range(n + 1 - a):
                 k = (a, b, n - a - b)
-                lp = gammaln(n + 1) + sum(kj * np.log(pj) - gammaln(kj + 1) for kj, pj in zip(k, p))
+                lp = gammaln(n + 1) + sum(kj * pj - gammaln(kj + 1) for kj, pj in zip(k, log_p))
                 dot = lambda d: sum(kj * dj for kj, dj in zip(k, d))  # noqa: E731
                 yield k, 1.0, lp, [dot(dc1), d2 * dot(dc2), *with_predictor(dot(dl))]
     else:

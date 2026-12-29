@@ -70,6 +70,11 @@ out.
 
 ## Controls
 
+The conditional metric of a design with two arms is flat, so its scalar curvature is zero and what
+MANTRA reports is its finite-difference error. A trial at a metric step of `1e-2` missed the
+criterion in `event_rare` (`1.9e-3` against `1e-3`). The value fell fourfold at each halving of the
+step, which is truncation, so the study uses `2.5e-3`; the criterion is unchanged.
+
 <!-- controls:start -->
 <!-- controls:end -->
 
