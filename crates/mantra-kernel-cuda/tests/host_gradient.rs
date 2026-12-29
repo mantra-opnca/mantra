@@ -174,7 +174,7 @@ impl OdeBatchBackend for HostSweeps {
 fn holds_most(method: GenericOdeSolverMethod) {
     let host = Arc::new(HostSweeps::default());
     let backend: Arc<dyn OdeBatchBackend> = host.clone();
-    let held = outcomes(&backend, method, 4, 3);
+    let held = outcomes(&backend, method, 4, 3, |_| ());
     for of in &held {
         println!(
             "{}: {} of {}; {}",

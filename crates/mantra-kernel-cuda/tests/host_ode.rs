@@ -19,7 +19,7 @@ fn hold(name: &'static str, method: GenericOdeSolverMethod, pass: Pass) {
         name,
         ..Default::default()
     });
-    let outcomes = ode_items::outcomes(backend, method, pass, 3, 4);
+    let outcomes = ode_items::outcomes(backend, method, pass, 3, 4, |_| ());
     let (mut solved, mut scored) = (0, 0);
     for outcome in &outcomes {
         println!(

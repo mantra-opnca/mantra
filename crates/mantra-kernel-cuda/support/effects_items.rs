@@ -1,0 +1,122 @@
+//! The items of the contracted adjoint's prototype (issue #480): a package's subjects, repeated at
+//! other latent vectors where more lanes are asked than it has. Shared by the host's test and the
+//! timing example.
+
+use std::path::Path;
+
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::contracted_adjoint::ContractedAdjointPass;
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
+};
+use mantra_types::Result;
+
+pub fn solver(method: GenericOdeSolverMethod) -> GenericOdeSolverPolicy {
+    GenericOdeSolverPolicy {
+        value_only: method,
+        first_order: method,
+        second_order: method,
+        higher_order: method,
+        ..Default::default()
+    }
+}
+
+pub struct Items {
+    pub plan: ExecutableModelPlan,
+    population: SegmentedPopulation,
+    bound: Vec<ExecutableModelPlan>,
+    etas: Vec<Vec<f64>>,
+}
+
+impl Items {
+    pub fn read(model: &Path, events: &Path, count: usize) -> Self {
+        let read =
+            |path: &Path| std::fs::read(path).unwrap_or_else(|why| panic!("{path:?}: {why}"));
+        let plan = load_model_package(&read(model))
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events = mantra_data::load_event_document(&read(events))
+            .unwrap()
+            .document;
+        let events = mantra_data::compile_event_document(&events).unwrap();
+        let plan =
+            mantra_engine::covariates::bind_series_backed_covariates(plan, &events.declarations)
+                .unwrap();
+        let bound = events
+            .subjects
+            .iter()
+            .map(|subject| {
+                mantra_engine::covariates::bind_subject_covariates(&plan, subject)
+                    .unwrap()
+                    .unwrap_or_else(|| plan.clone())
+            })
+            .collect();
+        let width = plan.eta_ids.len();
+        let etas = (0..count)
+            .map(|item| {
+                (0..width)
+                    .map(|at| ((item * 7 + at * 3 + 1) % 11) as f64 / 20.0 - 0.25)
+                    .collect()
+            })
+            .collect();
+        Self {
+            plan,
+            population: events,
+            bound,
+            etas,
+        }
+    }
+
+    /// The first `count` subjects, as many as there have to be.
+    #[allow(dead_code)] // The host's test runs no search.
+    pub fn population(&self, count: usize) -> SegmentedPopulation {
+        let mut population = self.population.clone();
+        assert!(population.subjects.len() >= count, "{count} subjects");
+        population.subjects.truncate(count);
+        population
+    }
+
+    pub fn items(&self) -> Vec<(&ExecutableModelPlan, &SubjectEvents, &[f64])> {
+        self.etas
+            .iter()
+            .enumerate()
+            .map(|(item, eta)| {
+                let subject = item % self.population.subjects.len();
+                (
+                    &self.bound[subject],
+                    &self.population.subjects[subject],
+                    eta.as_slice(),
+                )
+            })
+            .collect()
+    }
+}
+
+/// `D = B L^-T` with `B` a diagonal of prior standard deviations and `L L' = B' G B + I`, or `B`
+/// where that matrix has no factor (these latent vectors are no conditional modes).
+pub fn directions(_: usize, hessian: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+    let b = [0.3, 0.2];
+    let h = |i: usize, j: usize| b[i] * hessian[i][j] * b[j] + f64::from(u8::from(i == j));
+    let l00 = h(0, 0).sqrt();
+    let l10 = h(1, 0) / l00;
+    let l11 = (h(1, 1) - l10 * l10).sqrt();
+    if !(l00 > 0.0 && l11 > 0.0) {
+        return Ok(vec![vec![b[0], 0.0], vec![0.0, b[1]]]);
+    }
+    Ok(vec![
+        vec![b[0] / l00, -b[0] * l10 / (l00 * l11)],
+        vec![0.0, b[1] / l11],
+    ])
+}
+
+/// A pass as bits, or its error's words.
+pub fn bits(of: &Result<ContractedAdjointPass>) -> std::result::Result<Vec<u64>, String> {
+    let pass = of.as_ref().map_err(|why| why.to_string())?;
+    let numbers = std::iter::once(&pass.observation_nll)
+        .chain(&pass.direct)
+        .chain(&pass.stop)
+        .chain(pass.mixed.iter().flatten());
+    Ok(numbers.map(|number| number.to_bits()).collect())
+}

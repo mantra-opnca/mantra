@@ -79,13 +79,15 @@ fn latent(plan: &ExecutableModelPlan, item: usize) -> Vec<f64> {
 }
 
 /// Every package under `examples/models` whose subjects' observations are scored by a
-/// single-level solve: `draws` latent vectors of at most `subjects` subjects.
+/// single-level solve: `draws` latent vectors of at most `subjects` subjects. `each` is told of a
+/// package when it ends.
 pub fn outcomes(
     backend: Arc<dyn OdeBatchBackend>,
     method: GenericOdeSolverMethod,
     pass: Pass,
     subjects: usize,
     draws: usize,
+    mut each: impl FnMut(&Outcome),
 ) -> Vec<Outcome> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/models");
     let mut directories: Vec<_> = std::fs::read_dir(root)
@@ -165,6 +167,7 @@ pub fn outcomes(
             (outcome.first, outcome.again) = (first, again);
             report
         });
+        each(&outcome);
         out.push(outcome);
     }
     out
