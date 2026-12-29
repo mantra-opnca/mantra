@@ -487,3 +487,39 @@ fn another_endpoints_records_inform_by_their_own_likelihood() {
     }
     close(report.information.values[0][0], own - exp_m1(-L * END));
 }
+
+/// A hazard `L t` is zero at the start of follow-up and informs nothing there; over follow-up its
+/// log rate is informed by the chance the event is seen, `1 - exp(-L c^2 / 2)`. A hazard that goes
+/// negative is no hazard, and the subject is named with the time.
+#[test]
+fn a_hazard_that_starts_at_zero_informs_from_there_and_a_negative_one_is_refused() {
+    let from_zero = plan(
+        "1",
+        vec![("HAZ", times(vec![rate(), event_time()]))],
+        json!({}),
+    );
+    let data = population(&[], vec![event(3.0)]);
+    let report =
+        information_decomposition(KIND, &from_zero, &data, &RuntimePolicy::default(), 1e-6)
+            .unwrap();
+    close(
+        report.information.values[0][0],
+        -exp_m1(-L * END * END / 2.0),
+    );
+
+    let falling = json!({"op": "subtract", "left": {"op": "constant", "value": 1.0},
+        "right": times(vec![fixed("K"), event_time()])});
+    let negative = plan(
+        "1/h",
+        vec![("HAZ", times(vec![rate(), falling]))],
+        json!({}),
+    );
+    assert!(K * END > 1.0, "the hazard turns negative inside follow-up");
+    let error = information_decomposition(KIND, &negative, &data, &RuntimePolicy::default(), 1e-6)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("the expected information of its event time meets a hazard of -"),
+        "{error}"
+    );
+}

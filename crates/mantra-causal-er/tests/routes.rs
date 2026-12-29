@@ -267,3 +267,228 @@ fn a_doubly_robust_regime_fixes_what_its_outcome_regression_may_read() {
         .to_string();
     assert!(error.contains("may not read the exposure"), "{error}");
 }
+
+fn part(name: &str, path: &[&str]) -> Value {
+    path.iter().fold(raw(name), |v, key| v[*key].clone())
+}
+
+#[test]
+fn a_request_states_one_grid_one_factorization_and_what_its_estimator_reads() {
+    refused(
+        "dose.request.json",
+        &[
+            ("a causal exposure-response request is", |r| {
+                r["schema_version"] = json!("mantra.causal-er-request/v0")
+            }),
+            ("the estimand declares no interval grid", |r| {
+                r["estimand"]["grids"] = json!([])
+            }),
+            ("grid 'unit' is declared twice", |r| {
+                let grid = r["estimand"]["grids"][0].clone();
+                r["estimand"]["grids"].as_array_mut().unwrap().push(grid);
+            }),
+            ("boundaries must be finite and strictly increasing", |r| {
+                r["estimand"]["grids"][0]["boundaries"] = json!([0.0, 2.0, 1.0])
+            }),
+            (
+                "is not a declared intervention level, regime or shift",
+                |r| r["estimand"]["contrasts"] = json!([{"from": 1.0, "to": 99.0}]),
+            ),
+            ("no mediator is declared", |r| {
+                r["factorization"]["mediators"] = json!([])
+            }),
+            ("feature name 'exposure' is reserved", |r| {
+                r["factorization"]["baseline"] = json!(["exposure"])
+            }),
+            ("mediator 'B' reads the outcome series 'R'", |r| {
+                r["factorization"]["mediators"][0]["series"] = json!("R")
+            }),
+            ("mediator 'B' declares no transition", |r| {
+                r["factorization"]["mediators"][0]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("transition");
+            }),
+            (
+                "the discrete-time hazard's family must be bernoulli_logit",
+                |r| r["factorization"]["hazard"]["family"] = normal_family("A0"),
+            ),
+            ("the hazard is never simulated", |r| {
+                r["factorization"]["hazard"]["simulation_floor"] = json!(1e-3)
+            }),
+            ("the factorization declares no hazard", |r| {
+                r["factorization"].as_object_mut().unwrap().remove("hazard");
+            }),
+            ("the declared adjustment set", |r| {
+                r["identification"]["exchangeability"]["adjustment_set"] = json!(["B0"])
+            }),
+            ("draws_per_subject must be at least 1", |r| {
+                r["numerics"]["draws_per_subject"] = json!(0)
+            }),
+            ("a subject bootstrap needs at least 2 replicates", |r| {
+                r["uncertainty"] = json!({"method": "subject_bootstrap", "pop_pk": "fixed_imputation", "replicates": 1, "level": 0.95})
+            }),
+            ("the interval level must lie in (0, 1)", |r| {
+                r["uncertainty"] = json!({"method": "subject_bootstrap", "pop_pk": "fixed_imputation", "replicates": 20, "level": 1.0})
+            }),
+            (
+                "bootstrap strata 'ARM' is not a declared baseline covariate",
+                |r| {
+                    r["uncertainty"] = json!({"method": "subject_bootstrap", "pop_pk": "fixed_imputation", "replicates": 20,
+                    "level": 0.95, "strata": "ARM"})
+                },
+            ),
+            ("the positivity bandwidth must be positive", |r| {
+                r["positivity"]["bandwidth"] = json!(0.0)
+            }),
+            (
+                "constant_static interventions declare levels, not regimes",
+                |r| {
+                    r["estimand"]["interventions"]["regimes"] = part(
+                        "followups.dynamic.request.json",
+                        &["estimand", "interventions", "regimes"],
+                    )
+                },
+            ),
+            ("the error parameter 'NOPE' is not declared", |r| {
+                r["factorization"]["mediators"][0]["transition"]["family"] = normal_family("NOPE")
+            }),
+            (
+                "the error scale 'SIGMA_B' must use the log_positive chart",
+                |r| {
+                    r["factorization"]["mediators"][0]["transition"]["parameters"][2]["chart"] =
+                        json!("real")
+                },
+            ),
+            ("hazard: supplied values omit parameter 'AB'", |r| {
+                r["factorization"]["hazard"]["source"] =
+                    json!({"kind": "supplied", "values": {"A0": -2.0, "AE": 0.1}})
+            }),
+            (
+                "hazard: supplied values name an undeclared parameter",
+                |r| {
+                    r["factorization"]["hazard"]["source"] = json!({"kind": "supplied",
+                    "values": {"A0": -2.0, "AE": 0.1, "AB": 0.0, "AZ": 1.0}})
+                },
+            ),
+        ],
+    );
+    refused(
+        "followups.tmle.request.json",
+        &[
+            ("does not simulate mediator histories", |r| {
+                r["factorization"]["mediators"][0]["transition"] =
+                    part("dose.request.json", &["factorization", "mediators"])[0]["transition"]
+                        .clone()
+            }),
+            ("declares a discrete-time hazard it would not read", |r| {
+                r["factorization"]["hazard"] =
+                    part("dose.request.json", &["factorization", "hazard"])
+            }),
+            (
+                "informative censoring (censoring: informative_modelled) is not provided",
+                |r| {
+                    r["identification"]["censoring"] = part(
+                        "followups.censoring.request.json",
+                        &["identification", "censoring"],
+                    )
+                },
+            ),
+            ("its family must be quasi_binomial_logit", |r| {
+                r["estimator"]["outcome_model"]["family"] = json!({"kind": "bernoulli_logit"})
+            }),
+            ("the propensity floor must lie in (0, 0.5)", |r| {
+                r["estimator"]["propensity_floor"] = json!(0.5)
+            }),
+            (
+                "dynamic interventions are not provided under the LongitudinalTmle",
+                |r| {
+                    r["estimand"]["interventions"] = part(
+                        "followups.dynamic.request.json",
+                        &["estimand", "interventions"],
+                    );
+                    r["estimand"]["contrasts"] = json!([]);
+                },
+            ),
+        ],
+    );
+    refused(
+        "joint.request.json",
+        &[
+            (
+                "estimator is not provided under the joint-model route",
+                |r| r["estimator"] = part("followups.tmle.request.json", &["estimator"]),
+            ),
+            (
+                "the factorization declares mediators it would not read",
+                |r| {
+                    r["factorization"]["mediators"] =
+                        part("dose.request.json", &["factorization", "mediators"]);
+                },
+            ),
+            (
+                "declares a discrete-time hazard the route would not read",
+                |r| {
+                    r["factorization"]["hazard"] =
+                        part("dose.request.json", &["factorization", "hazard"])
+                },
+            ),
+            (
+                "dynamic interventions are not provided under the joint-model route",
+                |r| {
+                    r["estimand"]["interventions"] = part(
+                        "followups.dynamic.request.json",
+                        &["estimand", "interventions"],
+                    );
+                    r["estimand"]["contrasts"] = json!([]);
+                },
+            ),
+        ],
+    );
+    refused(
+        "followups.censoring.request.json",
+        &[("the dropout sensitivity declares no log-odds shift", |r| {
+            r["identification"]["censoring"]["dropout_sensitivity"] = json!({"log_odds_shifts": []})
+        })],
+    );
+    refused(
+        "followups.competing.request.json",
+        &[("the competing event reads the outcome series 'R'", |r| {
+            r["identification"]["competing_events"]["series"] = json!("R")
+        })],
+    );
+    refused(
+        "followups.dynamic.request.json",
+        &[
+            (
+                "a dynamic intervention declares regimes, not constant levels",
+                |r| r["estimand"]["interventions"]["levels"] = json!([1.0]),
+            ),
+            ("no dynamic regime is declared", |r| {
+                r["estimand"]["interventions"]["regimes"] = json!([]);
+                r["estimand"]["contrasts"] = json!([]);
+            }),
+            ("rule under", |r| {
+                r["estimand"]["interventions"]["regimes"][0] = part(
+                    "followups.dose_rule.request.json",
+                    &["estimand", "interventions", "regimes"],
+                )[0]
+                .clone();
+                r["estimand"]["contrasts"] = json!([]);
+            }),
+            ("reads 'ZZ', which is not a declared mediator", |r| {
+                r["estimand"]["interventions"]["regimes"][0]["mediator"] = json!("ZZ")
+            }),
+        ],
+    );
+    refused(
+        "followups.dose_rule.request.json",
+        &[(
+            "the dose covariate 'ZZ' is not a declared baseline covariate",
+            |r| {
+                r["estimand"]["interventions"]["regimes"][0]["dose"] =
+                    json!({"source": "covariate", "id": "ZZ"})
+            },
+        )],
+    );
+}
