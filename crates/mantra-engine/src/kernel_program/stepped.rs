@@ -48,6 +48,16 @@ pub(crate) trait Stepped: Send + Sync {
     /// The carrier that holds the constant rate into the central compartment, where the kernel
     /// takes one.
     fn inflow(&self) -> Option<usize>;
+    /// The carrier that holds the constant rate of an extravascular dose, where the kernel takes
+    /// one as the records' number alone and holds it apart from [`Self::inflow`]'s.
+    fn depot_inflow(&self) -> Option<usize> {
+        None
+    }
+    /// Whether the step decides what it computes from its numbers (a scaling power, a pivot
+    /// row), so that it records one path at a time and never every arm.
+    fn one_path(&self) -> bool {
+        false
+    }
     /// Records `what` at `at`, a program's inputs: every arm, or the arm `at` takes, guarded.
     fn record(
         &self,
@@ -98,21 +108,32 @@ fn recorded(
 /// A kernel whose seed lists its carriers.
 pub(crate) struct Seeded<S> {
     pub seed: S,
-    pub inflow: Option<usize>,
+    /// [`Stepped::inflow`] and [`Stepped::depot_inflow`].
+    pub inflows: [Option<usize>; 2],
+    /// [`Stepped::one_path`].
+    pub one_path: bool,
 }
 
 impl<S> Seeded<S>
 where
     S: LaneSeed<Value>,
 {
-    /// `seed`, its inflow the carrier `inflow` picks from it.
-    pub(crate) fn new(seed: S, inflow: impl Fn(&S) -> Option<&Value>) -> Self {
-        let inflow = inflow(&seed).and_then(|inflow| {
+    /// `seed`, its inflows the carriers `inflows` picks from it. One carrier picked twice holds
+    /// both rates and is the first alone.
+    pub(crate) fn new(seed: S, inflows: impl Fn(&S) -> [Option<&Value>; 2]) -> Self {
+        let place = |inflow: Option<&Value>| {
+            let inflow = inflow?;
             seed.carriers()
                 .iter()
                 .position(|carrier| std::ptr::eq(*carrier, inflow))
-        });
-        Self { seed, inflow }
+        };
+        let [first, second] = inflows(&seed).map(place);
+        let inflows = [first, second.filter(|second| Some(*second) != first)];
+        Self {
+            seed,
+            inflows,
+            one_path: false,
+        }
     }
 }
 
@@ -130,7 +151,15 @@ where
     }
 
     fn inflow(&self) -> Option<usize> {
-        self.inflow
+        self.inflows[0]
+    }
+
+    fn depot_inflow(&self) -> Option<usize> {
+        self.inflows[1]
+    }
+
+    fn one_path(&self) -> bool {
+        self.one_path
     }
 
     fn record(

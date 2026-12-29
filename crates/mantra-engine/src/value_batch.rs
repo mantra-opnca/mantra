@@ -15,7 +15,8 @@
 //! engine's too, which gives its value or its error. Every item is counted once.
 //!
 //! Implemented: every stepped closed-form kernel (`kernel_program::stepped`: one-compartment,
-//! mammillary by its spectral modes, Michaelis-Menten and zero-order elimination), with
+//! mammillary by its spectral modes, Michaelis-Menten and zero-order elimination, and linear
+//! systems by the matrix exponential, whose step is recorded a path at a time), with
 //! additive, proportional, combined and lognormal residual laws. A back end runs the kernel's
 //! own step, dose and read-out as recorded programs over the kernel's **carriers**: everything
 //! it holds between two records. Where the individual parameters lower to a program and the
@@ -98,11 +99,17 @@ pub struct ValueKernel {
     /// The carriers a step or a dose writes, ascending: what those programs return, followed by
     /// one number that is not zero where the engine reports an error.
     pub state: Vec<u32>,
-    /// The carrier that holds a step's constant inflow.
+    /// The carrier that holds a step's constant inflow, and the one that holds its
+    /// extravascular one.
     pub inflow: Option<u32>,
+    pub depot_inflow: Option<u32>,
     /// The step over a positive interval, an arm at a time: each holds the engine's bits where
-    /// its guards do. An arm's early part reads the interval and the carriers nothing writes.
+    /// its guards do. An arm's early part reads the interval and the carriers nothing writes,
+    /// the inflows among them.
     pub steps: Vec<StagedProgram>,
+    /// Whether an arm is one path of the step: an item that meets none ends
+    /// [`ValueEnd::NoStep`], and the engine records the arm it takes there.
+    pub one_path: bool,
     /// Per [`ValueAction`] that is a dose, what it does to the carriers.
     pub doses: Vec<(i32, ScalarProgram)>,
     /// Per endpoint, the prediction a record of it reads.
@@ -126,8 +133,9 @@ impl ValueKernel {
                 format!("the kernel's {what} does not record: {why}")
             }
         };
+        let one_path = template.one_path();
         let (mut step, _) = template
-            .record(Recording::Step, &with(0.75), true)
+            .record(Recording::Step, &with(0.75), !one_path)
             .map_err(refused("step"))?;
         let mut doses = Vec::new();
         for (action, kind) in [
@@ -151,20 +159,10 @@ impl ValueKernel {
             })
             .map(|carrier| carrier as u32)
             .collect();
-        let inflow = template.inflow();
-        let returned = |program: &mut ScalarProgram| {
-            program.outputs = state
-                .iter()
-                .map(|&carrier| carrier as usize)
-                .chain([count])
-                .map(|output| program.outputs[output])
-                .collect();
-        };
+        let inflows = [template.inflow(), template.depot_inflow()];
+        let returned = |program: &mut ScalarProgram| returned(&state, count, program);
         returned(&mut step);
         doses.iter_mut().for_each(|(_, dose)| returned(dose));
-        let held = |input: usize| {
-            input == count || (!state.contains(&(input as u32)) && Some(input) != inflow)
-        };
         let read_outs = (0..endpoints)
             .map(|endpoint| {
                 template
@@ -175,13 +173,48 @@ impl ValueKernel {
             .collect::<std::result::Result<_, _>>()?;
         Ok(Self {
             carriers: count,
-            inflow: inflow.map(|inflow| inflow as u32),
-            steps: vec![stage(&step, held)],
+            inflow: inflows[0].map(|inflow| inflow as u32),
+            depot_inflow: inflows[1].map(|inflow| inflow as u32),
+            steps: vec![stage(&step, |input| !state.contains(&(input as u32)))],
+            one_path,
             doses,
             read_outs,
             state,
         })
     }
+
+    /// The arm of the step `template`'s kernel takes at `at`, the carriers and then the
+    /// interval; `None` where it does not record.
+    fn arm(&self, template: &dyn Stepped, at: &[f64]) -> Option<StagedProgram> {
+        let (mut step, _) = template.record(Recording::Step, at, false).ok()?;
+        returned(&self.state, self.carriers, &mut step);
+        Some(stage(&step, |input| !self.state.contains(&(input as u32))))
+    }
+
+    /// What `arm` makes of `at`, the carriers and then the interval: the state and then the
+    /// error's number, or `None` where its guards do not hold.
+    fn stepped(arm: &StagedProgram, at: &[f64]) -> Option<Vec<f64>> {
+        let early = run(&arm.early, at)?;
+        run(&arm.late, &[at, &early].concat())
+    }
+}
+
+/// A program's outputs cut to the carriers `state` lists and then the error's number, which
+/// follows the `count` carriers.
+fn returned(state: &[u32], count: usize, program: &mut ScalarProgram) {
+    program.outputs = state
+        .iter()
+        .map(|&carrier| carrier as usize)
+        .chain([count])
+        .map(|output| program.outputs[output])
+        .collect();
+}
+
+fn run(program: &ScalarProgram, inputs: &[f64]) -> Option<Vec<f64>> {
+    let mut out = vec![0.0; program.outputs.len()];
+    program
+        .evaluate(inputs, &mut out, &mut ScalarScratch::default())
+        .then_some(out)
 }
 
 /// What a back end runs for every item of a batch, as recorded programs.
@@ -252,6 +285,9 @@ pub struct ValueStep {
     pub interval: f64,
     /// The constant inflow over the interval.
     pub inflow: f64,
+    /// The constant inflow of extravascular doses over the interval, where the kernel holds it
+    /// apart.
+    pub depot_inflow: f64,
     pub number: f64,
     pub action: i32,
     /// The endpoint a read is of.
@@ -338,6 +374,8 @@ pub enum ValueEnd {
     Value(f64),
     /// No recorded path of the individual parameters held: recording one there may answer it.
     NoArm,
+    /// No recorded arm of the kernel's step held at one of the item's steps, likewise.
+    NoStep,
     /// The engine evaluates the item.
     Unfinished,
 }
@@ -460,12 +498,19 @@ fn steps(
         .map_err(|why| ValueRefusal::Subject(why.to_string()))?;
     let mut rows = program.rows().iter();
     let columns = program.columns();
-    // The constant rate into the central compartment is the records' numbers alone, kept here
-    // as every kernel's own dosing keeps it.
-    let mut inflow = crate::kernel_program::stepped::Value {
+    // A constant rate is the records' numbers alone, kept here as each kernel's own dosing
+    // keeps it: into the central compartment, and where the kernel takes an extravascular one as
+    // its number (the matrix exponential's), into that route's compartment, which may be the
+    // same one. That kernel floors a stop at zero and reports nothing.
+    let rest = crate::kernel_program::stepped::Value {
         value: 0.0,
         derivatives: [],
     };
+    let mut inflows = [rest, rest];
+    let by_number = matches!(plan.kernel, CompiledComponent::MatrixExponential(_));
+    let apart = usize::from(
+        crate::matrix_exponential::dose_targets(plan).is_ok_and(|(first, second)| first != second),
+    );
     let mut time = 0.0;
     let mut out = Vec::with_capacity(columns.step_order.len());
     // Doses the scalar loop reports an error for are its to report.
@@ -482,7 +527,8 @@ fn steps(
         }
         let mut step = ValueStep {
             interval,
-            inflow: inflow.value,
+            inflow: inflows[0].value,
+            depot_inflow: inflows[1].value,
             number: columns.value[record],
             action: ValueAction::Nothing as i32,
             endpoint: 0,
@@ -492,9 +538,20 @@ fn steps(
             RecordKind::BolusDose => step.action = ValueAction::Central as i32,
             RecordKind::ExtravascularDose => step.action = ValueAction::Depot as i32,
             RecordKind::InfusionStart | RecordKind::InfusionStop => {
-                if crate::kernel_steps::constant_rate(kind, &mut inflow, step.number) {
+                let over = crate::kernel_steps::constant_rate(kind, &mut inflows[0], step.number);
+                if over && !by_number {
                     return Err(faulted());
                 }
+            }
+            RecordKind::ExtravascularInfusionStart | RecordKind::ExtravascularInfusionStop
+                if by_number =>
+            {
+                let kind = if kind == RecordKind::ExtravascularInfusionStart {
+                    RecordKind::InfusionStart
+                } else {
+                    RecordKind::InfusionStop
+                };
+                crate::kernel_steps::constant_rate(kind, &mut inflows[apart], step.number);
             }
             _ if is_observation_class(kind) => {
                 let row = rows.next().ok_or_else(faulted)?;
@@ -532,9 +589,91 @@ fn steps(
     Ok(out)
 }
 
-/// The most paths of the individual parameters a batch records. An item on another is the
-/// engine's.
+/// The most paths of the individual parameters a batch records, and the most arms of a step. An
+/// item on another is the engine's.
 const MAX_ARMS: usize = 16;
+
+/// Runs an item of a given seed through `steps` by the kernel's programs as a back end does,
+/// from `carriers`, and records the arm the step takes wherever none of the problem's holds.
+/// `false` where the item cannot be run to its end so: no arm records, or there are
+/// [`MAX_ARMS`], or the item is one the engine reports an error for.
+fn walk(
+    problem: &mut Arc<ValueProblem>,
+    template: &dyn Stepped,
+    steps: &[ValueStep],
+    carriers: &[f64],
+) -> bool {
+    let count = problem.kernel.carriers;
+    let mut at = carriers.to_vec();
+    at.push(0.0);
+    let write = |kernel: &ValueKernel, at: &mut [f64], returned: &[f64]| {
+        for (&carrier, &value) in kernel.state.iter().zip(returned) {
+            at[carrier as usize] = value;
+        }
+        returned[kernel.state.len()] == 0.0
+    };
+    for step in steps {
+        if step.interval != 0.0 {
+            at[count] = step.interval;
+            let kernel = &problem.kernel;
+            for (carrier, inflow) in [
+                (kernel.inflow, step.inflow),
+                (kernel.depot_inflow, step.depot_inflow),
+            ] {
+                match carrier {
+                    Some(carrier) => at[carrier as usize] = inflow,
+                    None if inflow != 0.0 => return false,
+                    None => {}
+                }
+            }
+            let held = kernel
+                .steps
+                .iter()
+                .find_map(|arm| ValueKernel::stepped(arm, &at));
+            let stepped = match held {
+                Some(stepped) => stepped,
+                None => {
+                    if kernel.steps.len() >= MAX_ARMS {
+                        return false;
+                    }
+                    let Some(arm) = kernel.arm(template, &at) else {
+                        return false;
+                    };
+                    // A recording that does not answer where it was made would be asked for
+                    // forever.
+                    let Some(stepped) = ValueKernel::stepped(&arm, &at) else {
+                        return false;
+                    };
+                    let problem = Arc::make_mut(problem);
+                    problem.kernel.steps.push(arm);
+                    problem.identity = identity();
+                    stepped
+                }
+            };
+            if !write(&problem.kernel, &mut at, &stepped) {
+                return false;
+            }
+        }
+        let dose = [ValueAction::Central as i32, ValueAction::Depot as i32].contains(&step.action);
+        if dose {
+            let kernel = &problem.kernel;
+            let dosed = kernel
+                .doses
+                .iter()
+                .find(|(action, _)| *action == step.action)
+                .and_then(|(_, dose)| {
+                    let mut inputs = at[..count].to_vec();
+                    inputs.push(step.number);
+                    run(dose, &inputs)
+                });
+            match dosed {
+                Some(dosed) if write(kernel, &mut at, &dosed) => {}
+                _ => return false,
+            }
+        }
+    }
+    true
+}
 
 /// A plan's batched values at one back end.
 pub struct ValueBatch {
@@ -678,7 +817,15 @@ impl ValueBatch {
         };
         let plan_of = |item: usize| lanes[items[item] as usize].plan;
         // Under a given seed, each pending item's carriers as the engine's value pass seeds it.
-        let mut given: Vec<Vec<f64>> = Vec::new();
+        let mut given: std::collections::HashMap<usize, Vec<f64>> = Default::default();
+        let seed_of = |item: usize| {
+            let lane = &lanes[items[item] as usize];
+            crate::kernel_program::stepped_seed(lane.plan, lane.subject, of_item(item))
+        };
+        let steps_of = |item: usize| {
+            let (first, last) = ranges[place(item) as usize];
+            &tables.steps[first as usize..last as usize]
+        };
         match &problem.seed {
             ValueSeed::Recorded(seed) => {
                 if let (Some(&item), true) = (pending.first(), seed.individual.is_empty()) {
@@ -687,10 +834,7 @@ impl ValueBatch {
                 }
             }
             ValueSeed::Given => {
-                let seed = |item: usize| {
-                    let lane = &lanes[items[item] as usize];
-                    crate::kernel_program::stepped_seed(lane.plan, lane.subject, of_item(item))
-                };
+                let seed = seed_of;
                 let seeded = mantra_exec::map(mantra_exec::Axis::Point, &pending, |&item| {
                     seed(item).map(|seed| seed.carriers())
                 });
@@ -720,17 +864,27 @@ impl ValueBatch {
                             if !problem.kernel.steps.is_empty() && seed.len() == carriers =>
                         {
                             kept.push(item);
-                            given.push(seed);
+                            given.insert(item, seed);
                         }
                         Some(_) => ends[item] = Err("the kernel is of another shape there".into()),
                         None => ends[item] = Err("the kernel has no seed there".into()),
                     }
                 }
                 pending = kept;
+                // A step of one path has no arm of this population's until an item is run.
+                if let (true, Some(&item)) = (problem.kernel.one_path, pending.first()) {
+                    if let Some(template) = seed(item) {
+                        walk(
+                            &mut problem,
+                            template.as_ref(),
+                            steps_of(item),
+                            &given[&item],
+                        );
+                    }
+                }
             }
         }
         let prepared = lap();
-        let mut first = true;
         while !pending.is_empty() {
             let lane: Vec<u32> = pending.iter().map(|&item| place(item)).collect();
             let kept: Vec<f64>;
@@ -739,8 +893,11 @@ impl ValueBatch {
                 inputs,
                 lane: &lane,
                 per_item: if matches!(problem.seed, ValueSeed::Given) {
-                    assert!(first, "a given seed is asked for once");
-                    kept = given.concat();
+                    kept = pending
+                        .iter()
+                        .flat_map(|item| &given[item])
+                        .copied()
+                        .collect();
                     &kept
                 } else if pending.len() == items.len() {
                     effects
@@ -749,7 +906,6 @@ impl ValueBatch {
                     &kept
                 },
             };
-            first = false;
             let found = self.backend.evaluate(&problem, tables, &request);
             let found = found.and_then(|found| {
                 if found.len() == pending.len() {
@@ -771,6 +927,7 @@ impl ValueBatch {
                 ValueSeed::Recorded(seed) => seed.individual.len(),
                 ValueSeed::Given => 0,
             };
+            let arms = problem.kernel.steps.len();
             let mut again = Vec::new();
             for (&item, end) in pending.iter().zip(found) {
                 ends[item] = match end {
@@ -790,6 +947,18 @@ impl ValueBatch {
                             }
                         }
                         Err("no recorded path of the individual parameters".into())
+                    }
+                    ValueEnd::NoStep => {
+                        // Asked again only where an arm was recorded since: an item the
+                        // programs answer here and the back end does not is the engine's.
+                        let template = given.get(&item).zip(seed_of(item));
+                        let ran = template.is_some_and(|(carriers, template)| {
+                            walk(&mut problem, template.as_ref(), steps_of(item), carriers)
+                        });
+                        if ran && problem.kernel.steps.len() > arms {
+                            again.push(item);
+                        }
+                        Err("no recorded arm of the kernel's step".into())
                     }
                 };
             }
@@ -867,8 +1036,7 @@ fn lane_inputs(problem: &ValueProblem, plan: &ExecutableModelPlan) -> Option<Vec
 }
 
 fn answers(path: &ScalarProgram, inputs: &[f64]) -> bool {
-    let mut outputs = vec![0.0; path.outputs.len()];
-    path.evaluate(inputs, &mut outputs, &mut ScalarScratch::default())
+    run(path, inputs).is_some()
 }
 
 /// Adds the path the individual parameters take at `inputs`, their fixed leaves and then their

@@ -27,14 +27,22 @@ const ORAL: &str = "one-compartment-oral";
 const INFUSION: &str = "one-compartment-iv-infusion";
 
 fn example(name: &str, subjects: usize) -> (ExecutableModelPlan, SegmentedPopulation) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/models");
-    let read = |file: &str| std::fs::read(root.join(name).join(file)).unwrap();
-    let plan = load_model_package(&read("model.json"))
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // An example by its name, or a fixture by `fixtures/<stem>`.
+    let (model, events) = match name.strip_prefix("fixtures/") {
+        Some(_) => (format!("{name}.model.json"), format!("{name}.events.json")),
+        None => (
+            format!("examples/models/{name}/model.json"),
+            format!("examples/models/{name}/events.json"),
+        ),
+    };
+    let read = |file: &str| std::fs::read(root.join(file)).unwrap();
+    let plan = load_model_package(&read(&model))
         .unwrap()
         .package
         .compile()
         .unwrap();
-    let events = mantra_data::load_event_document(&read("events.json"))
+    let events = mantra_data::load_event_document(&read(&events))
         .unwrap()
         .document;
     let mut events = mantra_data::compile_event_document(&events).unwrap();
@@ -407,6 +415,31 @@ fn the_louis_information_of_a_closed_form_is_the_same_bytes() {
             report.scored > 0 && report.scored == report.solved,
             "{report:?}"
         );
+    }
+}
+
+/// A linear system by the matrix exponential: its step's arms are recorded as items meet them,
+/// and every draw is still the back end's at any number of threads.
+#[test]
+fn an_importance_sampling_evaluation_of_a_matrix_exponential_is_the_same_bytes() {
+    let config = FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(evaluation()),
+        ..Default::default()
+    };
+    for (name, fixture) in [
+        (
+            "values-matrix",
+            "fixtures/two_compartment_matrix_exponential",
+        ),
+        (
+            "values-metabolite",
+            "fixtures/parent_metabolite_enterohepatic",
+        ),
+    ] {
+        let optimizer = OptimizerKind::ImportanceSampling;
+        let report = stage(name, fixture, 6, optimizer, &config);
+        assert!(report.engine.is_empty(), "{name}: {report:?}");
     }
 }
 

@@ -1223,10 +1223,47 @@ pub(crate) fn stepped_seed(
 ) -> Option<Box<dyn stepped::Stepped>> {
     use stepped::{Seeded, Value};
     let kernel = Kernel::of(model).ok()?;
-    if kernel.takes_leaves() || dose_events::styles::value_style(model, eta).is_some() {
+    if dose_events::styles::value_style(model, eta).is_some() {
         return None;
     }
     let lower = <Value as FirstOrderCarrier>::lower;
+    if kernel.takes_leaves() {
+        // As `ValueProgram::predict` seeds the kernel: the leaves' values alone.
+        let (fixed, random) = crate::ode::seed_fixed_and_random(model, eta);
+        let value_of = |leaves: BTreeMap<SemanticId, ForwardValue>| {
+            leaves
+                .into_iter()
+                .map(|(id, leaf)| {
+                    (
+                        id,
+                        <Value as mantra_model::DualNumber>::constant(leaf.value, 0),
+                    )
+                })
+                .collect::<BTreeMap<SemanticId, Value>>()
+        };
+        let endpoints: Vec<SemanticId> = model
+            .endpoints
+            .iter()
+            .map(|endpoint| endpoint.id.clone())
+            .collect();
+        let mut seed = crate::matrix_exponential::lane_seed(
+            model,
+            &value_of(fixed),
+            &value_of(random),
+            &endpoints,
+        )?;
+        // A record's endpoint is the plan's here, with no place for a record that names none.
+        seed.read[0].remove(0);
+        let mut seeded = Seeded::new(seed, |seed| {
+            [
+                seed.inflows.get(seed.intravenous),
+                seed.inflows.get(seed.extravascular),
+            ]
+        });
+        // The approximant's scaling power and its solve's pivot rows are its numbers'.
+        seeded.one_path = true;
+        return Some(Box::new(seeded));
+    }
     let initial = initial_state::value_style(model, subject, eta).ok()?;
     let values: Vec<Value> = match model.value_kernel_values::<Value>(eta).ok()? {
         Some(slots) => slots,
@@ -1261,11 +1298,11 @@ pub(crate) fn stepped_seed(
                 return None;
             };
             let seed = crate::mammillary::lane_seed(values, compiled, &amounts)?;
-            Box::new(Seeded::new(seed, |seed| Some(&seed.infusion_rate)))
+            Box::new(Seeded::new(seed, |seed| [Some(&seed.infusion_rate), None]))
         }
         Kernel::MichaelisMenten | Kernel::ZeroOrderElimination => {
             let seed = crate::bolus_only_lanes::lane_seed(model, values, &amounts)?;
-            Box::new(Seeded::new(seed, |_| None))
+            Box::new(Seeded::new(seed, |_| [None, None]))
         }
         Kernel::MatrixExponential => return None,
     })
@@ -1273,7 +1310,7 @@ pub(crate) fn stepped_seed(
 
 /// Whether [`stepped_seed`] has a seed for a plan of `model`'s kernel.
 pub(crate) fn has_stepped_seed(model: &ExecutableModelPlan) -> bool {
-    Kernel::of(model).is_ok_and(|kernel| !kernel.takes_leaves())
+    Kernel::of(model).is_ok()
 }
 
 /// One subject's observation term at many latent vectors under one plan: what a method that

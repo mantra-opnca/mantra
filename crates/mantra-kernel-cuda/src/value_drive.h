@@ -3,17 +3,17 @@
    before this text; what is here is the event loop alone, in the engine's step order. K is the
    kernel's carriers, F the fixed leaves of a lane, ARMS the step's arms, CARRIED the numbers
    their early parts hand on, and INFLOW, where it is defined, the carrier of the constant
-   rate. */
+   rate (DEPOT_INFLOW an extravascular one held apart). */
 
 typedef struct {
-  double interval, inflow, number;
+  double interval, inflow, depot_inflow, number;
   int action, endpoint;
 } Step;
 
 /* `at` is the kernel's carriers and then a step's interval. */
 FN int value_item(const Step *steps, int first, int last, const double *fixed,
                   const double *item, double *value) {
-  double at[K + 1], kept[CARRIED + 1], end[2], sum = 0.0;
+  double at[K + 1], kept[CARRIED + 1], end[2], sum = 0.0, inflow = 0.0, depot = 0.0;
   const double *scales = fixed + F;
   int known[ARMS], i, arm, set = 0;
   i = seed(fixed, item, at);
@@ -22,18 +22,28 @@ FN int value_item(const Step *steps, int first, int last, const double *fixed,
     const Step *step = steps + i;
     const double interval = step->interval;
     if (interval != 0.0) {
-      /* An interval that recurs at once keeps its factors, as the engine's own step does. */
-      if (!set || interval != at[K]) {
+      /* An arm's early part reads the interval and the inflows: what it made is kept while
+         they recur. */
+      if (!set || interval != at[K] || step->inflow != inflow || step->depot_inflow != depot) {
         at[K] = interval;
+        inflow = step->inflow;
+        depot = step->depot_inflow;
         for (arm = 0; arm < ARMS; arm++) known[arm] = 0;
         set = 1;
       }
 #ifdef INFLOW
-      at[INFLOW] = step->inflow;
+      at[INFLOW] = inflow;
 #else
-      if (step->inflow != 0.0) return UNFINISHED;
+      if (inflow != 0.0) return UNFINISHED;
 #endif
-      if (!advance(at, kept, known)) return UNFINISHED;
+#ifdef DEPOT_INFLOW
+      at[DEPOT_INFLOW] = depot;
+#else
+      if (depot != 0.0) return UNFINISHED;
+#endif
+      arm = advance(at, kept, known);
+      if (arm < 0) return NO_STEP;
+      if (!arm) return UNFINISHED;
     }
     if (step->action == 3 || step->action == 4) {
       double prediction;

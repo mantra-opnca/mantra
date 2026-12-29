@@ -253,29 +253,27 @@ fn solve<T: JetAlgebra>(mut q: Dense<T>, mut p: Dense<T>) -> (Dense<T>, MaskOf<T
     let lanes = T::Scalar::LANES;
     let mut singular = MaskOf::<T>::splat(false);
     for k in 0..n {
-        let mut largest: SmallVec<[f64; 8]> = (0..lanes)
-            .map(|lane| q.at(k, k).value().lane(lane).abs())
-            .collect();
+        // Each comparison is a mask's, read a lane at a time: a recording guards it (issue
+        // #480), and a lane's own numbers decide as they did when they were read themselves.
+        let mut largest = q.at(k, k).value().abs();
         let mut pivot_row: SmallVec<[usize; 8]> = smallvec::smallvec![k; lanes];
         for r in (k + 1)..n {
-            let candidate = q.at(r, k).value();
-            for lane in 0..lanes {
-                let size = candidate.lane(lane).abs();
-                if size > largest[lane] {
-                    largest[lane] = size;
-                    pivot_row[lane] = r;
+            let size = q.at(r, k).value().abs();
+            let larger = largest.less_than(size);
+            for (lane, row) in pivot_row.iter_mut().enumerate() {
+                if larger.lane(lane) {
+                    *row = r;
                 }
             }
+            largest = T::Scalar::select(larger, size, largest);
         }
-        singular = singular.or(MaskOf::<T>::from_lanes(|lane| {
-            largest[lane] < SINGULAR_PIVOT
-        }));
+        singular = singular.or(largest.less_than(T::Scalar::splat(SINGULAR_PIVOT)));
         if singular.all() {
             // What the scalar kernel returns its error at.
             return (p, singular);
         }
         for r in (k + 1)..n {
-            let swapped = MaskOf::<T>::from_lanes(|lane| pivot_row[lane] == r);
+            let swapped = lanes_where::<T>(|lane| pivot_row[lane] == r);
             if swapped.any() {
                 swap_rows(&mut q, k, r, swapped);
                 swap_rows(&mut p, k, r, swapped);
@@ -334,10 +332,39 @@ fn scaling<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (T::Scalar, SmallVec<[i
         }
         norm = T::Scalar::select(norm.less_than(column_sum), column_sum, norm);
     }
-    let depth = (0..T::Scalar::LANES)
-        .map(|lane| scaling_depth(norm.lane(lane)).unwrap_or(0))
-        .collect();
+    // [`scaling_depth`] of each lane, by comparisons a recording guards (issue #480): a lane is
+    // halved while it is over the range, and an infinite norm never is.
+    let mut depth: SmallVec<[i32; 8]> = smallvec::smallvec![0; T::Scalar::LANES];
+    let bounded = norm.equals(T::Scalar::splat(f64::INFINITY)).not();
+    let mut scaled = norm;
+    // More halvings than bring the largest finite number into range.
+    for _ in 0..MOST_HALVINGS {
+        let over = T::Scalar::splat(PADE_THETA).less_than(scaled).and(bounded);
+        if !over.any() {
+            break;
+        }
+        for (lane, depth) in depth.iter_mut().enumerate() {
+            if over.lane(lane) {
+                *depth += 1;
+            }
+        }
+        scaled = T::Scalar::select(over, scaled * T::Scalar::splat(0.5), scaled);
+    }
     (norm, depth)
+}
+
+/// More halvings than [`scaling_depth`] gives any finite norm.
+const MOST_HALVINGS: usize = 1100;
+
+/// The mask `set` gives a lane at a time: one built on the host only where the lanes differ, so
+/// a single lane's is a constant a recording takes.
+fn lanes_where<T: JetAlgebra>(set: impl Fn(usize) -> bool) -> MaskOf<T> {
+    let first = set(0);
+    if (1..T::Scalar::LANES).all(|lane| set(lane) == first) {
+        MaskOf::<T>::splat(first)
+    } else {
+        MaskOf::<T>::from_lanes(set)
+    }
 }
 
 /// [`expm`] of a [`Dense`] matrix.
@@ -354,7 +381,12 @@ fn expm_dense<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (Dense<T>, Refused<M
     if refused.unbounded.all() {
         return (Dense::empty(), refused);
     }
-    let scale = T::Scalar::from_lanes(|lane| 0.5_f64.powi(depth[lane]) * t.lane(lane));
+    let halved = if depth.iter().all(|lane| *lane == depth[0]) {
+        T::Scalar::splat(0.5_f64.powi(depth[0]))
+    } else {
+        T::Scalar::from_lanes(|lane| 0.5_f64.powi(depth[lane]))
+    };
+    let scale = halved * t;
     let x = a.map(|entry| entry.scale_by(scale));
 
     let mut id = Dense::zeros(n, n, dimension);
@@ -405,7 +437,7 @@ fn expm_dense<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (Dense<T>, Refused<M
     // Squaring: R <- R^(2^m), each lane to its own m.
     let deepest = depth.iter().copied().max().unwrap_or(0);
     for done in 0..deepest {
-        let squaring = MaskOf::<T>::from_lanes(|lane| done < depth[lane]);
+        let squaring = lanes_where::<T>(|lane| done < depth[lane]);
         r = select_matrix(squaring, multiply(&r, &r, dimension), &r);
     }
     (r, refused)

@@ -348,7 +348,7 @@ fn rate_matrix<T: DualNumber>(
 
 /// The compartment each route's doses land in: intravenous doses (and every dose of the
 /// single-route form) in the dose compartment, extravascular doses of a route set in their own.
-fn dose_targets(model: &ExecutableModelPlan) -> Result<(usize, usize)> {
+pub(crate) fn dose_targets(model: &ExecutableModelPlan) -> Result<(usize, usize)> {
     let kernel = model.matrix_exponential_kernel()?;
     let index_of = |id: &mantra_model::SemanticId| -> Result<usize> {
         kernel

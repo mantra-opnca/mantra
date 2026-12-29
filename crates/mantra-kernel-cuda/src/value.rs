@@ -11,7 +11,7 @@ use crate::emit::{body, function_source, EmitRefusal, MATH};
 const DRIVE: &str = include_str!("value_drive.h");
 
 /// How an item ends, as `value_item` returns it.
-const ENDS: &str = "enum { VALUE = 0, NO_PATH = 1, UNFINISHED = 2 };\n";
+const ENDS: &str = "enum { VALUE = 0, NO_PATH = 1, UNFINISHED = 2, NO_STEP = 3 };\n";
 
 /// The source of `problem`, `math.h` first, up to and including `value_item`.
 pub fn source(problem: &ValueProblem) -> Result<String, EmitRefusal> {
@@ -25,6 +25,9 @@ pub fn source(problem: &ValueProblem) -> Result<String, EmitRefusal> {
     );
     if let Some(inflow) = kernel.inflow {
         text.push_str(&format!("#define INFLOW {inflow}\n"));
+    }
+    if let Some(inflow) = kernel.depot_inflow {
+        text.push_str(&format!("#define DEPOT_INFLOW {inflow}\n"));
     }
     text.push_str(&match &problem.seed {
         ValueSeed::Recorded(seed) => recorded_seed(seed)?,
@@ -106,8 +109,9 @@ fn written(kernel: &ValueKernel) -> String {
     text
 }
 
-/// `advance`: the step over `at`'s interval by the first arm whose guards hold. An arm's early
-/// part is run once for an interval and kept, held or not.
+/// `advance`: the step over `at`'s interval by the first arm whose guards hold: 1, 0 where the
+/// engine reports an error, and -1 where no arm holds. An arm's early part is run once for an
+/// interval and its inflows and kept, held or not.
 fn advance(kernel: &ValueKernel) -> Result<String, EmitRefusal> {
     let mut text = String::new();
     let inputs = kernel.carriers + 1;
@@ -139,7 +143,7 @@ fn advance(kernel: &ValueKernel) -> Result<String, EmitRefusal> {
         ));
         first += step.carried();
     }
-    text.push_str("if (!held) return 0;\n");
+    text.push_str("if (!held) return -1;\n");
     text.push_str(&written(kernel));
     text.push_str("}\n");
     Ok(text)

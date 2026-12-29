@@ -70,6 +70,7 @@ impl ValueBatchBackend for HostValues {
             .map(|(value, end)| match end {
                 0 => ValueEnd::Value(value),
                 1 => ValueEnd::NoArm,
+                3 => ValueEnd::NoStep,
                 _ => ValueEnd::Unfinished,
             })
             .collect())

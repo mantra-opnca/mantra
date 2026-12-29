@@ -73,23 +73,29 @@ fn a_whole_item_in_the_generated_source_gives_the_engine_s_bits() {
     hold("two endpoints", false);
 }
 
-/// A model and events of the repository, compiled, with its first six subjects.
+/// A model and events of the repository, compiled, with its first six subjects: an example by
+/// its name, or a fixture by `fixtures/<stem>`.
 fn example(
     name: &str,
 ) -> (
     mantra_model::ExecutableModelPlan,
     Vec<mantra_data::SubjectEvents>,
 ) {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/models")
-        .join(name);
-    let read = |file: &str| std::fs::read(directory.join(file)).unwrap();
-    let plan = mantra_model::load_model_package(&read("model.json"))
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (model, events) = match name.strip_prefix("fixtures/") {
+        Some(_) => (format!("{name}.model.json"), format!("{name}.events.json")),
+        None => (
+            format!("examples/models/{name}/model.json"),
+            format!("examples/models/{name}/events.json"),
+        ),
+    };
+    let read = |file: &str| std::fs::read(root.join(file)).unwrap();
+    let plan = mantra_model::load_model_package(&read(&model))
         .unwrap()
         .package
         .compile()
         .unwrap();
-    let events = mantra_data::load_event_document(&read("events.json"))
+    let events = mantra_data::load_event_document(&read(&events))
         .unwrap()
         .document;
     let events = mantra_data::compile_event_document(&events).unwrap();
@@ -98,8 +104,9 @@ fn example(
 }
 
 /// The kernels the engine seeds an item of, in the generated source: a mammillary model's modes
-/// (with a depot, and under an infusion) and Michaelis-Menten elimination's Lambert W, each the
-/// engine's own step as recorded.
+/// (with a depot, and under an infusion), Michaelis-Menten elimination's Lambert W and a linear
+/// system's matrix exponential, an arm per scaling power and pivot order met, each the engine's
+/// own step as recorded.
 #[test]
 fn a_whole_item_of_every_stepped_kernel_gives_the_engine_s_bits() {
     for name in [
@@ -107,6 +114,8 @@ fn a_whole_item_of_every_stepped_kernel_gives_the_engine_s_bits() {
         "two-compartment-oral",
         "three-compartment-iv-infusion",
         "michaelis-menten-elimination",
+        "fixtures/two_compartment_matrix_exponential",
+        "fixtures/parent_metabolite_enterohepatic",
     ] {
         let name: &'static str = name;
         let ((plan, subjects), solver) = (example(name), Default::default());
@@ -118,7 +127,12 @@ fn a_whole_item_of_every_stepped_kernel_gives_the_engine_s_bits() {
                     .unwrap_or_else(|| plan.clone())
             })
             .collect();
-        let batch = ValueBatch::new(Arc::new(HostValues(name)), &plan, solver).unwrap();
+        let batch = ValueBatch::new(
+            Arc::new(HostValues(name.trim_start_matches("fixtures/"))),
+            &plan,
+            solver,
+        )
+        .unwrap();
         let pairs: Vec<_> = bound.iter().zip(&subjects).collect();
         let tables = batch.tables(&pairs);
         let lane = |(table, &(plan, subject)): (usize, &(_, _))| ValueLane {

@@ -26,13 +26,6 @@ enum Defect {
 
 struct Interpreter(Defect);
 
-fn run(program: &ScalarProgram, inputs: &[f64]) -> Option<Vec<f64>> {
-    let mut out = vec![0.0; program.outputs.len()];
-    program
-        .evaluate(inputs, &mut out, &mut ScalarScratch::default())
-        .then_some(out)
-}
-
 /// Whether the step scores a record, observed or below a limit.
 fn is_read(step: &ValueStep) -> bool {
     [ValueAction::Read as i32, ValueAction::ReadBelow as i32].contains(&step.action)
@@ -115,17 +108,23 @@ impl Interpreter {
                     step.inflow
                 };
                 before = step.inflow;
-                match kernel.inflow {
-                    Some(carrier) => at[carrier as usize] = inflow,
-                    None if inflow != 0.0 => return ValueEnd::Unfinished,
-                    None => {}
+                for (carrier, inflow) in [
+                    (kernel.inflow, inflow),
+                    (kernel.depot_inflow, step.depot_inflow),
+                ] {
+                    match carrier {
+                        Some(carrier) => at[carrier as usize] = inflow,
+                        None if inflow != 0.0 => return ValueEnd::Unfinished,
+                        None => {}
+                    }
                 }
-                let stepped = kernel.steps.iter().find_map(|arm| {
-                    let early = run(&arm.early, &at)?;
-                    run(&arm.late, &[&at[..], &early].concat())
-                });
+                let stepped = kernel
+                    .steps
+                    .iter()
+                    .find_map(|arm| ValueKernel::stepped(arm, &at));
                 match stepped {
                     Some(returned) if Self::write(kernel, &mut at, &returned) => {}
+                    None if kernel.one_path => return ValueEnd::NoStep,
                     _ => return ValueEnd::Unfinished,
                 }
             }
@@ -398,6 +397,14 @@ fn a_kernel_the_engine_seeds_gives_the_engine_s_bits() {
         (
             "zero-order",
             fixture("one_compartment_zero_order_elimination_multi_dose"),
+        ),
+        (
+            "matrix exponential",
+            fixture("two_compartment_matrix_exponential"),
+        ),
+        (
+            "parent and metabolite",
+            fixture("parent_metabolite_enterohepatic"),
         ),
     ] {
         let (plan, subjects) = package(&model, &events, 6);
