@@ -186,6 +186,10 @@ def figure(root, report):
     for (o, label), color, marker in zip(OPERATOR.items(), ds.SERIES, "osD^"):
         points = [(cells[n]["expected"]["operators"][o].get("factor"), i) for i, n in enumerate(names)]
         ax.scatter(*zip(*[p for p in points if p[0]]), color=color, marker=marker, s=34, label=label)
+    # An operator with no inverse has no ratio to draw, and is the worst answer rather than none.
+    for i, n in enumerate(names):
+        if cells[n]["expected"]["operators"]["laplace_hessian"].get("class") == "unsupported"                 and not cells[n]["expected"]["operators"]["laplace_hessian"].get("factor"):
+            ax.text(1.6, i, "Laplace Hessian: not positive definite", color=ds.SERIES[3], fontsize=8, va="center")
     for limit in (1.1, 1.5):
         ax.axvline(limit, color=ds.TEXT_MUTED, linewidth=1, linestyle=":")
     ax.set_xscale("log")
@@ -193,11 +197,11 @@ def figure(root, report):
     ax.set_yticks(range(len(names)), names)
     ax.set_xlabel("largest ratio to the exact information (log scale)")
     ax.set_title("Expected information at the truth\n(dotted: the class limits 1.1 and 1.5)", fontsize=10)
-    ax.legend(fontsize=8, loc="lower right")
+    ax.legend(fontsize=8, loc="center right")
     ax = axes[1]
     series = (("quadrature", "observed", "quadrature Hessian"), ("laplace", "observed", "Laplace Hessian"),
               ("laplace", "blocks", "expected blocks"))
-    for j, ((arm, kind, label), color) in enumerate(zip(series, ds.SERIES)):
+    for j, ((arm, kind, label), color) in enumerate(zip(series, (ds.SERIES[0], ds.SERIES[3], ds.SERIES[1]))):
         for i, n in enumerate(names):
             cover = cells[n]["fits"][arm][kind].get("coverage", {}).get("OMEGA")
             if cover:
@@ -209,7 +213,7 @@ def figure(root, report):
     ax.set_yticks(range(len(names)), names)
     ax.set_xlabel("coverage of the 95% interval, % of qualified fits")
     ax.set_title("Interval for the effect's log SD\n(bars: 95% limits of the rate)", fontsize=10)
-    ax.legend(fontsize=8, loc="lower left")
+    ax.legend(fontsize=8, loc="upper left")
     ax = axes[2]
     families = {"binary": "o", "ordinal": "s", "count": "^", "event": "D"}
     for family, marker, color in zip(families, families.values(), ds.SERIES):
