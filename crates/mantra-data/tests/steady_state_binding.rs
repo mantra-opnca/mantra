@@ -375,17 +375,13 @@ fn a_missing_token_is_read_only_where_it_is_declared() {
     assert_eq!(read["DV"], 1);
     assert_eq!(read["ORDER"], 1);
     // It is no missing covariate, whose column declares codes of its own.
-    let mut covariate = declared.clone();
-    covariate["covariate_columns"] = json!([{
-        "column": "ROUTE", "id": "R", "value": {"type": "numeric"}, "missingness": "forbidden"
-    }]);
-    if let Ok(covariate) = serde_json::from_value::<DataBindingProfile>(covariate) {
-        let bound = bind_csv(
-            &covariate,
-            format!("{HEADER}\ns1,0,1,100,.,1,0,.,5,.,.,.,.,.\n").as_bytes(),
-        );
-        assert!(bound.document.is_none());
-    }
+    let mut covariate = weighed();
+    covariate["missing_tokens"] = json!(["."]);
+    refused(
+        &covariate,
+        "s1,0,1,100,.,1,0,.,5,.,.,.,.,IV\n",
+        &["LLOQ", "covariate"],
+    );
 }
 
 #[test]
@@ -448,5 +444,121 @@ fn a_named_set_is_the_declarations_it_stands_for() {
         edited[key] = value;
         let error = parsed(&edited).validate().unwrap_err().to_string();
         assert!(error.contains(expected), "`{error}` lacks `{expected}`");
+    }
+}
+
+/// What a declaration or a row may not say, each refused by its own words.
+#[test]
+fn a_declaration_or_a_row_that_contradicts_itself_is_refused_by_name() {
+    type Edit = fn(&mut Value);
+    let edits: [(Edit, &str); 3] = [
+        (
+            |p| {
+                p["columns"].as_object_mut().unwrap().remove("rate");
+                p["rate_codes"] = json!({"-1": "model_rate"});
+            },
+            "`rate_codes` is declared and no RATE column is bound",
+        ),
+        (
+            |p| p["missing_tokens"] = json!([" . "]),
+            "a missing token is a cell's text without surrounding spaces",
+        ),
+        (
+            |p| {
+                p["schema_version"] = json!("mantra.data-binding/v1alpha1");
+                p.as_object_mut().unwrap().remove("resets");
+                let codes = p["event_codes"].as_object_mut().unwrap();
+                codes.remove("3");
+                codes.remove("4");
+            },
+            "an `other` EVID class require mantra.data-binding/v1alpha2",
+        ),
+    ];
+    for (edit, expected) in edits {
+        let mut edited = profile();
+        edit(&mut edited);
+        let error = parsed(&edited).validate().unwrap_err().to_string();
+        assert!(error.contains(expected), "`{error}` lacks `{expected}`");
+    }
+    for (row, expected) in [
+        // A constant infusion has a rate and nothing else.
+        (
+            "s1,0,1,0,,1,0,,5,25,,,1,PO\n",
+            "RATE/DUR require an infusion route",
+        ),
+        (
+            "s1,6,2,0,,1,1,0.5,,,,,,\n",
+            "an `other` row cannot be censored",
+        ),
+    ] {
+        refused(&profile(), row, &[expected]);
+    }
+    let mut lasting = profile();
+    lasting["columns"]["dur"] = json!("LLOQ");
+    lasting["columns"].as_object_mut().unwrap().remove("lloq");
+    refused(
+        &lasting,
+        "s1,0,1,0,,1,0,2,5,25,,,1,INF\n",
+        &["it has no DUR and no ADDL"],
+    );
+}
+
+/// The profile with a weight read from the LLOQ column.
+fn weighed() -> Value {
+    let mut weighed = profile();
+    weighed["columns"].as_object_mut().unwrap().remove("lloq");
+    weighed["covariate_columns"] = json!([{"column": "LLOQ", "declaration": {"id": "WT",
+        "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
+        "missingness": {"policy": "forbidden"}},
+        "unit_conversion": {"source_unit": "kg", "canonical_unit": "kg", "factor": 1.0}}]);
+    weighed
+}
+
+/// A cell that looks like another tool's missing code is refused with the declaration that would
+/// read it, which names the column it is in: a covariate's codes are its own, and a time has none.
+#[test]
+fn a_refusal_names_the_declaration_that_would_read_the_cell() {
+    let message = refused(&weighed(), "s1,0,1,100,,1,0,-99,5,,,,,IV\n", &[]);
+    assert!(
+        message.contains("LLOQ holds -99") && message.contains("`missing_codes`"),
+        "{message}"
+    );
+    let message = refused(&profile(), "s1,-99,1,100,,1,0,.,5,,,,,IV\n", &[]);
+    assert!(
+        message.contains("TIME holds -99") && message.contains("left out of the source"),
+        "{message}"
+    );
+}
+
+/// A steady state is of every compartment: an authored reset that also names some, or an
+/// assignment, is refused.
+#[test]
+fn a_steady_state_reset_names_no_compartment_and_no_assignment() {
+    for (field, value) in [
+        ("compartments", json!(["central"])),
+        ("assignment", json!("washout")),
+    ] {
+        let mut record = json!({"subject": "s1", "time": 0.0, "order": 0, "source_row": 0,
+            "kind": "reset", "steady_state": {"administration": "iv", "amount": 100.0,
+                "interval": 12.0, "mode": "replace"}});
+        let document = |record: &Value| {
+            serde_json::to_vec(&json!({"schema_version": "mantra.events/v1alpha5",
+                "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+                "records": [record]}))
+            .unwrap()
+        };
+        let compiled = |record: &Value| {
+            mantra_data::load_event_document(&document(record))
+                .and_then(|loaded| mantra_data::compile_event_document(&loaded.document))
+                .map(drop)
+                .map_err(|error| error.to_string())
+        };
+        compiled(&record).unwrap();
+        record[field] = value;
+        let error = compiled(&record).unwrap_err();
+        assert!(
+            error.contains("may name neither compartments nor an assignment"),
+            "{error}"
+        );
     }
 }

@@ -5037,9 +5037,7 @@ which ends at the row's time"
         let compiled = match compiled {
             Ok(compiled) => compiled,
             Err(error) => {
-                let hint = dataset_codes::suggestion(profile, &source_record, &indices)
-                    .map(|hint| format!(". {hint} (issue #495)"))
-                    .unwrap_or_default();
+                let hint = dataset_codes::suggestion(profile, &source_record, &indices);
                 return failed_outcome(
                     profile_hash,
                     source_hash,
@@ -5516,11 +5514,19 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             }
         });
         if let Err(error) = checked {
+            // A covariate's `-99` is a number until its declared bounds are read here.
+            let row = csv::Reader::from_reader(source)
+                .into_records()
+                .nth(record.source_row);
+            let hint = row
+                .and_then(|row| row.ok())
+                .map(|row| dataset_codes::suggestion(profile, &row, &indices))
+                .unwrap_or_default();
             return failed_outcome(
                 profile_hash,
                 source_hash,
                 source_count,
-                format!("data row {}: {error}", record.source_row),
+                format!("data row {}: {error}{hint}", record.source_row),
             );
         }
     }

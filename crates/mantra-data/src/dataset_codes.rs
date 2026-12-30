@@ -455,8 +455,19 @@ pub(crate) fn cancelled_repeats(
 }
 
 /// The declaration that would accept what a refused row holds, where a cell looks like a code
-/// another tool's datasets use (decision 14). It is printed with the refusal and never applied.
+/// another tool's datasets use (decision 14), as the sentence that follows the refusal; empty where
+/// no cell does. It is printed and never applied.
 pub(crate) fn suggestion(
+    profile: &DataBindingProfile,
+    record: &csv::StringRecord,
+    indices: &BTreeMap<String, usize>,
+) -> String {
+    declaration_that_reads(profile, record, indices)
+        .map(|hint| format!(". {hint} (issue #495)"))
+        .unwrap_or_default()
+}
+
+fn declaration_that_reads(
     profile: &DataBindingProfile,
     record: &csv::StringRecord,
     indices: &BTreeMap<String, usize>,
