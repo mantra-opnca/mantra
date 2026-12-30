@@ -308,6 +308,12 @@ fn dose_columns(request: &AdppkImportRequest) -> Vec<&str> {
         columns.push(&additional.count);
         columns.push(&additional.interval);
     }
+    if let Some(steady) = &request.dosing.steady_state {
+        columns.push(&steady.column);
+        if request.dosing.additional.is_none() {
+            columns.push(&steady.interval);
+        }
+    }
     columns
 }
 
@@ -631,6 +637,14 @@ fn dose_fields(row: &mut Row<'_>) -> Option<OrderedKind> {
             if row.numeric(column).number().is_some() {
                 row.put(name, row.text(column));
             }
+        }
+    }
+    if let Some(steady) = &dosing.steady_state {
+        if !row.is_blank(&steady.column) {
+            row.put(names::STEADY_STATE, row.text(&steady.column));
+        }
+        if dosing.additional.is_none() && row.numeric(&steady.interval).number().is_some() {
+            row.put(names::INTERVAL, row.text(&steady.interval));
         }
     }
     Some(if infused {

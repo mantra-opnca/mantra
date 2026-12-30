@@ -357,8 +357,15 @@ fn prior(plan: &ExecutableModelPlan) -> Value {
             let replicas = block.same.iter().flat_map(|group| &group.replicas);
             replicas.flatten().any(|id| id == effect)
         };
+        // An effect held at zero has no variance to put one on (issue #494).
+        let at_zero: Vec<&SemanticId> = (plan.held_zero_omega_indices().iter())
+            .map(|&i| &plan.eta_ids[i])
+            .collect();
         for mut unit in units {
-            unit.retain(|effect| !replica(effect));
+            unit.retain(|effect| !replica(effect) && !at_zero.contains(&effect));
+            if unit.is_empty() {
+                continue;
+            }
             let index: Vec<usize> = unit
                 .iter()
                 .map(|e| block.effects.iter().position(|b| b == e).unwrap())

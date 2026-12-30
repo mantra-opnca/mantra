@@ -54,8 +54,10 @@ fn shape(outcome: &DataBindingOutcome) -> Vec<(&'static str, f64, Option<i32>, u
                 EventKind::Reset {
                     compartments,
                     assignment,
+                    steady_state,
                 } => {
                     assert!(compartments.is_empty() && assignment.is_none());
+                    assert!(steady_state.is_none());
                     "reset"
                 }
                 EventKind::Dose { .. } => "dose",

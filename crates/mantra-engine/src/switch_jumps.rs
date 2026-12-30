@@ -1015,6 +1015,37 @@ together with model events or a moving switch (issue #451)",
         Ok(())
     }
 
+    /// Refuses a steady-state reset at `time` that would have to cancel a dose the solve holds as
+    /// a moving instant (issue #495).
+    pub(crate) fn refuse_pending_at(
+        &self,
+        regimen: Option<&mantra_types::steady_state::SteadyStateRegimen>,
+        time: f64,
+    ) -> Result<()> {
+        use mantra_types::steady_state::SteadyStateMode;
+        if !regimen.is_some_and(|regimen| regimen.mode == SteadyStateMode::Replace) {
+            return Ok(());
+        }
+        let pending = self.doses.iter().any(|dose| dose.time.value() > time)
+            || self
+                .spreads
+                .iter()
+                .any(|spread| spread.corner(2).value() > time)
+            || self
+                .infusions
+                .iter()
+                .any(|infusion| infusion.end.value() > time);
+        if pending {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the steady-state reset at {time} would cancel an earlier dose whose \
+lag, rate or duration the model supplies and which is still running or on its way there; a \
+generic_ode integrated numerically does not cancel one (issue #495)",
+                self.subject
+            )));
+        }
+        Ok(())
+    }
+
     /// The administration instant of the deferred dose of source row `row`, with its
     /// derivatives: `None` where that dose was applied at its record.
     pub(crate) fn administered(&self, row: usize) -> Option<&T> {

@@ -36,6 +36,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::SubjectUpdateFailure;
+use crate::held_zero_form::HeldAtZero;
 use crate::run_context::FitRunContext;
 use crate::{FitConfig, OptimizerKind};
 
@@ -306,6 +307,10 @@ pub struct ImportanceEvaluationResult {
     /// `model` is in the package's own form, the stage's trace and effects are in this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub single_level_form: Option<String>,
+    /// Where random effects are held at zero (issue #494), that the evaluation ran on the model
+    /// without them: `model` is in the package's own form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
 }
 
 /// Evaluates `ImportanceSamplingContinuous` at `initial` (see the module doc). `config` must
@@ -323,8 +328,13 @@ pub fn evaluate_importance_sampling(
         config,
         ENTRY_POINT,
     )?;
-    // Issue #308: a plan with occasion effects runs in its single-level form.
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    // Issue #494: a plan with effects held at zero is evaluated without them.
+    if let Some(held) = HeldAtZero::of(&bound, config)? {
+        let result = evaluate_importance_sampling(held.plan(), population, policy, &held.config)?;
+        return held.importance(result);
+    }
+    // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
         let mut result =
             evaluate_importance_sampling(&form.plan, &form.population, policy, config)?;
@@ -360,14 +370,15 @@ fn evaluate_in_region(
     mantra_engine::reject_occasion_level_random_effects(initial, WHAT)?;
     mantra_engine::reject_group_level_random_effects(initial, WHAT)?;
     mantra_engine::reject_non_subject_residual_effect_bindings(initial, WHAT)?;
-    if initial.omega_held.iter().any(|group| group.zero) {
-        return Err(MantraError::Unsupported(format!(
-            "{WHAT}: a held-zero random effect has no whitened conditional mode to centre a \
-             proposal at"
-        )));
-    }
     let rules = config.importance_sampling.clone().unwrap_or_default();
     rules.validate()?;
+    let exact = initial.eta_dimension() == 0;
+    if exact && !rules.diagnostics.is_off() {
+        return Err(MantraError::Validation(format!(
+            "{WHAT}: `importance_sampling.diagnostics` examines a proposal, and a model with no \
+             random effect has no integral to propose draws for: its likelihood is exact"
+        )));
+    }
     // The proposals' placement: each subject's conditional mode and the covariance the Laplace
     // term's own factor gives, with a failed subject named rather than failing the evaluation.
     let mut stage_policy = policy.clone();
@@ -386,6 +397,42 @@ fn evaluate_in_region(
     };
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
     let prior = prior_proposal(initial);
+    // With no random effect a subject's marginal likelihood is its records' likelihood, which the
+    // evaluation above has already read: one point with all the weight, and no Monte Carlo error.
+    let exact_of = |i: usize| {
+        let id = &population.subjects[i].subject;
+        let found = evaluation.subjects.iter().find(|s| s.subject == *id);
+        match found {
+            Some(found) => Ok(ImportanceSubject {
+                subject: id.clone(),
+                negative_log_likelihood: found.laplace_nll,
+                laplace_negative_log_likelihood: Some(found.laplace_nll),
+                estimate: SubjectImportanceEstimate {
+                    log_likelihood: -found.laplace_nll,
+                    standard_error: 0.0,
+                    effective_sample_size: 1.0,
+                    largest_normalized_weight: 1.0,
+                    draws: 1,
+                    zero_weight_draws: 0,
+                    failed_draws: 0,
+                    first_failure: None,
+                },
+                classes: Vec::new(),
+                diagnostics: None,
+            }),
+            None => {
+                let failure = evaluation.failures.iter().find(|f| f.subject == *id);
+                Err(SubjectUpdateFailure {
+                    subject: id.clone(),
+                    stage: "likelihood".into(),
+                    message: failure.map_or_else(
+                        || "the evaluation returned no likelihood".into(),
+                        |failure| failure.message.clone(),
+                    ),
+                })
+            }
+        }
+    };
     let estimate_of = |i: usize, drawn: Option<SubjectImportanceDraws>| {
         let subject = &population.subjects[i];
         let failed = |stage: &str, message: String| SubjectUpdateFailure {
@@ -498,7 +545,9 @@ fn evaluate_in_region(
             diagnostics,
         })
     };
-    let estimates = if mantra_engine::ode_batch::is_installed() {
+    let estimates: Vec<_> = if exact {
+        indices.iter().map(|&i| exact_of(i)).collect()
+    } else if mantra_engine::ode_batch::is_installed() {
         // Subjects a group at a time: their draws go to the back end together.
         let mut estimates = Vec::with_capacity(indices.len());
         let group = (DRAWS_AT_ONCE / settings.draws.max(1)).max(1);
@@ -605,7 +654,9 @@ fn evaluate_in_region(
     }
     let thin: Vec<&ImportanceSubject> = subjects
         .iter()
-        .filter(|s| s.estimate.effective_sample_size < rules.minimum_effective_sample_size)
+        .filter(|s| {
+            !exact && s.estimate.effective_sample_size < rules.minimum_effective_sample_size
+        })
         .collect();
     if let Some(worst) = thin.iter().min_by(|a, b| {
         a.estimate
@@ -621,10 +672,18 @@ fn evaluate_in_region(
             worst.subject.0
         ));
     }
-    let mut boundary_diagnostics = vec![format!(
-        "{IMPORTANCE_SAMPLING_OBJECTIVE} is a Monte Carlo estimate of the exact marginal \
-         likelihood at the point given: no parameter was moved and no stationarity test applied"
-    )];
+    let mut boundary_diagnostics = vec![if exact {
+        format!(
+            "the model has no random effect, so {IMPORTANCE_SAMPLING_OBJECTIVE} is {} itself: \
+             evaluated once per subject and not sampled, no parameter was moved and no stationarity test applied",
+            mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME
+        )
+    } else {
+        format!(
+            "{IMPORTANCE_SAMPLING_OBJECTIVE} is a Monte Carlo estimate of the exact marginal \
+             likelihood at the point given: no parameter was moved and no stationarity test applied"
+        )
+    }];
     let by_prior: Vec<&str> = subjects
         .iter()
         .filter(|s| s.laplace_negative_log_likelihood.is_none())
@@ -646,6 +705,7 @@ fn evaluate_in_region(
     );
     Ok(ImportanceEvaluationResult {
         single_level_form: None,
+        held_zero_form: None,
         objective_name: IMPORTANCE_SAMPLING_OBJECTIVE.into(),
         proposal_evaluator: evaluation.objective_name.clone(),
         population_prior,
@@ -663,7 +723,7 @@ fn evaluate_in_region(
         stop: "evaluation_only".into(),
         finite_accepted_point,
         total_subjects: population.subjects.len(),
-        draws_per_subject: rules.draws,
+        draws_per_subject: if exact { 1 } else { rules.draws },
         failed_draws,
         zero_weight_draws,
         smallest_effective_sample_size: if smallest.is_finite() { smallest } else { 0.0 },

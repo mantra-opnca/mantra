@@ -8,8 +8,14 @@
 //! initial state, is the reset the source meant, and whether a dose given before a reset is still
 //! inside a lag the model gives. Both are answered here, once, where every command checks its
 //! events against its plan. A document that declares no `resets` is not read.
+//!
+//! The same place answers a third (decision 15): a dose bound from `RATE = -1` or `-2` says that the
+//! model gives its infusion's rate or duration, and one that does not would take the dose at once.
 
-use mantra_data::{CanonicalEventDocument, EventKind, EventRecord, ResetTarget};
+use mantra_data::dataset_codes::{replaced_between, ModelInfusionQuantity};
+use mantra_data::{
+    CanonicalEventDocument, DoseAdministration, EventKind, EventRecord, ResetTarget,
+};
 use mantra_model::{
     DoseRoute, DoseValueSource, ExecutableModelPlan, InitialValueSource, StructuralComponent,
 };
@@ -24,7 +30,56 @@ enum ModelLag {
     Parameter(String),
 }
 
+/// Refuses a dose whose source leaves its infusion's rate or duration to a model that gives none.
+fn check_model_infusions(
+    plan: &ExecutableModelPlan,
+    document: &CanonicalEventDocument,
+) -> Result<()> {
+    if document.model_infusions.is_empty() {
+        return Ok(());
+    }
+    let doses: BTreeMap<usize, (&EventRecord, DoseRoute)> = document
+        .records
+        .iter()
+        .filter_map(|record| match &record.event {
+            EventKind::Dose { administration, .. } => {
+                let route = match administration {
+                    DoseAdministration::Iv => DoseRoute::Iv,
+                    DoseAdministration::Extravascular => DoseRoute::Extravascular,
+                };
+                Some((record.source_row, (record, route)))
+            }
+            _ => None,
+        })
+        .collect();
+    for infusion in &document.model_infusions {
+        let row = infusion.source_row;
+        let Some((record, route)) = doses.get(&row) else {
+            return Err(MantraError::Validation(format!(
+                "model_infusions names row {row}, which holds no dose (issue #495)"
+            )));
+        };
+        let sources = plan.model.dose_sources_for(*route);
+        let (what, source, code) = match infusion.gives {
+            ModelInfusionQuantity::Rate => ("rate", &sources.rate, "-1"),
+            ModelInfusionQuantity::Duration => ("duration", &sources.duration, "-2"),
+        };
+        if matches!(source, None | Some(DoseValueSource::Event)) {
+            return Err(MantraError::Validation(format!(
+                "subject {}: the dose of row {row} at time {} was bound as one whose infusion \
+{what} the model gives (NONMEM's RATE {code}), and the model gives none to an {} dose: it would \
+take the dose at once. Declare `dose_values.{what}` in the model (issue #495, decision 15)",
+                record.subject.0,
+                record.time,
+                route.label()
+            )));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn check(plan: &ExecutableModelPlan, document: &CanonicalEventDocument) -> Result<()> {
+    check_model_infusions(plan, document)?;
     let Some(declared) = document.resets else {
         return Ok(());
     };
@@ -35,7 +90,9 @@ pub(crate) fn check(plan: &ExecutableModelPlan, document: &CanonicalEventDocumen
     let reset_of = |record: &EventRecord| {
         matches!(
             &record.event,
-            EventKind::Reset { compartments, assignment }
+            // A steady-state reset returns to no declared state, and says itself what becomes of
+            // an earlier dose (decisions 6 and 8).
+            EventKind::Reset { compartments, assignment, steady_state: None }
                 if compartments.is_empty() && assignment.is_none()
         )
     };
@@ -74,7 +131,8 @@ source's reset did (issue #495, decision 2)",
                 let before = dose.time < reset.time
                     || (dose.time == reset.time
                         && matches!((dose.order, reset.order), (Some(a), Some(b)) if a < b));
-                if !before {
+                // A steady-state reset between them cancelled the dose if it was still on its way.
+                if !before || replaced_between(&events, dose, reset) {
                     continue;
                 }
                 for (what, lag) in &lags {

@@ -136,6 +136,60 @@ fn the_base_request_evaluates_so_that_each_refusal_below_is_the_edit_alone() {
     assert!(report.candidates.iter().all(|c| c.failure.is_none()));
 }
 
+/// `child-01`, of the LIGHT group, reaches a steady state before its first dose.
+fn with_a_steady_state(document: &mut CanonicalEventDocument) {
+    let first = document
+        .records
+        .iter()
+        .find(|record| record.subject.0 == "child-01")
+        .unwrap()
+        .clone();
+    let row = document.records.iter().map(|r| r.source_row).max().unwrap() + 1;
+    document.records.push(mantra_data::EventRecord {
+        order: Some(-1),
+        source_row: row,
+        event: serde_json::from_value(json!({"kind": "reset", "steady_state": {
+            "administration": "extravascular", "amount": 100.0, "interval": 12.0,
+            "mode": "replace"}}))
+        .unwrap(),
+        ..first
+    });
+}
+
+/// A steady-state reset states its own regimen, so a decided dose would leave the subject at the
+/// old doses' periodic state (issue #495). Only the subjects whose doses move are asked.
+#[test]
+fn a_decided_dose_is_refused_for_a_subject_whose_steady_state_states_another() {
+    let decided = |group: Option<&str>| {
+        let mut request = base();
+        if let Some(group) = group {
+            request["decisions"][0]["selector"] =
+                json!({"kind": "dose_tag", "tag": "GROUP", "level": group});
+        }
+        attempt(
+            &parse(request),
+            with_a_steady_state,
+            &UncertaintyInputs::default(),
+        )
+    };
+    // Each candidate is refused by name and stays in the report's count; none is selected.
+    for group in [None, Some("LIGHT")] {
+        let report = decided(group).unwrap();
+        assert!(!report.candidates.is_empty() && report.selection.selected.is_none());
+        assert_eq!(report.provenance.candidates_failed, report.candidates.len());
+        for candidate in &report.candidates {
+            let failure = candidate.failure.as_deref().expect("a refused candidate");
+            assert!(
+                failure.contains("decision `dose` changes the doses of subject child-01")
+                    && failure.contains("#495"),
+                "{failure}"
+            );
+        }
+    }
+    let report = decided(Some("HEAVY")).unwrap();
+    assert!(report.candidates.iter().all(|c| c.failure.is_none()));
+}
+
 // ---- decision variables ---------------------------------------------------------------------------
 
 #[test]

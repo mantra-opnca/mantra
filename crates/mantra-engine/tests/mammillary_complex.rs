@@ -496,6 +496,7 @@ fn a_reset_during_a_release_window_is_refused() {
         EventKind::Reset {
             compartments: vec![],
             assignment: None,
+            steady_state: None,
         },
     ));
     records.push(record(2, 6.0, EventKind::Observation { value: 1.0 }));

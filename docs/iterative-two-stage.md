@@ -346,15 +346,16 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 The stage takes plans whose subjects are independent, with Gaussian effects, that the
 `LaplaceContinuous` evaluation supports: single-level ones, and since issue #308 occasion effects,
 `iov_lumped`, a FREM block of continuous covariates and population mixtures. It takes every record family that evaluation
-scores but process noise, whose law is a recursion over the subject's records.
+scores, process noise with an exact Kalman law included (issue #494).
 
 Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with categorical or
 ordinal covariates, `same` replicas or held covariances; a right- or interval-censored record on a
 likelihood that defines no probability for one (the built-in normal errors); free `omega` cell reads;
-held-zero effects; a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
+a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
 latent-coordinate and fixed-effect-metric requests; and the per-iteration
 `conditional_hessian_stop_below` (the audit runs at the reported point). A user-written `custom`
-likelihood is taken as written. Missing, excluded, dose and aggregate records keep their states and
+likelihood is taken as written. An effect held at zero is taken out of the model first (issue #494,
+`docs/model-ir.md` "Held parameters"). Missing, excluded, dose and aggregate records keep their states and
 counts.
 
 **Population mixtures (issue #308).** A subject's class is a second latent variable. No label is

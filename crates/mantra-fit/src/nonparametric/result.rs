@@ -166,6 +166,14 @@ pub struct SupportDistributionResult {
     pub boundary_diagnostics: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// What the request held, where it held random effects at zero (issue #494): the support has
+    /// a zero for each. Every other hold is in the shared parameters above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
+    /// That the stage ran on the model without those effects: `model`, `box`, the support and
+    /// the moments are in the package's own form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
 }
 
 impl SupportDistributionResult {

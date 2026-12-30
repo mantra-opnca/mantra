@@ -216,13 +216,18 @@ it (`mantra_fit::any_fit`): `rtr` steps its trust region; a line-search optimize
 exact objective through `structured_line_search.rs`, sharing `line_search::armijo_search` and the
 quasi-Newton states (`bfgs::QuasiNewton`, `rbfgs::RiemannianBfgs`) with the single-level loops; a
 population search runs through `global_search::structured`. A structure is listed for an optimizer
-only where that optimizer reaches `rtr`'s optimum on the structure's acceptance cohort
-(`tests/structured_optimizers.rs`, `tests/global_search_structured.rs`); the measured reason an
-optimizer is left off a structure is its refusal's text (`structured_line_search::structure_refusal`)
-and `validation/structured_optimizers/README.md`. `AnyFitConfig::resolve` refuses an unlisted pair by
-name, and so does the structure's own entry point (`fit_occasion`, `fit_group`, ...). The recovery
-stages are refused there too even where they list a structure: they run as stages. A new optimizer
-lists `SingleLevel` unless it is shown to fit a structure.
+wherever the optimizer's steps are built for it. Being slow there is no reason to leave it off
+(issue #494): the fit runs and says that it has not converged. Which optimizers reach `rtr`'s
+optimum on each structure's acceptance cohort is measured by `tests/structured_optimizers.rs`,
+`tests/global_search_structured.rs` and `validation/structured_optimizers/README.md`, which also
+hold every other pair to never reporting convergence at a worse point. A line search's gradient test
+passes at a variance it carried to zero, where the log chart is flat, whether or not zero is the
+estimate; `collapsed_variance.rs` puts that to the objective, goes on from a raised variance that
+lowers it, and otherwise reports the fit as not converged. `AnyFitConfig::resolve` refuses an
+unlisted pair by name (`structured_line_search::structure_refusal`), and so does the structure's own
+entry point (`fit_occasion`, `fit_group`, ...). The recovery stages are refused there too even where
+they list a structure: they run as stages. A new optimizer lists `SingleLevel` until its steps are
+built for a structure.
 
 ## Marginal approximation
 

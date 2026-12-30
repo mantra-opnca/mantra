@@ -932,6 +932,40 @@ and CSV binding still rejects a `RESET` column, while a declared `EVID` code bin
 source's reset meant, and one bound as `zero` is refused against a model that declares an initial
 state.
 
+**Steady-state resets (issue #495).** A reset of every compartment may carry a regimen:
+
+```json
+{"kind": "reset", "compartments": [], "steady_state": {
+  "administration": "extravascular", "amount": 100.0, "interval": 12.0, "mode": "replace"}}
+```
+
+The state it sets is the one just before the reset had one dose of the regimen been given at every
+`interval` for ever, the last one interval before it. The dose of that instant is a record of its own.
+A dose reaches the state after its lag, so with a lag the state is a later point of the cycle, and an
+infusion longer than what is left of the cycle continues after the reset. The regimen's lag, rate,
+duration and bioavailability may be the model's own `dose_values`. A `rate` with no interval is a constant
+infusion that ends at the reset.
+
+- `mode: "replace"` sets the state and cancels what earlier doses left running or on its way.
+  `mode: "add"` adds to the state in force, and earlier doses continue. It is superposition, so it is
+  refused on a system that is not proved linear.
+- On a linear system (`one_compartment_linear`, `mammillary_linear` dosed into central or into depots,
+  `matrix_exponential`, a `generic_ode` proved affine) the state is `(I - Phi)^-1 b`, computed in the
+  derivative carrier. On any other `generic_ode` it is found by Newton's method on one interval's map and
+  certified by its residual and by the map's spectral radius; its derivatives are implicit at every order.
+- What the implied doses read is evaluated once, at the reset. A covariate, a clock or an occasion effect
+  that varies in the subject is refused unless the event says `history: "held_at_record"`.
+
+Refused by name: a regimen with no periodic state, a lag not shorter than the interval, closed-form
+Michaelis-Menten and zero-order elimination, transit and other absorption submodels (write the model as
+a `generic_ode`), dynamics that read the event time, delayed states, model-triggered events, processed
+values, a dose value that reads the state, a model-supplied infusion still running at the reset, and
+the checkpointed and contracted adjoints. The factored joint pass refuses it too, and `--joint-pass auto`
+then takes the direct one. A numerically integrated `generic_ode` refuses a `replace` that would cancel a
+dose whose lag, rate or duration the model supplies. A command that changes a subject's doses (a dose
+decision, an optimized regimen) refuses a subject with a steady-state reset, whose state would still be the
+old dose's.
+
 **State assignments (issue #329, slice 3).** A `generic_ode` component may declare named
 `assignments`, each a map from states to values in the `initial_state` shape (a `literal` or an
 `individual` parameter):
@@ -1084,10 +1118,12 @@ by an **event-triggered rule**, never by a running dataset occasion column:
   S), `{"kind": "series_change", "series": S}` (every value change of S), or
   `{"kind": "dose"}` with at most one of `every_nth` (≥ 2), `administration_change`, or
   `tag_change` (a declared dose tag). The trigger record and every record ordered after it belong
-  to the new occasion. A kernel switches effects at the first record of the new occasion that it
-  executes (a dose, an observation or a reset). A series record executes nothing, so where one
-  declares an occasion before that record, the interval up to it runs under the previous
-  occasion's effects. Put a dose, or a missing observation, at the boundary where the switch must be there.
+  to the new occasion. So does a steady-state reset right before a dose that opens one, at the dose's
+  time: it is that dose's history (issue #495). A kernel switches effects at the first record of the
+  new occasion that it executes (a dose, an observation or a reset). A series record executes
+  nothing, so where one declares an occasion before that record, the interval up to it runs under the
+  previous occasion's effects. Put a dose, or a missing observation, at the boundary where the switch
+  must be there.
 - `sharing` — `{"mode": "independent"}` (a fresh draw per occasion) or
   `{"mode": "pooled_by_key", "key": ...}` (occasions with an equal key share one draw within a
   subject). The key must be read from the trigger's own source (`series_value` of the trigger
@@ -1675,12 +1711,28 @@ value the same way `iov_lumped`'s inactive-group masking already does (a dual **
 than a genuine coordinate). This reaches every per-subject entry point (`conditional_nll`,
 `conditional_nll_gradient(_hessian)`, `subject_data_fisher_information`, and therefore
 `evaluate-population`/`diagnostics`/`simulate`) for the one-compartment analytical kernel, matching
-`iov_lumped`'s own current kernel scope — but **not** the population-level exact Laplace closure,
-which still inverts the literal full `Omega` matrix for its own chart derivatives, so `mantra fit`
-rejects a held-zero declaration explicitly (`reject_held_zero_omega`) rather than crashing or
-silently misfitting. `mantra fit`'s `--held-request` flag applies to every population optimizer;
-`simulate`/`evaluate-population`/`diagnostics` also accept it, and are the entry points a held-zero
-declaration actually reaches. `mantra uncertainty` reports a held parameter's derivation as
+`iov_lumped`'s own current kernel scope. The population closures do not take the mask (they factor
+the whole of `Omega`, and refuse one by name, `reject_held_zero_omega`), so a fit runs the model
+**without** the effect (issue #494, `mantra-model`'s `held_zero_form.rs`): every read of a
+subject-level effect held at zero becomes the literal zero (through its transform's value at zero,
+which a skewed SHASH does not have at zero), the effect leaves its block's list, covariance, factor
+and structure, an emptied block leaves the model, and the rest of the hold is carried to the new
+positions. The two models are one law, on any kernel, and have the same estimated coordinates in
+the same order. Every marginal optimizer, EM stage, importance evaluation, the variational stage,
+both posterior samplers and NPAG run on that model unchanged through one step (`mantra-fit`'s
+`held_zero_form.rs`), which writes the result back in the package's terms: a zero row and column of
+the covariance, a zero for the effect in every subject's vector and draw, the `held` request, and
+`held_zero_form`, a line that says the method ran without the effect. The population searches and
+`full-fisher-rao-trust-region` keep the engine's mask. With every subject effect held at zero what
+is left is a model with no random effect, and each stage does with it what it does with one declared
+so ("Models with no random effect"). Refused by name, because the model without the effect
+would be another model: an effect an `iov_lumped` declaration, the `frem` section or a parameter
+relation names, one a mixture class gives a variance of its own, one whose correlation an expression
+reads, and every subject effect at zero beside a block at another level. A group held at zero at the
+occasion, period or group level has no such form and stays refused in a fit.
+`crates/mantra-fit/tests/held_zero_form.rs` compares each method with the hand-written model.
+`mantra fit`'s `--held-request` flag applies to every population optimizer;
+`simulate`/`evaluate-population`/`diagnostics` also accept it. `mantra uncertainty` reports a held parameter's derivation as
 `HeldFixed { declared_value }` — distinct from `same`'s `FixedZero` (a model-declared structural
 constant) — with no coordinate of its own and, deliberately, no standard error at all (not a
 computed `0.0`, which the delta method would otherwise produce from an all-zero natural-Jacobian
@@ -2126,11 +2178,14 @@ plan (`mantra_model::population_objective_name`), as an adaptive grid of one nod
   Hessian of the likelihood, or the expected information, which then carries no random-effect
   variance); a normal linear model recovers least squares and its standard errors
   (`crates/mantra-fit/tests/fixed_effects_model.rs`). Simulation draws residuals only.
-- Every stage with a latent vector refuses it by name before any work
-  (`mantra_engine::reject_fixed_effects_model`): the first-order and prior-moment Gaussian laws,
-  the iterative two-stage, SAEM and importance stages, the posterior samplers and NPAG; so does
-  `mantra laplace-adequacy`. A fixed-effects model with every parameter held is one evaluation
-  (issue #382).
+- The stages that keep a meaning run (issue #494). `nuts` and `metropolis-gibbs` sample the
+  posterior of the population coordinates. The importance evaluation is the likelihood itself, one
+  evaluation per subject with no Monte Carlo error.
+- The stages whose method is about the random effects refuse it by name before any work, and say why
+  (`mantra-fit`'s `stage.rs`, `no_meaning_without_random_effects`): the first-order and prior-moment
+  Gaussian laws, the iterative two-stage, SAEM and importance-EM stages, the variational bound and
+  NPAG. So does `mantra laplace-adequacy`. A fixed-effects model with every parameter held is one
+  evaluation (issue #382).
 - `mantra_model::cholesky` factors the 0x0 matrix to the empty factor, which is positive definite.
 
 ## Parameter relations (issue #98)

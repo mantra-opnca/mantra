@@ -151,6 +151,12 @@ impl Roles {
             add(&additional.count, "additional doses", Bound, true);
             add(&additional.interval, "dosing interval", Bound, true);
         }
+        if let Some(steady) = &d.steady_state {
+            add(&steady.column, "steady state", Bound, true);
+            if d.additional.is_none() {
+                add(&steady.interval, "dosing interval", Bound, true);
+            }
+        }
         let units = &request.units;
         for (unit, role) in [
             (Some(&units.time), "time unit"),
@@ -622,7 +628,14 @@ fn guide_observations(
 /// Whether a bound record is what the state table said its row is.
 fn agrees(state: ResolvedState, event: &EventKind) -> bool {
     match (state, event) {
-        (ResolvedState::Dose, EventKind::Dose { .. })
+        (
+            ResolvedState::Dose,
+            EventKind::Dose { .. }
+            | EventKind::Reset {
+                steady_state: Some(_),
+                ..
+            },
+        )
         | (ResolvedState::Reset, EventKind::Reset { .. })
         | (ResolvedState::ResetThenDose, EventKind::Reset { .. } | EventKind::Dose { .. })
         | (ResolvedState::Observation, EventKind::Observation { .. })
@@ -686,7 +699,15 @@ fn reconcile(
             .get_mut(row)
             .ok_or_else(|| format!("bound record {canonical_index} names no source row"))?;
         audit.canonical_indices.push(canonical_index);
-        if origin == Origin::Row {
+        // A steady-state row's reset comes with its dose, which is the record counted.
+        let steady = matches!(
+            record.event,
+            EventKind::Reset {
+                steady_state: Some(_),
+                ..
+            }
+        );
+        if origin == Origin::Row && !steady {
             own[row] += 1;
         }
         if matches!(origin, Origin::Row | Origin::AdditionalDose)

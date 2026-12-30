@@ -60,7 +60,8 @@ crates/
                        `tests/guide.rs` holds both pages to the reader. Depends on `mantra-authoring`,
                        `mantra-model` and `mantra-types` alone
   mantra-data          canonical event/data types built on mantra-types
-                       and the CSV binding (docs/data-binding.md); `adppk/` (#428, docs/adppk-import.md): a
+                       and the CSV binding (docs/data-binding.md); `dataset_codes.rs` (#495): what a source's
+                       steady-state, rate and missing codes mean, and the named convention set; `adppk/` (#428, docs/adppk-import.md): a
                        declared CDISC ADPPK request expanded once into an ordinary profile and a
                        normalized table (`expand.rs`, `rows.rs`), then `bind_csv_with_definitions`
                        unchanged: never a second binder. `state.rs` is the one total state table and
@@ -69,6 +70,8 @@ crates/
                        only by a declared rule, and a repeated amount is never a dose. ADaM conformance
                        is never evaluated or claimed. `validation/adppk_binding/` is the evidence
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
+                       `steady_state.rs` (#495): the periodic state a steady-state reset sets, on every
+                       carrier, and the refusals of what has none (`mantra-reference`'s is the oracle);
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
                        read losslessly), declared series, typed outputs (indicator, count, censored event
                        time, series, episodes), exact tails, EBE sources; `validation/derived_events`
@@ -232,10 +235,11 @@ crates/
                        One fit for every latent structure (#185, `any_fit.rs`): `mantra fit` routes
                        a plan by `mantra_engine::latent_structure` to its structure's fitter
                        (occasion, group, group chain, group+occasion), stepped by an optimizer the
-                       structure lists (#314: `rtr`; bfgs/lbfgs on all four; rbfgs on group and
-                       chain; natural-gradient on occasion, `structured_line_search.rs`; the three
-                       population searches, `global_search/structured.rs`; every other refused by
-                       name with its measured reason, `validation/structured_optimizers`); a
+                       structure lists (#314, #494: `rtr`, the line searches,
+                       `structured_line_search.rs`, and the three population searches,
+                       `global_search/structured.rs`; which reach `rtr`'s optimum and which are slow is
+                       `validation/structured_optimizers`; a line search that stopped at a variance it
+                       carried to zero asks the objective, `collapsed_variance.rs`); a
                        structured fit's closing compares two starts per block and resumes from
                        lower modes (#400, `structured_two_start.rs`; single-level: `two_start.rs`,
                        `episode.rs`); each
@@ -255,6 +259,8 @@ crates/
                        `pareto.rs` (#350): the epsilon-constraint traversal of several smooth objectives
                        by an augmented Lagrangian around the unchanged `rtr_core`, and the dominance and
                        duplicate rules of an archive;
+                       `held_zero_form.rs` (#494): a plan with effects held at zero run on the model
+                       without them (`mantra-model`'s `held_zero_form.rs`) and its result put back;
                        `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the
                        unchanged objective; `expectation_maximization/`: the M-step that ITS, SAEM,
                        importance EM and the variational stage share

@@ -382,10 +382,44 @@ impl ExecutableModelPlan {
         x0: &[f64],
         request: &StartEquilibration,
     ) -> Result<Equilibrium> {
+        self.solve_equilibrium_under(fixed, random, x0, &[], request)
+    }
+
+    /// [`Self::solve_equilibrium`] of `f(x, p) + inflow = 0`, a constant inflow into each state
+    /// (`inflow` empty for none): the state a constant infusion settles to (issue #495). An
+    /// inflow into a state of a conserved total has no equilibrium and is refused.
+    fn solve_equilibrium_under(
+        &self,
+        fixed: &BTreeMap<SemanticId, f64>,
+        random: &BTreeMap<SemanticId, f64>,
+        x0: &[f64],
+        inflow: &[f64],
+        request: &StartEquilibration,
+    ) -> Result<Equilibrium> {
         request.validate()?;
         let ode = self.equilibrium_component()?;
         let n = ode.compartments.len();
         let conservation = self.conservation_rows()?;
+        for row in &conservation {
+            if row
+                .coefficients
+                .iter()
+                .zip(inflow)
+                .any(|(c, r)| c * r != 0.0)
+            {
+                return Err(MantraError::Numerical(format!(
+                    "a constant inflow into {} grows without end: there is no equilibrium",
+                    row.source
+                )));
+            }
+        }
+        let evaluate = |x: &[f64]| -> Result<(Vec<f64>, DMatrix<f64>)> {
+            let (mut f, jacobian) = self.rhs_and_jacobian(ode, fixed, random, x)?;
+            for (rate, inflow) in f.iter_mut().zip(inflow) {
+                *rate += inflow;
+            }
+            Ok((f, jacobian))
+        };
         let floor = request.absolute_floor;
         let scaled = |f: &[f64], x: &[f64]| {
             f.iter()
@@ -437,7 +471,7 @@ impl ExecutableModelPlan {
             let mut used = 0;
             let mut polished = 0;
             loop {
-                let (f, jacobian) = match self.rhs_and_jacobian(ode, fixed, random, &x) {
+                let (f, jacobian) = match evaluate(&x) {
                     Ok(value) => value,
                     Err(error) => return (x, used, Err(error)),
                 };
@@ -481,7 +515,7 @@ impl ExecutableModelPlan {
                         .zip(step.iter())
                         .map(|(xi, si)| xi - length * si)
                         .collect();
-                    if let Ok((ft, jt)) = self.rhs_and_jacobian(ode, fixed, random, &trial) {
+                    if let Ok((ft, jt)) = evaluate(&trial) {
                         let (rt, _) = square(&ft, &jt, &trial);
                         let after = norm(&rt, &trial);
                         if after < before || after == 0.0 {
@@ -532,7 +566,7 @@ impl ExecutableModelPlan {
             let mut previous: Option<f64> = None;
             let mut h = 0.0;
             while used < request.max_iterations {
-                let (f, jacobian) = match self.rhs_and_jacobian(ode, fixed, random, &x) {
+                let (f, jacobian) = match evaluate(&x) {
                     Ok(value) => value,
                     Err(error) => {
                         failure = Some(error);
@@ -593,7 +627,7 @@ impl ExecutableModelPlan {
                 tried.join("; ")
             )));
         }
-        let (f, jacobian) = self.rhs_and_jacobian(ode, fixed, random, &root)?;
+        let (f, jacobian) = evaluate(&root)?;
         let (_, j) = square(&f, &jacobian, &root);
         let Some(inverse) = j.try_inverse() else {
             return Err(MantraError::Numerical(
@@ -628,14 +662,33 @@ impl ExecutableModelPlan {
         x0: &[T],
         request: &StartEquilibration,
     ) -> Result<Vec<T>> {
+        self.equilibrium_under_inflow(fixed, random, dimension, x0, &[], request)
+    }
+
+    /// [`Self::equilibrium_forward`] under a constant `inflow` into each state (empty for none):
+    /// the state a constant infusion that has run for ever settles to (issue #495).
+    pub fn equilibrium_under_inflow<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        dimension: usize,
+        x0: &[T],
+        inflow: &[T],
+        request: &StartEquilibration,
+    ) -> Result<Vec<T>> {
         let values = |map: &BTreeMap<SemanticId, T>| {
             map.iter()
                 .map(|(id, v)| (id.clone(), v.value()))
                 .collect::<BTreeMap<_, _>>()
         };
         let start: Vec<f64> = x0.iter().map(DualNumber::value).collect();
-        let equilibrium =
-            self.solve_equilibrium(&values(fixed), &values(random), &start, request)?;
+        let equilibrium = self.solve_equilibrium_under(
+            &values(fixed),
+            &values(random),
+            &start,
+            &inflow.iter().map(DualNumber::value).collect::<Vec<_>>(),
+            request,
+        )?;
         if let Some((state, amount)) = equilibrium
             .states
             .iter()
@@ -668,6 +721,9 @@ impl ExecutableModelPlan {
                 .collect();
             self.ode_tape_forward(fixed, random, &state, &mut scratch)?;
             let mut r: Vec<T> = slots.iter().take(n).map(|&s| scratch[s].clone()).collect();
+            for (rate, inflow) in r.iter_mut().zip(inflow) {
+                *rate = rate.add(inflow);
+            }
             for row in &equilibrium.conservation {
                 let mut total = T::constant(0.0, dimension);
                 for (k, c) in row.coefficients.iter().enumerate() {

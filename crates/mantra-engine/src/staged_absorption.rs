@@ -435,6 +435,7 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             EventKind::Reset {
                 compartments,
                 assignment,
+                steady_state: _,
             } => {
                 if assignment.is_some() {
                     return Err(crate::initial_state::assignment_refused(
@@ -448,7 +449,7 @@ compartment names): absorption-stage state cannot be partially reset (issue #105
                             .into(),
                     ));
                 }
-                amounts = baseline(initial.at_reset(record.time, assignment.as_deref()));
+                amounts = baseline(initial.at_record(record));
             }
             EventKind::BolusDose { amount }
                 if table.origin == mantra_model::RouteOrigin::Declared =>

@@ -150,7 +150,7 @@ impl AnyFitConfig {
                 structure.name()
             )));
         }
-        crate::model_events_support::check_model_events_fit(optimizer, plan, structure, config)?;
+        crate::model_events_support::check_model_events_fit(optimizer, plan, config)?;
         if structure == LatentStructure::SingleLevel {
             if !settings.is_default() {
                 return Err(MantraError::Validation(format!(
@@ -684,28 +684,8 @@ pub fn fit_resolved(
     Ok(result)
 }
 
-/// Research only (issue #314): [`fit_any`] of a structured plan with any line-search optimizer,
-/// whether or not the catalog lists the plan's structure for it. `validation/structured_optimizers`
-/// measures with it why the catalog leaves an optimizer off a structure; `mantra fit` never
-/// reaches it, and a production caller uses [`fit_any`], which refuses such a fit by name.
-#[doc(hidden)]
-pub fn research_fit_any(
-    optimizer: OptimizerKind,
-    plan: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    config: &FitConfig,
-    settings: &LatentStructureSettings,
-) -> Result<AnyFitResult> {
-    let driver =
-        crate::structured_line_search::StructuredDriver::unlisted(optimizer, "research_fit_any")?;
-    let resolved = AnyFitConfig::resolve(OptimizerKind::Rtr, plan, policy, config, settings)?;
-    fit_resolved_driven(plan, population, policy, &resolved, driver)
-}
-
 /// A structured request `resolved` run by its structure's fitter under `driver`, whatever
-/// optimizer `resolved` names (issue #314: the research path, and a population search's report
-/// at its best point).
+/// optimizer `resolved` names (issue #314: a population search's report at its best point).
 pub(crate) fn fit_resolved_driven(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,

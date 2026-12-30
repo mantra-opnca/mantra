@@ -13,7 +13,7 @@
 //! amounts per reset as well; otherwise the start's amounts serve every reset unchanged.
 
 use crate::ode;
-use mantra_data::{EventKind, SubjectEvents};
+use mantra_data::{EventKind, EventRecord, SubjectEvents};
 use mantra_model::clocks::ClockInstant;
 use mantra_model::{
     DualNumber, ExecutableModelPlan, ForwardValue, GradingPolicy, HigherOrderDual, SecondOrderDual,
@@ -36,6 +36,8 @@ pub(crate) struct InitialState<T> {
     /// The values of each reset to a declared state assignment (issue #329, slice 3), by time and
     /// assignment id: always evaluated at the reset's own time.
     assigned: Vec<(f64, String, InitialAmounts<T>)>,
+    /// The periodic state of each steady-state reset (issue #495), by time and source row.
+    steady: Vec<(f64, usize, InitialAmounts<T>)>,
 }
 
 impl<T> InitialState<T> {
@@ -62,10 +64,22 @@ impl<T> InitialState<T> {
         };
         let mut resets = Vec::new();
         let mut assigned: Vec<(f64, String, InitialAmounts<T>)> = Vec::new();
+        let mut steady = Vec::new();
         for record in &subject.events {
-            let EventKind::Reset { assignment, .. } = &record.event else {
+            let EventKind::Reset {
+                assignment,
+                steady_state,
+                ..
+            } = &record.event
+            else {
                 continue;
             };
+            if steady_state.is_some() {
+                let instant = clocks.instant(record.time);
+                let instant = crate::steady_state::at_record(model, subject, record, instant)?;
+                steady.push((record.time, record.source_row, evaluate(instant)?));
+                continue;
+            }
             match assignment {
                 Some(id) => {
                     if !assigned
@@ -89,6 +103,7 @@ impl<T> InitialState<T> {
             declared,
             resets,
             assigned,
+            steady,
         })
     }
 
@@ -100,6 +115,7 @@ impl<T> InitialState<T> {
             declared: None,
             resets: Vec::new(),
             assigned: Vec::new(),
+            steady: Vec::new(),
         }
     }
 
@@ -122,12 +138,38 @@ impl<T> InitialState<T> {
                 .into_iter()
                 .map(|(time, id, amounts)| (time, id, convert(amounts)))
                 .collect(),
+            steady: self
+                .steady
+                .into_iter()
+                .map(|(time, row, amounts)| (time, row, convert(amounts)))
+                .collect(),
         }
     }
 
     /// The amounts the state starts with.
     pub(crate) fn at_start(&self) -> &[Option<T>] {
         &self.start
+    }
+
+    /// The amounts the reset `record` evaluates to: [`Self::at_reset`]'s, or the periodic state of
+    /// a steady-state reset (issue #495), which [`crate::steady_state::after_reset`] applies.
+    pub(crate) fn at_record(&self, record: &EventRecord) -> &[Option<T>] {
+        let EventKind::Reset {
+            assignment,
+            steady_state,
+            ..
+        } = &record.event
+        else {
+            unreachable!("only a reset restores a baseline")
+        };
+        if steady_state.is_none() {
+            return self.at_reset(record.time, assignment.as_deref());
+        }
+        self.steady
+            .iter()
+            .find(|(at, row, _)| *at == record.time && *row == record.source_row)
+            .map(|(_, _, amounts)| amounts.as_slice())
+            .expect("every steady-state reset is evaluated for the subject it runs")
     }
 
     /// The amounts a reset at `time` restores, or, for a reset to a declared state assignment
@@ -167,9 +209,11 @@ pub(crate) fn amount_or_zero<T: DualNumber>(
 
 /// Whether `subject` under `model` has a baseline to evaluate: declared state values, or an
 /// equilibrated state start (issue #329, slice 3), which starts at the equilibrium even from a
-/// zero declared state.
+/// zero declared state, or a steady-state reset (issue #495).
 pub(crate) fn needs_baseline(model: &ExecutableModelPlan, subject: &SubjectEvents) -> bool {
-    model.declares_state_values() || subject.start_equilibration().is_some()
+    model.declares_state_values()
+        || subject.start_equilibration().is_some()
+        || subject.has_steady_state_reset()
 }
 
 /// Refuses an equilibrated state start (issue #329, slice 3) on a path that does not evaluate
@@ -268,7 +312,7 @@ pub(crate) fn value_style(
         )
         .collect();
     InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(&fixed, &random, dimension, time)
+        crate::steady_state::baseline(model, &fixed, &random, dimension, time)
     })
 }
 
@@ -283,7 +327,8 @@ pub(crate) fn first_order(
     }
     let (fixed, random) = ode::seed_fixed_and_random(model, eta);
     InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(
+        crate::steady_state::baseline(
+            model,
             &fixed,
             &random,
             model.fixed_parameter_ids.len() + model.eta_ids.len(),
@@ -303,7 +348,7 @@ pub(crate) fn second_order(
     }
     let (fixed, random) = ode::seed_eta_second_order(model, eta);
     InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(&fixed, &random, model.eta_ids.len(), time)
+        crate::steady_state::baseline(model, &fixed, &random, model.eta_ids.len(), time)
     })
 }
 
@@ -318,7 +363,8 @@ pub(crate) fn joint_second_order(
     }
     let (fixed, random) = ode::seed_joint_second_order(model, eta);
     InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(
+        crate::steady_state::baseline(
+            model,
             &fixed,
             &random,
             model.fixed_parameter_ids.len() + model.eta_ids.len(),
@@ -339,7 +385,7 @@ pub(crate) fn moved_second_order(
     }
     let (fixed, random) = model.seed_moved_second_order(eta, moved);
     InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(&fixed, &random, moved.len(), time)
+        crate::steady_state::baseline(model, &fixed, &random, moved.len(), time)
     })
 }
 
@@ -356,7 +402,8 @@ pub(crate) fn joint_second_order_with_group(
     }
     let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
     InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(
+        crate::steady_state::baseline(
+            model,
             &fixed,
             &random,
             model.fixed_parameter_ids.len() + model.eta_ids.len() + group.len(),
@@ -388,6 +435,6 @@ pub(crate) fn joint_higher_order(
         + model.eta_ids.len()
         + usize::from(fixed_direction.is_some());
     InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(&fixed, &random, dimension, time)
+        crate::steady_state::baseline(model, &fixed, &random, dimension, time)
     })
 }

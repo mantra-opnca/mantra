@@ -289,6 +289,7 @@ fn the_explicit_adjoint_carries_a_parameter_s_initial_amount_and_its_resets() {
     reset.event = mantra_data::EventKind::Reset {
         compartments: Vec::new(),
         assignment: None,
+        steady_state: None,
     };
     events.insert(at, reset);
     for method in [

@@ -199,4 +199,8 @@ pub struct SaemFitResult {
     /// `model` is in the package's own form, the stage's trace and effects are in this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub single_level_form: Option<String>,
+    /// Where random effects are held at zero (issue #494), that the stage ran on the model
+    /// without them: `model` and `latent_seed` are in the package's own form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
 }

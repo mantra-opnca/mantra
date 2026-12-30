@@ -458,6 +458,7 @@ impl SubjectClocks {
             time,
             slots: self.at_instant(time),
             assignment: None,
+            steady_state: None,
             equilibrate: None,
         }
     }
@@ -840,6 +841,7 @@ declare (issue #303)",
                 let EventKind::Reset {
                     compartments: reset,
                     assignment,
+                    ..
                 } = &record.event
                 else {
                     continue;

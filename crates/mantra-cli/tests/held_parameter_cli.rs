@@ -2,8 +2,9 @@
 //! group reach the CLI, stay byte-identical to their declared values in the fitted output, are
 //! reported via `mantra uncertainty` with no fabricated standard error, and are bundled as their
 //! own artifact whose manifest metadata/hash verification and cross-artifact agreement with
-//! `estimates.json` hold up, reproducibly re-usable from the bundle itself — while a held-zero
-//! Omega group and an unresolvable id are each rejected explicitly rather than silently ignored.
+//! `estimates.json` hold up, reproducibly re-usable from the bundle itself. A fit with an Omega
+//! group held at zero reaches the same readers (issue #494), and an unresolvable id is rejected
+//! explicitly rather than silently ignored.
 
 use serde_json::Value;
 use std::path::PathBuf;
@@ -235,27 +236,60 @@ fn fit_holds_ka_and_eta_ka_byte_identical_via_joint_simultaneous() {
     assert_eq!(result["held"]["held"].as_array().unwrap().len(), 2);
 }
 
-/// Fails under: `joint-simultaneous` silently ignoring the still-unsupported held-zero
-/// (deterministic) Omega boundary rather than rejecting it explicitly — the one held-parameter
-/// combination issue #210 deliberately leaves out of scope, same as every other optimizer.
+/// Issue #494: a fit of a model with an effect held at zero, by the command. Fails under: the
+/// reported model losing the effect, a bundle whose own readers cannot take the fit back (its
+/// verification, a simulation of it, its uncertainty), or a result that does not say what it ran on.
 #[test]
-fn fit_rejects_held_zero_request_for_joint_simultaneous() {
-    let output = run(&[
+fn a_fit_with_an_effect_held_at_zero_is_read_back_by_its_readers() {
+    let dir = temp_dir("zero");
+    let bundle = dir.to_str().unwrap().to_owned();
+    let ok = |args: &[&str]| -> Value {
+        let output = run(args);
+        assert!(
+            output.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice(&output.stdout).unwrap_or(Value::Null)
+    };
+    ok(&[
         "fit",
         HELD_ZERO_MODEL,
         HELD_ZERO_EVENTS,
         "--max-iterations",
-        "2",
-        "--no-uncertainty",
+        "3",
         "--held-request",
         HELD_ZERO_REQUEST,
-        "--optimizer",
-        "joint-simultaneous",
+        "--bundle",
+        &bundle,
     ]);
-    assert!(!output.status.success());
-    assert!(
-        String::from_utf8_lossy(&output.stderr).contains("held-zero (deterministic) Omega group")
-    );
+    let read = |name: &str| -> Value {
+        serde_json::from_slice(&std::fs::read(dir.join(name)).unwrap()).unwrap()
+    };
+    let fit = read("estimates.json");
+    let block = &fit["model"]["random_effects"][0];
+    assert_eq!(block["effects"][0], "ETA_CL");
+    let row = block["covariance"][0].as_array().unwrap();
+    assert!(row.iter().all(|cell| cell.as_f64() == Some(0.0)), "{row:?}");
+    assert!(fit["held_zero_form"].as_str().unwrap().contains("ETA_CL"));
+    let uncertainty = read("parameter-uncertainty.json");
+    assert!(uncertainty["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["code"] == "random_effects_held_at_zero"));
+    assert_eq!(ok(&["verify-bundle", &bundle])["valid"], true);
+    let simulated = ok(&[
+        "simulate",
+        HELD_ZERO_MODEL,
+        HELD_ZERO_EVENTS,
+        "--fit",
+        &bundle,
+        "--held-request",
+        HELD_ZERO_REQUEST,
+    ]);
+    assert!(simulated.is_object());
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// Fails under: an unresolvable held-parameter request (unknown id) being silently dropped

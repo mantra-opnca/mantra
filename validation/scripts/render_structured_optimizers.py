@@ -4,10 +4,9 @@
 The report is the on-demand study `cargo run --release -p mantra-fit --example
 structured_optimizers_study` writes: every optimizer that fits a marginal objective (the population
 searches polished), on each structure's acceptance cohort, against `rtr`'s fit of the same cohort.
-Fails unless the report is stamped at a clean tree and the catalog the report records is exactly
-the evidence: a structure is listed for an optimizer if and only if that optimizer converged within
-the declared objective agreement of `rtr` there. `--check` writes nothing and fails when the page is
-out of date.
+Fails unless the report is stamped at a clean tree, every pair ran, and no optimizer reported
+convergence outside the declared objective agreement of `rtr` (issue #494). `--check` writes nothing
+and fails when the page is out of date.
 
     python3 validation/scripts/render_structured_optimizers.py [ROOT] [--check]
 """
@@ -47,22 +46,15 @@ def verify(report):
                 if not row["converged"]:
                     fail(f"{case['structure']}: rtr did not converge")
                 continue
-            if row["listed"] != reaches(row, report):
-                fail(
-                    f"{case['structure']} {row['optimizer']}: the catalog "
-                    f"{'lists' if row['listed'] else 'does not list'} it, but it "
-                    f"{'reached' if reaches(row, report) else 'did not reach'} rtr's optimum"
-                )
+            if not row["listed"] or row.get("error") is not None:
+                fail(f"{case['structure']} {row['optimizer']}: did not run: {row.get('error')}")
+            if row["converged"] and not reaches(row, report):
+                fail(f"{case['structure']} {row['optimizer']}: reports convergence "
+                     f"{row['objective_gap']:+.2e} nats from rtr's optimum")
 
 
 def mark(value):
     return "yes" if value else "**no**"
-
-
-def gap(row):
-    if row.get("error") is not None:
-        return "—"
-    return f"{row['objective_gap']:+.2e}"
 
 
 def runs_table(report):
@@ -72,18 +64,17 @@ def runs_table(report):
             rows.append([
                 f"`{case['structure']}`",
                 f"`{row['optimizer']}`",
-                "reference" if row["optimizer"] == "rtr" else mark(row["listed"]),
-                "failed" if row.get("error") else mark(row["converged"]),
-                gap(row),
-                "—" if row.get("error") else f"{row['largest_chart_difference']:.2e}",
-                "—" if row.get("error") else str(row["iterations"]),
-                "—" if row.get("error") else f"{row['final_gradient_norm']:.2e}",
+                mark(row["converged"]),
+                f"{row['objective_gap']:+.2e}",
+                f"{row['largest_chart_difference']:.2e}",
+                str(row["iterations"]),
+                f"{row['final_gradient_norm']:.2e}",
                 f"{row['wall_seconds']:.2f}",
             ])
     return table(
-        ["structure", "optimizer", "listed", "converged", "objective − rtr", "largest chart difference",
+        ["structure", "optimizer", "converged", "objective − rtr", "largest chart difference",
          "iterations", "final gradient norm", "wall (s)"],
-        ["---", "---", "---", "---", "---:", "---:", "---:", "---:", "---:"],
+        ["---", "---", "---", "---:", "---:", "---:", "---:", "---:"],
         rows,
     )
 
@@ -99,20 +90,23 @@ def catalog_table(report):
         cells = [f"`{optimizer}`"]
         for case in report["cases"]:
             row = next(r for r in case["rows"] if r["optimizer"] == optimizer)
-            cells.append("listed" if row["listed"] else "refused")
+            cells.append("reaches it" if reaches(row, report) else "stops short")
         rows.append(cells)
     return table(["optimizer", *[f"`{s}`" for s in STRUCTURES]], ["---"] * (1 + len(STRUCTURES)), rows)
 
 
 def collapses(report):
-    """The unlisted rows that stopped converged at a worse point: a variance collapse."""
+    """What each fit said of a variance its line search carried to zero."""
     found = []
     for case in report["cases"]:
         for row in case["rows"]:
-            if row["optimizer"] != "rtr" and not row["listed"] and row["converged"] and row.get("error") is None:
-                found.append(f"`{row['optimizer']}` on `{case['structure']}` "
-                             f"({row['objective_gap']:+.2f} nats, `{row['largest_chart_coordinate']}` "
-                             f"{row['largest_chart_difference']:.0f} chart units from rtr's)")
+            lines = row.get("collapsed_variances", [])
+            if lines:
+                raised = sum(line.startswith("collapsed_variance_reopened") for line in lines)
+                found.append(f"`{row['optimizer']}` on `{case['structure']}` went on from a raised "
+                             f"variance {raised} time{'s' if raised != 1 else ''} and "
+                             f"{'converged at' if reaches(row, report) else 'stopped short of'} rtr's "
+                             f"optimum ({row['objective_gap']:+.1e} nats)")
     return found
 
 
@@ -133,16 +127,16 @@ def figure(report, path):
         by_name = {row["optimizer"]: row for row in case["rows"]}
         for i, optimizer in enumerate(optimizers):
             row = by_name[optimizer]
-            value = abs(row["objective_gap"]) if row.get("error") is None else 10.0
+            value = abs(row["objective_gap"])
             ax.bar(x[i] + (k - 1.5) * width, max(value, floor), width, color=style.SERIES[k],
-                   hatch=None if row["listed"] else "///", edgecolor=style.BG_CARD, linewidth=0.6)
+                   hatch=None if reaches(row, report) else "///", edgecolor=style.BG_CARD, linewidth=0.6)
     ax.axhline(report["objective_agreement"], color=style.TEXT_MUTED, linestyle="--", linewidth=0.8)
     ax.set_yscale("log")
     ax.set_xticks(x)
     ax.set_xticklabels(optimizers, fontsize=8)
     ax.set_ylabel("|objective − rtr's| (nats)")
     handles = [Patch(facecolor=style.SERIES[k], label=case["structure"]) for k, case in enumerate(report["cases"])]
-    handles.append(Patch(facecolor=style.BG_CARD, edgecolor=style.TEXT_MUTED, hatch="///", label="refused"))
+    handles.append(Patch(facecolor=style.BG_CARD, edgecolor=style.TEXT_MUTED, hatch="///", label="stopped short"))
     ax.legend(handles=handles, frameon=False, fontsize=8, ncol=5, loc="upper center",
               bbox_to_anchor=(0.5, -0.12))
     fig.tight_layout()
@@ -158,16 +152,16 @@ def main():
     layer = Path(args.root) / "validation" / "structured_optimizers"
     report = json.loads((layer / "reports" / "structured_optimizers.json").read_text())
     verify(report)
-    listed = sum(1 for case in report["cases"] for row in case["rows"]
-                 if row["optimizer"] != "rtr" and row["listed"])
+    reached = sum(1 for case in report["cases"] for row in case["rows"]
+                  if row["optimizer"] != "rtr" and reaches(row, report))
     total = sum(1 for case in report["cases"] for row in case["rows"] if row["optimizer"] != "rtr")
     stamp = (f"Computed at `{report['head'][:10]}` (clean tree), {report['threads']} threads, a budget of "
              f"{report['max_iterations']} iterations, objective agreement {report['objective_agreement']:g} nats.")
-    outcome = (f"**{listed} of {total}** optimizer-structure pairs reach `rtr`'s optimum and are listed; "
-               f"the catalog the study ran with lists exactly those.")
+    outcome = (f"**{reached} of {total}** optimizer-structure pairs reach `rtr`'s optimum; the other "
+               f"{total - reached} stop short of it and none of them reports convergence.")
     collapse = collapses(report)
-    collapse_text = ("Converged at a worse point: " + "; ".join(collapse) + ".") if collapse else \
-        "No unlisted optimizer converged at a worse point."
+    collapse_text = ("; ".join(collapse) + ".") if collapse else \
+        "No line search stopped at a variance the objective wanted raised."
     if not args.check:
         (layer / "assets").mkdir(exist_ok=True)
         figure(report, layer / "assets" / "structured-optimizers.svg")

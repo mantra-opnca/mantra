@@ -33,6 +33,7 @@ use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
     SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
+use crate::held_zero_form::HeldAtZero;
 use crate::run_context::FitRunContext;
 use crate::{read_coordinates, FitConfig, OptimizerKind};
 
@@ -1140,8 +1141,12 @@ pub fn fit_saem(
         config,
         ENTRY_POINT,
     )?;
-    // Issue #308: a plan with occasion effects runs in its single-level form.
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    // Issue #494: a plan with effects held at zero runs without them.
+    if let Some(held) = HeldAtZero::of_stage(&bound, config, WHAT)? {
+        return held.saem(fit_saem(held.plan(), population, policy, &held.config)?);
+    }
+    // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
         let mut result = fit_saem(&form.plan, &form.population, policy, config)?;
         result.model = form.restored(&result.model)?;
@@ -1390,6 +1395,7 @@ fn fit_in_region(
     let model = close.model;
     Ok(SaemFitResult {
         single_level_form: None,
+        held_zero_form: None,
         objective_decomposition: close.objective_decomposition,
         objective_name: SAEM_OBJECTIVE.into(),
         evaluator: close.evaluator,

@@ -42,6 +42,23 @@ fn without_initial_state(model: &mut Value) {
         .remove("initial_state");
 }
 
+/// The same system on the kernel that takes an infusion as well as a bolus. That kernel asks for a
+/// peripheral or a depot; no record here gives an oral dose, so the depot stays empty.
+fn with_infusions(model: &mut Value) {
+    model["components"][0] = json!({
+        "kind": "mammillary_linear", "id": "PK", "central_clearance": "CL_i",
+        "central_volume": "V_i", "peripherals": [],
+        "dosing": {"mode": "routes", "iv": {}, "extravascular": {"kind": "depot", "depots": [
+            {"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": null}]}}
+    });
+    model["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "constant", "value": 1.0}
+        }));
+}
+
 fn bound(to: &str, rows: &str) -> CanonicalEventDocument {
     let mut profile: Value = serde_json::from_str(include_str!(
         "../../../fixtures/one_compartment_oral.binding.json"
@@ -182,4 +199,130 @@ fn a_reset_inside_a_lag_the_model_gives_is_refused_and_one_after_it_is_bound() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("is the parameter TLAG_i"), "{error}");
+}
+
+const DOSING_HEADER: &str = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,RATE,ADDL,II,SS";
+
+/// A NONMEM-style dataset bound under the named set, its steady-state codes declared.
+fn coded(route: &str, rows: &str) -> CanonicalEventDocument {
+    let mut profile: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/one_compartment_oral.binding.json"
+    ))
+    .unwrap();
+    for (key, column) in [
+        ("rate", "RATE"),
+        ("addl", "ADDL"),
+        ("ii", "II"),
+        ("ss", "SS"),
+    ] {
+        profile["columns"][key] = json!(column);
+    }
+    profile["conventions"] = json!("nonmem-codes/v1");
+    profile["steady_state"] =
+        json!({"codes": {"0": "none", "1": "replace", "2": "add", "3": "replace_from_current"}});
+    profile["default_route"] = json!(route);
+    let profile: DataBindingProfile = serde_json::from_value(profile).unwrap();
+    let outcome = bind_csv(&profile, format!("{DOSING_HEADER}\n{rows}").as_bytes());
+    outcome
+        .document
+        .unwrap_or_else(|| panic!("{:?}", outcome.report.diagnostics))
+}
+
+/// The decision record's table read from rows (issue #495): `k = ln 2 / 12`, so an interval of
+/// 12 h halves the amount.
+#[test]
+fn steady_state_rows_hold_the_amounts_worked_out_by_hand() {
+    let plan = plan(with_infusions);
+    let k = std::f64::consts::LN_2 / 12.0;
+    // SS = 1 over 77 mg given 5 h earlier, then ADDL as ordinary doses: the state stays periodic.
+    let amounts_of = |route: &str, rows: &str| amounts(&plan, &coded(route, rows));
+    close(
+        &amounts_of(
+            "bolus",
+            "s1,0,1,77,.,1,0,.,2,.,.,.,.\n\
+             s1,5,1,100,.,1,0,.,2,.,1,12,1\n\
+             s1,5,0,.,1,0,0,.,9,.,.,.,.\n\
+             s1,17,0,.,1,0,0,.,0,.,.,.,.\n\
+             s1,17,0,.,1,0,0,.,9,.,.,.,.\n\
+             s1,29,0,.,1,0,0,.,0,.,.,.,.\n",
+        ),
+        &[200.0, 100.0, 200.0, 100.0],
+    );
+    // SS = 2 where 40 mg would have remained, and SS = 3 as SS = 1.
+    close(
+        &amounts_of(
+            "bolus",
+            "s1,0,1,80,.,1,0,.,2,.,.,.,.\n\
+             s1,12,1,100,.,1,0,.,2,.,.,12,2\n\
+             s1,12,0,.,1,0,0,.,9,.,.,.,.\n",
+        ),
+        &[240.0],
+    );
+    close(
+        &amounts_of(
+            "bolus",
+            "s1,0,1,80,.,1,0,.,2,.,.,.,.\n\
+             s1,12,1,100,.,1,0,.,2,.,.,12,3\n\
+             s1,12,0,.,1,0,0,.,9,.,.,.,.\n",
+        ),
+        &[200.0],
+    );
+    // 25 mg/h for 4 h every 12 h, at its end; then 25 mg/h for ever, which ends at the row.
+    let end = 25.0 / k * (1.0 - mantra_types::math::powf(2.0, -1.0 / 3.0)) / 0.5;
+    close(
+        &amounts_of(
+            "infusion",
+            "s1,0,1,100,.,1,0,.,2,25,.,12,1\n\
+             s1,4,0,.,1,0,0,.,9,.,.,.,.\n",
+        ),
+        &[end],
+    );
+    close(
+        &amounts_of(
+            "infusion",
+            "s1,0,1,0,.,1,0,.,2,25,.,0,1\n\
+             s1,0,0,.,1,0,0,.,9,.,.,.,.\n\
+             s1,12,0,.,1,0,0,.,9,.,.,.,.\n",
+        ),
+        &[25.0 / k, 12.5 / k],
+    );
+}
+
+/// `RATE = -2` leaves the duration to the model: 100 mg over 4 h where it gives one, and refused
+/// where it does not, because the kernel would take the dose at once.
+#[test]
+fn a_model_given_infusion_is_refused_where_the_model_gives_none() {
+    let rows = |code: &str| {
+        format!(
+            "s1,0,1,100,.,1,0,.,2,{code},.,.,.\n\
+             s1,4,0,.,1,0,0,.,9,.,.,.,.\n"
+        )
+    };
+    let gives = |quantity: &'static str, value: f64| {
+        plan(move |model| {
+            with_infusions(model);
+            model["components"][0]["dosing"]["iv"]["dose_values"] = json!({
+                quantity: {"source": "literal", "value": value}
+            });
+        })
+    };
+    let k = std::f64::consts::LN_2 / 12.0;
+    let expected = 25.0 / k * (1.0 - mantra_types::math::powf(2.0, -1.0 / 3.0));
+    for (code, quantity, value) in [("-2", "duration", 4.0), ("-1", "rate", 25.0)] {
+        close(
+            &amounts(&gives(quantity, value), &coded("infusion", &rows(code))),
+            &[expected],
+        );
+    }
+    for (plan, code, what) in [
+        (plan(with_infusions), "-2", "infusion duration"),
+        (gives("rate", 25.0), "-2", "infusion duration"),
+        (gives("duration", 4.0), "-1", "infusion rate"),
+    ] {
+        let error = validate_events_against_plan(&plan, &coded("infusion", &rows(code)))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(what), "{error}");
+        assert!(error.contains("dose_values"), "{error}");
+    }
 }

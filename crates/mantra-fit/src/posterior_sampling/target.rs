@@ -83,6 +83,9 @@ pub struct PotentialWithGradient {
 /// non-centred state (see the module documentation).
 #[derive(Debug, Clone)]
 pub struct PosteriorTarget<'a> {
+    /// The package's own plan, whose chart, prior and labels the population coordinates are:
+    /// `plan` itself but for an occasion plan sampled in its single-level form (issue #494).
+    named: &'a ExecutableModelPlan,
     plan: &'a ExecutableModelPlan,
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
@@ -145,6 +148,20 @@ impl<'a> PosteriorTarget<'a> {
         prior: &PopulationPriorDocument,
         what: &str,
     ) -> Result<Self> {
+        Self::named_by(plan, plan, population, policy, prior, what)
+    }
+
+    /// [`Self::new`] of `plan`, the form in which `named`'s posterior is sampled: another plan of
+    /// the same likelihood whose population chart coordinates are `named`'s, one for one. The
+    /// prior is `named`'s, and so are the coordinates' labels.
+    pub(crate) fn named_by(
+        named: &'a ExecutableModelPlan,
+        plan: &'a ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        prior: &PopulationPriorDocument,
+        what: &str,
+    ) -> Result<Self> {
         refuse_unsupported_for(plan, population, what, Consumer::PosteriorSampling)?;
         if let Some(relation) = plan
             .parameter_relations
@@ -176,12 +193,23 @@ impl<'a> PosteriorTarget<'a> {
                 id.0
             )));
         }
-        let resolved = Arc::new(ResolvedPopulationPrior::resolve(prior, plan)?);
+        let resolved = Arc::new(ResolvedPopulationPrior::resolve(prior, named)?);
         resolved.refuse_for_sampling(what)?;
-        let layout = crate::read_coordinates(plan)?.layout().clone();
+        let layout = crate::read_coordinates(named)?.layout().clone();
         let bound = BoundPopulationPrior::bind(resolved, &layout, VectorOrder::Theta)?;
-        let labels = mantra_information::theta_parameter_names(plan);
-        let population_dimension = coordinates_of(plan)?.len();
+        let labels = mantra_information::theta_parameter_names(named);
+        let coordinates = coordinates_of(plan)?;
+        let own = coordinates_of(named)?;
+        let one_chart = own.len() == coordinates.len()
+            && (own.iter().zip(&coordinates))
+                .all(|(a, b)| (a - b).abs() <= 1e-12 * a.abs().max(1.0));
+        if !one_chart {
+            return Err(MantraError::Validation(format!(
+                "{what}: the plan's population coordinates {own:?} are {coordinates:?} in the \
+                 form it is sampled in"
+            )));
+        }
+        let population_dimension = coordinates.len();
         if bound.dimension() != population_dimension || labels.len() != population_dimension {
             return Err(MantraError::Validation(format!(
                 "{what}: the prior is bound to {} coordinates and the plan has {} ({} labels)",
@@ -202,6 +230,7 @@ impl<'a> PosteriorTarget<'a> {
         let latent_dimension = MovingBasis::for_omega(plan)?.latent_dimension();
         let auxiliary_labels = bound.resolved_auxiliary_labels();
         Ok(Self {
+            named,
             auxiliary_dimension: auxiliary_labels.len(),
             auxiliary_labels,
             plan,
@@ -401,6 +430,11 @@ impl<'a> PosteriorTarget<'a> {
 
     pub(crate) fn plan(&self) -> &ExecutableModelPlan {
         self.plan
+    }
+
+    /// The package's own plan: what a draw's natural values are read from.
+    pub(crate) fn named(&self) -> &ExecutableModelPlan {
+        self.named
     }
 
     pub(crate) fn population(&self) -> &SegmentedPopulation {

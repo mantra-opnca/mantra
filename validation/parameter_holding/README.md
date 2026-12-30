@@ -231,11 +231,10 @@ computational routes to the same math (different AD graphs, different per-subjec
 trajectories), so exact bitwise equality isn't the right bar here the way it is for a `same`
 replica's value (issues #98/#186), which really is a copy of the identical float.
 
-**Population-level `mantra fit` of a held-zero model is explicitly out of scope** — the exact
-Laplace closure that every optimizer needs has not been extended to the held-zero boundary case
-(only the per-subject conditional-mode search has), so this comparison only exercises
-`evaluate-population`/`simulate`/`diagnostics`, matching `held.rs`'s own documented boundary
-(`reject_held_zero_omega`). See "Explicit rejections" below for what that looks like from the CLI.
+This comparison exercises the engine's mask (`evaluate-population`/`simulate`/`diagnostics`). A fit
+of such a model runs on the model without the effect (issue #494, `docs/model-ir.md` "Held
+parameters"); `crates/mantra-fit/tests/held_zero_form.rs` compares every method that does so with the
+same method on a hand-written model without the effect.
 
 ## Comparison 4: one interior covariance cell, the variances free (issue #209)
 
@@ -631,22 +630,12 @@ structural or residual parameter of this model
 
 $ mantra evaluate-population truth.model.json population.events.json --held-request <Ka twice>
 Error: validation error: held-parameter request names Ka more than once
-
-$ mantra fit truth_zero.model.json population.events.json --held-request held-zero-request.json
-Error: unsupported feature: the exact Laplace closure's Omega chart derivatives
-(OmegaPrecomputedDerivatives) does not yet support a held-zero (deterministic) Omega group;
-only the per-subject conditional-mode search does (issue #199)
-
-$ mantra fit truth_zero.model.json population.events.json --held-request held-zero-request.json \
-    --optimizer joint-simultaneous
-Error: unsupported feature: fit_joint_simultaneous_experimental does not yet support a held-zero
-(deterministic) Omega group; only the per-subject conditional-mode search does (issue #199)
 ```
 
 A held-*nonzero* declaration no longer belongs in this list — issue #210 extended
 `joint-simultaneous`'s own log-determinant derivative assembly to the free coordinate space, so it
-now converges instead of rejecting (Comparison 1b). Only the held-zero boundary above remains out
-of scope for this optimizer, the same population-fitting-wide boundary every optimizer shares.
+now converges instead of rejecting (Comparison 1b). Nor does a held-zero one: a fit runs the model
+without the effect (issue #494).
 
 An interior (single off-diagonal) covariance-cell hold is its own target since issue #209 (Comparison 4
 above), with its own rejections; `crates/mantra-model/src/held.rs` tests
@@ -693,9 +682,8 @@ Closed: holding is usable end to end for every `OptimizerKind`, including `joint
 `mantra fit`'s `--held-request` flag, `mantra uncertainty`'s honest `HeldFixed`/no-fabricated-SE
 reporting, run bundle artifacts (worked example above), and the PharmPy adapter's companion-document
 round trip. The held-zero (deterministic) boundary case is fully supported at the engine level
-(per-subject conditional mode, `evaluate-population`/`diagnostics`/`simulate`) and explicitly,
-cleanly rejected at population-level fitting for every optimizer — a real, separate, well-scoped
-follow-up (extending the exact closure to the held-zero case) rather than a silent gap. One interior
+(per-subject conditional mode, `evaluate-population`/`diagnostics`/`simulate`), and a fit runs the
+model without the effect (issue #494). One interior
 covariance cell (issue #209, Comparison 4) is held through the single-level fitters, both Laplace
 objectives' variants, the adaptive Gauss-Hermite and expected-curvature objectives, the first-order laws, the
 iterative two-stage M-step and the uncertainty report. Since issue #325 a held correlation (Comparison 5, beside

@@ -275,6 +275,7 @@ mod tests {
         let reset = || EventKind::Reset {
             compartments: Vec::new(),
             assignment: None,
+            steady_state: None,
         };
 
         // Four compartments, an intravenous route into central and a depot.

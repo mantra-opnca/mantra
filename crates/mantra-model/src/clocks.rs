@@ -1147,6 +1147,10 @@ pub struct ClockInstant {
     /// The declared equilibration of the state start this instant is (issue #329, slice 3): the
     /// baseline is then the dynamics' equilibrium from the declared initial state.
     pub equilibrate: Option<mantra_types::equilibration::StartEquilibration>,
+    /// The regimen whose periodic state a reset at this instant sets (issue #495). The state is
+    /// the engine's to compute (`mantra-engine`'s `steady_state.rs`);
+    /// [`crate::ExecutableModelPlan::initial_state_forward`] refuses an instant that carries one.
+    pub steady_state: Option<Box<mantra_types::steady_state::SteadyStateRegimen>>,
 }
 
 impl From<f64> for ClockInstant {
@@ -1155,6 +1159,7 @@ impl From<f64> for ClockInstant {
             time,
             slots: BTreeMap::new(),
             assignment: None,
+            steady_state: None,
             equilibrate: None,
         }
     }
@@ -1167,6 +1172,15 @@ impl ClockInstant {
         equilibrate: Option<&mantra_types::equilibration::StartEquilibration>,
     ) -> Self {
         self.equilibrate = equilibrate.cloned();
+        self
+    }
+
+    /// The same instant as a reset to the periodic state of `regimen`, when one is declared.
+    pub fn with_steady_state(
+        mut self,
+        regimen: Option<&mantra_types::steady_state::SteadyStateRegimen>,
+    ) -> Self {
+        self.steady_state = regimen.cloned().map(Box::new);
         self
     }
 

@@ -415,6 +415,10 @@ pub struct DosingDeclaration {
     /// Additional doses (`ADDL`, `II`), bound as explicit doses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub additional: Option<AdditionalDoses>,
+    /// Steady-state dose rows (`SS`, `II`; issue #495). Absent, an `SS` column is one of
+    /// `inactive_columns` and a steady-state code is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steady_state: Option<SteadyStateDoses>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -481,6 +485,23 @@ pub struct AdditionalDoses {
     pub count: String,
     /// The interval between them (`II`), in the event time's unit.
     pub interval: String,
+}
+
+/// How the steady-state column is read, as the generic binding reads one
+/// ([`crate::dataset_codes::SteadyStateBinding`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SteadyStateDoses {
+    /// The steady-state code (`SS`).
+    pub column: String,
+    /// The interval of the regimen (`II`), in the event time's unit; `additional.interval` where
+    /// both are declared.
+    pub interval: String,
+    /// Source code to its reading. A code that is not listed is refused on a dose row.
+    pub codes: std::collections::BTreeMap<String, crate::dataset_codes::SteadyStateCode>,
+    /// See [`crate::dataset_codes::SteadyStateBinding::history`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<mantra_types::steady_state::SteadyStateHistory>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

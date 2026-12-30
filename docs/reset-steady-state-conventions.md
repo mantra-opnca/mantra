@@ -1,11 +1,16 @@
 # Resets, steady-state dosing and dataset conventions: decision record (issue #459)
 
-Status: **decided, 2026-12-27**. The owner's four rulings are at the end. The reset decisions
-(1 to 4) are implemented as a binding (issue #495, `docs/data-binding.md` "Resets",
-`docs/adppk-import.md`), with one limit: a model lag that is a parameter refuses every reset after
-a dose, where decision 3 asks only for the resets inside it. Steady state (decisions 6 to 12) and the
-named convention sets (13 to 15) are not implemented, and every refusal named for them stays as it
-is.
+Status: **decided, 2026-12-27, and implemented** (issue #495; `docs/data-binding.md` "Resets",
+"Steady-state doses" and "Dosing codes and convention sets", `docs/adppk-import.md`,
+`docs/model-ir.md`). The owner's four rulings are at the end. Three things differ from the text below:
+
+- A model lag that is a parameter refuses every reset after a dose, where decision 3 asks only for the
+  resets inside it.
+- Decision 6 puts `steady_state` on the dose record. It is a field of the `reset` event instead, and a
+  steady-state row binds to two ordered records, the reset and the row's own dose, as `EVID = 4` does. A
+  kernel that knew only doses would have dropped a field on one silently.
+- A model event's `dose` action has no `steady_state`. A steady-state reset beside model-triggered
+  events is refused by name, because whether it cancels what they have pending is not declared.
 
 ## What the sources say
 
@@ -109,14 +114,14 @@ says what a reset does to an infusion, while MANTRA's own `reset` leaves it runn
 | a reset during an infusion, an unfinished `ADDL` or a lag | refused by name | refused |
 | a supplied reset and a generated event at one time | refused by name | refused |
 | time going back after a reset | refused by name | refused |
-| `SS = 1` with a bolus or an infusion | accepted | refused |
-| `SS = 2` | conditional: linear systems | refused |
-| `SS = 3` | accepted as `SS = 1`, named | refused |
-| constant infusion (`II = 0`) | conditional: an equilibrium with a certificate | refused |
-| `SS` with `ADDL` | accepted: the repeats are ordinary doses | refused |
-| `SS` where a covariate, clock or occasion varies | conditional: a declared hold | refused |
-| `-99` and similar codes | conditional: a declared token or a named set | conditional: a declared token |
-| `RATE = -1`, `-2` | conditional: the model declares the rate or duration | refused |
+| `SS = 1` with a bolus or an infusion | accepted | accepted under a declared code |
+| `SS = 2` | conditional: linear systems | accepted so |
+| `SS = 3` | accepted as `SS = 1`, named | accepted so |
+| constant infusion (`II = 0`) | conditional: an equilibrium with a certificate | accepted so |
+| `SS` with `ADDL` | accepted: the repeats are ordinary doses | accepted so |
+| `SS` where a covariate, clock or occasion varies | conditional: a declared hold | accepted so (`history: held_at_record`) |
+| `-99` and similar codes | conditional: a declared token or a named set | accepted so; no published set names `-99` |
+| `RATE = -1`, `-2` | conditional: the model declares the rate or duration | accepted so by the generic binding; the ADPPK import refuses it |
 | zero or half the limit for a value below it | refused as a convention | refused |
 
 ## Reference cases

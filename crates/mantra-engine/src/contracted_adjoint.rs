@@ -829,6 +829,16 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 }
             },
         )?;
+        crate::steady_state::refuse(
+            subject,
+            match self.sweep {
+                Sweep::Contracted => "the contracted adjoint (`--ode-gradient contracted_adjoint`)",
+                Sweep::Gradient => {
+                    "the checkpointed adjoint on an explicit stepper (`--ode-gradient \
+                     checkpointed_adjoint`)"
+                }
+            },
+        )?;
         let mut fixed = self.plan_leaves();
         ode::require_bound_covariates(model, &fixed)?;
         ode::check_endpoint_readouts(model)?;
@@ -901,6 +911,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 EventKind::Reset {
                     compartments,
                     assignment,
+                    steady_state: _,
                 } => spans.push(Span::Reset {
                     indices: crate::initial_state::reset_indices(
                         model,

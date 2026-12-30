@@ -229,7 +229,7 @@ Group effects are refused because the subjects of a group are independent only g
 effects: the chains, the statistics and the standard errors are per subject. The other structural
 refusals are the iterative two-stage stage's, in the same words
 (`expectation_maximization::refuse_unsupported_for`): a mixture class with a covariance of its own, residual-effect bindings above the subject
-level, scaled charts and held-zero effects. A free `omega` cell read by an expression (issue #97) is refused with its reason: the records
+level and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). A free `omega` cell read by an expression (issue #97) is refused with its reason: the records
 then depend on Omega once the effects are given, and the closed-form Omega step would leave that out.
 Before issue #308 the stage's guard let such a plan through and dropped the term without saying so.
 
@@ -250,14 +250,15 @@ both sides by quadrature.
 
 **Records.** Every reader here takes a subject's whole observation term: the chains' target and the
 importance weights its value, the surrogate its second-order joint pass. So a likelihood that has
-that term needs nothing of its own, and the stage takes every family but process noise, whose law is
-a recursion over the subject's records that only the marginal fit reads:
+that term needs nothing of its own, and the stage takes every family:
 
 - built-in and user-defined continuous likelihoods, with left-censored records, and right- and
   interval-censored ones where the likelihood defines their probability (the built-in normal errors
   define the left tail only; the library's `normal` defines all three);
 - counts, categories, waiting times, mixed, observed-lag and hidden-Markov likelihoods, and
   `time_to_event` along the solve;
+- process noise with an exact Kalman law (issue #494), a term of the subject's whole record sequence
+  (`tests/process_noise_stages.rs` holds every stage to the records' joint Gaussian law);
 - aggregate records, their own censored values included.
 
 A censored record is scored by its tail probability, never a density. The evidence is recovery of an
@@ -343,12 +344,16 @@ stage is an evaluation, not a fit: it is never converged and never authoritative
 of the two names no authoritative fit. Its scope is wider than the EM stages': it also takes mixture
 classes with their own covariances and FREM's categorical and ordinal covariates (one integral per class), a free `omega` read
 and model-triggered events on any plan, because it reads values alone. Group and period effects,
-residual-effect bindings above the subject level and held-zero effects are refused by name. Its records are whatever the observation term scores,
+and residual-effect bindings above the subject level are refused by name; an effect held at zero is taken out of the model first (issue #494). Its records are whatever the observation term scores,
 censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
 agrees with an independent quadrature of the exact marginal likelihood within its standard error
 (issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate
 underflows to zero in `f64` used to be a failed draw, which unqualified the estimate; since issue
 #357 it is scored in log space, and the evaluation there has no failed draw.
+
+On a model with no random effect (issue #494) there is no integral. The evaluation is then
+`FixedEffectsLikelihood` itself, read once per subject, with a standard error of zero; the boundary
+diagnostics say so, and a request for proposal diagnostics is refused.
 
 ## 4. The Louis information
 

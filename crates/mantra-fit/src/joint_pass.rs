@@ -66,17 +66,17 @@ pub(crate) fn for_a_report(
 }
 
 /// Whether the factored pass takes every subject of `population` under `plan`: the plan's own
-/// refusals, and an equilibrated state start, which the pass refuses by subject.
+/// refusals, and an equilibrated state start or a steady-state reset (issue #495), which the pass
+/// refuses by subject.
 pub(crate) fn covers(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> bool {
     policy.execution.ode_gradient.is_forward()
-        && population
-            .subjects
-            .iter()
-            .all(|subject| subject.start_equilibration().is_none())
+        && population.subjects.iter().all(|subject| {
+            subject.start_equilibration().is_none() && !subject.has_steady_state_reset()
+        })
         && mantra_engine::factored_joint::refusal(plan, policy.generic_ode_solver).is_none()
 }
 

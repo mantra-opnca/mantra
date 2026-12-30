@@ -308,6 +308,32 @@ fn solve<T: JetAlgebra>(mut q: Dense<T>, mut p: Dense<T>) -> (Dense<T>, MaskOf<T
     (p, singular)
 }
 
+/// The solution of `q x = b` by [`solve`]'s elimination, or `None` where a pivot is singular
+/// (issue #495: a periodic state's `(I - Phi) x = b`).
+pub(crate) fn solve_system<T: JetAlgebra>(q: &[Vec<T>], b: &[T]) -> Option<Vec<T>> {
+    let n = b.len();
+    if n == 0 {
+        return Some(Vec::new());
+    }
+    // `solve` eliminates a square right-hand side; the columns past the first are exact zeros.
+    let zero = T::constant(0.0, b[0].dimension());
+    let right: Vec<Vec<T>> = b
+        .iter()
+        .map(|value| {
+            let mut row = vec![zero.clone(); n];
+            row[0] = value.clone();
+            row
+        })
+        .collect();
+    let (x, singular) = solve(Dense::from_rows(q), Dense::from_rows(&right));
+    (!singular.any()).then(|| {
+        x.into_rows()
+            .into_iter()
+            .map(|mut row| row.swap_remove(0))
+            .collect()
+    })
+}
+
 /// `exp(a t)` for a square matrix `a`, each lane at its own `t`, by Higham-style Padé [6/6]
 /// scaling and squaring with a Gauss-Jordan solve; and the lanes that have no result. Every
 /// operation is the carrier's, so the derivatives of any order the carrier holds are exact.

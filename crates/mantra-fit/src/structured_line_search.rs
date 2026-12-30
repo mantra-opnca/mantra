@@ -45,6 +45,10 @@ pub(crate) trait StructuredLineSearchProblem: TrustRegionProblem {
     fn fixed_effect_count(&self) -> usize;
     /// Each coordinate's chart unit at the current point (issue #278).
     fn chart_units(&self) -> Result<Vec<ChartUnit>>;
+    /// What a report calls coordinate `index` of the point.
+    fn coordinate_name(&self, index: usize) -> String {
+        format!("chart coordinate {index}")
+    }
     /// Whether a stop test the problem's caller declared holds at the current point: converged,
     /// recorded as the gradient test (a caller's objective's predicted-decrease test, issue
     /// #329). No structured fitter declares one.
@@ -453,13 +457,6 @@ impl StructuredDriver {
         if !optimizer.spec().latent_structures.contains(&structure) {
             return Err(structure_refusal(optimizer, structure));
         }
-        Self::unlisted(optimizer, entry_point)
-    }
-
-    /// [`Self::of`] without the catalog's check: the research path of
-    /// `any_fit::research_fit_any`, which the validation study runs every line-search optimizer
-    /// through to measure why the catalog leaves one out.
-    pub(crate) fn unlisted(optimizer: OptimizerKind, entry_point: &str) -> Result<Self> {
         if optimizer == OptimizerKind::Rtr {
             Ok(Self::TrustRegion)
         } else if is_structured_line_search(optimizer) {
@@ -595,22 +592,40 @@ pub(crate) fn drive_with_two_starts<
         driver,
         StructuredDriver::TrustRegion | StructuredDriver::LineSearch(_)
     );
-    crate::structured_two_start::run_with_two_starts(
+    let start = problem.point().to_vec();
+    let mut reopenings = crate::collapsed_variance::Reopenings::default();
+    let episode = |problem: &mut P, budget: usize| {
+        if budget == config.max_iterations {
+            drive(problem, driver, config)
+        } else {
+            let resumed = FitConfig {
+                max_iterations: budget,
+                ..config.clone()
+            };
+            drive(problem, driver, &resumed)
+        }
+    };
+    let (outcome, mut closing) = crate::structured_two_start::run_with_two_starts(
         problem,
         config.max_iterations,
         steps,
-        |problem, budget| {
-            if budget == config.max_iterations {
-                drive(problem, driver, config)
-            } else {
-                let resumed = FitConfig {
-                    max_iterations: budget,
-                    ..config.clone()
-                };
-                drive(problem, driver, &resumed)
-            }
+        |problem, budget| match driver {
+            // Issue #494: a line search's gradient test also passes at a variance it carried to
+            // zero that the objective does not want there.
+            StructuredDriver::LineSearch(_) => crate::collapsed_variance::run_reopening(
+                problem,
+                &start,
+                budget,
+                &mut reopenings,
+                episode,
+            ),
+            StructuredDriver::TrustRegion
+            | StructuredDriver::AtPoint { .. }
+            | StructuredDriver::NoCoordinate { .. } => episode(problem, budget),
         },
-    )
+    )?;
+    closing.collapsed_variances = reopenings.lines();
+    Ok((outcome, closing))
 }
 
 /// Why `optimizer` does not fit a `structure` plan, by name, with what was measured (issue #314,
@@ -619,7 +634,6 @@ pub(crate) fn structure_refusal(
     optimizer: OptimizerKind,
     structure: mantra_engine::LatentStructure,
 ) -> MantraError {
-    use mantra_engine::LatentStructure as S;
     let fits: Vec<&str> = optimizer
         .spec()
         .latent_structures
@@ -632,21 +646,6 @@ pub(crate) fn structure_refusal(
              a structured plan would extend to every occasion's and group's: not built, since \
              the mode searches it would replace are 12% of an occasion fit's iteration at \
              K = 181 (issue #193)"
-        }
-        (OptimizerKind::Euclidean, _) => {
-            "steepest descent had not converged after 600 iterations on any structured \
-             acceptance cohort, where rtr converges in at most 15 \
-             (validation/structured_optimizers)"
-        }
-        (OptimizerKind::Fisher | OptimizerKind::Rbfgs, S::Occasion | S::GroupOccasion) => {
-            "on the structure's acceptance cohort its expected-information steps carried the \
-             occasion variance to zero, a stationary point of the log chart 0.94 nats above \
-             rtr's optimum (validation/structured_optimizers)"
-        }
-        (OptimizerKind::Fisher | OptimizerKind::NaturalGradient, _) => {
-            "its unit-length expected-information steps had not converged after 600 iterations \
-             on the structure's acceptance cohort, where rtr converges in at most 15 \
-             (validation/structured_optimizers)"
         }
         (OptimizerKind::GroupLasso, _) => {
             "its penalized step follows the single-level Laplace objective's gradient over \

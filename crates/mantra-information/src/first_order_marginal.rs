@@ -547,9 +547,10 @@ pub(crate) fn require_first_order_law(
     for endpoint in 0..model.endpoint_count() {
         if law_scale(model.endpoint_residual(endpoint)).is_none() {
             return Err(MantraError::Unsupported(format!(
-                "{entry_point}: endpoint {} has a custom likelihood; the first-order Fisher-Rao \
-                 information is defined for the built-in normal family and the log-normal \
-                 residual only",
+                "{entry_point}: endpoint {} has a custom likelihood; the first-order law is a \
+                 normal density of the records, whose mean and variance it reads from the built-in \
+                 normal family or the log-normal residual, and this likelihood states neither. \
+                 `rtr` and the other marginal optimizers fit it",
                 model.model.endpoints[endpoint].id.0
             )));
         }

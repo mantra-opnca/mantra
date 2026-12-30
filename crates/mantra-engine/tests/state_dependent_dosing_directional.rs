@@ -321,6 +321,7 @@ fn subject_with_reset(case: Case) -> SubjectEvents {
         EventKind::Reset {
             compartments: Vec::new(),
             assignment: None,
+            steady_state: None,
         },
     ));
     subject.events.sort_by(|a, b| {
