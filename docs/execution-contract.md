@@ -552,10 +552,14 @@ second-order, and of a one-compartment closed form's observation terms, on the m
   (issue #480: it used to run on the threads and end with "0 of 0 items solved on the device").
 - **Why the refusals stay** (issue #480). Each is a case the device has no form of with the
   engine's bits, and none was built:
-  - *Functions.* A device function is the engine's own algorithm generated as source, at value and
-    first order: `sin`, `cos`, `sqrt`, `abs`, `log1p`, `erf`, `ln_ndtr`, `expm1`, `tanh`, `softplus`
-    and `expit` beside the arithmetic. `asin`, `atan`, `lgamma`, `digamma` and `trigamma` have none,
-    so a right-hand side that reads one is refused. No model of the example library reads one.
+  - *Functions.* None is refused. A device function is the engine's own algorithm generated as
+    source, at value and first order: `sin`, `cos`, `sqrt`, `abs`, `log1p`, `erf`, `ln_ndtr`,
+    `expm1`, `tanh`, `softplus`, `expit`, and since this issue `asin`, `atan` (the pinned `libm`'s),
+    `lgamma`, `digamma` and `trigamma` (the Lanczos form and the shifted asymptotic series of
+    `mantra-model`'s `special_functions.rs`), beside the arithmetic. `tests/host_bits.rs` holds
+    each to the engine's bits at 60,000 points and fails where one has no form;
+    `a_right_hand_side_of_the_inverse_and_gamma_functions_is_the_same_bytes` holds a simulation
+    whose right-hand side reads the five.
   - *Solves whose schedule is not fixed before the launch.* A lane is one subject's solve over stops
     known when the batch is built. Model-triggered events move their stops with the state, a delay
     reads the state's history, an algebraic state needs a nonlinear solve inside every stage, and

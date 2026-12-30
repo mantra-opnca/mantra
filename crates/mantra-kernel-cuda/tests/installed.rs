@@ -38,8 +38,17 @@ fn package(
     subjects: usize,
 ) -> (ExecutableModelPlan, SegmentedPopulation) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    package_of(&std::fs::read(root.join(model)).unwrap(), events, subjects)
+}
+
+fn package_of(
+    model: &[u8],
+    events: &Path,
+    subjects: usize,
+) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let read = |file: &Path| std::fs::read(root.join(file)).unwrap();
-    let plan = load_model_package(&read(model))
+    let plan = load_model_package(model)
         .unwrap()
         .package
         .compile()
@@ -161,6 +170,74 @@ fn a_simulation_is_the_same_bytes() {
             },
         );
     }
+}
+
+/// A right-hand side that reads `asin`, `atan`, `lgamma`, `digamma` and `trigamma` of its state
+/// (issue #480: they had no device form and such a model was refused). Fails for a back end that
+/// refuses one of them, and for a wrong coefficient of `atan`; `tests/host_bits.rs` is what holds
+/// each port to the last bit.
+#[test]
+fn a_right_hand_side_of_the_inverse_and_gamma_functions_is_the_same_bytes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let directory = Path::new("examples/models/indirect-response-type-1");
+    let mut model: Value =
+        serde_json::from_slice(&std::fs::read(root.join(directory).join("model.json")).unwrap())
+            .unwrap();
+    let derivative = &mut model["scientific_model"]["components"][0]["derivatives"][0];
+    // The drug's concentration over its IC50: it has no unit and is not negative, so `x / (1 + x)`
+    // is inside `asin`'s domain and `1 + x` inside the gamma functions'.
+    let amount = json!({"op": "state", "id": "A"});
+    let volume = json!({"op": "fixed", "id": "V"});
+    let x = json!({
+        "op": "divide",
+        "numerator": {"op": "divide", "numerator": amount, "denominator": volume},
+        "denominator": {"op": "individual", "id": "IC50_i"},
+    });
+    let above = json!({"op": "add", "args": [{"op": "constant", "value": 1.0}, x]});
+    let terms: Vec<Value> = [
+        (
+            "asin",
+            json!({"op": "divide", "numerator": x, "denominator": above}),
+        ),
+        ("atan", x.clone()),
+        ("lgamma", above.clone()),
+        ("digamma", above.clone()),
+        ("trigamma", above.clone()),
+    ]
+    .into_iter()
+    .map(|(op, arg)| json!({"op": op, "arg": arg}))
+    .collect();
+    // A small part of the elimination, so the term has the derivative's unit.
+    let rate = json!({
+        "op": "divide",
+        "numerator": {"op": "individual", "id": "CL_i"},
+        "denominator": volume,
+    });
+    *derivative = json!({
+        "op": "subtract",
+        "left": derivative.clone(),
+        "right": {"op": "multiply", "args": [
+            {"op": "constant", "value": 0.001},
+            rate,
+            amount,
+            {"op": "add", "args": terms},
+        ]},
+    });
+    let (plan, population) = package_of(
+        &serde_json::to_vec(&model).unwrap(),
+        &directory.join("events.json"),
+        4,
+    );
+    let config = SimulationConfig {
+        replicates: 3,
+        generic_ode_solver: policy().generic_ode_solver,
+        ..Default::default()
+    };
+    let report = held("simulate-functions", || {
+        let report = simulate_population_stochastic(&plan, &population, &config, &policy(), "hash");
+        serde_json::to_value(report.unwrap()).unwrap()
+    });
+    assert_eq!(report.engine, Default::default(), "{report:?}");
 }
 
 /// A network in the right-hand side reads a covariate that steps at 12 h, between the records:
