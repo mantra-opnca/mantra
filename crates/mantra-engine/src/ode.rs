@@ -12465,15 +12465,31 @@ fn augmented_second_order_len(n_compartments: usize, dimension: usize) -> usize 
     n_compartments * second_order_chunk_len(dimension)
 }
 
-/// The most one matrix of a second-order implicit solve may hold (issue #476): 512 MiB. A fixed
-/// number, never read from the machine or the thread count, so a refusal is the same everywhere.
-pub const SECOND_ORDER_MATRIX_BYTES_LIMIT: u64 = 512 * 1024 * 1024;
+/// The most one matrix of a second-order implicit solve may hold (issue #476): 2 GiB, about 3
+/// states in 73 coordinates or 9 in 42. A fixed number, never read from the machine or the thread
+/// count, so a refusal is the same everywhere.
+pub const SECOND_ORDER_MATRIX_BYTES_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 
 /// Refuses by name a second-order implicit solve whose Newton matrix would pass
 /// [`SECOND_ORDER_MATRIX_BYTES_LIMIT`]. The matrix is dense over every state's value, gradient and
 /// full Hessian, so it grows with the fourth power of the coordinates: 33 states in 72 coordinates
-/// ask for 224 GiB.
-fn refuse_oversized_second_order_matrix(n_compartments: usize, dimension: usize) -> Result<()> {
+/// ask for 224 GiB. The explicit methods and the jet steppers factor no such matrix and are never
+/// refused.
+fn refuse_oversized_second_order_matrix(
+    method: GenericOdeSolverMethod,
+    n_compartments: usize,
+    dimension: usize,
+) -> Result<()> {
+    match method {
+        GenericOdeSolverMethod::Bdf
+        | GenericOdeSolverMethod::Esdirk34
+        | GenericOdeSolverMethod::Rodas4 => {}
+        GenericOdeSolverMethod::Auto
+        | GenericOdeSolverMethod::Tsit45
+        | GenericOdeSolverMethod::Tsit45Jet
+        | GenericOdeSolverMethod::Vern7Jet
+        | GenericOdeSolverMethod::Rodas4Jet => return Ok(()),
+    }
     let length = augmented_second_order_len(n_compartments, dimension) as u64;
     let bytes = length.saturating_mul(length).saturating_mul(8);
     if bytes <= SECOND_ORDER_MATRIX_BYTES_LIMIT {
@@ -12585,7 +12601,7 @@ fn solve_ode_segment_second_order(
 
     let transit_index = transit_target_index(ode);
 
-    refuse_oversized_second_order_matrix(n, dimension)?;
+    refuse_oversized_second_order_matrix(method, n, dimension)?;
     let y0_packed: Vec<f64> = state
         .compartments
         .iter()
@@ -13211,7 +13227,7 @@ fn solve_ode_run_second_order(
             .collect());
     }
 
-    refuse_oversized_second_order_matrix(n, dimension)?;
+    refuse_oversized_second_order_matrix(method, n, dimension)?;
     let y0_packed: Vec<f64> = state
         .compartments
         .iter()
@@ -24186,17 +24202,27 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         }
     }
 
-    /// Issue #476: the network that filled the machine is refused, and a calibration of ordinary
-    /// size is not. Fails under a count that takes the Hessian as packed.
+    /// Issue #476: the network that filled the machine is refused, a model of ordinary size is not,
+    /// and a method that factors no matrix never is. Fails under a count that takes the Hessian as
+    /// packed, and under a refusal that does not read the method.
     #[test]
     fn an_oversized_second_order_matrix_is_refused_by_name() {
-        let error = refuse_oversized_second_order_matrix(33, 72)
+        use GenericOdeSolverMethod::{
+            Bdf, Esdirk34, Rodas4, Rodas4Jet, Tsit45, Tsit45Jet, Vern7Jet,
+        };
+        let error = refuse_oversized_second_order_matrix(Bdf, 33, 72)
             .unwrap_err()
             .to_string();
         assert!(error.contains("224.2 GiB"), "{error}");
         assert!(error.contains("SECOND_ORDER_MATRIX_BYTES_LIMIT"), "{error}");
-        refuse_oversized_second_order_matrix(9, 25).unwrap();
-        refuse_oversized_second_order_matrix(2, 60).unwrap();
+        for method in [Bdf, Esdirk34, Rodas4] {
+            assert!(refuse_oversized_second_order_matrix(method, 33, 72).is_err());
+            // The widest joint pass of the committed split models: 2 states in 64 coordinates.
+            refuse_oversized_second_order_matrix(method, 2, 64).unwrap();
+        }
+        for method in [Tsit45, Tsit45Jet, Vern7Jet, Rodas4Jet] {
+            refuse_oversized_second_order_matrix(method, 33, 72).unwrap();
+        }
     }
 
     /// Gate C (issue #256): the value slot of every compartment chunk (offset 0) keeps `atol`, every

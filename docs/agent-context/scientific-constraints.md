@@ -241,8 +241,9 @@ bundle with the failure counted and an `uncertainty_unavailable` progress count;
 would refuse alone is refused before the fit (`check_uncertainty_request_before_fit`).
 A pass too large for memory is one of those named errors (#476): the closure's estimate counts a
 `generic_ode`'s tape and its solver's matrices (`reject_oversized_closure`, an order of magnitude),
-and a second-order implicit solve refuses a dense Newton matrix above 512 MiB
-(`SECOND_ORDER_MATRIX_BYTES_LIMIT`), which grows with the fourth power of the coordinates. Both are
+and a second-order implicit solve refuses a dense Newton matrix above 2 GiB
+(`SECOND_ORDER_MATRIX_BYTES_LIMIT`), which grows with the fourth power of the coordinates; an explicit
+method or a jet stepper factors none and is never refused. Both are
 fixed numbers, never read from the machine. Run a model size nobody has measured alone and under a
 memory cap (`validation/scripts/capped_run.py`).
 Nor is a fit lost to a step it kept (issues #270, #502): a line-search fit whose derivatives cannot
