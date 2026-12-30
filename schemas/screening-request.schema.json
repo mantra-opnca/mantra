@@ -16460,7 +16460,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta\nper occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level\n`block` with `variance` and tied to the first by `same`, the parameter multiplied by\n`exp` of their sum, and the `iov_lumped` declaration that masks each record to its own\noccasion's eta under `rule`.",
+          "description": "Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta\nper occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level\n`block` with `variance` and tied to the first by `same`, the parameter multiplied by\n`exp` of their sum, and the `iov_lumped` declaration that masks each record to its own\noccasion's eta under `rule`. Each eta is a group of its own in the block's covariance\nstructure, declared if the block has none, so it covaries with nothing (issue #506).",
           "properties": {
             "block": {
               "type": "string"

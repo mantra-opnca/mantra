@@ -408,7 +408,8 @@ pub enum TransformOperation {
     /// per occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level
     /// `block` with `variance` and tied to the first by `same`, the parameter multiplied by
     /// `exp` of their sum, and the `iov_lumped` declaration that masks each record to its own
-    /// occasion's eta under `rule`.
+    /// occasion's eta under `rule`. Each eta is a group of its own in the block's covariance
+    /// structure, declared if the block has none, so it covaries with nothing (issue #506).
     AddIovLumped {
         id: String,
         individual_parameter: String,

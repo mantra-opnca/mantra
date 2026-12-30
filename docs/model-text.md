@@ -339,13 +339,11 @@ a subject can have. All of them stand in the individual parameter, and only the 
 in force is active. An effect between subjects can stand beside them.
 
 That is a lot of rows that must agree, so a typed operation writes them. Starting from an ordinary model
-with `ETA_CL`, `ETA_V` and `ETA_KA` in one block, put these two in `lump.json`:
+with `ETA_CL`, `ETA_V` and `ETA_KA` in one block, put it in `lump.json`:
 
 <!-- operations on fixtures/one_compartment_oral.model.json -->
 ```json
 [
-  {"kind": "set_block_structure", "block": "IIV",
-   "structure": {"kind": "block_diagonal", "blocks": [["ETA_CL", "ETA_V", "ETA_KA"]]}},
   {"kind": "add_iov_lumped", "id": "CL_IOV", "individual_parameter": "CL_i", "block": "IIV",
    "rule": {"trigger": {"kind": "dose"}, "before_first_boundary": "own_occasion",
             "sharing": {"mode": "independent"}},
@@ -390,10 +388,10 @@ Individual parameters
 
 `Same as` ties the three variances, so one variance between occasions is estimated.
 
-**What to look for when reading one: each occasion effect in a group of its own, as here.** The first
-operation is what causes that. Without it the block stays `Structure = dense`, the first occasion's effect is
-free to covary with `ETA_CL` and the others, and the tied effects of later occasions are not. The occasions
-would then not be exchangeable. Neither the operation nor the compiler prevents that today (issue #506).
+The operation gives each occasion effect a group of its own, and that is what to look for in a model that was
+made another way. Under `Structure = dense` the first occasion's effect is free to covary with `ETA_CL` and the
+others, while the tied effects of later occasions are not, so the occasions are not exchangeable. The compiler
+does not refuse that today (issue #506).
 
 Where the data have a recorded occasion, prefer `Level = occasion`, which `mantra model
 add-occasion-effect` adds. It has no limit on the number of occasions and cannot be written in the
