@@ -186,11 +186,11 @@ Results (`reports/fit_occasion.json`, `uncertainty_iov_lumped.json`; truth in pa
 <!-- rq-a-table:start -->
 | Parameter (truth) | Occasion arm (`fit`, occasion fitter) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
 |---|---|---|
-| CL (5) | 4.9633 (SE 0.0730) | 4.9611 (SE 0.1279) |
-| V (50) | 49.549 (SE 0.680) | 49.568 (SE 1.416) |
-| SIGMA_ADD (0.3) | 0.2790 (SE 0.00836) | 0.2787 (SE 0.00850) |
-| Omega_V (0.04) | 0.02971 (SE 0.00779) | 0.03077 (SE 0.00830) |
-| Shared occasion variance (0.05) | Pi = 0.06226 (SE 0.01246) | tied Omega = 0.06369 (SE 0.01334) |
+| CL (5) | 4.9633 (SE 0.1253) | 4.9635 (SE 0.1275) |
+| V (50) | 49.549 (SE 1.391) | 49.562 (SE 1.412) |
+| SIGMA_ADD (0.3) | 0.2790 (SE 0.00836) | 0.2789 (SE 0.00850) |
+| Omega_V (0.04) | 0.02971 (SE 0.00779) | 0.03018 (SE 0.00797) |
+| Shared occasion variance (0.05) | Pi = 0.06226 (SE 0.01246) | tied Omega = 0.06320 (SE 0.01321) |
 <!-- rq-a-table:end -->
 
 Every point estimate of one arm falls well within the other arm's standard error. The lumped arm's
@@ -202,7 +202,7 @@ higher-order machinery of `mantra-information`/`mantra-geometry` reaches an `iov
 larger lumped-arm SEs for CL/V are explained by RQ-e (a metric-choice artifact).
 
 <!-- rq-a-rtr:start -->
-With the default optimizer (`rtr`, no `--optimizer` flag; `reports/fit_iov_lumped_rtr.json`) the lumped arm converges to CL=4.9612, V=49.555, SIGMA_ADD=0.2789, tied Omega=0.06270, matching the `joint-simultaneous` arm well within either arm's SE, and
+With the default optimizer (`rtr`, no `--optimizer` flag; `reports/fit_iov_lumped_rtr.json`) the lumped arm converges to CL=4.9633, V=49.549, SIGMA_ADD=0.2790, tied Omega=0.06226, matching the `joint-simultaneous` arm well within either arm's SE, and
 <!-- rq-a-rtr:end -->
 `mantra uncertainty --request expected_block_product.uncertainty-request.json` succeeds on that fit
 (`reports/uncertainty_iov_lumped_expected_block_product.json`).
@@ -308,3 +308,4 @@ cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fi
 - 2026-09-18 (`02ca6edf`): RQ-e answered, CLI tests and docs, all 8 optimizers confirmed, `matrix_free.rs` moved off the guarded first-order call; issue #183 closed.
 - 2026-09-19 (`ee492504`, issue #192): masked first-order dispatch for `conditional_nll_gradient` and `subject_data_fisher_information`; `FisherScoring` reaches `iov_lumped`.
 - Issue #100: masked execution extended beyond the one-compartment kernel (`docs/model-ir.md`).
+- Issue #506: the lumped block was dense, and `same` left the first occasion's covariance with `ETA_V` free while the later occasions' were zero, so the lumped arm was a slightly larger model (`rtr`: CL 4.9612, tied Omega 0.06270); superseded by the declared block-diagonal structure, under which `rtr` gives the occasion arm's estimates.

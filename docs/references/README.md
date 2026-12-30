@@ -597,6 +597,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `model set-imputation` |  | typed model-editing operations on a package |
 | `model set-level` |  | typed model-editing operations on a package |
 | `model add-occasion-effect` |  | typed model-editing operations on a package |
+| `model add-iov-lumped` |  | typed model-editing operations on a package |
 | `model remove-endpoint` |  | typed model-editing operations on a package |
 | `model set-dose-value` |  | typed model-editing operations on a package |
 | `model add-trajectory` |  | typed model-editing operations on a package |

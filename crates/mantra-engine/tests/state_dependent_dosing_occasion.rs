@@ -853,7 +853,10 @@ fn iov_document(sources: Sources) -> Value {
         {"id": "IIV",
          "effects": ["ETA_CL", "ETA_CL_1", "ETA_CL_2", "ETA_CL_3",
                      "ETA_F_1", "ETA_F_2", "ETA_F_3"],
-         "covariance": diagonal(&[0.09, 0.03, 0.03, 0.03, 0.04, 0.04, 0.04])}
+         "covariance": diagonal(&[0.09, 0.03, 0.03, 0.03, 0.04, 0.04, 0.04]),
+         "structure": {"kind": "block_diagonal", "blocks": [
+             ["ETA_CL"], ["ETA_CL_1", "ETA_F_1"], ["ETA_CL_2", "ETA_F_2"],
+             ["ETA_CL_3", "ETA_F_3"]]}}
     ]);
     let rule = json!({"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
                       "before_first_boundary": "own_occasion"});
@@ -1055,6 +1058,12 @@ fn iov_lumped_amount_sourced_from_the_group_eta_differs_per_occasion() {
         .extend([json!("ETA_A_1"), json!("ETA_A_2"), json!("ETA_A_3")]);
     scientific["random_effects"][0]["covariance"] =
         diagonal(&[0.09, 0.03, 0.03, 0.03, 0.04, 0.04, 0.04, 0.02, 0.02, 0.02]);
+    scientific["random_effects"][0]["structure"]["blocks"] = json!([
+        ["ETA_CL"],
+        ["ETA_CL_1", "ETA_F_1", "ETA_A_1"],
+        ["ETA_CL_2", "ETA_F_2", "ETA_A_2"],
+        ["ETA_CL_3", "ETA_F_3", "ETA_A_3"]
+    ]);
     let rule = json!({"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
                       "before_first_boundary": "own_occasion"});
     scientific["iov_lumped"].as_array_mut().unwrap().push(json!(

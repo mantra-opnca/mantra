@@ -759,7 +759,9 @@ fn lumped(endpoints: Vec<Value>, sigmas: &[&str]) -> ExecutableModelPlan {
             "parameters": parameters,
             "random_effects": [{
                 "id": "IIV", "effects": ["ETA_CL_OCC1", "ETA_CL_OCC2"],
-                "covariance": [[0.05, 0.0], [0.0, 0.05]]
+                "covariance": [[0.05, 0.0], [0.0, 0.05]],
+                "structure": {"kind": "block_diagonal",
+                              "blocks": [["ETA_CL_OCC1"], ["ETA_CL_OCC2"]]}
             }],
             "iov_lumped": [{
                 "id": "CL_IOV", "parameter": "CL_i",

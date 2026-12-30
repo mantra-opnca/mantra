@@ -21,7 +21,7 @@
       "order": null,
       "source_row": 1,
       "kind": "observation",
-      "value": 1.7831306977063677
+      "value": 1.7831306977063672
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -29,7 +29,7 @@
       "order": null,
       "source_row": 2,
       "kind": "observation",
-      "value": 1.2614085240632134
+      "value": 1.2614085240632131
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -45,7 +45,7 @@
       "order": null,
       "source_row": 4,
       "kind": "observation",
-      "value": 0.7626269417544277
+      "value": 0.7626269417544278
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -53,7 +53,7 @@
       "order": null,
       "source_row": 5,
       "kind": "observation",
-      "value": 0.637082926396536
+      "value": 0.6370829263965361
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -78,7 +78,7 @@
       "order": null,
       "source_row": 8,
       "kind": "observation",
-      "value": 2.1992816751312594
+      "value": 2.19928167513126
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -86,7 +86,7 @@
       "order": null,
       "source_row": 9,
       "kind": "observation",
-      "value": 1.1389978943344854
+      "value": 1.1389978943344856
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -102,7 +102,7 @@
       "order": null,
       "source_row": 11,
       "kind": "observation",
-      "value": 0.1811691209894424
+      "value": 0.18116912098944252
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -119,7 +119,7 @@
       "order": null,
       "source_row": 13,
       "kind": "observation",
-      "value": 1.975188804658988
+      "value": 1.9751888046589876
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -135,7 +135,7 @@
       "order": null,
       "source_row": 15,
       "kind": "observation",
-      "value": 1.0871649814783524
+      "value": 1.087164981478352
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -143,7 +143,7 @@
       "order": null,
       "source_row": 16,
       "kind": "observation",
-      "value": 0.7355429827299749
+      "value": 0.735542982729975
     },
     {
       "subject": "iov-lumped-rq-a-001",
@@ -151,7 +151,7 @@
       "order": null,
       "source_row": 17,
       "kind": "observation",
-      "value": 0.3734571090807672
+      "value": 0.3734571090807673
     },
     {
       "subject": "iov-lumped-rq-a-002",
@@ -225,7 +225,7 @@
       "order": null,
       "source_row": 26,
       "kind": "observation",
-      "value": 0.7203089509160102
+      "value": 0.7203089509160103
     },
     {
       "subject": "iov-lumped-rq-a-002",
@@ -233,7 +233,7 @@
       "order": null,
       "source_row": 27,
       "kind": "observation",
-      "value": 0.4925654653646254
+      "value": 0.49256546536462564
     },
     {
       "subject": "iov-lumped-rq-a-002",
@@ -241,7 +241,7 @@
       "order": null,
       "source_row": 28,
       "kind": "observation",
-      "value": 0.4277507442825237
+      "value": 0.4277507442825238
     },
     {
       "subject": "iov-lumped-rq-a-002",
@@ -249,7 +249,7 @@
       "order": null,
       "source_row": 29,
       "kind": "observation",
-      "value": 0.06375655678081321
+      "value": 0.06375655678081332
     },
     {
       "subject": "iov-lumped-rq-a-002",
@@ -421,7 +421,7 @@
       "order": null,
       "source_row": 50,
       "kind": "observation",
-      "value": 1.5030940812701488
+      "value": 1.503094081270149
     },
     {
       "subject": "iov-lumped-rq-a-003",
@@ -437,7 +437,7 @@
       "order": null,
       "source_row": 52,
       "kind": "observation",
-      "value": 0.8359519734365463
+      "value": 0.8359519734365464
     },
     {
       "subject": "iov-lumped-rq-a-003",
@@ -445,7 +445,7 @@
       "order": null,
       "source_row": 53,
       "kind": "observation",
-      "value": 0.44553578203594496
+      "value": 0.44553578203594507
     },
     {
       "subject": "iov-lumped-rq-a-004",
@@ -527,7 +527,7 @@
       "order": null,
       "source_row": 63,
       "kind": "observation",
-      "value": 0.9366350323574948
+      "value": 0.9366350323574946
     },
     {
       "subject": "iov-lumped-rq-a-004",
@@ -535,7 +535,7 @@
       "order": null,
       "source_row": 64,
       "kind": "observation",
-      "value": 0.6441769981908549
+      "value": 0.6441769981908547
     },
     {
       "subject": "iov-lumped-rq-a-004",
@@ -543,7 +543,7 @@
       "order": null,
       "source_row": 65,
       "kind": "observation",
-      "value": 0.017096149144727762
+      "value": 0.01709614914472768
     },
     {
       "subject": "iov-lumped-rq-a-004",
@@ -568,7 +568,7 @@
       "order": null,
       "source_row": 68,
       "kind": "observation",
-      "value": 1.3203106365971462
+      "value": 1.3203106365971466
     },
     {
       "subject": "iov-lumped-rq-a-004",
@@ -576,7 +576,7 @@
       "order": null,
       "source_row": 69,
       "kind": "observation",
-      "value": 1.3688631206988364
+      "value": 1.3688631206988366
     },
     {
       "subject": "iov-lumped-rq-a-004",
@@ -584,7 +584,7 @@
       "order": null,
       "source_row": 70,
       "kind": "observation",
-      "value": 0.7062172501584664
+      "value": 0.7062172501584665
     },
     {
       "subject": "iov-lumped-rq-a-004",
@@ -625,7 +625,7 @@
       "order": null,
       "source_row": 75,
       "kind": "observation",
-      "value": 0.6149415199836923
+      "value": 0.6149415199836921
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -633,7 +633,7 @@
       "order": null,
       "source_row": 76,
       "kind": "observation",
-      "value": 0.16380686303605663
+      "value": 0.16380686303605652
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -641,7 +641,7 @@
       "order": null,
       "source_row": 77,
       "kind": "observation",
-      "value": 0.22435474033385466
+      "value": 0.2243547403338546
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -658,7 +658,7 @@
       "order": null,
       "source_row": 79,
       "kind": "observation",
-      "value": 2.1728726011017536
+      "value": 2.172872601101753
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -666,7 +666,7 @@
       "order": null,
       "source_row": 80,
       "kind": "observation",
-      "value": 1.762711779560771
+      "value": 1.7627117795607707
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -674,7 +674,7 @@
       "order": null,
       "source_row": 81,
       "kind": "observation",
-      "value": 1.5342874712534234
+      "value": 1.5342874712534231
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -682,7 +682,7 @@
       "order": null,
       "source_row": 82,
       "kind": "observation",
-      "value": 0.7036497588270264
+      "value": 0.7036497588270263
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -690,7 +690,7 @@
       "order": null,
       "source_row": 83,
       "kind": "observation",
-      "value": 0.2978822480720075
+      "value": 0.2978822480720074
     },
     {
       "subject": "iov-lumped-rq-a-005",
@@ -870,7 +870,7 @@
       "order": null,
       "source_row": 105,
       "kind": "observation",
-      "value": 1.0129217109725652
+      "value": 1.0129217109725654
     },
     {
       "subject": "iov-lumped-rq-a-006",
@@ -878,7 +878,7 @@
       "order": null,
       "source_row": 106,
       "kind": "observation",
-      "value": 0.05329406939457115
+      "value": 0.053294069394571264
     },
     {
       "subject": "iov-lumped-rq-a-006",
@@ -886,7 +886,7 @@
       "order": null,
       "source_row": 107,
       "kind": "observation",
-      "value": 0.09377556400713791
+      "value": 0.09377556400713796
     },
     {
       "subject": "iov-lumped-rq-a-007",
@@ -1058,7 +1058,7 @@
       "order": null,
       "source_row": 128,
       "kind": "observation",
-      "value": 1.1754297631936705
+      "value": 1.1754297631936708
     },
     {
       "subject": "iov-lumped-rq-a-008",
@@ -1107,7 +1107,7 @@
       "order": null,
       "source_row": 134,
       "kind": "observation",
-      "value": 1.8637968024343152
+      "value": 1.8637968024343154
     },
     {
       "subject": "iov-lumped-rq-a-008",
@@ -1197,7 +1197,7 @@
       "order": null,
       "source_row": 145,
       "kind": "observation",
-      "value": 1.6476012525930495
+      "value": 1.647601252593049
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1205,7 +1205,7 @@
       "order": null,
       "source_row": 146,
       "kind": "observation",
-      "value": 1.6903113461020531
+      "value": 1.6903113461020527
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1213,7 +1213,7 @@
       "order": null,
       "source_row": 147,
       "kind": "observation",
-      "value": 0.9891416845493828
+      "value": 0.9891416845493826
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1221,7 +1221,7 @@
       "order": null,
       "source_row": 148,
       "kind": "observation",
-      "value": 0.5325283531793448
+      "value": 0.5325283531793447
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1246,7 +1246,7 @@
       "order": null,
       "source_row": 151,
       "kind": "observation",
-      "value": 2.083986384151918
+      "value": 2.0839863841519177
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1254,7 +1254,7 @@
       "order": null,
       "source_row": 152,
       "kind": "observation",
-      "value": 1.637569868357458
+      "value": 1.6375698683574575
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1262,7 +1262,7 @@
       "order": null,
       "source_row": 153,
       "kind": "observation",
-      "value": 0.6668458971479466
+      "value": 0.6668458971479465
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1270,7 +1270,7 @@
       "order": null,
       "source_row": 154,
       "kind": "observation",
-      "value": 0.7016192023585311
+      "value": 0.701619202358531
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1311,7 +1311,7 @@
       "order": null,
       "source_row": 159,
       "kind": "observation",
-      "value": 1.154771288835503
+      "value": 1.1547712888355033
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1319,7 +1319,7 @@
       "order": null,
       "source_row": 160,
       "kind": "observation",
-      "value": 0.8727884798293044
+      "value": 0.8727884798293045
     },
     {
       "subject": "iov-lumped-rq-a-009",
@@ -1327,7 +1327,7 @@
       "order": null,
       "source_row": 161,
       "kind": "observation",
-      "value": 0.16381463715478134
+      "value": 0.1638146371547814
     },
     {
       "subject": "iov-lumped-rq-a-010",
@@ -1450,7 +1450,7 @@
       "order": null,
       "source_row": 176,
       "kind": "observation",
-      "value": 1.7122307801750618
+      "value": 1.7122307801750614
     },
     {
       "subject": "iov-lumped-rq-a-010",
@@ -1458,7 +1458,7 @@
       "order": null,
       "source_row": 177,
       "kind": "observation",
-      "value": 0.8719969919247972
+      "value": 0.8719969919247967
     },
     {
       "subject": "iov-lumped-rq-a-010",
@@ -1466,7 +1466,7 @@
       "order": null,
       "source_row": 178,
       "kind": "observation",
-      "value": 0.6272576991385052
+      "value": 0.6272576991385048
     },
     {
       "subject": "iov-lumped-rq-a-010",
@@ -1507,7 +1507,7 @@
       "order": null,
       "source_row": 183,
       "kind": "observation",
-      "value": 0.8295289156694643
+      "value": 0.8295289156694641
     },
     {
       "subject": "iov-lumped-rq-a-011",
@@ -1540,7 +1540,7 @@
       "order": null,
       "source_row": 187,
       "kind": "observation",
-      "value": 1.7961970398490361
+      "value": 1.796197039849036
     },
     {
       "subject": "iov-lumped-rq-a-011",
@@ -1548,7 +1548,7 @@
       "order": null,
       "source_row": 188,
       "kind": "observation",
-      "value": 1.3130638449307492
+      "value": 1.313063844930749
     },
     {
       "subject": "iov-lumped-rq-a-011",
@@ -1556,7 +1556,7 @@
       "order": null,
       "source_row": 189,
       "kind": "observation",
-      "value": 0.9886643865632558
+      "value": 0.9886643865632556
     },
     {
       "subject": "iov-lumped-rq-a-011",
@@ -1564,7 +1564,7 @@
       "order": null,
       "source_row": 190,
       "kind": "observation",
-      "value": 1.0527782058373338
+      "value": 1.0527782058373336
     },
     {
       "subject": "iov-lumped-rq-a-011",
@@ -1572,7 +1572,7 @@
       "order": null,
       "source_row": 191,
       "kind": "observation",
-      "value": 0.29497179286037367
+      "value": 0.2949717928603736
     },
     {
       "subject": "iov-lumped-rq-a-011",
@@ -1670,7 +1670,7 @@
       "order": null,
       "source_row": 203,
       "kind": "observation",
-      "value": 0.7445103084275728
+      "value": 0.7445103084275727
     },
     {
       "subject": "iov-lumped-rq-a-012",
@@ -1768,7 +1768,7 @@
       "order": null,
       "source_row": 215,
       "kind": "observation",
-      "value": 0.6430110210473707
+      "value": 0.6430110210473708
     },
     {
       "subject": "iov-lumped-rq-a-013",
@@ -2038,7 +2038,7 @@
       "order": null,
       "source_row": 248,
       "kind": "observation",
-      "value": 1.5685827284335359
+      "value": 1.5685827284335356
     },
     {
       "subject": "iov-lumped-rq-a-014",
@@ -2095,7 +2095,7 @@
       "order": null,
       "source_row": 255,
       "kind": "observation",
-      "value": 1.3468589511205122
+      "value": 1.3468589511205118
     },
     {
       "subject": "iov-lumped-rq-a-015",
@@ -2103,7 +2103,7 @@
       "order": null,
       "source_row": 256,
       "kind": "observation",
-      "value": 0.6651594723194154
+      "value": 0.6651594723194151
     },
     {
       "subject": "iov-lumped-rq-a-015",
@@ -2111,7 +2111,7 @@
       "order": null,
       "source_row": 257,
       "kind": "observation",
-      "value": 0.3116184054430297
+      "value": 0.3116184054430295
     },
     {
       "subject": "iov-lumped-rq-a-015",
@@ -2128,7 +2128,7 @@
       "order": null,
       "source_row": 259,
       "kind": "observation",
-      "value": 1.9513828239996631
+      "value": 1.9513828239996627
     },
     {
       "subject": "iov-lumped-rq-a-015",
@@ -2136,7 +2136,7 @@
       "order": null,
       "source_row": 260,
       "kind": "observation",
-      "value": 1.54550646910983
+      "value": 1.5455064691098297
     },
     {
       "subject": "iov-lumped-rq-a-015",
@@ -2185,7 +2185,7 @@
       "order": null,
       "source_row": 266,
       "kind": "observation",
-      "value": 1.5256072359037456
+      "value": 1.5256072359037458
     },
     {
       "subject": "iov-lumped-rq-a-015",
@@ -2193,7 +2193,7 @@
       "order": null,
       "source_row": 267,
       "kind": "observation",
-      "value": 0.9130597223055641
+      "value": 0.9130597223055645
     },
     {
       "subject": "iov-lumped-rq-a-015",
@@ -2234,7 +2234,7 @@
       "order": null,
       "source_row": 272,
       "kind": "observation",
-      "value": 1.9820149410043042
+      "value": 1.9820149410043046
     },
     {
       "subject": "iov-lumped-rq-a-016",
@@ -2242,7 +2242,7 @@
       "order": null,
       "source_row": 273,
       "kind": "observation",
-      "value": 1.6673056578824463
+      "value": 1.6673056578824466
     },
     {
       "subject": "iov-lumped-rq-a-016",
@@ -2250,7 +2250,7 @@
       "order": null,
       "source_row": 274,
       "kind": "observation",
-      "value": 0.358991950420362
+      "value": 0.3589919504203621
     },
     {
       "subject": "iov-lumped-rq-a-016",
@@ -2258,7 +2258,7 @@
       "order": null,
       "source_row": 275,
       "kind": "observation",
-      "value": 0.40571372671110423
+      "value": 0.4057137267111043
     },
     {
       "subject": "iov-lumped-rq-a-016",
@@ -2520,7 +2520,7 @@
       "order": null,
       "source_row": 307,
       "kind": "observation",
-      "value": 2.030755705211825
+      "value": 2.0307557052118255
     },
     {
       "subject": "iov-lumped-rq-a-018",
@@ -2528,7 +2528,7 @@
       "order": null,
       "source_row": 308,
       "kind": "observation",
-      "value": 1.7470816834888727
+      "value": 1.7470816834888732
     },
     {
       "subject": "iov-lumped-rq-a-018",
@@ -2593,7 +2593,7 @@
       "order": null,
       "source_row": 316,
       "kind": "observation",
-      "value": 0.34681428307948287
+      "value": 0.34681428307948275
     },
     {
       "subject": "iov-lumped-rq-a-018",
@@ -2601,7 +2601,7 @@
       "order": null,
       "source_row": 317,
       "kind": "observation",
-      "value": 0.21102159995209704
+      "value": 0.21102159995209702
     },
     {
       "subject": "iov-lumped-rq-a-018",
@@ -2618,7 +2618,7 @@
       "order": null,
       "source_row": 319,
       "kind": "observation",
-      "value": 2.169984430420917
+      "value": 2.1699844304209175
     },
     {
       "subject": "iov-lumped-rq-a-018",
@@ -2626,7 +2626,7 @@
       "order": null,
       "source_row": 320,
       "kind": "observation",
-      "value": 1.5815508835480319
+      "value": 1.581550883548032
     },
     {
       "subject": "iov-lumped-rq-a-018",
@@ -2642,7 +2642,7 @@
       "order": null,
       "source_row": 322,
       "kind": "observation",
-      "value": 0.9867723956049675
+      "value": 0.9867723956049674
     },
     {
       "subject": "iov-lumped-rq-a-018",
@@ -2650,7 +2650,7 @@
       "order": null,
       "source_row": 323,
       "kind": "observation",
-      "value": 0.5176250278571424
+      "value": 0.5176250278571423
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2675,7 +2675,7 @@
       "order": null,
       "source_row": 326,
       "kind": "observation",
-      "value": 1.2028379228895194
+      "value": 1.2028379228895196
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2683,7 +2683,7 @@
       "order": null,
       "source_row": 327,
       "kind": "observation",
-      "value": 0.7815573615595923
+      "value": 0.7815573615595925
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2691,7 +2691,7 @@
       "order": null,
       "source_row": 328,
       "kind": "observation",
-      "value": 0.7233738106454183
+      "value": 0.7233738106454184
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2699,7 +2699,7 @@
       "order": null,
       "source_row": 329,
       "kind": "observation",
-      "value": 0.25673693359854044
+      "value": 0.25673693359854055
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2765,7 +2765,7 @@
       "order": null,
       "source_row": 337,
       "kind": "observation",
-      "value": 1.7814813808392356
+      "value": 1.7814813808392354
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2773,7 +2773,7 @@
       "order": null,
       "source_row": 338,
       "kind": "observation",
-      "value": 1.582236442554373
+      "value": 1.5822364425543727
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2781,7 +2781,7 @@
       "order": null,
       "source_row": 339,
       "kind": "observation",
-      "value": 0.729844319872663
+      "value": 0.7298443198726627
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2789,7 +2789,7 @@
       "order": null,
       "source_row": 340,
       "kind": "observation",
-      "value": 0.7459994073905676
+      "value": 0.7459994073905674
     },
     {
       "subject": "iov-lumped-rq-a-019",
@@ -2797,7 +2797,7 @@
       "order": null,
       "source_row": 341,
       "kind": "observation",
-      "value": 0.4938085343368612
+      "value": 0.49380853433686106
     },
     {
       "subject": "iov-lumped-rq-a-020",
@@ -2895,7 +2895,7 @@
       "order": null,
       "source_row": 353,
       "kind": "observation",
-      "value": 0.6951143292015721
+      "value": 0.6951143292015722
     },
     {
       "subject": "iov-lumped-rq-a-020",
@@ -2912,7 +2912,7 @@
       "order": null,
       "source_row": 355,
       "kind": "observation",
-      "value": 2.4405290671634527
+      "value": 2.4405290671634523
     },
     {
       "subject": "iov-lumped-rq-a-020",
@@ -2920,7 +2920,7 @@
       "order": null,
       "source_row": 356,
       "kind": "observation",
-      "value": 1.8360445035657669
+      "value": 1.8360445035657667
     },
     {
       "subject": "iov-lumped-rq-a-020",
@@ -2977,7 +2977,7 @@
       "order": null,
       "source_row": 363,
       "kind": "observation",
-      "value": 0.8203621393921896
+      "value": 0.8203621393921898
     },
     {
       "subject": "iov-lumped-rq-a-021",
@@ -3067,7 +3067,7 @@
       "order": null,
       "source_row": 374,
       "kind": "observation",
-      "value": 1.5448426618961917
+      "value": 1.5448426618961915
     },
     {
       "subject": "iov-lumped-rq-a-021",
@@ -3075,7 +3075,7 @@
       "order": null,
       "source_row": 375,
       "kind": "observation",
-      "value": 0.8596209556373672
+      "value": 0.8596209556373667
     },
     {
       "subject": "iov-lumped-rq-a-021",
@@ -3083,7 +3083,7 @@
       "order": null,
       "source_row": 376,
       "kind": "observation",
-      "value": 0.8560474776803111
+      "value": 0.8560474776803108
     },
     {
       "subject": "iov-lumped-rq-a-021",
@@ -3116,7 +3116,7 @@
       "order": null,
       "source_row": 380,
       "kind": "observation",
-      "value": 1.3262057099723805
+      "value": 1.3262057099723807
     },
     {
       "subject": "iov-lumped-rq-a-022",
@@ -3124,7 +3124,7 @@
       "order": null,
       "source_row": 381,
       "kind": "observation",
-      "value": 1.659873748515262
+      "value": 1.6598737485152624
     },
     {
       "subject": "iov-lumped-rq-a-022",
@@ -3132,7 +3132,7 @@
       "order": null,
       "source_row": 382,
       "kind": "observation",
-      "value": 0.6793232558496773
+      "value": 0.6793232558496775
     },
     {
       "subject": "iov-lumped-rq-a-022",
@@ -3140,7 +3140,7 @@
       "order": null,
       "source_row": 383,
       "kind": "observation",
-      "value": 0.43542615835835413
+      "value": 0.4354261583583542
     },
     {
       "subject": "iov-lumped-rq-a-022",
@@ -3206,7 +3206,7 @@
       "order": null,
       "source_row": 391,
       "kind": "observation",
-      "value": 1.6492474954364684
+      "value": 1.6492474954364682
     },
     {
       "subject": "iov-lumped-rq-a-022",
@@ -3214,7 +3214,7 @@
       "order": null,
       "source_row": 392,
       "kind": "observation",
-      "value": 1.7640493398728223
+      "value": 1.764049339872822
     },
     {
       "subject": "iov-lumped-rq-a-022",
@@ -3255,7 +3255,7 @@
       "order": null,
       "source_row": 397,
       "kind": "observation",
-      "value": 1.6500165651157146
+      "value": 1.6500165651157144
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3271,7 +3271,7 @@
       "order": null,
       "source_row": 399,
       "kind": "observation",
-      "value": 1.1095286402383093
+      "value": 1.109528640238309
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3279,7 +3279,7 @@
       "order": null,
       "source_row": 400,
       "kind": "observation",
-      "value": 0.7027604730084768
+      "value": 0.7027604730084767
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3287,7 +3287,7 @@
       "order": null,
       "source_row": 401,
       "kind": "observation",
-      "value": 0.08929427479149543
+      "value": 0.08929427479149532
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3304,7 +3304,7 @@
       "order": null,
       "source_row": 403,
       "kind": "observation",
-      "value": 1.9543565923130568
+      "value": 1.9543565923130566
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3312,7 +3312,7 @@
       "order": null,
       "source_row": 404,
       "kind": "observation",
-      "value": 0.9681361231416659
+      "value": 0.9681361231416656
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3320,7 +3320,7 @@
       "order": null,
       "source_row": 405,
       "kind": "observation",
-      "value": 1.0116947902557527
+      "value": 1.0116947902557525
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3328,7 +3328,7 @@
       "order": null,
       "source_row": 406,
       "kind": "observation",
-      "value": 0.6899843657947663
+      "value": 0.6899843657947661
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3336,7 +3336,7 @@
       "order": null,
       "source_row": 407,
       "kind": "observation",
-      "value": 0.4160524227858346
+      "value": 0.41605242278583454
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3377,7 +3377,7 @@
       "order": null,
       "source_row": 412,
       "kind": "observation",
-      "value": 0.5161259188160668
+      "value": 0.516125918816067
     },
     {
       "subject": "iov-lumped-rq-a-023",
@@ -3385,7 +3385,7 @@
       "order": null,
       "source_row": 413,
       "kind": "observation",
-      "value": 0.11942370442854883
+      "value": 0.11942370442854897
     },
     {
       "subject": "iov-lumped-rq-a-024",
@@ -3418,7 +3418,7 @@
       "order": null,
       "source_row": 417,
       "kind": "observation",
-      "value": 1.0867199546361144
+      "value": 1.0867199546361141
     },
     {
       "subject": "iov-lumped-rq-a-024",
@@ -3475,7 +3475,7 @@
       "order": null,
       "source_row": 424,
       "kind": "observation",
-      "value": 0.0841855880441138
+      "value": 0.08418558804411386
     },
     {
       "subject": "iov-lumped-rq-a-024",
@@ -3483,7 +3483,7 @@
       "order": null,
       "source_row": 425,
       "kind": "observation",
-      "value": 0.0003367389197841131
+      "value": 0.00033673891978414083
     },
     {
       "subject": "iov-lumped-rq-a-024",
@@ -3794,7 +3794,7 @@
       "order": null,
       "source_row": 463,
       "kind": "observation",
-      "value": 1.8270574666438706
+      "value": 1.8270574666438704
     },
     {
       "subject": "iov-lumped-rq-a-026",
@@ -3843,7 +3843,7 @@
       "order": null,
       "source_row": 469,
       "kind": "observation",
-      "value": 2.205566254168928
+      "value": 2.2055662541689287
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3851,7 +3851,7 @@
       "order": null,
       "source_row": 470,
       "kind": "observation",
-      "value": 1.1972092217284516
+      "value": 1.197209221728452
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3859,7 +3859,7 @@
       "order": null,
       "source_row": 471,
       "kind": "observation",
-      "value": 0.8648022879322418
+      "value": 0.864802287932242
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3867,7 +3867,7 @@
       "order": null,
       "source_row": 472,
       "kind": "observation",
-      "value": 0.23839207994952383
+      "value": 0.23839207994952394
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3875,7 +3875,7 @@
       "order": null,
       "source_row": 473,
       "kind": "observation",
-      "value": 0.08164525071460713
+      "value": 0.08164525071460715
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3916,7 +3916,7 @@
       "order": null,
       "source_row": 478,
       "kind": "observation",
-      "value": 0.5044534951126295
+      "value": 0.5044534951126294
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3949,7 +3949,7 @@
       "order": null,
       "source_row": 482,
       "kind": "observation",
-      "value": 2.030620080149536
+      "value": 2.0306200801495367
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3957,7 +3957,7 @@
       "order": null,
       "source_row": 483,
       "kind": "observation",
-      "value": 1.1294282832373568
+      "value": 1.129428283237357
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3965,7 +3965,7 @@
       "order": null,
       "source_row": 484,
       "kind": "observation",
-      "value": 0.31705163988913765
+      "value": 0.31705163988913787
     },
     {
       "subject": "iov-lumped-rq-a-027",
@@ -3973,7 +3973,7 @@
       "order": null,
       "source_row": 485,
       "kind": "observation",
-      "value": 0.2379735974976632
+      "value": 0.23797359749766325
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -3990,7 +3990,7 @@
       "order": null,
       "source_row": 487,
       "kind": "observation",
-      "value": 1.253576795596022
+      "value": 1.2535767955960222
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4006,7 +4006,7 @@
       "order": null,
       "source_row": 489,
       "kind": "observation",
-      "value": 1.7765679392934652
+      "value": 1.7765679392934655
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4014,7 +4014,7 @@
       "order": null,
       "source_row": 490,
       "kind": "observation",
-      "value": 0.3042524251284971
+      "value": 0.3042524251284972
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4022,7 +4022,7 @@
       "order": null,
       "source_row": 491,
       "kind": "observation",
-      "value": 0.43417901918853724
+      "value": 0.4341790191885373
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4047,7 +4047,7 @@
       "order": null,
       "source_row": 494,
       "kind": "observation",
-      "value": 1.82375700953158
+      "value": 1.8237570095315803
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4055,7 +4055,7 @@
       "order": null,
       "source_row": 495,
       "kind": "observation",
-      "value": 1.449715877830995
+      "value": 1.4497158778309953
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4063,7 +4063,7 @@
       "order": null,
       "source_row": 496,
       "kind": "observation",
-      "value": 0.6477204051674352
+      "value": 0.6477204051674353
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4071,7 +4071,7 @@
       "order": null,
       "source_row": 497,
       "kind": "observation",
-      "value": 0.3855157595298469
+      "value": 0.385515759529847
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4088,7 +4088,7 @@
       "order": null,
       "source_row": 499,
       "kind": "observation",
-      "value": 1.61598163052805
+      "value": 1.6159816305280503
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4096,7 +4096,7 @@
       "order": null,
       "source_row": 500,
       "kind": "observation",
-      "value": 2.0673627761394804
+      "value": 2.067362776139481
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4104,7 +4104,7 @@
       "order": null,
       "source_row": 501,
       "kind": "observation",
-      "value": 1.4499607734559259
+      "value": 1.449960773455926
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4112,7 +4112,7 @@
       "order": null,
       "source_row": 502,
       "kind": "observation",
-      "value": 0.7617612130470082
+      "value": 0.7617612130470084
     },
     {
       "subject": "iov-lumped-rq-a-028",
@@ -4120,7 +4120,7 @@
       "order": null,
       "source_row": 503,
       "kind": "observation",
-      "value": 0.7048812495589897
+      "value": 0.7048812495589898
     },
     {
       "subject": "iov-lumped-rq-a-029",
@@ -4145,7 +4145,7 @@
       "order": null,
       "source_row": 506,
       "kind": "observation",
-      "value": 1.8093713062991996
+      "value": 1.8093713062991998
     },
     {
       "subject": "iov-lumped-rq-a-029",
@@ -4194,7 +4194,7 @@
       "order": null,
       "source_row": 512,
       "kind": "observation",
-      "value": 1.9624166682327318
+      "value": 1.9624166682327313
     },
     {
       "subject": "iov-lumped-rq-a-029",
@@ -4202,7 +4202,7 @@
       "order": null,
       "source_row": 513,
       "kind": "observation",
-      "value": 1.1038698810566523
+      "value": 1.103869881056652
     },
     {
       "subject": "iov-lumped-rq-a-029",
@@ -4218,7 +4218,7 @@
       "order": null,
       "source_row": 515,
       "kind": "observation",
-      "value": 0.4451846397641115
+      "value": 0.4451846397641114
     },
     {
       "subject": "iov-lumped-rq-a-029",
@@ -4292,7 +4292,7 @@
       "order": null,
       "source_row": 524,
       "kind": "observation",
-      "value": 2.065053005513719
+      "value": 2.0650530055137186
     },
     {
       "subject": "iov-lumped-rq-a-030",
@@ -4300,7 +4300,7 @@
       "order": null,
       "source_row": 525,
       "kind": "observation",
-      "value": 0.9097155181084953
+      "value": 0.909715518108495
     },
     {
       "subject": "iov-lumped-rq-a-030",
@@ -4365,7 +4365,7 @@
       "order": null,
       "source_row": 533,
       "kind": "observation",
-      "value": 0.02728410519094676
+      "value": 0.027284105190946734
     },
     {
       "subject": "iov-lumped-rq-a-030",
@@ -4398,7 +4398,7 @@
       "order": null,
       "source_row": 537,
       "kind": "observation",
-      "value": 0.6239909116110283
+      "value": 0.6239909116110285
     },
     {
       "subject": "iov-lumped-rq-a-030",
@@ -4406,7 +4406,7 @@
       "order": null,
       "source_row": 538,
       "kind": "observation",
-      "value": 0.6835595656447696
+      "value": 0.6835595656447697
     },
     {
       "subject": "iov-lumped-rq-a-030",
@@ -4414,7 +4414,7 @@
       "order": null,
       "source_row": 539,
       "kind": "observation",
-      "value": 0.06221896997703637
+      "value": 0.062218969977036395
     },
     {
       "subject": "iov-lumped-rq-a-031",
@@ -4537,7 +4537,7 @@
       "order": null,
       "source_row": 554,
       "kind": "observation",
-      "value": 1.8972170097336967
+      "value": 1.8972170097336964
     },
     {
       "subject": "iov-lumped-rq-a-031",
@@ -4594,7 +4594,7 @@
       "order": null,
       "source_row": 561,
       "kind": "observation",
-      "value": 0.9316494723452143
+      "value": 0.9316494723452142
     },
     {
       "subject": "iov-lumped-rq-a-032",
@@ -4610,7 +4610,7 @@
       "order": null,
       "source_row": 563,
       "kind": "observation",
-      "value": 0.047059898825784395
+      "value": 0.04705989882578434
     },
     {
       "subject": "iov-lumped-rq-a-032",
@@ -4749,7 +4749,7 @@
       "order": null,
       "source_row": 580,
       "kind": "observation",
-      "value": 0.8904643239664881
+      "value": 0.8904643239664883
     },
     {
       "subject": "iov-lumped-rq-a-033",
@@ -4757,7 +4757,7 @@
       "order": null,
       "source_row": 581,
       "kind": "observation",
-      "value": 0.5400474197874406
+      "value": 0.5400474197874408
     },
     {
       "subject": "iov-lumped-rq-a-033",
@@ -4888,7 +4888,7 @@
       "order": null,
       "source_row": 597,
       "kind": "observation",
-      "value": 1.064422725648659
+      "value": 1.0644227256486594
     },
     {
       "subject": "iov-lumped-rq-a-034",
@@ -4896,7 +4896,7 @@
       "order": null,
       "source_row": 598,
       "kind": "observation",
-      "value": 0.3865235590116375
+      "value": 0.3865235590116376
     },
     {
       "subject": "iov-lumped-rq-a-034",
@@ -4929,7 +4929,7 @@
       "order": null,
       "source_row": 602,
       "kind": "observation",
-      "value": 1.4402576521003843
+      "value": 1.4402576521003838
     },
     {
       "subject": "iov-lumped-rq-a-034",
@@ -4937,7 +4937,7 @@
       "order": null,
       "source_row": 603,
       "kind": "observation",
-      "value": 1.2080001651202024
+      "value": 1.2080001651202021
     },
     {
       "subject": "iov-lumped-rq-a-034",
@@ -5019,7 +5019,7 @@
       "order": null,
       "source_row": 613,
       "kind": "observation",
-      "value": 1.5847119501751936
+      "value": 1.584711950175194
     },
     {
       "subject": "iov-lumped-rq-a-035",
@@ -5027,7 +5027,7 @@
       "order": null,
       "source_row": 614,
       "kind": "observation",
-      "value": 1.1638782825829808
+      "value": 1.163878282582981
     },
     {
       "subject": "iov-lumped-rq-a-035",
@@ -5035,7 +5035,7 @@
       "order": null,
       "source_row": 615,
       "kind": "observation",
-      "value": 0.7774759441804323
+      "value": 0.7774759441804325
     },
     {
       "subject": "iov-lumped-rq-a-035",
@@ -5076,7 +5076,7 @@
       "order": null,
       "source_row": 620,
       "kind": "observation",
-      "value": 1.4264960504371789
+      "value": 1.4264960504371786
     },
     {
       "subject": "iov-lumped-rq-a-035",
@@ -5117,7 +5117,7 @@
       "order": null,
       "source_row": 625,
       "kind": "observation",
-      "value": 1.3429256874928157
+      "value": 1.3429256874928162
     },
     {
       "subject": "iov-lumped-rq-a-035",
@@ -5190,7 +5190,7 @@
       "order": null,
       "source_row": 634,
       "kind": "observation",
-      "value": 0.6957041522842055
+      "value": 0.6957041522842056
     },
     {
       "subject": "iov-lumped-rq-a-036",
@@ -5337,7 +5337,7 @@
       "order": null,
       "source_row": 652,
       "kind": "observation",
-      "value": 0.8020503052268599
+      "value": 0.8020503052268597
     },
     {
       "subject": "iov-lumped-rq-a-037",
@@ -5345,7 +5345,7 @@
       "order": null,
       "source_row": 653,
       "kind": "observation",
-      "value": 0.1666242863725193
+      "value": 0.16662428637251925
     },
     {
       "subject": "iov-lumped-rq-a-037",
@@ -5362,7 +5362,7 @@
       "order": null,
       "source_row": 655,
       "kind": "observation",
-      "value": 1.529198931752463
+      "value": 1.5291989317524628
     },
     {
       "subject": "iov-lumped-rq-a-037",
@@ -5435,7 +5435,7 @@
       "order": null,
       "source_row": 664,
       "kind": "observation",
-      "value": 0.7354699791184602
+      "value": 0.7354699791184601
     },
     {
       "subject": "iov-lumped-rq-a-037",
@@ -5443,7 +5443,7 @@
       "order": null,
       "source_row": 665,
       "kind": "observation",
-      "value": 1.0309740977676367
+      "value": 1.0309740977676365
     },
     {
       "subject": "iov-lumped-rq-a-038",
@@ -5533,7 +5533,7 @@
       "order": null,
       "source_row": 676,
       "kind": "observation",
-      "value": 0.6445612777926728
+      "value": 0.6445612777926726
     },
     {
       "subject": "iov-lumped-rq-a-038",
@@ -5541,7 +5541,7 @@
       "order": null,
       "source_row": 677,
       "kind": "observation",
-      "value": 0.17287486951537873
+      "value": 0.1728748695153785
     },
     {
       "subject": "iov-lumped-rq-a-038",
@@ -5574,7 +5574,7 @@
       "order": null,
       "source_row": 681,
       "kind": "observation",
-      "value": 0.9859796276389691
+      "value": 0.9859796276389688
     },
     {
       "subject": "iov-lumped-rq-a-038",
@@ -5582,7 +5582,7 @@
       "order": null,
       "source_row": 682,
       "kind": "observation",
-      "value": 0.8938194135834535
+      "value": 0.8938194135834533
     },
     {
       "subject": "iov-lumped-rq-a-038",
@@ -5590,7 +5590,7 @@
       "order": null,
       "source_row": 683,
       "kind": "observation",
-      "value": 0.2824788187416687
+      "value": 0.2824788187416686
     },
     {
       "subject": "iov-lumped-rq-a-039",
@@ -5835,7 +5835,7 @@
       "order": null,
       "source_row": 713,
       "kind": "observation",
-      "value": 0.94114493854938
+      "value": 0.9411449385493802
     },
     {
       "subject": "iov-lumped-rq-a-040",
@@ -5884,7 +5884,7 @@
       "order": null,
       "source_row": 719,
       "kind": "observation",
-      "value": 0.4485204417231409
+      "value": 0.44852044172314076
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -5901,7 +5901,7 @@
       "order": null,
       "source_row": 721,
       "kind": "observation",
-      "value": 1.268311833643262
+      "value": 1.2683118336432622
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -5909,7 +5909,7 @@
       "order": null,
       "source_row": 722,
       "kind": "observation",
-      "value": 1.0525337783129485
+      "value": 1.052533778312949
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -5917,7 +5917,7 @@
       "order": null,
       "source_row": 723,
       "kind": "observation",
-      "value": 0.9346101110249422
+      "value": 0.9346101110249423
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -5925,7 +5925,7 @@
       "order": null,
       "source_row": 724,
       "kind": "observation",
-      "value": 0.525592895832302
+      "value": 0.5255928958323021
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -5950,7 +5950,7 @@
       "order": null,
       "source_row": 727,
       "kind": "observation",
-      "value": 1.8953348684733422
+      "value": 1.8953348684733426
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -5966,7 +5966,7 @@
       "order": null,
       "source_row": 729,
       "kind": "observation",
-      "value": 1.2144387882343022
+      "value": 1.2144387882343026
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -5982,7 +5982,7 @@
       "order": null,
       "source_row": 731,
       "kind": "observation",
-      "value": 0.28926408758755123
+      "value": 0.2892640875875513
     },
     {
       "subject": "iov-lumped-rq-a-041",
@@ -6178,7 +6178,7 @@
       "order": null,
       "source_row": 755,
       "kind": "observation",
-      "value": 0.4279469149567463
+      "value": 0.42794691495674625
     },
     {
       "subject": "iov-lumped-rq-a-043",
@@ -6219,7 +6219,7 @@
       "order": null,
       "source_row": 760,
       "kind": "observation",
-      "value": 1.052145002908697
+      "value": 1.0521450029086967
     },
     {
       "subject": "iov-lumped-rq-a-043",
@@ -6227,7 +6227,7 @@
       "order": null,
       "source_row": 761,
       "kind": "observation",
-      "value": 0.9384718866753818
+      "value": 0.9384718866753816
     },
     {
       "subject": "iov-lumped-rq-a-043",
@@ -6244,7 +6244,7 @@
       "order": null,
       "source_row": 763,
       "kind": "observation",
-      "value": 1.7242175227975483
+      "value": 1.7242175227975478
     },
     {
       "subject": "iov-lumped-rq-a-043",
@@ -6350,7 +6350,7 @@
       "order": null,
       "source_row": 776,
       "kind": "observation",
-      "value": 1.9899519337130178
+      "value": 1.9899519337130176
     },
     {
       "subject": "iov-lumped-rq-a-044",
@@ -6358,7 +6358,7 @@
       "order": null,
       "source_row": 777,
       "kind": "observation",
-      "value": 0.3083482404269794
+      "value": 0.30834824042697917
     },
     {
       "subject": "iov-lumped-rq-a-044",
@@ -6366,7 +6366,7 @@
       "order": null,
       "source_row": 778,
       "kind": "observation",
-      "value": 0.7522302208104982
+      "value": 0.7522302208104981
     },
     {
       "subject": "iov-lumped-rq-a-044",
@@ -6374,7 +6374,7 @@
       "order": null,
       "source_row": 779,
       "kind": "observation",
-      "value": 0.6811099044620985
+      "value": 0.6811099044620984
     },
     {
       "subject": "iov-lumped-rq-a-044",
@@ -6505,7 +6505,7 @@
       "order": null,
       "source_row": 795,
       "kind": "observation",
-      "value": 1.0404720696031942
+      "value": 1.0404720696031946
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6513,7 +6513,7 @@
       "order": null,
       "source_row": 796,
       "kind": "observation",
-      "value": 0.6909613471225223
+      "value": 0.6909613471225224
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6538,7 +6538,7 @@
       "order": null,
       "source_row": 799,
       "kind": "observation",
-      "value": 1.7468794177129325
+      "value": 1.746879417712933
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6546,7 +6546,7 @@
       "order": null,
       "source_row": 800,
       "kind": "observation",
-      "value": 1.7220050955513198
+      "value": 1.72200509555132
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6554,7 +6554,7 @@
       "order": null,
       "source_row": 801,
       "kind": "observation",
-      "value": 1.3447601620460934
+      "value": 1.3447601620460938
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6587,7 +6587,7 @@
       "order": null,
       "source_row": 805,
       "kind": "observation",
-      "value": 2.5022956992656935
+      "value": 2.502295699265694
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6603,7 +6603,7 @@
       "order": null,
       "source_row": 807,
       "kind": "observation",
-      "value": 1.0561571017438933
+      "value": 1.056157101743893
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6611,7 +6611,7 @@
       "order": null,
       "source_row": 808,
       "kind": "observation",
-      "value": 0.11249268500158588
+      "value": 0.11249268500158566
     },
     {
       "subject": "iov-lumped-rq-a-045",
@@ -6619,7 +6619,7 @@
       "order": null,
       "source_row": 809,
       "kind": "observation",
-      "value": 0.18614713415724915
+      "value": 0.18614713415724904
     },
     {
       "subject": "iov-lumped-rq-a-046",
@@ -6717,7 +6717,7 @@
       "order": null,
       "source_row": 821,
       "kind": "observation",
-      "value": 0.7166998511066732
+      "value": 0.7166998511066733
     },
     {
       "subject": "iov-lumped-rq-a-046",
@@ -6742,7 +6742,7 @@
       "order": null,
       "source_row": 824,
       "kind": "observation",
-      "value": 1.3708400920087411
+      "value": 1.370840092008741
     },
     {
       "subject": "iov-lumped-rq-a-046",
@@ -6750,7 +6750,7 @@
       "order": null,
       "source_row": 825,
       "kind": "observation",
-      "value": 0.8237698041949568
+      "value": 0.8237698041949566
     },
     {
       "subject": "iov-lumped-rq-a-046",
@@ -6791,7 +6791,7 @@
       "order": null,
       "source_row": 830,
       "kind": "observation",
-      "value": 1.9186122003285082
+      "value": 1.9186122003285087
     },
     {
       "subject": "iov-lumped-rq-a-047",
@@ -6799,7 +6799,7 @@
       "order": null,
       "source_row": 831,
       "kind": "observation",
-      "value": 1.2178635804788622
+      "value": 1.2178635804788627
     },
     {
       "subject": "iov-lumped-rq-a-047",
@@ -6807,7 +6807,7 @@
       "order": null,
       "source_row": 832,
       "kind": "observation",
-      "value": 0.41837303842909374
+      "value": 0.41837303842909396
     },
     {
       "subject": "iov-lumped-rq-a-047",
@@ -6815,7 +6815,7 @@
       "order": null,
       "source_row": 833,
       "kind": "observation",
-      "value": 0.9447098546496764
+      "value": 0.9447098546496765
     },
     {
       "subject": "iov-lumped-rq-a-047",
@@ -6881,7 +6881,7 @@
       "order": null,
       "source_row": 841,
       "kind": "observation",
-      "value": 1.7466775564485837
+      "value": 1.7466775564485841
     },
     {
       "subject": "iov-lumped-rq-a-047",
@@ -6946,7 +6946,7 @@
       "order": null,
       "source_row": 849,
       "kind": "observation",
-      "value": 0.6066460520599855
+      "value": 0.6066460520599857
     },
     {
       "subject": "iov-lumped-rq-a-048",
@@ -6954,7 +6954,7 @@
       "order": null,
       "source_row": 850,
       "kind": "observation",
-      "value": 1.0309015481558181
+      "value": 1.0309015481558184
     },
     {
       "subject": "iov-lumped-rq-a-048",
@@ -6962,7 +6962,7 @@
       "order": null,
       "source_row": 851,
       "kind": "observation",
-      "value": 0.06813853487716334
+      "value": 0.0681385348771634
     },
     {
       "subject": "iov-lumped-rq-a-048",
@@ -7003,7 +7003,7 @@
       "order": null,
       "source_row": 856,
       "kind": "observation",
-      "value": 0.19897997930223538
+      "value": 0.1989799793022355
     },
     {
       "subject": "iov-lumped-rq-a-048",
@@ -7036,7 +7036,7 @@
       "order": null,
       "source_row": 860,
       "kind": "observation",
-      "value": 1.6936167898163828
+      "value": 1.6936167898163825
     },
     {
       "subject": "iov-lumped-rq-a-048",
@@ -7044,7 +7044,7 @@
       "order": null,
       "source_row": 861,
       "kind": "observation",
-      "value": 0.9065872706435507
+      "value": 0.9065872706435505
     },
     {
       "subject": "iov-lumped-rq-a-048",
@@ -7077,7 +7077,7 @@
       "order": null,
       "source_row": 865,
       "kind": "observation",
-      "value": 1.4091851954095105
+      "value": 1.409185195409511
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7085,7 +7085,7 @@
       "order": null,
       "source_row": 866,
       "kind": "observation",
-      "value": 0.8467625925514297
+      "value": 0.8467625925514302
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7093,7 +7093,7 @@
       "order": null,
       "source_row": 867,
       "kind": "observation",
-      "value": 0.8478568960388311
+      "value": 0.8478568960388313
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7126,7 +7126,7 @@
       "order": null,
       "source_row": 871,
       "kind": "observation",
-      "value": 1.8512476352398277
+      "value": 1.8512476352398282
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7134,7 +7134,7 @@
       "order": null,
       "source_row": 872,
       "kind": "observation",
-      "value": 1.663360856537679
+      "value": 1.6633608565376794
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7142,7 +7142,7 @@
       "order": null,
       "source_row": 873,
       "kind": "observation",
-      "value": 1.279224414018386
+      "value": 1.2792244140183862
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7175,7 +7175,7 @@
       "order": null,
       "source_row": 877,
       "kind": "observation",
-      "value": 1.8209637370963325
+      "value": 1.820963737096333
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7183,7 +7183,7 @@
       "order": null,
       "source_row": 878,
       "kind": "observation",
-      "value": 1.4106699815767096
+      "value": 1.4106699815767099
     },
     {
       "subject": "iov-lumped-rq-a-049",
@@ -7207,7 +7207,7 @@
       "order": null,
       "source_row": 881,
       "kind": "observation",
-      "value": 0.45874604228549104
+      "value": 0.45874604228549115
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7224,7 +7224,7 @@
       "order": null,
       "source_row": 883,
       "kind": "observation",
-      "value": 2.3442426301549224
+      "value": 2.344242630154923
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7240,7 +7240,7 @@
       "order": null,
       "source_row": 885,
       "kind": "observation",
-      "value": 1.5370109446541647
+      "value": 1.5370109446541644
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7248,7 +7248,7 @@
       "order": null,
       "source_row": 886,
       "kind": "observation",
-      "value": 0.5599841875937516
+      "value": 0.5599841875937512
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7256,7 +7256,7 @@
       "order": null,
       "source_row": 887,
       "kind": "observation",
-      "value": 0.5204441848784542
+      "value": 0.520444184878454
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7273,7 +7273,7 @@
       "order": null,
       "source_row": 889,
       "kind": "observation",
-      "value": 2.097519534487908
+      "value": 2.0975195344879083
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7297,7 +7297,7 @@
       "order": null,
       "source_row": 892,
       "kind": "observation",
-      "value": 0.6940644299204689
+      "value": 0.694064429920469
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7305,7 +7305,7 @@
       "order": null,
       "source_row": 893,
       "kind": "observation",
-      "value": 0.9483161314666357
+      "value": 0.9483161314666356
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7322,7 +7322,7 @@
       "order": null,
       "source_row": 895,
       "kind": "observation",
-      "value": 2.6705112472289896
+      "value": 2.6705112472289905
     },
     {
       "subject": "iov-lumped-rq-a-050",
@@ -7346,7 +7346,7 @@
       "order": null,
       "source_row": 898,
       "kind": "observation",
-      "value": 0.8486616786660697
+      "value": 0.8486616786660698
     },
     {
       "subject": "iov-lumped-rq-a-050",

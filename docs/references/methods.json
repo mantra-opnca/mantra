@@ -6589,6 +6589,10 @@
       "reason": "typed model-editing operations on a package"
     },
     {
+      "command": "model add-iov-lumped",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
       "command": "model remove-endpoint",
       "reason": "typed model-editing operations on a package"
     },

@@ -113,7 +113,7 @@ const ID_CLASSES: [&str; 10] = [
 ];
 
 /// An occasion rule as flags (issue #396), each in the grammar's own words; `mantra model
-/// set-level` and `add-occasion-effect` read it, and `show` prints a level in this form.
+/// set-level`, `add-occasion-effect` and `add-iov-lumped` read it, and `show` prints a level in this form.
 #[derive(Debug, Args)]
 pub struct RuleFlags {
     /// What opens an occasion: `dose`, `dose:every_nth=N`, `dose:administration_change`,
@@ -134,6 +134,16 @@ pub struct RuleFlags {
 }
 
 impl RuleFlags {
+    fn parse(&self) -> Result<mantra_api::model::OccasionRule> {
+        authoring::spec_text::parse_rule(
+            self.trigger.as_deref(),
+            self.sharing.as_deref(),
+            self.before_first_boundary.as_deref(),
+            self.missing_value.as_deref(),
+        )
+        .map_err(|e| anyhow!("{e}"))
+    }
+
     fn spec(&self, level: String, process: Option<String>) -> authoring::spec_text::LevelSpec {
         authoring::spec_text::LevelSpec {
             level,
@@ -827,6 +837,26 @@ pub enum ModelCommand {
         #[command(flatten)]
         rule: RuleFlags,
     },
+    /// Adds lumped inter-occasion variability (issue #183) to the individual parameter INDIVIDUAL:
+    /// one subject-level effect per occasion, `ID_OCC1` to `ID_OCC<N>` for `--max-groups N`, in the
+    /// subject-level `--block`, all with the one `--variance` and none covarying with any other
+    /// effect. Each record reads its own occasion's effect alone. Use it where the occasions are few
+    /// and known; `add-occasion-effect` has no such limit.
+    AddIovLumped {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        individual: String,
+        #[arg(long)]
+        block: String,
+        #[arg(long)]
+        variance: f64,
+        /// The most occasions any subject has; a subject with more is refused when data are bound.
+        #[arg(long)]
+        max_groups: usize,
+        #[command(flatten)]
+        rule: RuleFlags,
+    },
     /// Removes an endpoint; a residual parameter no likelihood reads afterwards goes with it.
     RemoveEndpoint {
         #[command(flatten)]
@@ -977,6 +1007,7 @@ impl ModelCommand {
             Self::SetImputation { .. } => "model-set-imputation",
             Self::SetLevel { .. } => "model-set-level",
             Self::AddOccasionEffect { .. } => "model-add-occasion-effect",
+            Self::AddIovLumped { .. } => "model-add-iov-lumped",
         }
     }
 }
@@ -3005,13 +3036,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             variance,
             rule,
         } => {
-            let rule = authoring::spec_text::parse_rule(
-                rule.trigger.as_deref(),
-                rule.sharing.as_deref(),
-                rule.before_first_boundary.as_deref(),
-                rule.missing_value.as_deref(),
-            )
-            .map_err(|e| anyhow!("{e}"))?;
+            let rule = rule.parse()?;
             edit(
                 ctx,
                 &target,
@@ -3020,6 +3045,29 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     block,
                     individual_parameter: individual,
                     rule,
+                    variance,
+                }],
+            )
+        }
+        ModelCommand::AddIovLumped {
+            target,
+            id,
+            individual,
+            block,
+            variance,
+            max_groups,
+            rule,
+        } => {
+            let rule = rule.parse()?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddIovLumped {
+                    id,
+                    individual_parameter: individual,
+                    block,
+                    rule,
+                    max_groups,
                     variance,
                 }],
             )

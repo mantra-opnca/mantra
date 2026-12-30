@@ -33,9 +33,11 @@ Checks, each of which fails under a plausible wrong implementation:
    is the linearized marginal law's information at each unit's joint conditional mode (issue #330). Before the uncertainty metric used the same conditional fallback, a
    `tukey_g_h` shape parameter's metric row was the ridge alone (`1e-6`), giving a coordinate
    variance of `1e6`, and shash's `CL` a standard deviation of ~18 -- an SD that is checked here to
-   be below 5 (about 2.5 since issue #330's fixed block, on the `CL`-`epsilon` ridge). The report's `status` is `ok` for every arm: `Auto`'s switch note says how the
+   be below 5 (about 2.5 since issue #330's fixed block, on the `CL`-`epsilon` ridge). The report's `status` is `ok` for every arm that met its gradient tolerance: `Auto`'s switch note says how the
    fit's own metric was built, so it is `fit_metric_provenance`, not a boundary diagnostic, and
-   does not unqualify the report (issue #390; before it, the declared arms were `warning`).
+   does not unqualify the report (issue #390; before it, the declared arms were `warning`). An arm
+   that ended where the objective resolves no further decrease (issue #408's fresh re-evaluation)
+   says so in its one boundary diagnostic, and that alone makes its report a `warning`.
 """
 
 import json
@@ -199,7 +201,11 @@ def main():
         # unit's own joint conditional mode, which carries the random effects' variance; the fit's
         # own metric (step 6) is what differs between the arms.
         assert "dmu^T V^-1 dmu at each unit's own joint conditional mode" in expectation, (name, expectation)
-        assert uncertainty["status"] == "ok", (name, uncertainty["status"])
+        at_resolution = bool(report.get("stopped_at_noise_floor"))
+        diagnostics = rows[name]["boundary_diagnostics"]
+        assert len(diagnostics) == int(at_resolution), (name, diagnostics)
+        assert uncertainty["status"] == ("warning" if at_resolution else "ok"), (name, uncertainty["status"])
+        rows[name]["stopped_at_objective_resolution"] = at_resolution
         rows[name]["uncertainty"] = {
             "status": uncertainty["status"],
             "qualified": uncertainty["qualification"]["qualified"],

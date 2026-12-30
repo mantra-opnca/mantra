@@ -108,6 +108,8 @@ def iov_lumped_package(identifier, values, omega_v, omega_occ):
                 "effects": ["ETA_V", *group_etas],
                 "covariance": diagonal(omega_v, *([omega_occ] * K)),
                 "same": [{"source": [group_etas[0]], "replicas": [[eta] for eta in group_etas[1:]]}],
+                # Each occasion eta in a group of its own, so none covaries with ETA_V (issue #506).
+                "structure": {"kind": "block_diagonal", "blocks": [["ETA_V"], *([eta] for eta in group_etas)]},
             }],
             "iov_lumped": [{
                 "id": "CL_IOV",

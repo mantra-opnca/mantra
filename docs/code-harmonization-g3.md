@@ -310,22 +310,22 @@ The routing matrix after the children, from the census rerun on demand
 `inventory_9f979c4d.json`):
 
 <!-- routing-resolved:start -->
-Read at a working tree based at `830cccc3db` with uncommitted changes to the code from 919 production files (759,485 lines).
+Read at a working tree based at `d4b154248c` with uncommitted changes to the code from 1128 production files (885,594 lines).
 
 | Catalog enum | Matches | Exhaustive | Accessors | Allowlisted wildcards | Unlisted wildcards | `matches!` predicates | Crates |
 |---|---:|---:|---:|---:|---:|---:|---|
-| `ApproximationKind` | 11 | 11 | 0 | 0 | 0 | 1 | engine, explore, fit, identifiability, model |
+| `ApproximationKind` | 12 | 12 | 0 | 0 | 0 | 1 | engine, explore, fit, identifiability, model |
 | `MarginalApproximation` | 8 | 6 | 0 | 2 | 0 | 1 | information, model, tuning |
 | `PopulationObjective` | 4 | 4 | 0 | 0 | 0 | 1 | fit |
 | `PopulationObjectiveChoice` | 4 | 4 | 0 | 0 | 0 | 0 | fit |
-| `ObjectiveSupport` | 1 | 1 | 0 | 0 | 0 | 2 | fit |
-| `GaussianLaw` | 9 | 7 | 1 | 1 | 0 | 0 | fit, information |
-| `StagePayload` | 15 | 7 | 8 | 0 | 0 | 0 | cli, fit |
-| `StageKind` | 2 | 2 | 0 | 0 | 0 | 0 | fit |
+| `ObjectiveSupport` | 1 | 1 | 0 | 0 | 0 | 3 | fit |
+| `GaussianLaw` | 12 | 10 | 1 | 1 | 0 | 0 | fit, information, model |
+| `StagePayload` | 19 | 10 | 9 | 0 | 0 | 0 | cli, fit, tui |
+| `StageKind` | 4 | 4 | 0 | 0 | 0 | 0 | fit, tui |
 | `AnyFitResult` | 28 | 24 | 3 | 1 | 0 | 0 | benchmark, fit, project, screening |
-| `OptimizerKind` | 8 | 5 | 0 | 3 | 0 | 11 | fit |
-| `LatentStructure` | 17 | 17 | 0 | 0 | 0 | 1 | aggregation, benchmark, engine, fit |
-| `PredictionRecordState` | 23 | 18 | 1 | 4 | 0 | 22 | engine, information, plot, predictive-check, screening, tui |
+| `OptimizerKind` | 11 | 8 | 0 | 3 | 0 | 11 | fit |
+| `LatentStructure` | 15 | 15 | 0 | 0 | 0 | 1 | aggregation, benchmark, engine, fit |
+| `PredictionRecordState` | 29 | 24 | 1 | 4 | 0 | 22 | engine, fit, information, plot, predictive-check, screening, tui |
 | `InformationKind` | 3 | 3 | 0 | 0 | 0 | 7 | geometry, information |
 | `MetricOperator` | 2 | 2 | 0 | 0 | 0 | 1 | fit |
 | `NumericalMode` | 2 | 2 | 0 | 0 | 0 | 0 | benchmark, types |
