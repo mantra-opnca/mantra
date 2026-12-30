@@ -309,6 +309,17 @@ pub(crate) fn refuse_checkpointed_adjoint_plan(
     Ok(())
 }
 
+/// Whether this fit runs under the contracted adjoint `policy` asks for.
+pub(crate) fn reads_the_contracted_adjoint(
+    optimizer: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> bool {
+    let reader = derivative_reader(optimizer, config);
+    refuse_contracted_adjoint("", optimizer, reader, plan, policy, config).is_ok()
+}
+
 fn refuse_contracted_adjoint(
     entry_point: &str,
     optimizer: OptimizerKind,
@@ -369,10 +380,13 @@ pub fn fit_with_optimizer(
     {
         // A plan the data do not bind to is refused by the fit itself, by its own words.
         if let Ok(bound) = bind_for_fit(initial, population) {
-            let (mut fit, record) =
-                crate::ode_solver::run_on_one_solver(&bound, population, policy, |policy| {
-                    fit_on_the_policys_solver(optimizer, initial, population, policy, config)
-                })?;
+            let (mut fit, record) = crate::ode_solver::run_on_one_solver(
+                &bound,
+                population,
+                policy,
+                |policy| reads_the_contracted_adjoint(optimizer, &bound, policy, config),
+                |policy| fit_on_the_policys_solver(optimizer, initial, population, policy, config),
+            )?;
             fit.ode_solver = Some(Box::new(record));
             return Ok(fit);
         }

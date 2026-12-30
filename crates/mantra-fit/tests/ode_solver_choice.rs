@@ -9,15 +9,15 @@ use mantra_fit::pipeline::{
     run_pipeline, ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageRequest,
     FIT_PIPELINE_REQUEST_SCHEMA,
 };
-use mantra_fit::{
-    fit_with_optimizer, FirstOrderInformationVariant, FitConfig, FitResult, OptimizerKind,
-    PopulationObjective,
-};
+use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind, PopulationObjective};
+use mantra_information::FirstOrderInformationVariant;
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
     ModelPackage, RuntimePolicy,
 };
-use mantra_types::{ExecutionPolicy, JointPassRealization, OdeSolverChoice};
+use mantra_types::{
+    ExecutionPolicy, JointPassRealization, OdeGradientRealization, OdeSolverChoice,
+};
 use serde_json::Value;
 
 const MM_ORAL: [&str; 2] = [
@@ -83,9 +83,11 @@ fn named(method: GenericOdeSolverMethod) -> GenericOdeSolverPolicy {
     }
 }
 
+/// The cases keep two subjects or so, because it is the solver that is tested and not an estimate.
 fn config(max_iterations: usize) -> FitConfig {
     FitConfig {
         max_iterations,
+        allow_fewer_subjects_than_omega_coordinates: true,
         ..FitConfig::default()
     }
 }
@@ -183,6 +185,85 @@ fn a_model_stiff_at_its_start_keeps_the_declared_solver() {
     assert_eq!(numbers(&chosen), numbers(&declared));
 }
 
+/// A model that is ordinary where the fit starts and stiff on its way: the fit starts on the pair,
+/// gives it up and ends with every number of the declared fit, naming what it threw away, at each
+/// thread count.
+#[test]
+fn a_fit_that_meets_stiffness_on_its_way_starts_again_on_the_declared_solver() {
+    let case = case(STIFF, 2, &[("KON", 0.0015625), ("KOFF", 0.0015625)]);
+    let first = fit(&case, &policy(OdeSolverChoice::PerFit, 2, None), 12);
+    let chosen = record(&first);
+    assert_eq!(chosen.solver, OdeSolverChoice::Declared, "{chosen:?}");
+    assert!(
+        matches!(
+            chosen.reason,
+            OdeSolverReason::StiffDuringTheFit | OdeSolverReason::MoreStepsDuringTheFit
+        ),
+        "{chosen:?}"
+    );
+    let restart = chosen.restart.unwrap();
+    assert_eq!(restart.from, OdeSolverChoice::Vern7Jet);
+    assert!(restart.completed_iterations > 0 && restart.discarded_gradient_evaluations > 0);
+    let declared = fit(&case, &policy(OdeSolverChoice::Declared, 2, None), 12);
+    assert_eq!(first.execution, declared.execution);
+    assert_eq!(numbers(&first), numbers(&declared));
+    let again = fit(&case, &policy(OdeSolverChoice::PerFit, 8, None), 12);
+    assert_eq!(record(&again), chosen);
+    assert_eq!(numbers(&again), numbers(&first));
+}
+
+/// A network's free weights in the dynamics shut the factored pass out: the fit takes the pair
+/// under the contracted adjoint, named in its `execution`, with the numbers of a fit that names
+/// both. An optimizer that does not read that gradient keeps the declared solver, by name.
+#[test]
+fn a_network_in_the_dynamics_takes_the_contracted_adjoint() {
+    let case = case(
+        [
+            "fixtures/neural_hybrid_ode.model.json",
+            "fixtures/neural_hybrid_ode.events.json",
+        ],
+        8,
+        &[],
+    );
+    let per_fit = policy(OdeSolverChoice::PerFit, 2, None);
+    let chosen = fit(&case, &per_fit, 1);
+    let taken = record(&chosen);
+    assert_eq!(taken.solver, OdeSolverChoice::Vern7Jet, "{taken:?}");
+    let execution = chosen.execution.unwrap();
+    assert_eq!(
+        execution.ode_gradient,
+        OdeGradientRealization::ContractedAdjoint
+    );
+    assert_eq!(execution.joint_pass, JointPassRealization::Direct);
+    let base = policy(OdeSolverChoice::Declared, 2, None);
+    let naming = RuntimePolicy {
+        execution: ExecutionPolicy {
+            ode_gradient: OdeGradientRealization::ContractedAdjoint,
+            ..base.execution
+        },
+        generic_ode_solver: named(GenericOdeSolverMethod::Vern7Jet),
+        ..base
+    };
+    assert_eq!(numbers(&chosen), numbers(&fit(&case, &naming, 1)));
+    let euclidean = fit_with_optimizer(
+        OptimizerKind::Euclidean,
+        &case.plan,
+        &case.population,
+        &per_fit,
+        &config(1),
+    )
+    .unwrap();
+    let kept = record(&euclidean);
+    assert_eq!(kept.reason, OdeSolverReason::ExplicitRefused);
+    assert!(
+        kept.detail
+            .as_ref()
+            .unwrap()
+            .contains("does not read the contracted adjoint"),
+        "{kept:?}"
+    );
+}
+
 /// A named solver, or another choice only the declared one was measured with, is kept and named; a
 /// fit that is not covered chooses nothing and records nothing.
 #[test]
@@ -260,7 +341,12 @@ fn work_that_reads_a_fit_takes_its_solver() {
     );
 }
 
-fn stage(id: &str, from: Option<&str>, optimizer: OptimizerKind, config: FitConfig) -> StageRequest {
+fn stage(
+    id: &str,
+    from: Option<&str>,
+    optimizer: OptimizerKind,
+    config: FitConfig,
+) -> StageRequest {
     StageRequest {
         id: id.into(),
         optimizer,
@@ -293,7 +379,10 @@ fn a_pipeline_chooses_once_for_every_stage() {
         .unwrap()
     };
     let laplace = |id, from| stage(id, from, OptimizerKind::Lbfgs, config(1));
-    let both = run(vec![laplace("first", None), laplace("second", Some("first"))]);
+    let both = run(vec![
+        laplace("first", None),
+        laplace("second", Some("first")),
+    ]);
     let chosen = both.ode_solver.as_deref().unwrap();
     assert_eq!(chosen.solver, OdeSolverChoice::Vern7Jet);
     for id in ["first", "second"] {
@@ -326,7 +415,12 @@ fn a_pipeline_chooses_once_for_every_stage() {
         (OdeSolverChoice::Declared, OdeSolverReason::HeldByTheRequest)
     );
     assert_eq!(
-        mixed.stage("laplace").unwrap().marginal_fit().unwrap().execution,
+        mixed
+            .stage("laplace")
+            .unwrap()
+            .marginal_fit()
+            .unwrap()
+            .execution,
         None
     );
 }

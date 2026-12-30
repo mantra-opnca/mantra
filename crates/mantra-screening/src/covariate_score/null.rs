@@ -55,7 +55,7 @@ impl From<&FitResult> for NullFit {
             approximation,
             population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
             penalized: fit.penalized().map(str::to_string),
-            execution: fit.execution.clone(),
+            execution: fit.execution,
         }
     }
 }

@@ -579,22 +579,22 @@ pub fn run_pipeline(
     });
     match bound {
         Some(plan) if stages_choosing == request.stages.len() => {
-            let (mut result, record) =
-                crate::ode_solver::run_on_one_solver(&plan, population, policy, |policy| {
-                    let result = run(policy)?;
-                    // A stage that failed on the chosen pair is not the pipeline's answer until it
-                    // failed on the declared solver too.
-                    let failed = result.stages.iter().find_map(|stage| match &stage.outcome {
-                        StageOutcome::Failed { message, .. } => Some((&stage.stage_id, message)),
-                        StageOutcome::Ran { .. } | StageOutcome::NotRun { .. } => None,
-                    });
-                    match failed {
-                        Some((stage, message)) if !policy.execution.ode_solver.is_declared() => Err(
-                            MantraError::Numerical(format!("stage `{stage}`: {message}")),
-                        ),
-                        _ => Ok(result),
-                    }
-                })?;
+            let (mut result, record) = crate::ode_solver::run_on_one_solver(
+                &plan,
+                population,
+                policy,
+                |policy| {
+                    request.stages.iter().all(|stage| {
+                        crate::dispatch::reads_the_contracted_adjoint(
+                            stage.optimizer,
+                            &plan,
+                            policy,
+                            &stage.config,
+                        )
+                    })
+                },
+                run,
+            )?;
             result.ode_solver = Some(Box::new(record));
             Ok(result)
         }

@@ -60,7 +60,6 @@ pub mod importance_em;
 pub mod intrinsic_hessian;
 pub mod iterative_two_stage;
 mod joint_pass;
-pub mod ode_solver;
 #[doc(hidden)]
 pub mod joint_simultaneous;
 mod line_search;
@@ -69,6 +68,7 @@ mod metric_assembly;
 mod metric_blocks;
 pub mod no_estimated_coordinate;
 pub mod observation_limits;
+pub mod ode_solver;
 mod structured_two_start;
 mod two_start;
 pub mod variational;

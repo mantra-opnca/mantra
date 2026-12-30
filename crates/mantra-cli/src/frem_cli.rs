@@ -338,15 +338,8 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
             let hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             let report = {
                 let _phase = ctx.progress.phase("simulate");
-                engine::frem::simulate_frem(
-                    &plan,
-                    &population,
-                    &config,
-                    &policy,
-                    &hash,
-                    experiment,
-                )
-                .map_err(anyhow::Error::msg)?
+                engine::frem::simulate_frem(&plan, &population, &config, &policy, &hash, experiment)
+                    .map_err(anyhow::Error::msg)?
             };
             ctx.write_json(&report, output.as_deref())?;
         }

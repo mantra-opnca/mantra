@@ -293,7 +293,7 @@ pub struct PopulationMetricField<'a> {
 }
 
 /// Whether a weight of one of the plan's networks is a coordinate, and not held.
-fn has_free_network_weights(model: &ExecutableModelPlan) -> bool {
+pub(crate) fn has_free_network_weights(model: &ExecutableModelPlan) -> bool {
     let free = model.free_fixed_parameter_ids();
     model
         .model

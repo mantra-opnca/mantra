@@ -10,10 +10,17 @@
 //! solver's. The choice reads step counts and named failures, never a time, a thread count or a
 //! lane count, so it is the same on every machine that gives the same bits.
 //!
+//! The candidate needs one exact joint pass on its own steps, or a fit would take the declared
+//! solver's higher orders beside it. That is the factored joint pass wherever it covers the plan,
+//! and the contracted adjoint (issue #455) where the factored pass refuses the plan (a network's free
+//! weights in the dynamics, initial amounts that read the parameters) and every stage reads that
+//! gradient ([`joint_route`]): a rule on the plan and the request, never on a time. The result's `execution` entry names whichever ran.
+//!
 //! The same comparison is made again at every point the fit accepts, and every solve of the fit is
 //! watched ([`ExplicitWatch`]): a solve that fails in the stepper, or an accepted point where the
 //! candidate is no longer the cheaper, ends the attempt, and the whole fit starts again from its
-//! start on the declared solver. A fit is never finished on two solvers. The result names the
+//! start on the declared solver. Nothing but the solver restarts it: a fit that ends in any other
+//! error on the pair ends in that error. A fit is never finished on two solvers. The result names the
 //! solver in its `execution` entry and the choice, its probe and any restart in its `ode_solver`
 //! entry.
 
@@ -27,8 +34,8 @@ use mantra_model::{
     GenericOdeSolverPolicy, RuntimePolicy,
 };
 use mantra_types::{
-    ExecutionPolicy, ExecutionProvenance, JointPassRealization, MantraError, OdeSolverChoice,
-    Result,
+    ExecutionPolicy, ExecutionProvenance, JointPassRealization, MantraError,
+    OdeGradientRealization, OdeSolverChoice, Result,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -45,8 +52,8 @@ pub const STEP_RATIO_LIMIT: f64 = 1.0;
 pub enum OdeSolverReason {
     /// Every subject's solve arrived on the explicit pair in few enough steps.
     ExplicitTakesFewerSteps,
-    /// No explicit pair takes the plan, or the factored joint pass does not cover it on one; the
-    /// refusal is in `detail`.
+    /// No explicit pair takes the plan, or neither the factored joint pass nor the contracted adjoint
+    /// covers it on one; the refusal is in `detail`.
     ExplicitRefused,
     /// A solve at the start failed on the explicit pair, by its step budget, its pace, its smallest
     /// step or a state that is not finite.
@@ -63,8 +70,6 @@ pub enum OdeSolverReason {
     /// The fit started on the explicit pair and was started again: at a point it accepted the pair
     /// was no longer the cheaper.
     MoreStepsDuringTheFit,
-    /// The fit started on the explicit pair and was started again: it ended in an error there.
-    ExplicitFitFailed,
 }
 
 /// The value-only solves a choice compared: every subject once, at the starting parameters and the
@@ -148,6 +153,50 @@ fn policy_on(policy: &RuntimePolicy, choice: OdeSolverChoice) -> RuntimePolicy {
     }
 }
 
+/// How a fit on `on`, a policy that names an explicit pair, takes its exact higher derivatives on
+/// the pair's own steps: `on` itself where the factored joint pass covers the plan, `on` under the
+/// contracted adjoint where the factored pass refuses the plan, the adjoint covers it and
+/// `reads_contracted` says every stage reads that gradient. Otherwise why neither.
+fn joint_route(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    on: RuntimePolicy,
+    reads_contracted: &(dyn Fn(&RuntimePolicy) -> bool + Sync),
+) -> std::result::Result<RuntimePolicy, String> {
+    if population
+        .subjects
+        .iter()
+        .any(|subject| subject.start_equilibration().is_some() || subject.has_steady_state_reset())
+    {
+        return Err(
+            "a subject starts at an equilibrium or is reset to a steady state, which neither the \
+             factored joint pass nor the contracted adjoint carries"
+                .into(),
+        );
+    }
+    let Some(refusal) = mantra_engine::factored_joint::refusal(plan, on.generic_ode_solver) else {
+        return Ok(on);
+    };
+    let contracted = RuntimePolicy {
+        execution: ExecutionPolicy {
+            ode_gradient: OdeGradientRealization::ContractedAdjoint,
+            ..on.execution
+        },
+        ..on
+    };
+    if let Some(reason) =
+        mantra_engine::contracted_adjoint::refusal(plan, contracted.generic_ode_solver)
+    {
+        return Err(format!("{refusal}; and the contracted adjoint: {reason}"));
+    }
+    if !reads_contracted(&contracted) {
+        return Err(format!(
+            "{refusal}; and the fit does not read the contracted adjoint's gradient"
+        ));
+    }
+    Ok(contracted)
+}
+
 /// `policy` with the solver it declares and no choice left.
 pub(crate) fn on_the_declared_solver(policy: &RuntimePolicy) -> RuntimePolicy {
     policy_on(policy, OdeSolverChoice::Declared)
@@ -167,6 +216,23 @@ pub fn with_the_fits_solver(
         policy,
         execution.map_or(OdeSolverChoice::Declared, |execution| execution.ode_solver),
     )
+}
+
+/// [`with_the_fits_solver`] for a report on the fit, which also reads the observed Hessian by the
+/// contracted adjoint where the fit chose that route.
+pub(crate) fn for_a_report(
+    policy: &RuntimePolicy,
+    execution: Option<&ExecutionProvenance>,
+) -> RuntimePolicy {
+    let mut read = with_the_fits_solver(policy, execution);
+    if policy.execution.ode_solver == OdeSolverChoice::PerFit
+        && read.execution.ode_gradient.is_forward()
+    {
+        if let Some(execution) = execution.filter(|execution| !execution.ode_solver.is_declared()) {
+            read.execution.ode_gradient = execution.ode_gradient;
+        }
+    }
+    read
 }
 
 /// [`with_the_fits_solver`] of the solver policy alone, for work that takes nothing else of a
@@ -240,16 +306,20 @@ fn probe(
     solver: GenericOdeSolverPolicy,
 ) -> Probe {
     let eta = vec![0.0; plan.eta_dimension()];
-    let solved = mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-        // A watch of its own, so that one subject's failure leaves every other subject's count
-        // what it is.
-        let ((outcome, recorder), _) = ExplicitWatch::run(|_| {
-            mantra_engine::telemetry::record(|| {
-                mantra_engine::simulate_subject_predictions(plan, subject, &eta, solver)
-            })
-        });
-        (outcome.err(), recorder.snapshot().total_bdf_steps)
-    });
+    let solved = mantra_exec::map(
+        mantra_exec::Axis::Subject,
+        &population.subjects,
+        |subject| {
+            // A watch of its own, so that one subject's failure leaves every other subject's count
+            // what it is.
+            let ((outcome, recorder), _) = ExplicitWatch::run(|_| {
+                mantra_engine::telemetry::record(|| {
+                    mantra_engine::simulate_subject_predictions(plan, subject, &eta, solver)
+                })
+            });
+            (outcome.err(), recorder.snapshot().total_bdf_steps)
+        },
+    );
     Probe {
         steps: solved.iter().map(|(_, steps)| steps).sum(),
         failures: solved.iter().filter(|(error, _)| error.is_some()).count(),
@@ -265,41 +335,44 @@ fn cheap_enough(explicit: u64, declared: u64) -> bool {
     explicit as f64 <= STEP_RATIO_LIMIT * declared as f64
 }
 
-/// The solver for a fit of `plan` that may choose one.
+/// The solver for a fit of `plan` that may choose one, and the policy that runs it.
 fn choose(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-) -> OdeSolverRecord {
-    let kept = |reason, detail, probe| OdeSolverRecord {
-        solver: OdeSolverChoice::Declared,
-        reason,
-        detail,
-        probe,
-        restart: None,
+    reads_contracted: &(dyn Fn(&RuntimePolicy) -> bool + Sync),
+) -> (OdeSolverRecord, RuntimePolicy) {
+    let kept = |reason, detail, probe| {
+        (
+            OdeSolverRecord {
+                solver: OdeSolverChoice::Declared,
+                reason,
+                detail,
+                probe,
+                restart: None,
+            },
+            on_the_declared_solver(policy),
+        )
     };
     if let Some(held) = held_by_the_request(policy) {
         return kept(OdeSolverReason::HeldByTheRequest, Some(held), None);
     }
     let mut refusals = Vec::new();
     for candidate in CANDIDATES {
-        let on = solver_on(policy.generic_ode_solver, candidate);
         let name = candidate.name();
-        if let Some(refusal) = mantra_engine::factored_joint::refusal(plan, on) {
-            refusals.push(format!("{name}: {refusal}"));
-            continue;
-        }
-        if population
-            .subjects
-            .iter()
-            .any(|subject| subject.start_equilibration().is_some())
-        {
-            refusals.push(format!(
-                "{name}: a subject starts at an equilibrium, which the factored joint pass refuses"
-            ));
-            continue;
-        }
-        let explicit = probe(plan, population, on);
+        let on = match joint_route(
+            plan,
+            population,
+            policy_on(policy, candidate),
+            reads_contracted,
+        ) {
+            Ok(on) => on,
+            Err(refusal) => {
+                refusals.push(format!("{name}: {refusal}"));
+                continue;
+            }
+        };
+        let explicit = probe(plan, population, on.generic_ode_solver);
         if let Some(refusal) = explicit.refusal {
             refusals.push(format!("{name}: {refusal}"));
             continue;
@@ -319,13 +392,16 @@ fn choose(
         } else if !cheap_enough(explicit.steps, declared.steps) {
             kept(OdeSolverReason::ExplicitTakesMoreSteps, None, Some(record))
         } else {
-            OdeSolverRecord {
-                solver: candidate,
-                reason: OdeSolverReason::ExplicitTakesFewerSteps,
-                detail: None,
-                probe: Some(record),
-                restart: None,
-            }
+            (
+                OdeSolverRecord {
+                    solver: candidate,
+                    reason: OdeSolverReason::ExplicitTakesFewerSteps,
+                    detail: None,
+                    probe: Some(record),
+                    restart: None,
+                },
+                on,
+            )
         };
     }
     kept(
@@ -374,7 +450,11 @@ pub(crate) fn point_accepted(plan: &ExecutableModelPlan, population: &SegmentedP
     }
     let declared = probe(plan, population, attempt.declared);
     if declared.failures == 0 && !cheap_enough(explicit.steps, declared.steps) {
-        attempt.progress.lock().expect("the attempt's progress").more_steps = true;
+        attempt
+            .progress
+            .lock()
+            .expect("the attempt's progress")
+            .more_steps = true;
         attempt.watch.give_up();
     }
 }
@@ -396,22 +476,23 @@ pub(crate) fn iteration_completed(entry: &FitIteration) {
 
 /// Runs `fit` on the solver it chooses for `plan` at its start, and again from its start on the
 /// declared solver where the explicit pair has to be given up. `fit` is a function of the policy
-/// alone.
+/// alone; `reads_contracted` is whether all of it reads the contracted adjoint's gradient under a
+/// policy that asks for it.
 pub(crate) fn run_on_one_solver<T>(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    reads_contracted: impl Fn(&RuntimePolicy) -> bool + Sync,
     fit: impl Fn(&RuntimePolicy) -> Result<T>,
 ) -> Result<(T, OdeSolverRecord)> {
-    let mut record =
+    let (mut record, chosen) =
         mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-            choose(plan, population, policy)
+            choose(plan, population, policy, &reads_contracted)
         })?;
-    let declared = policy_on(policy, OdeSolverChoice::Declared);
+    let declared = on_the_declared_solver(policy);
     if record.solver == OdeSolverChoice::Declared {
         return Ok((fit(&declared)?, record));
     }
-    let chosen = policy_on(policy, record.solver);
     let ((outcome, attempt), given_up) = ExplicitWatch::run(|watch| {
         let attempt = Arc::new(Attempt {
             watch: Arc::clone(watch),
@@ -423,20 +504,14 @@ pub(crate) fn run_on_one_solver<T>(
         let outcome = mantra_exec::with_context(Arc::clone(&attempt), || fit(&chosen));
         (outcome, attempt)
     });
-    let failed = match outcome {
-        Ok(value) if !given_up => return Ok((value, record)),
-        Err(error @ MantraError::Io(_)) => return Err(error),
-        Ok(_) => None,
-        Err(error) => Some(error),
-    };
+    if !given_up {
+        return outcome.map(|value| (value, record));
+    }
     let progress = attempt.progress.lock().expect("the attempt's progress");
     record.reason = if progress.more_steps {
         OdeSolverReason::MoreStepsDuringTheFit
-    } else if given_up {
-        OdeSolverReason::StiffDuringTheFit
     } else {
-        record.detail = failed.map(|error| error.to_string());
-        OdeSolverReason::ExplicitFitFailed
+        OdeSolverReason::StiffDuringTheFit
     };
     record.restart = Some(OdeSolverRestart {
         from: record.solver,
@@ -447,4 +522,76 @@ pub(crate) fn run_on_one_solver<T>(
     });
     record.solver = OdeSolverChoice::Declared;
     Ok((fit(&declared)?, record))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    fn mm_oral() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let root = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/ferx/cases/mm_oral_ode/mantra/"
+        );
+        let read = |name: &str| std::fs::read(format!("{root}{name}")).unwrap();
+        let plan = mantra_model::load_model_package(&read("model.template.json"))
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events = mantra_data::load_event_document(&read("events.json")).unwrap();
+        let mut population = mantra_data::compile_event_document(&events.document).unwrap();
+        population.subjects.truncate(2);
+        (plan, population)
+    }
+
+    /// Issue #476: a fit starts again only where the solver gave the pair up, on the declared
+    /// solver and from its start; any other error of a fit on the pair is the fit's own answer,
+    /// returned after the one run.
+    #[test]
+    fn only_a_solve_that_met_stiffness_starts_the_fit_again() {
+        let (plan, population) = mm_oral();
+        let policy = RuntimePolicy {
+            execution: ExecutionPolicy {
+                joint_pass: JointPassRealization::Auto,
+                ode_solver: OdeSolverChoice::PerFit,
+                ..ExecutionPolicy::default()
+            },
+            num_threads: Some(2),
+            ..RuntimePolicy::default()
+        };
+        let runs = AtomicUsize::new(0);
+        let run = |stiff: bool| {
+            runs.store(0, Ordering::Relaxed);
+            run_on_one_solver(
+                &plan,
+                &population,
+                &policy,
+                |_| false,
+                |on| {
+                    runs.fetch_add(1, Ordering::Relaxed);
+                    if on.execution.ode_solver.is_declared() {
+                        return Ok(on.clone());
+                    }
+                    if stiff {
+                        mantra_exec::context::<ExplicitWatch>()
+                            .expect("a fit on the pair is watched")
+                            .give_up();
+                    }
+                    Err(MantraError::Numerical("this fit has no next step".into()))
+                },
+            )
+        };
+        let error = run(false).unwrap_err().to_string();
+        assert!(error.contains("this fit has no next step"), "{error}");
+        assert_eq!(runs.load(Ordering::Relaxed), 1);
+        let (ran_on, record) = run(true).unwrap();
+        assert_eq!(runs.load(Ordering::Relaxed), 2);
+        assert_eq!(ran_on.generic_ode_solver, policy.generic_ode_solver);
+        assert_eq!(record.solver, OdeSolverChoice::Declared);
+        assert_eq!(record.reason, OdeSolverReason::StiffDuringTheFit);
+        assert_eq!(record.restart.unwrap().from, OdeSolverChoice::Vern7Jet);
+    }
 }

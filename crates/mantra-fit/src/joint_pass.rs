@@ -52,7 +52,7 @@ pub(crate) fn for_a_report(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> RuntimePolicy {
-    let policy = &crate::ode_solver::with_the_fits_solver(policy, fit.execution.as_ref());
+    let policy = &crate::ode_solver::for_a_report(policy, fit.execution.as_ref());
     let pass = match policy.execution.joint_pass {
         JointPassRealization::Auto
             if fit
