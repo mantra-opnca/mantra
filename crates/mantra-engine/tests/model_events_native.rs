@@ -1383,6 +1383,8 @@ fn switched(kind: &Kind, rules: Value, switch: Switch) -> Value {
         Switch::Lumped => {
             let block = &mut blocks[0];
             let effects = ["K_A_1", "K_T_1", "K_A_2", "K_T_2"];
+            block["structure"] = json!({"kind": "block_diagonal", "blocks": [
+                block["effects"], ["K_A_1", "K_T_1"], ["K_A_2", "K_T_2"]]});
             block["effects"]
                 .as_array_mut()
                 .unwrap()

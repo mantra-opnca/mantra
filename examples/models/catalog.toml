@@ -90,6 +90,7 @@ title = "Variability structures and covariates"
 description = "Inter-occasion and between-site variability, subpopulations, full random-effect covariate modelling, size and maturation, and time-varying covariates."
 examples = [
   "iov-occasions",
+  "iov-lumped",
   "population-mixture",
   "site-level-effects",
   "frem-covariates",

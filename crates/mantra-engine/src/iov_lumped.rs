@@ -1151,7 +1151,11 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
-                structure: None,
+                structure: Some(mantra_model::CovarianceStructure::BlockDiagonal {
+                    blocks: ["ETA_V", "ETA_CL_OCC1", "ETA_CL_OCC2", "ETA_CL_OCC3"]
+                        .map(|id| vec![SemanticId(id.into())])
+                        .to_vec(),
+                }),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -2639,6 +2643,8 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
             row[group] = 0.04;
         }
         blocks[0]["covariance"] = json!(covariance);
+        blocks[0]["structure"] = json!({"kind": "block_diagonal",
+            "blocks": [[eta], ["ETA_OCC1"], ["ETA_OCC2"], ["ETA_OCC3"]]});
         let parameter = science["individual_parameters"]
             .as_array_mut()
             .unwrap()

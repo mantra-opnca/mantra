@@ -2999,7 +2999,11 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
-                structure: None,
+                structure: Some(mantra_model::CovarianceStructure::BlockDiagonal {
+                    blocks: ["ETA_V", "ETA_CL_OCC1", "ETA_CL_OCC2", "ETA_CL_OCC3"]
+                        .map(|id| vec![SemanticId(id.into())])
+                        .to_vec(),
+                }),
             }],
             individual_parameters: vec![
                 IndividualParameter {

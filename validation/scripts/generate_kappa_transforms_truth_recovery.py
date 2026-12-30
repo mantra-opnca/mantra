@@ -125,6 +125,8 @@ def lumped_package(identifier, values, omega_v, pi_cl, declared_fit):
             "effects": ["ETA_V", *group_etas],
             "covariance": [[(omega_v if i == j == 0 else pi_cl if i == j else 0.0) for j in range(K + 1)] for i in range(K + 1)],
             "same": [{"source": [group_etas[0]], "replicas": [[eta] for eta in group_etas[1:]]}],
+            # Each occasion eta in a group of its own, so none covaries with ETA_V (issue #506).
+            "structure": {"kind": "block_diagonal", "blocks": [["ETA_V"], *([eta] for eta in group_etas)]},
         }],
         "iov_lumped": [{"id": "CL_IOV", "parameter": "CL_i", "rule": DOSE_RULE, "max_groups": K, "group_etas": group_etas}],
         "random_effect_transforms": [

@@ -274,7 +274,9 @@ impl Kernel {
                     "effects": [eta, "ETA_OCC1", "ETA_OCC2", "ETA_OCC3"],
                     "covariance": covariance,
                     "same": [{"source": ["ETA_OCC1"],
-                        "replicas": [["ETA_OCC2"], ["ETA_OCC3"]]}]})];
+                        "replicas": [["ETA_OCC2"], ["ETA_OCC3"]]}],
+                    "structure": {"kind": "block_diagonal",
+                        "blocks": [[eta], ["ETA_OCC1"], ["ETA_OCC2"], ["ETA_OCC3"]]}})];
                 iov_lumped = json!([{
                     "id": "IOV_LUMPED",
                     "parameter": match self {
