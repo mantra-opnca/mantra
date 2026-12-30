@@ -8,7 +8,7 @@ its files is committed here: this script fetches the release's semantic archive,
 sha256 differs from the pinned digest, and reads it in a temporary directory.
 
 For every case whose test type is a time course, the script imports the model at the first level
-the importer reads (Level 3 Version 2, then 3.1, then 2.4) with `--allow-lossy` (most cases carry no
+the importer reads (Level 3 Version 2, then 3.1, then 2.5, 2.4 and 2.3) with `--allow-lossy` (most cases carry no
 units), observing each variable of the settings as an amount (`amount(ID)`), a concentration
 (`concentration(ID)`) or as SBML math reads it, as the settings list it. Where the model declares no
 `timeUnits`, `--time-unit s` names its time. It then simulates the package with `mantra simulate` at
@@ -17,7 +17,8 @@ every time of the expected results and compares each value.
 Stated before the first run (the suite's own criterion, from each case's settings): a case passes
 when every value of every variable satisfies `|simulated - expected| <= absolute + relative *
 |expected|`. A case is `refused` when the import refuses it (the sentence is recorded and grouped by
-construct below), `simulation_failed` when the package imports and does not simulate, and `failed`
+construct below), `refused_at_simulation` when the solve refuses it by name (two events due together
+that no priority orders, which the suite orders by chance), `simulation_failed` when the package imports and does not simulate, and `failed`
 when it simulates and any value misses the criterion. The expected result is that no case fails:
 a construct the importer does not hold is refused by name, never imported wrong.
 
@@ -47,39 +48,44 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe, stamp  # noqa: E402
 from render_parallel_readmes import replace_block, table  # noqa: E402
+import petab_v1  # noqa: E402
 
 LAYER = Path("validation/sbml_exchange")
 REPORT = LAYER / "reports" / "test_suite.json"
 RELEASE = "3.5.0"
 ARCHIVE = f"https://github.com/sbmlteam/sbml-test-suite/releases/download/{RELEASE}/semantic_tests_v{RELEASE}.zip"
 ARCHIVE_SHA256 = "523bed258b384f761da211c233c5b4a7f28cd6cc2197ff709c6e253a6eacea77"
-LEVELS = ["l3v2", "l3v1", "l2v4"]
+LEVELS = ["l3v2", "l3v1", "l2v5", "l2v4", "l2v3"]
 FIGURE_TAGS = ["Reaction", "RateRule", "AssignmentRule", "InitialAssignment", "FunctionDefinition", "CSymbolTime"]
 ASSETS = LAYER / "assets"
 WORKERS = 6
 
 # The construct a refusal names, by the first pattern its sentence matches.
 CONSTRUCTS = [
-    ("events", r"SBML events are not read"),
+    ("events beside an algebraic rule", r"events beside an algebraic rule"),
+    ("an event value read where it fires, for a compartment that resizes", r"computed where it fires"),
     ("a required package", r"requires the SBML package"),
     ("variable stoichiometry", r"variable stoichiometry"),
     ("algebraic rule", r"algebraic rule"),
-    ("no state (only rules or constants)", r"no species or rate-rule variable"),
-    ("varying compartment", r"changes size"),
     ("conversion factor", r"conversion factor"),
     ("compartment without a size", r"has no size"),
     ("fast reaction", r"is fast"),
     ("delay", r"delay symbol"),
-    ("rateOf", r"rateOf symbol"),
-    ("reaction rate read as a symbol", r"reaction `[^`]*`'s rate"),
     ("piecewise reading a state", r"piecewise condition that reads a species"),
     ("MathML outside the subset", r"MathML|is not held|the rule <"),
     ("rate rule on another kind of symbol", r"a rate rule names"),
     ("the unit check", r"unit check"),
     ("a negative initial state", r"must be finite and non-negative"),
     ("no structural parameter", r"at least one structural fixed parameter"),
-    ("a declaration without math", r"has no math"),
+    ("piecewise undefined somewhere", r"no <otherwise>"),
+    ("piecewise reading a parameter alone", r"and not the time"),
     ("a value that is not finite", r"value is not finite"),
+]
+
+# A refusal only the solve can state, by name: which events coincide, and where, is known there.
+SIMULATION_REFUSALS = [
+    ("events due together that no priority orders", r"are due together at"),
+    ("a trigger left undecided by its own event's jump", r"which the solve does not tell apart"),
 ]
 
 
@@ -158,8 +164,12 @@ def run_case(mantra, case):
     variables = names(case_settings.get("variables", ""))
     amounts = set(names(case_settings.get("amount", "")))
     concentrations = set(names(case_settings.get("concentration", "")))
+    # The settings may list a compartment or a parameter as an amount, which only a species has.
+    species = petab_v1.species_of(model)
     observe = [
-        f"amount({v})" if v in amounts else f"concentration({v})" if v in concentrations else v for v in variables
+        v if v not in species else f"amount({v})" if v in amounts
+        else f"concentration({v})" if v in concentrations else v
+        for v in variables
     ]
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
@@ -197,6 +207,10 @@ def run_case(mantra, case):
         (scratch / "events.json").write_bytes(json.dumps(events).encode())
         simulated = simulate(mantra, scratch / "model.json", scratch / "events.json")
         if isinstance(simulated, str):
+            for name, pattern in SIMULATION_REFUSALS:
+                if re.search(pattern, simulated):
+                    return {**result, "outcome": "refused_at_simulation", "reason": simulated,
+                            "construct": name}
             return {**result, "outcome": "simulation_failed", "reason": simulated}
         absolute = float(case_settings.get("absolute", "0"))
         relative = float(case_settings.get("relative", "0"))
@@ -369,7 +383,8 @@ def matrix(cases, key):
             row["cases"] += 1
             row[case["outcome"]] += 1
     return [
-        [f"`{tag}`", str(row["cases"]), str(row["passed"]), str(row["refused"]),
+        [f"`{tag}`", str(row["cases"]), str(row["passed"]),
+         str(row["refused"] + row["refused_at_simulation"]),
          str(row["failed"] + row["simulation_failed"])]
         for tag, row in sorted(tally.items(), key=lambda item: (-item[1]["passed"], item[0]))
     ]
@@ -385,7 +400,7 @@ def block(report):
     worst = max((c["worst_error_over_bound"] for c in passed), default=0.0)
     levels = Counter(c["level"] for c in passed)
     lossy = sum(1 for c in passed if c["lossy_entries"])
-    constructs = Counter(c["construct"] for c in cases if c["outcome"] == "refused")
+    constructs = Counter(c["construct"] for c in cases if "construct" in c)
     trips = Counter(c["round_trip"]["outcome"] for c in passed)
     trip_worst = max((c["round_trip"]["worst_error_over_bound"] for c in passed
                       if c["round_trip"]["outcome"] == "passed"), default=0.0)
@@ -413,6 +428,7 @@ def block(report):
             [
                 ["passed (every value within the case's own tolerance)", str(counts["passed"])],
                 ["refused by name at import", str(counts["refused"])],
+                ["refused by name where the solve met it", str(counts["refused_at_simulation"])],
                 ["imported and gave a wrong value", str(failed)],
                 ["imported, and the simulation stopped with an error", str(len(stopped))],
                 ["not a time course (flux balance, stochastic)", str(counts["not_a_time_course"])],

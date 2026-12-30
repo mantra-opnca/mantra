@@ -697,7 +697,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             use crate::model_events::{GeneratedEffect, GeneratedStatus};
             match event.status {
                 GeneratedStatus::Applied => {}
-                GeneratedStatus::BeyondHorizon => continue,
+                GeneratedStatus::BeyondHorizon | GeneratedStatus::Cancelled => continue,
             }
             if event.lazy.is_some() {
                 return Err(MantraError::Unsupported(

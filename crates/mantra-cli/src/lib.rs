@@ -4994,6 +4994,22 @@ const MODEL_EVENT_COMMANDS: [&str; 7] = [
     "vpc",
 ];
 
+/// The `mantra qsp` leaves, by [`Command::invocation`]'s names: each solves its experiments by the
+/// evaluators the commands above use, so each carries a model's rules (issue #479).
+const QSP_MODEL_EVENT_COMMANDS: [&str; 11] = [
+    "qsp-compile",
+    "qsp-simulate",
+    "qsp-fit",
+    "qsp-profile",
+    "qsp-cohort",
+    "qsp-surrogate-cohort",
+    "qsp-abc",
+    "qsp-posterior",
+    "qsp-pareto",
+    "qsp-vpop",
+    "qsp-sensitivity",
+];
+
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
 /// command that compiles a plan against a population refuses one by name rather than run the
 /// response model without the covariate density.
@@ -5214,11 +5230,14 @@ impl Ctx<'_> {
     fn refuse_unsupported_model_events(&self, model: &model::ScientificModel) -> Result<()> {
         // Which fits are verified is one table (`mantra_fit::model_events_support`), read where
         // the fit's settings are known.
-        if !model.model_events.is_empty() && !MODEL_EVENT_COMMANDS.contains(&self.command) {
+        if !model.model_events.is_empty()
+            && !MODEL_EVENT_COMMANDS.contains(&self.command)
+            && !QSP_MODEL_EVENT_COMMANDS.contains(&self.command)
+        {
             anyhow::bail!(
                 "`mantra {}` does not support a model with `model_events` rules (issue #194): it \
                  would run the model without the events they generate. The commands that support \
-                 them are {} (docs/model-events.md)",
+                 them are {}, and `mantra qsp` (docs/model-events.md)",
                 self.command,
                 MODEL_EVENT_COMMANDS.join(", ")
             );

@@ -166,6 +166,24 @@ pub enum ModelEventTrigger {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hysteresis: Option<f64>,
     },
+    /// Each time `when` turns from false to true (issue #479), whatever turns it: the flow, an
+    /// amount another rule assigns, or time. A model whose rules have this trigger has no rule
+    /// with another, and each such rule emits one `assign` event (`condition_events.rs`).
+    Condition {
+        /// Comparisons of the compartment amounts, the parameters and the event time.
+        when: RuleGuard,
+        /// What `when` counts as before the state start: false fires a rule whose condition holds
+        /// there, true does not.
+        initial_value: bool,
+        /// Whether a firing whose event is still to come is carried out although `when` has turned
+        /// false again.
+        persistent: bool,
+        /// Which of several events due at one instant is carried out first: the one whose
+        /// `precedence` is larger, read as each is chosen. Where the choice is open and changes
+        /// what follows, the subject is refused by name.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        precedence: Option<Box<crate::Expression>>,
+    },
 }
 
 /// Which way a threshold is crossed.
@@ -235,8 +253,17 @@ pub struct RepeatSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DelaySource {
-    Literal { value: f64 },
-    Individual { id: SemanticId },
+    Literal {
+        value: f64,
+    },
+    Individual {
+        id: SemanticId,
+    },
+    /// An expression of the compartment amounts, the parameters and the event time, read where a
+    /// `condition` trigger fires (issue #479); refused after any other trigger.
+    Expression {
+        expression: Box<crate::Expression>,
+    },
 }
 
 /// A value an emitted dose or reset reads.
@@ -279,6 +306,19 @@ pub enum ModelEventAction {
         register: SemanticId,
         value: Box<crate::Expression>,
     },
+    /// Gives compartments new amounts, all at once (issue #479): every value is read before any is
+    /// given. After a `condition` trigger only.
+    Assign { targets: Vec<AssignedAmount> },
+}
+
+/// One compartment an `assign` event gives an amount, and that amount.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssignedAmount {
+    pub compartment: SemanticId,
+    /// An expression of the compartment amounts, the parameters and the event time. Where it reads
+    /// an amount or the time, the event's `state_read` says at which instant.
+    pub value: Box<crate::Expression>,
 }
 
 impl ModelEventAction {
@@ -288,6 +328,7 @@ impl ModelEventAction {
             Self::Reset { .. } => "reset",
             Self::Breakpoint => "breakpoint",
             Self::Set { .. } => "set",
+            Self::Assign { .. } => "assign",
         }
     }
 
@@ -408,7 +449,10 @@ pub struct DecisionLog {
 /// The compiled model events of a plan (issue #194). Empty for every model that declares none.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CompiledModelEvents {
+    /// The rules with a trigger other than a condition.
     pub rules: Vec<CompiledRule>,
+    /// The rules triggered by a condition (issue #479). A model has these or the others.
+    pub conditions: Vec<crate::condition_events::CompiledCondition>,
     /// The distinct units the delays are declared in, each to be checked equal to the events' time
     /// unit in scale wherever the plan meets an event document.
     pub units: Vec<Unit>,
@@ -420,11 +464,14 @@ pub struct CompiledModelEvents {
     /// The guard decisions a nested solve of the decision pass runs under (issue #326); `None` in
     /// every plan `compile()` produces.
     pub decisions: Option<DecisionLog>,
+    /// What the subject's conditions do, in a solve the decision pass runs or has decided (issue
+    /// #479); `None` in every plan `compile()` produces.
+    pub condition_decisions: Option<crate::condition_events::ConditionDecisions>,
 }
 
 impl CompiledModelEvents {
     pub fn is_empty(&self) -> bool {
-        self.rules.is_empty()
+        self.rules.is_empty() && self.conditions.is_empty()
     }
 
     pub fn rule(&self, id: &SemanticId) -> Option<&CompiledRule> {
@@ -500,6 +547,13 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
     } = model;
     let because = |why: &str| Some(why.to_owned());
     for rule in model_events {
+        if matches!(rule.trigger, ModelEventTrigger::Condition { .. }) {
+            return Some(format!(
+                "rule {} is triggered by a condition, which is decided on the integrator's \
+                 trajectory",
+                rule.id.0
+            ));
+        }
         if matches!(rule.trigger, ModelEventTrigger::Threshold { .. }) {
             return Some(format!(
                 "rule {} is triggered by a threshold, which is located on the integrator's \
@@ -616,7 +670,7 @@ fn collect_operations(value: &Value, out: &mut std::collections::BTreeSet<String
     }
 }
 
-fn refuse(rule: &SemanticId, why: impl std::fmt::Display) -> MantraError {
+pub(crate) fn refuse(rule: &SemanticId, why: impl std::fmt::Display) -> MantraError {
     MantraError::Validation(format!("model event rule {}: {why} (issue #194)", rule.0))
 }
 
@@ -860,6 +914,11 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     let seconds = definitions
         .signature("s")
         .map_err(|e| refuse(first, format!("time unit: {e}")))?;
+    if let Some(conditions) =
+        crate::condition_events::compile(plan, &compartments, &definitions, &seconds)?
+    {
+        return Ok(conditions);
+    }
     let mut positions: BTreeMap<&SemanticId, usize> = BTreeMap::new();
     let mut compiled: Vec<CompiledRule> = Vec::new();
     let mut units: Vec<Unit> = Vec::new();
@@ -1030,6 +1089,9 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                     hysteresis,
                 }
             }
+            ModelEventTrigger::Condition { .. } => {
+                unreachable!("a model with a condition is compiled by `condition_events`")
+            }
         };
         let lifecycle = rule.lifecycle.unwrap_or(RuleLifecycle::PerAnchor);
         if let Some(guard) = &rule.guard {
@@ -1135,10 +1197,12 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     }
     Ok(CompiledModelEvents {
         rules: compiled,
+        conditions: Vec::new(),
         units,
         registers: registers.clone(),
         register_readers,
         decisions: None,
+        condition_decisions: None,
     })
 }
 
@@ -1157,7 +1221,7 @@ const PARAMETER_LEAVES: &[&str] = &[
 
 /// Leaves a rule never reads: the record-scoped data of a likelihood, and the processed values a
 /// solve fills.
-const RECORD_LEAVES: &[&str] = &[
+pub(crate) const RECORD_LEAVES: &[&str] = &[
     "prediction",
     "observation",
     "lloq",
@@ -1386,21 +1450,21 @@ fn check_guard(rule: &SemanticId, guard: &RuleGuard, plan: &ExecutableModelPlan)
 /// The compartments an expression reads, and whether it reads the event time or a clock.
 /// What a threshold expression reads, through the individual parameters it names as well.
 #[derive(Default)]
-struct ExpressionReads {
-    states: Vec<SemanticId>,
-    clocks: bool,
+pub(crate) struct ExpressionReads {
+    pub(crate) states: Vec<SemanticId>,
+    pub(crate) clocks: bool,
     /// The processed values it reads (issue #326: a crossing is located on the flow, before a
     /// value read inside the solve is available).
-    processed: Vec<String>,
-    visited: Vec<String>,
+    pub(crate) processed: Vec<String>,
+    pub(crate) visited: Vec<String>,
     /// Whether it reads what an endpoint assesses.
-    assessed: bool,
+    pub(crate) assessed: bool,
     /// Every operation it applies, through the individual parameters it reads.
-    leaves: std::collections::BTreeSet<String>,
+    pub(crate) leaves: std::collections::BTreeSet<String>,
 }
 
 impl ExpressionReads {
-    fn of(value: &Value, plan: &ExecutableModelPlan) -> Result<Self> {
+    pub(crate) fn of(value: &Value, plan: &ExecutableModelPlan) -> Result<Self> {
         let mut reads = Self::default();
         reads.walk(value, plan)?;
         Ok(reads)
@@ -1504,10 +1568,17 @@ fn check_source_delay(
             Ok(())
         }
         DelaySource::Individual { id } => check_individual(rule, id, what, plan, false),
+        DelaySource::Expression { .. } => Err(refuse(
+            rule,
+            format!(
+                "{what} is an expression, which only an event after a `condition` trigger takes; \
+                 name an individual parameter (issue #479)"
+            ),
+        )),
     }
 }
 
-fn check_individual(
+pub(crate) fn check_individual(
     rule: &SemanticId,
     id: &SemanticId,
     what: &str,
@@ -1762,6 +1833,11 @@ fn check_action(
             }
             Ok(())
         }
+        ModelEventAction::Assign { .. } => Err(refuse(
+            rule,
+            "gives compartments new amounts (`assign`), which follows a `condition` trigger only; \
+             use a `reset`, or a dose (issue #479)",
+        )),
     }
 }
 
@@ -1938,10 +2014,23 @@ fn reached_switch(rules: &[ModelEventRule], rule_id: &str, ordinal: usize) -> Re
                  finding and is not an anchored clock",
             ));
         }
+        ModelEventTrigger::Condition { .. } => {
+            return Err(leaf_error(
+                rule_id,
+                "the rule is triggered by a condition, whose instants are found on the solve and \
+                 are not an anchored clock; give a compartment whose rate is zero a new amount in \
+                 the event, and read that (issue #479)",
+            ));
+        }
     };
     let clock = |op: &str| json!({"op": op, "anchor": anchor, "select": select, "side": "after", "unit": unit_json});
     let term_json = |coefficient: f64, source: &DelaySource| -> Value {
         match source {
+            DelaySource::Expression { expression } => {
+                let read = json!(expression);
+                json!({"op": "multiply",
+                       "args": [{"op": "constant", "value": coefficient}, read]})
+            }
             DelaySource::Literal { value } => {
                 json!({"op": "constant", "value": value * coefficient})
             }

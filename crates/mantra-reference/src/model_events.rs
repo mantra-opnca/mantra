@@ -86,6 +86,9 @@ fn delay_jet(source: &DelaySource, inputs: &Inputs<'_>) -> Jet {
     match source {
         DelaySource::Literal { value } => Jet::constant(*value),
         DelaySource::Individual { id } => (inputs.individual)(&id.0),
+        DelaySource::Expression { .. } => {
+            panic!("a delay read at a condition's firing is no part of a schedule (issue #479)")
+        }
     }
 }
 
@@ -126,6 +129,12 @@ pub fn schedule(rules: &[ModelEventRule], inputs: &Inputs<'_>) -> Result<Vec<Gen
                     chosen.truncate(1);
                 }
                 chosen
+            }
+            ModelEventTrigger::Condition { .. } => {
+                return Err(format!(
+                    "rule {}: a condition is decided on the trajectory, not expanded as a schedule",
+                    rule.id.0
+                ))
             }
             ModelEventTrigger::Threshold { .. } => {
                 return Err(format!(
@@ -279,6 +288,9 @@ pub fn decay(
             ModelEventAction::Reset { .. } => acts.push((event.time, Act::Reset, base + index)),
             // A `set` changes a register, never the state (issue #326).
             ModelEventAction::Breakpoint | ModelEventAction::Set { .. } => {}
+            ModelEventAction::Assign { .. } => {
+                unreachable!("a rule that gives amounts has no schedule (above)")
+            }
         }
     }
     acts.sort_by(|a, b| a.0.value.total_cmp(&b.0.value).then(a.2.cmp(&b.2)));

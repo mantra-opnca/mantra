@@ -42,10 +42,10 @@ pub(crate) const INTERIOR_SAMPLES: usize = 8;
 /// name: whether it crosses the level there is not decided by the solve, whose tightened tolerances
 /// (`rtol` 1e-10) leave a global error of about 1e-9 of the state's scale (issue #326, measured on
 /// the two-compartment course of `tests/model_events_execution.rs`).
-const TOUCH: f64 = 1e-8;
+pub(crate) const TOUCH: f64 = 1e-8;
 /// A crossing whose rate times the subject's span is within this fraction of the threshold's scale
 /// is tangential, refused by name.
-const TANGENTIAL: f64 = 1e-6;
+pub(crate) const TANGENTIAL: f64 = 1e-6;
 
 /// The marker series a threshold rule's firings are recorded under in a nested solve.
 pub(crate) const MARKER_PREFIX: &str = "__threshold::";
@@ -1054,21 +1054,21 @@ impl DenseStep for CrossingWatch<'_, '_> {
     }
 }
 
-enum LevelEventKind {
+pub(crate) enum LevelEventKind {
     Cross { upward: bool, rate: f64 },
     Touch,
 }
 
-struct LevelEvent {
-    time: f64,
-    kind: LevelEventKind,
+pub(crate) struct LevelEvent {
+    pub(crate) time: f64,
+    pub(crate) kind: LevelEventKind,
 }
 
 /// Every crossing of zero by `f` over the step sampled at `times` (`values = f(times)`), and every
 /// turning point within `touch` of zero that does not cross it. Each interior extremum the
 /// samples show, and an extremum against either end the end samples show, is refined by golden
 /// section on `f`, so a pair of crossings between two samples is found on either side of it.
-fn scan_level(
+pub(crate) fn scan_level(
     times: &[f64],
     values: &[f64],
     f: &mut dyn FnMut(f64) -> Result<f64>,
@@ -1433,7 +1433,7 @@ fn decide(
 
 /// `subject` without its observation-like records but the last record, where nothing reads an
 /// observation's place: a clock anchored on a previous record or observation, or a processed value.
-fn lean_subject(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectEvents {
+pub(crate) fn lean_subject(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectEvents {
     let reads_records = !plan.processed.is_empty()
         // A declared event process: its risk windows and its own clock read its records (#401).
         || plan.endpoints.iter().any(|endpoint| {

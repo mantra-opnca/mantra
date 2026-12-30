@@ -1381,6 +1381,10 @@
    "class": "record",
    "external": "network access to github.com for the pinned PEtab test suite commit archive (never committed)"
   },
+  "petab-collection": {
+   "class": "record",
+   "external": "network access to github.com for the pinned PEtab benchmark collection archive and AMICI's recorded values (never committed)"
+  },
   "goodness-of-fit-figures": {
    "class": "record"
   },

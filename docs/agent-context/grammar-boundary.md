@@ -441,7 +441,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `OccasionFeed::for_lumped`), an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`,
-  `fit`, `fit-pipeline`, `uncertainty` and `model-events` (every marginal optimizer, approximation and population objective on a
+  `fit`, `fit-pipeline`, `uncertainty`, `model-events`, `vpc` and the leaves of `mantra qsp` (#479;
+  every marginal optimizer, approximation and population objective on a
   single-level plan; the stages that read values alone, importance evaluation, both posterior samplers and NPAG, too; the
   EM stages over draws only where every free structural parameter is mu-referenced, and never the variational stage, issue #308,
   because Fisher's identity leaves out a jump that moves with the parameter, `rtr`, `bfgs` and `lbfgs` on every structure and `rbfgs` on group and group-chain plans
@@ -484,6 +485,17 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   the estimates (`model_event_summary`). `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
   oracle is `mantra-reference`'s `model_events.rs`; `validation/model_events/` is the evidence. No
   NONMEM/FOCEI compatibility is claimed from MTIME-like behavior.
+- Rules triggered by a condition (#479, `docs/model-events.md` "Condition triggers",
+  `mantra-model`'s and `mantra-engine`'s `condition_events.rs`): trigger `condition` with action
+  `assign`, the events of SBML. They are a separate schedule from the other rules and never beside
+  them: carried out one at a time by `precedence`, every condition read again after each.
+  - A record at an event's time reads the state after it (every other rule refuses that tie).
+  - Two events with no declared order are given only where both orders agree in value and
+    derivatives. Never draw an order at random and never take declaration order for one.
+  - `CompiledModelEvents::is_empty` counts them, so every guard that refuses rules refuses these; a
+    reader of `rules` alone would not see them.
+  - Refused for the subject by the solve: a touch, an equality of moving quantities, a condition a
+    dose or reset turns, events at one instant that move differently, rules that never settle.
 - Declared unit definitions (#240, `docs/unit-definitions.md`): `mantra.unit-definitions/v1alpha1`
   (`mantra_types::unit_definitions`) declares substances, molar masses and potency equivalences. Under
   it an annotation naming a declared substance is part of the unit, as two base dimensions per

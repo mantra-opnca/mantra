@@ -53,6 +53,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe, stamp  # noqa: E402
 from render_parallel_readmes import replace_block, table  # noqa: E402
+import petab_v1  # noqa: E402
 import qsp_fujita  # noqa: E402
 
 LAYER = Path("validation/petab_exchange")
@@ -212,56 +213,6 @@ FUJITA_REPORT = Path("validation/qsp_calibration/reports/fujita_petab.json")
 FUJITA_TOLERANCES = {"llh_vs_amici": 1e-3, "llh_vs_hand_translation": 1e-5}
 
 
-def write_tsv(path, header, rows):
-    with path.open("w", newline="") as handle:
-        writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
-        writer.writerow(header)
-        writer.writerows(rows)
-
-
-def v1_to_v2(source, target):
-    """The subset of PEtab v1 Fujita uses, written as v2; anything else is refused."""
-    target.mkdir(parents=True)
-    conditions = tsv(source / "conditions.tsv")
-    write_tsv(target / "conditions.tsv", ["conditionId", "targetId", "targetValue"],
-              [[c["conditionId"], k, v] for c in conditions for k, v in c.items()
-               if k not in ("conditionId", "conditionName")])
-    measurements = tsv(source / "measurements.tsv")
-    for m in measurements:
-        if m.get("preequilibrationConditionId"):
-            raise SystemExit("the v1 conversion reads no pre-equilibration")
-    experiments = sorted({m["simulationConditionId"] for m in measurements})
-    write_tsv(target / "experiments.tsv", ["experimentId", "time", "conditionId"],
-              [[e, "0", e] for e in experiments])
-    write_tsv(target / "measurements.tsv",
-              ["observableId", "experimentId", "time", "measurement", "observableParameters", "noiseParameters"],
-              [[m["observableId"], m["simulationConditionId"], m["time"], m["measurement"],
-                m["observableParameters"], m["noiseParameters"]] for m in measurements])
-    rows = []
-    for o in tsv(source / "observables.tsv"):
-        if (o["observableTransformation"], o["noiseDistribution"]) != ("lin", "normal"):
-            raise SystemExit(f"the v1 conversion reads lin/normal observables only, not {o['observableId']}")
-        placeholders = lambda kind, text: ";".join(  # noqa: E731
-            sorted(set(re.findall(rf"{kind}\d+_{o['observableId']}", text))))
-        rows.append([o["observableId"], o["observableFormula"], o["noiseFormula"], "normal",
-                     placeholders("observableParameter", o["observableFormula"]),
-                     placeholders("noiseParameter", o["noiseFormula"])])
-    write_tsv(target / "observables.tsv",
-              ["observableId", "observableFormula", "noiseFormula", "noiseDistribution",
-               "observablePlaceholders", "noisePlaceholders"], rows)
-    write_tsv(target / "parameters.tsv",
-              ["parameterId", "lowerBound", "upperBound", "nominalValue", "estimate"],
-              [[p["parameterId"], p["lowerBound"], p["upperBound"], p["nominalValue"],
-                {"1": "true", "0": "false"}[p["estimate"]]] for p in tsv(source / "parameters.tsv")])
-    (target / "model.xml").write_bytes((source / "model.xml").read_bytes())
-    (target / "problem.yaml").write_bytes((
-        "format_version: 2.0.0\nparameter_files: [parameters.tsv]\nmodel_files:\n  fujita:\n"
-        "    location: model.xml\n    language: sbml\nobservable_files: [observables.tsv]\n"
-        "measurement_files: [measurements.tsv]\ncondition_files: [conditions.tsv]\n"
-        "experiment_files: [experiments.tsv]\n").encode())
-    return target / "problem.yaml"
-
-
 def fujita(root, mantra):
     """Fujita through the importer, evaluated at its nominal values."""
     hand = json.loads((root / FUJITA_REPORT).read_text())
@@ -269,7 +220,10 @@ def fujita(root, mantra):
         directory = Path(directory)
         (directory / "v1").mkdir()
         sources = qsp_fujita.fetch(directory / "v1")
-        problem = v1_to_v2(directory / "v1", directory / "v2")
+        (directory / "v1" / "problem.yaml").write_bytes(
+            ("sbml_files: [model.xml]\ntables: [" + ", ".join(
+                name for name in qsp_fujita.FILES if name.endswith(".tsv")) + "]\n").encode())
+        problem, _ = petab_v1.write(directory / "v1" / "problem.yaml", directory / "v2")
         out = directory / "imported"
         imported = subprocess.run([mantra, "exchange", "petab-import", str(problem), "--output-dir",
                                    str(out), "--allow-lossy", "--time-unit", "s"],

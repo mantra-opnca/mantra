@@ -178,8 +178,9 @@ fn a_noise_formula_is_written_as_the_expression_grammar() {
     assert_eq!(noise("-sd").unwrap(), json!({"op": "negate", "arg": sd()}));
     assert_eq!(
         noise("pow(sd, 2)").unwrap(),
-        json!({"op": "pow", "base": sd(), "exponent": c(2.0)})
+        json!({"op": "multiply", "args": [sd(), sd()]})
     );
+    assert_eq!(noise("sd ^ 0.5").unwrap()["op"], "pow");
     assert_eq!(
         noise("log(sd, 2)").unwrap(),
         json!({"op": "divide", "numerator": {"op": "log", "arg": sd()},

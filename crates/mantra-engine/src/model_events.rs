@@ -173,6 +173,9 @@ pub enum GeneratedStatus {
     Applied,
     /// After the subject's last record: traced, applied to nothing.
     BeyondHorizon,
+    /// Its rule's condition turned false before it was due, and the rule is not `persistent`
+    /// (issue #479): traced, applied to nothing.
+    Cancelled,
 }
 
 /// Where a chain of generated events is rooted, and so which random effects its events read
@@ -477,6 +480,15 @@ fn resolve_schedule_with<'p, T: DualNumber>(
     solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GeneratedSchedule<T>> {
     let rules = &plan.model_events.rules;
+    if let Some(rule) = plan.model_events.conditions.first() {
+        // Its events follow the trajectory: they have no schedule, and no path may take an empty
+        // one for theirs.
+        return Err(MantraError::Unsupported(format!(
+            "model event rule {}: a rule triggered by a condition runs in the subject-level \
+             generic_ode solves alone (issue #479)",
+            rule.id.0
+        )));
+    }
     if !rules.is_empty() {
         crate::initial_state::refuse_equilibrated_start(
             subject,
@@ -924,6 +936,16 @@ pub(crate) fn capturing<R>(body: impl FnOnce() -> R) -> (R, Captured) {
     (result, captured.flatten())
 }
 
+/// Keeps `events` for the simulation that is recording this thread's subject, if one is (issue
+/// #479: what a subject's conditions were decided to do).
+pub(crate) fn keep_captured(events: impl FnOnce() -> Vec<GeneratedEventRecord>) {
+    CAPTURED.with(|cell| {
+        if let Some(slot) = cell.borrow_mut().as_mut() {
+            *slot = Some((events(), Vec::new()));
+        }
+    });
+}
+
 /// A record a nested solve adds to read or mark the trajectory (a probe, a threshold's marker): no
 /// record of the subject, so no generated event ties with it.
 fn is_runtime_record(record: &mantra_data::EventRecord) -> bool {
@@ -1288,6 +1310,9 @@ fn delay_of<T: DualNumber>(
     for term in &spec.delay {
         let value = match &term.source {
             DelaySource::Literal { value } => T::constant(*value, dimension),
+            DelaySource::Expression { .. } => {
+                unreachable!("a delay read at a condition's firing is refused here (compile)")
+            }
             DelaySource::Individual { id } => {
                 let value = value_of(id)?;
                 if !value.value().is_finite() {
@@ -1339,6 +1364,9 @@ fn effect_of<T: DualNumber>(
 ) -> Result<GeneratedEffect<T>> {
     match &spec.action {
         ModelEventAction::Breakpoint => Ok(GeneratedEffect::Breakpoint),
+        ModelEventAction::Assign { .. } => {
+            unreachable!("only a condition's event gives amounts (compile)")
+        }
         ModelEventAction::Set { register, value } => {
             let position = plan
                 .model_events
@@ -1637,6 +1665,9 @@ pub struct GeneratedEventRecord {
     /// `before_application`, issue #326); its amount is found in the solve and not listed here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state_read: Option<String>,
+    /// The amounts an `assign` gave its compartments, by name (issue #479).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned: Option<std::collections::BTreeMap<String, f64>>,
 }
 
 impl<T: DualNumber> GeneratedSchedule<T> {
@@ -1671,6 +1702,7 @@ impl<T: DualNumber> GeneratedSchedule<T> {
                     register: None,
                     value: None,
                     state_read: None,
+                    assigned: None,
                 };
                 match &event.effect {
                     GeneratedEffect::Dose {
@@ -1747,6 +1779,9 @@ pub struct SubjectModelEvents {
     pub emitted: usize,
     pub applied: usize,
     pub beyond_horizon: usize,
+    /// The events a condition cancelled before they were due (issue #479).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cancelled: usize,
     pub events: Vec<GeneratedEventRecord>,
     /// Every guarded firing's decision (issue #326), in rule order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1760,6 +1795,23 @@ pub struct SubjectModelEvents {
     pub min_transversality: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_guard_margin: Option<f64>,
+}
+
+/// What the trace reads of one subject's rules, whichever kind they are.
+struct Traced {
+    events: Vec<GeneratedEventRecord>,
+    roots: Vec<LocatedRoot>,
+    guards: Vec<GuardRecord>,
+}
+
+impl Traced {
+    fn of<T: DualNumber>(schedule: GeneratedSchedule<T>) -> Self {
+        Self {
+            events: schedule.report(),
+            roots: schedule.roots,
+            guards: schedule.guards,
+        }
+    }
 }
 
 /// The declared rules, in order, as the trace names them.
@@ -1781,6 +1833,12 @@ pub struct ModelEventCounts {
     pub emitted: usize,
     pub applied: usize,
     pub beyond_horizon: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cancelled: usize,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// The generated schedule of every subject of a population (issue #194): which events the model
@@ -1799,9 +1857,6 @@ pub struct ModelEventTrace {
     pub fit: Option<serde_json::Value>,
 }
 
-/// Resolves every subject's generated schedule at the plan's parameter values and the random
-/// effects `random_effects` names by subject (zero where absent). A subject whose schedule is
-/// refused is kept, with the refusal.
 /// A subject whose model-event decisions differ between two traces of the same population
 /// (issue #326, decision gate 6): which rules' crossings, guard outcomes or applied events differ.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1883,6 +1938,9 @@ pub fn decision_differences(
     out
 }
 
+/// Resolves every subject's generated schedule at the plan's parameter values and the random
+/// effects `random_effects` names by subject (zero where absent). A subject whose schedule is
+/// refused is kept, with the refusal.
 pub fn trace_population(
     plan: &ExecutableModelPlan,
     population: &mantra_data::SegmentedPopulation,
@@ -1910,6 +1968,13 @@ pub fn trace_population(
             },
             events: rule.events.len(),
         })
+        .chain(plan.model_events.conditions.iter().map(|rule| TracedRule {
+            id: rule.id.0.clone(),
+            position: rule.position,
+            priority: 0,
+            trigger: "condition".into(),
+            events: 1,
+        }))
         .collect();
     let mut counts = ModelEventCounts::default();
     let mut subjects = Vec::new();
@@ -1924,7 +1989,8 @@ pub fn trace_population(
                 let bound_plan = bound.as_ref().unwrap_or(plan);
                 // An `iov_lumped` effect acts in its own occasion group alone (issue #332).
                 if !bound_plan.iov_lumped.is_empty() {
-                    return crate::iov_lumped::generated_schedule(bound_plan, subject, &eta);
+                    return crate::iov_lumped::generated_schedule(bound_plan, subject, &eta)
+                        .map(Traced::of);
                 }
                 let (fixed, mut random) = crate::ode::seed_fixed_and_random(bound_plan, &eta);
                 // An occasion-, period- or group-level effect is at zero (issue #326): the trace
@@ -1941,25 +2007,32 @@ pub fn trace_population(
                             .or_insert_with(|| mantra_model::ForwardValue::constant(0.0, width));
                     }
                 }
-                resolve_schedule(
-                    bound_plan,
-                    subject,
-                    &fixed,
-                    &random,
-                    mantra_model::GenericOdeSolverPolicy::default(),
-                )
+                let solver = mantra_model::GenericOdeSolverPolicy::default();
+                if !bound_plan.model_events.conditions.is_empty() {
+                    // What a condition does is found on the trajectory (issue #479).
+                    let decided = crate::condition_events::resolve(
+                        bound_plan, subject, &fixed, &random, solver,
+                    )?;
+                    return Ok(Traced {
+                        events: crate::condition_events::report(bound_plan, subject, &decided),
+                        roots: Vec::new(),
+                        guards: Vec::new(),
+                    });
+                }
+                resolve_schedule(bound_plan, subject, &fixed, &random, solver).map(Traced::of)
             });
         match resolved {
             Ok(schedule) => {
-                let events = schedule.report();
-                let applied = events
-                    .iter()
-                    .filter(|e| e.status == GeneratedStatus::Applied)
-                    .count();
+                let events = schedule.events;
+                let count = |status| events.iter().filter(|e| e.status == status).count();
+                let applied = count(GeneratedStatus::Applied);
+                let cancelled = count(GeneratedStatus::Cancelled);
+                let beyond_horizon = count(GeneratedStatus::BeyondHorizon);
                 counts.resolved += 1;
                 counts.emitted += events.len();
                 counts.applied += applied;
-                counts.beyond_horizon += events.len() - applied;
+                counts.beyond_horizon += beyond_horizon;
+                counts.cancelled += cancelled;
                 subjects.push(SubjectModelEvents {
                     subject: subject.subject.0.clone(),
                     status: "resolved".into(),
@@ -1967,7 +2040,8 @@ pub fn trace_population(
                     random_effects: eta,
                     emitted: events.len(),
                     applied,
-                    beyond_horizon: events.len() - applied,
+                    beyond_horizon,
+                    cancelled,
                     events,
                     min_transversality: schedule
                         .roots
@@ -2002,6 +2076,7 @@ pub fn trace_population(
                     emitted: 0,
                     applied: 0,
                     beyond_horizon: 0,
+                    cancelled: 0,
                     events: Vec::new(),
                     guards: Vec::new(),
                     crossings: Vec::new(),

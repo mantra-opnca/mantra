@@ -2626,6 +2626,12 @@ event or `set` value, or a dose value through an individual parameter), and `{"o
 `fixed` slots (`model_events::register_slot`, `assessed_slot`) the engine fills there; a read
 anywhere else is refused when the model compiles.
 
+Issue #479 adds the trigger `{"kind": "condition", "when", "initial_value", "persistent",
+"precedence"?}` and the action `{"kind": "assign", "targets": [{"compartment", "value"}]}`: each time
+`when` turns true, one event gives the named compartments new amounts, at once or after a delay. The
+two go together, and a model's rules are all of this kind or none is; `docs/model-events.md`,
+"Condition triggers", has the order, the ties and the refusals.
+
 ## Processed values (issue #317)
 
 `processed_values` declares summary metrics of a model signal over finite windows, held as scalars

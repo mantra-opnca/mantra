@@ -12,6 +12,7 @@ pub mod omex;
 pub mod petab;
 pub mod petab_math;
 pub mod sbml;
+mod sbml_events;
 pub mod sbml_export;
 
 pub use omex::{export_omex, OmexExport, OmexExportRequest, OmexProvenance};

@@ -648,11 +648,12 @@ crates/
                        fit on the compiled package (`request.rs`), and credibility plans and reports
                        (`credibility.rs`; never an endorsement); evidence `validation/pbpk/`
   mantra-exchange      model exchange with the systems biology formats (#329 slice 3, docs/exchange.md,
-                       `mantra exchange sbml-import`, `sbml-export`): `sbml.rs` reads SBML Level 3 Core (and L2V4) into a
+                       `mantra exchange sbml-import`, `sbml-export`): `sbml.rs` reads SBML Level 3 Core (and L2V3 to V5) into a
                        model package with one `generic_ode` component, its reactions declared and the
                        derivatives written as `N v` by `mantra_model::reactions`, and a translation
                        certificate (`mantra-interop`'s); `mathml.rs` reads the MathML content subset into the
-                       expression grammar, `piecewise` as `select`s. Refusals by name; losses need
+                       expression grammar, `piecewise` as `select`s; `sbml_events.rs` (#479) writes events as
+                       condition rules, and what they change as states. Refusals by name; losses need
                        `--allow-lossy`; endpoints and dosing are declarations of the import.
                        `sbml_export.rs` writes one `generic_ode` component as SBML L3V2 (reactions or rate
                        rules, outputs as assignment rules). Evidence: `tests/sbml_import.rs` (closed forms

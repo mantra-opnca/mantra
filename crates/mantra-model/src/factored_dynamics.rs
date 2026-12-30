@@ -54,7 +54,7 @@ pub(crate) fn build(plan: &ExecutableModelPlan) -> std::result::Result<FactoredD
     if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }) {
         return Err("a transit input reads its rate and bioavailability from the plan".into());
     }
-    if !ode.clock_switches.is_empty() || !plan.model_events.rules.is_empty() {
+    if !ode.clock_switches.is_empty() || !plan.model_events.is_empty() {
         return Err("model events or clock switches act on the dynamics".into());
     }
     if plan.decision_seeds.is_some() {
