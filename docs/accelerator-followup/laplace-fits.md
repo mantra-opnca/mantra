@@ -1,9 +1,36 @@
-# Laplace fits on a GPU: is it worth building? (#480)
+# Laplace fits on a GPU (#480)
 
-**Decision (2026-12-29): not built.** The prototype's passes were timed on the PC's card and on a rented A100. Against the agreed rule
-(at least 2x at 3,000 subjects on an A100), a whole `lbfgs` or `bfgs` fit comes to 0.87 to 0.96x: the A100's passes take as long as the
-consumer card's, and its server's processor is twice as fast as the PC's. The first two sections hold the measurements; the sections after
-them are the earlier prediction, kept as it was written.
+**Built, as a choice (2026-12-29).** The first decision the same day was not to build it: against the agreed rule (at least 2x at 3,000
+subjects on an A100) a whole `lbfgs` or `bfgs` fit was predicted at 0.87 to 0.96x. The owner then set the rule aside for this issue: a run
+is given the card where the card gives the processor's bytes, faster or not. So `fit --device cuda` takes a `LaplaceContinuous` fit under
+`--ode-gradient contracted_adjoint`: its mode searches (`evaluate_populations_together`) and its contracted gradient passes
+(`contracted_adjoint::batch::effects`, the device's `effects.rs` and `effects_drive.h`), resets included. A fit by the forward gradient is
+refused by name. What is in `docs/execution-contract.md`, "On a CUDA device", is the contract; this page keeps the measurements.
+
+## Whole fits as built (2026-12-29)
+
+`mantra fit --optimizer lbfgs|bfgs --ode-gradient contracted_adjoint --max-iterations 5 --no-uncertainty`, `tsit45_jet` at every order,
+the myelosuppression model with its 24 subjects repeated, on the PC (RTX 4070 SUPER against 20 threads of an i9-10850K, Linux in WSL 2,
+NVRTC 12.9, commit `2f4926ac1`). One run each, whole process, seconds. The two results of every pair are the same bytes
+(`data/laplace-fits-4070.jsonl`).
+
+| Subjects | lbfgs, threads | lbfgs, card | Gain | bfgs, threads | bfgs, card | Gain |
+|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 11.1 | 38.5 | 0.29 | 11.2 | 38.5 | 0.29 |
+| 1,000 | 37.1 | 54.6 | 0.68 | 39.6 | 55.6 | 0.71 |
+| 3,000 | 121.3 | 100.1 | 1.21 | 121.4 | 100.9 | 1.20 |
+| 9,000 | 364.4 | 254.6 | 1.43 | not run | not run | |
+
+- The card passes the threads near 2,500 subjects on this machine, and at 9,000 it is 1.4 times as fast. The prediction below gave 1.8 to
+  2.2 at 3,000 on this card; the fit as built gave 1.2.
+- At up to 3,000 subjects the card's time is mostly a floor of about 30 s that does not depend on the size: at 1,000 subjects 22.1 s in
+  2,135 derivative launches and 4.3 s in 2,310 scored launches, with 5.6 s on the host before the solves and 1.3 s after
+  (`MANTRA_BATCH_SPLIT`). Five iterations are many rounds of a search, each a chain of launches that wait for each other.
+- At 9,000 the host's share shows: 41.4 s before the solves, 49.6 s in them and 6.6 s after, of 255 s.
+- No A100 run of the whole fit was made. Its passes took as long as this card's (below) and its server's processor is about twice as fast,
+  so the whole fit is expected behind the threads there at these sizes.
+
+The sections below are the measurements of the passes and the earlier prediction, kept as they were written.
 
 ## The prototype's passes on a card (2026-12-29)
 

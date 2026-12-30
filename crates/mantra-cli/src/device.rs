@@ -55,6 +55,12 @@ fn takes_batches(command: &Command) -> bool {
                 // gradients (issue #480); refused by name without that declaration.
                 | OptimizerKind::Lbfgs
                 | OptimizerKind::Bfgs
+                | OptimizerKind::Rbfgs
+                | OptimizerKind::Rtr
+                // The forward gradient's readers: their mode searches alone.
+                | OptimizerKind::NaturalGradient
+                | OptimizerKind::Fisher
+                | OptimizerKind::Euclidean
                 // The candidates a search ranks; a local fit's mode searches go where the plan
                 // has a batched form.
                 | OptimizerKind::Gage
@@ -86,6 +92,7 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
         bail!(
             "`--device {}` is taken by `simulate`, by `sir`, by `fit` with `importance-sampling`, \
              `importance-em`, `npag`, `saem`, `variational`, `metropolis-gibbs`, `nuts`, `lbfgs`, `bfgs`, \
+             `rbfgs`, `rtr`, `natural-gradient`, `fisher`, `euclidean`, \
              `gage`, `cma-es`, `multistart` or `ess`, by \
              `information --kind complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
              `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \

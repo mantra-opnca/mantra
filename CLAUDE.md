@@ -19,7 +19,8 @@ refusals, named invariants and past defects that the entry does not state.
 
 A project hook enforces the first, second and fourth rows (`.claude/settings.json`,
 `.claude/hooks/agent_context.py`): an edit under `crates/`, `schemas/` or `fixtures/` is denied
-until the area's file was read in full in this session, and a compaction resets it. The third row
+until the area's file was read in full in this session, and a compaction resets it. So is a shell
+command that writes files and names a path there: an edit made by a script is an edit. The third row
 has no path to key on, so it is yours to keep.
 
 Rules for using them:
@@ -86,7 +87,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   bits; `first_order_allocations` holds a sampler gradient's allocation count. So do kernel
   programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
   compiled code (`mantra-kernel-jit`) holds the same bits and runs only in the `mantra` binary.
-  `--device cuda` (#425, #88, #480, `validation/accelerator_g3/`): ODE batches, a one-compartment closed form's terms and `nuts` gradients, same bytes, opt-in.
+  `--device cuda` (#425, #88, #480, `validation/accelerator_g3/`): ODE batches, closed forms' items, `nuts` gradients and Laplace fits by the contracted adjoint, same bytes, opt-in.
   The factored joint pass (#434, #476) is what `--joint-pass auto`, the default, takes where it covers
   the plan: same derivative to rounding, named in the result; `direct` keeps the older bytes.
   The explicit jet steppers' flat drive and their lane loop at a subject's points (#437) hold

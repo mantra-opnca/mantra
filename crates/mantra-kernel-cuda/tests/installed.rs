@@ -328,9 +328,10 @@ fn a_support_distribution_is_the_same_bytes() {
     );
 }
 
-/// A Laplace fit by a quasi-Newton optimizer (issue #480): every trial's mode searches a pass at
-/// a time and every gradient's contracted passes in one batch, at the back end, give the fit the
-/// threads give. Fails for a search seeded otherwise, a pass with other directions, or a gradient
+/// A Laplace fit by an optimizer that reads the contracted adjoint (issue #480): every trial's
+/// mode searches a pass at a time and every gradient's contracted passes in one batch, at the
+/// back end, give the fit the threads give; `rbfgs`' metric and `rtr`'s metric and Hessian are
+/// the threads' either way. Fails for a search seeded otherwise, a pass with other directions, or a gradient
 /// assembled from another subject's pass.
 #[test]
 fn a_laplace_fit_by_the_contracted_adjoint_is_the_same_bytes() {
@@ -353,6 +354,16 @@ fn a_laplace_fit_by_the_contracted_adjoint_is_the_same_bytes() {
             OptimizerKind::Bfgs,
             GenericOdeSolverMethod::Vern7Jet,
         ),
+        (
+            "laplace-rbfgs",
+            OptimizerKind::Rbfgs,
+            GenericOdeSolverMethod::Tsit45Jet,
+        ),
+        (
+            "laplace-rtr",
+            OptimizerKind::Rtr,
+            GenericOdeSolverMethod::Tsit45Jet,
+        ),
     ] {
         let (plan, population) = example("friberg-myelosuppression", 6);
         let config = FitConfig {
@@ -369,21 +380,54 @@ fn a_laplace_fit_by_the_contracted_adjoint_is_the_same_bytes() {
     }
 }
 
-/// Without the declared contracted adjoint a Laplace fit at a back end is refused by name before
-/// it begins.
+/// The optimizers that read the forward gradient, which has no batched form: at a back end
+/// their mode searches are its passes and their derivatives the threads' (issue #480). Fails for
+/// a search the back end seeds or stops otherwise.
+#[test]
+fn a_laplace_fit_by_the_forward_gradient_searches_its_modes_at_the_back_end() {
+    for (name, optimizer) in [
+        ("laplace-natural-gradient", OptimizerKind::NaturalGradient),
+        ("laplace-fisher", OptimizerKind::Fisher),
+        ("laplace-euclidean", OptimizerKind::Euclidean),
+    ] {
+        let (plan, population) = example("friberg-myelosuppression", 6);
+        let config = FitConfig {
+            max_iterations: 3,
+            ..Default::default()
+        };
+        let mut policy = policy();
+        policy.generic_ode_solver.higher_order = GenericOdeSolverMethod::Tsit45Jet;
+        policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+        policy.generic_ode_solver.first_order = GenericOdeSolverMethod::Tsit45Jet;
+        held(name, || {
+            let fit =
+                mantra_fit::fit_with_optimizer(optimizer, &plan, &population, &policy, &config);
+            serde_json::to_value(fit.unwrap()).unwrap()
+        });
+    }
+}
+
+/// Without the declared contracted adjoint a Laplace fit at a back end, by an optimizer that
+/// reads it, is refused by name before it begins.
 #[test]
 fn a_laplace_fit_by_the_forward_gradient_is_refused_by_name() {
     let (plan, population) = example("friberg-myelosuppression", 2);
     let installed = Installed::new(Arc::new(HostCompiler::default()));
     let config = FitConfig::default();
-    let fit = || {
-        mantra_fit::fit_with_optimizer(OptimizerKind::Lbfgs, &plan, &population, &policy(), &config)
-    };
-    let refused = installed.run(fit).unwrap_err().to_string();
-    assert!(
-        refused.contains("--ode-gradient contracted_adjoint"),
-        "{refused}"
-    );
+    for optimizer in [
+        OptimizerKind::Lbfgs,
+        OptimizerKind::Bfgs,
+        OptimizerKind::Rbfgs,
+        OptimizerKind::Rtr,
+    ] {
+        let fit =
+            || mantra_fit::fit_with_optimizer(optimizer, &plan, &population, &policy(), &config);
+        let refused = installed.run(fit).unwrap_err().to_string();
+        assert!(
+            refused.contains("--ode-gradient contracted_adjoint"),
+            "{optimizer:?}: {refused}"
+        );
+    }
 }
 
 fn binding_package() -> mantra_model::ModelPackage {

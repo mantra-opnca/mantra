@@ -336,10 +336,19 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   `PosteriorTarget::adjoint_terms`), on the threads or with its chains' subjects sent together
   (`subject_gradient::SharedGradients`: batches form by arrival, and no number depends on them).
   `ode_batch::batched_terms` (#480, `ode_batch/terms.rs`) is the entry for work whose items are
-  observation terms of a plan that may be a closed form: a one-compartment closed form's terms are
-  the back end's whole (`value_batch`), each set of records held to the engine's bits by its first
-  item, and its derivative passes stay on the threads by name. A caller of `batched` keeps
-  refusing a closed form, so a workload takes closed forms only by asking through the new entry.
+  observation terms of a plan that may be a closed form: a closed form's terms are
+  the back end's whole (`value_batch`; every closed-form kernel but transit absorption, #504, each
+  the engine's step recorded, `kernel_program/stepped.rs`, the matrix exponential an arm per
+  path), each set of records held to the engine's bits by its first
+  item, and its derivative passes stay on the threads by name. `ode_batch::batched_predictions`
+  is the same for `simulate`'s records (a declared time grid's stay the engine's, counted). A
+  caller of `batched` keeps
+  refusing a closed form, so a workload takes closed forms only by asking through these entries.
+  A `LaplaceContinuous` fit by `lbfgs`, `bfgs`, `rbfgs` or `rtr` under the declared contracted
+  adjoint runs its mode searches and its gradient's passes there (#480,
+  `contracted_adjoint::batch::effects`, resets swept; `dispatch.rs` refuses the forward gradient
+  by name), the same bytes; a metric and `rtr`'s Hessian stay on the threads, and
+  `natural-gradient`, `fisher` and `euclidean` hand over their mode searches alone. `mie-be` takes none (#505).
   A generation of a population search is one batch where its objective evaluates together
   (`SearchObjective::evaluate_together`: the QSP residual cost, #480, and a single-level plan's
   `LaplaceContinuous`, #485); any other objective refuses a back end by name, and every search

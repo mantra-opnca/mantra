@@ -122,7 +122,13 @@ crates/
                        toolkit from 11.0 on. `value.rs`, `value_drive.h` and `value_device.rs` (#480)
                        are the back end of `mantra-engine`'s `value_batch.rs`: whole items, random
                        effects in and the observation term out, over records uploaded once; a new
-                       residual law or kernel is recorded from the engine there, never written here.
+                       residual law or kernel is recorded from the engine there, never written here
+                       (every closed-form kernel but transit absorption, #504; a simulation's
+                       predictions too). `effects.rs`, `effects_drive.h` and `effects_device.rs` (#480)
+                       are the contracted adjoint's pass over the random effects, a subject a lane,
+                       resets swept: the back end of `mantra-engine`'s
+                       `contracted_adjoint/batch/effects.rs`, which a `LaplaceContinuous` fit by
+                       `lbfgs` or `bfgs` takes (`tests/host_effects.rs`).
                        `mantra-engine`'s `ode_batch/terms.rs` (`batched_terms`) is how the commands
                        whose items are observation terms reach it, `tests/installed_values.rs` holds
                        each to the engine's bytes, and `--device cuda` installs both back ends on

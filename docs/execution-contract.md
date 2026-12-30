@@ -449,12 +449,14 @@ generator (`check_optional_backends.py`).
 ### On a CUDA device (issues #425, #88)
 
 `mantra --device cuda` computes a run's batches of `generic_ode` solves, value-only and
-second-order, and of a one-compartment closed form's observation terms, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
+second-order, of a closed form's whole items (every closed-form kernel but transit absorption),
+and of a `LaplaceContinuous` fit's mode searches and contracted gradients, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
 - **What takes it.** `simulate`, `sir`, `fit` with `importance-sampling`, `importance-em`, `npag`,
   `saem`, `variational`, `metropolis-gibbs`, `nuts` (its gradients, by the declared checkpointed
-  adjoint; below), `gage`, `cma-es`, `multistart` or `ess`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+  adjoint; below), `lbfgs`, `bfgs`, `rbfgs`, `rtr`, `natural-gradient`, `fisher` or `euclidean` (a
+  `LaplaceContinuous` fit; below), `gage`, `cma-es`, `multistart` or `ess`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
@@ -569,9 +571,12 @@ second-order, and of a one-compartment closed form's observation terms, on the m
     a dose that depends on the item's parameters change the lane's inputs along the solve; such
     items run on the threads and are counted with their reason.
   - *Plans with no stepper solve.* A closed-form component, and a linear `generic_ode` executed by
-    the matrix exponential, make no solve to batch. The one-compartment closed form has a device
-    form of its whole observation term (below), which the commands whose items are observation
-    terms take; a simulation's items are predictions, and it is refused for every closed form.
+    the matrix exponential, make no solve to batch. Each has a device form of its whole item
+    (below) except transit absorption, whose kernel is a sum of series over a subject's past doses
+    and not a step from one event to the next; it is refused by name and is issue #504.
+  - *Model-integrated-evidence bioequivalence.* `mie-be` and `design-mie-be` take no device: their
+    plans have occasion effects and their items are derived metrics of paired scenarios, neither
+    of which has a device form (issue #505).
 
   Over the example library's 49 models (`simulate --device cuda`, four replicates, an RTX 4070
   SUPER; `docs/accelerator-followup/data/library-4070.jsonl`): 12 run wholly on the device; 16 are
@@ -585,28 +590,59 @@ second-order, and of a one-compartment closed form's observation terms, on the m
   one each by `CUDA_VISIBLE_DEVICES`, should work as any CUDA program does and is untested: no
   machine with two cards was used.
 - **Whole items of a closed form** (`mantra_engine::value_batch`, `ode_batch/terms.rs`, issue
-  #480). For a one-compartment closed form the device computes an item's whole observation term:
-  random effects go in and one number comes out. A population's records are uploaded once, and
+  #480). For a closed form the device computes an item whole: random effects go in and one number
+  comes out, or a simulation's predictions. A population's records are uploaded once, and
   parameter values, covariates and residual scales are inputs, so another parameter set needs no
-  new program. It covers additive, proportional, combined or lognormal residual error, left
-  censoring included. The commands whose items are observation terms take it through
-  `ode_batch::batched_terms`: `importance-sampling`, `importance-em`, `npag`, `saem`'s and
-  `metropolis-gibbs`' sweeps and Gibbs' population blocks, `complete_data_louis`' draws,
-  `held-out-density` and a draw bank. Each item's evaluation runs up to its observation term,
-  which gives the effects it is asked at, the device answers every term, and the evaluation runs
-  again with its term answered, so everything around the term is the engine's. The first number
-  of each distinct set of records is held against the engine's, and a set that differs in a bit
-  is the engine's from then on. A closed form's derivative passes (SAEM's M-step, the Louis
-  scores) have no batched form and run on the threads, counted by that name where a batch asks
-  for them. Any other closed form is refused by name (`<kind> has no batched closed form`), as
-  is a closed form under `simulate`, `sir`, `variational`, a population search or `qsp`, whose
-  items are not observation terms. A subject with an aggregate record, or a covariate that varies
-  in time, is the engine's with its reason, as is an item whose term is not a finite number.
+  new program. The kernels are the one-compartment form, the mammillary forms of any number of
+  peripheral compartments, Michaelis-Menten and zero-order elimination, each the engine's own step recorded once and run along the item's
+  schedule (`kernel_program/stepped.rs`), and the matrix exponential of a linear `generic_ode`,
+  an arm of the device's program for each path the engine's kernel takes. It covers additive,
+  proportional, combined or lognormal residual error, left censoring included. The commands whose
+  items are observation terms take it through `ode_batch::batched_terms`: `importance-sampling`,
+  `importance-em`, `npag`, `saem`'s and `metropolis-gibbs`' sweeps and Gibbs' population blocks,
+  `complete_data_louis`' draws, `held-out-density` and a draw bank. Each item's evaluation runs up
+  to its observation term, which gives the effects it is asked at, the device answers every term,
+  and the evaluation runs again with its term answered, so everything around the term is the
+  engine's. The first number of each distinct set of records is held against the engine's, and a
+  set that differs in a bit is the engine's from then on. `simulate` takes a closed form's
+  predictions through `ode_batch::batched_predictions`: the residual draws and everything after
+  the predictions are the engine's. A simulation's records on a declared time grid
+  (`--sample-grid`) are the engine's, counted with that reason: the grid's times are not in the
+  uploaded records. A closed form's derivative passes (SAEM's M-step, the Louis scores) have no
+  batched form and run on the threads, counted by that name where a batch asks for them.
+  Transit absorption is refused by name (`<kind> has no batched closed form`, issue #504), as is
+  a closed form under `sir`, `variational`, a population search or `qsp`, whose items are
+  neither. A subject with an aggregate record, or a covariate that varies in time, is the
+  engine's with its reason, as is an item whose term is not a finite number.
   It is there so that a closed-form model can be run where an ODE model is, not because it is
   faster: on an RTX 4070 SUPER against 20 threads, importance sampling of a million items took
   0.96 s against 0.17 s at eight records a subject and 1.8 s against 2.1 s at 200, and a SAEM fit
   of 1,000 subjects 85 s against 49 s, each with the same bytes
   (`docs/accelerator-followup/README.md`).
+- **A Laplace fit** (issue #480; `mantra-fit`'s `dispatch.rs`, `mantra-information`'s
+  `population_conditional_nll_closure.rs`). `fit --optimizer lbfgs|bfgs|rbfgs|rtr --device cuda`
+  under `--ode-gradient contracted_adjoint` runs a `LaplaceContinuous` fit's two costs at the back end:
+  every evaluation's mode searches, a pass at a time (`evaluate_populations_together`, above), and
+  every gradient's contracted pass, each subject a lane
+  (`contracted_adjoint::batch::effects`; the device's `effects.rs` and `effects_drive.h`): the
+  forward solve over the random effects, the score between the two passes on the host, and one
+  backward sweep, for any number of random effects. A reset is swept too: forward, the lane
+  restores the amounts the host supplies as jets; backward, where the plan declares state values
+  the lane stops at the reset, the host adds the amounts' transpose to the leaves' cotangents in
+  the engine's order and the lane goes on. The result is the bytes of the same fit on the threads
+  (`a_laplace_fit_by_the_contracted_adjoint_is_the_same_bytes`,
+  `a_restored_state_gives_the_contracted_pass_to_the_bit`). By one of those four optimizers a fit by the forward gradient is
+  refused by name before anything runs, as is a plan whose searches or passes have no batched
+  form. What has no device pass stays on the threads, the same bytes: `rbfgs`' metric, and `rtr`'s
+  metric and its Hessian by tangents. `natural-gradient`, `fisher` and `euclidean` read the
+  forward gradient alone, which has no batched form: at a back end their mode searches are its
+  passes and their derivatives the threads'
+  (`a_laplace_fit_by_the_forward_gradient_searches_its_modes_at_the_back_end`).
+  `joint-simultaneous` searches no mode in its steps and refuses the device. A device pass for
+  the metric, the Hessian and the forward gradient is not built (issue #480, open). It is a choice and not a saving below a few thousand subjects:
+  on an RTX 4070 SUPER against 20 threads, five iterations took 38.5 s against 11.1 s at 300
+  subjects, 54.6 against 37.1 at 1,000, 100.1 against 121.3 at 3,000 and 254.6 against 364.4 at
+  9,000 (`docs/accelerator-followup/laplace-fits.md`).
 - **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
   functions, closed-form steps, tapes, whole solves and whole items. On a machine without a device,
   `tests/host_ode.rs`, `tests/host_value.rs`, `tests/installed.rs` and `tests/installed_values.rs`

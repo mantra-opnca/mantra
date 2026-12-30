@@ -191,10 +191,18 @@ pub fn refuse_ode_gradient_unless_read(
     config: &FitConfig,
 ) -> Result<()> {
     let entry_point = optimizer.spec().entry_point;
-    if matches!(optimizer, OptimizerKind::Bfgs | OptimizerKind::Lbfgs)
-        && mantra_engine::ode_batch::is_installed()
-    {
-        refuse_installed_unless_batched(entry_point, plan, policy)?;
+    if mantra_engine::ode_batch::is_installed() {
+        match optimizer {
+            OptimizerKind::Bfgs
+            | OptimizerKind::Lbfgs
+            | OptimizerKind::Rbfgs
+            | OptimizerKind::Rtr => refuse_installed_unless_batched(entry_point, plan, policy)?,
+            // They read the forward gradient alone: their mode searches are the back end's.
+            OptimizerKind::NaturalGradient | OptimizerKind::Fisher | OptimizerKind::Euclidean => {
+                mantra_engine::check_populations_together(plan, policy)?
+            }
+            _ => {}
+        }
     }
     if policy.execution.ode_gradient.is_forward() {
         return Ok(());
@@ -226,10 +234,11 @@ pub fn refuse_ode_gradient_unless_read(
     refuse_checkpointed_adjoint_plan(entry_point, plan, policy)
 }
 
-/// A `bfgs` or `lbfgs` fit at an installed back end (issue #480) runs its mode searches and its
-/// gradient's passes there, so it is refused by name, before anything runs, where either has no
-/// batched form: the gradient is the contracted adjoint's, declared, and the plan one whose
-/// searches and passes the back end takes.
+/// A fit at an installed back end by an optimizer that reads the contracted adjoint (`bfgs`,
+/// `lbfgs`, `rbfgs`, `rtr`; issue #480) runs its mode searches and its gradient's passes there,
+/// so it is refused by name, before anything runs, where either has no batched form: the
+/// gradient is the contracted adjoint's, declared, and the plan one whose searches and passes
+/// the back end takes. A metric, and `rtr`'s Hessian, are this machine's threads' either way.
 fn refuse_installed_unless_batched(
     entry_point: &str,
     plan: &ExecutableModelPlan,
