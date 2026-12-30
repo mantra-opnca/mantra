@@ -102,7 +102,7 @@ fn an_sbml_document_is_imported_with_its_certificate_and_simulates() {
         &refused_model,
         SBML.replace(
             "</listOfReactions>",
-            r#"</listOfReactions><listOfEvents><event id="e"/></listOfEvents>"#,
+            r#"</listOfReactions><listOfEvents><event id="e" useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci>X</ci><cn>1</cn></apply></math></trigger><listOfEventAssignments><eventAssignment variable="undeclared"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment></listOfEventAssignments></event></listOfEvents>"#,
         ),
     )
     .unwrap();
@@ -119,7 +119,7 @@ fn an_sbml_document_is_imported_with_its_certificate_and_simulates() {
         "X",
     ]);
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("events are not read"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("it changes `undeclared`"));
     assert!(!refused_package.exists());
     // The package exported back to SBML: refused as lossy until accepted, then written.
     let exported = dir.join("exported.xml");

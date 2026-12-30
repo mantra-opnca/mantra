@@ -219,7 +219,74 @@ subjects and per subject. `validation/model_events` ("Recovery through decisions
 Generated events of a threshold are traced with their located time and `time_located: true`
 (their derivatives are found inside the solve and are not listed).
 
+## Condition triggers (issue #479)
+
+A `condition` trigger fires each time a declared condition turns from false to true, and its event
+gives compartments new amounts. These are the events of the systems biology formats
+(`docs/exchange.md`), and they may be authored like any other rule:
+
+```json
+{
+  "id": "top-up",
+  "trigger": {
+    "kind": "condition",
+    "when": {"any": [{"all": [{"cmp": "ge", "lhs": {"op": "constant", "value": 2.0},
+                               "rhs": {"op": "state", "id": "A"}}]}]},
+    "initial_value": true,
+    "persistent": true
+  },
+  "events": [{
+    "delay": {"source": "literal", "value": 0.0},
+    "unit": {"symbol": "h"},
+    "state_read": "before_application",
+    "action": {"kind": "assign", "targets": [{"compartment": "A", "value":
+      {"op": "add", "args": [{"op": "state", "id": "A"}, {"op": "constant", "value": 5.0}]}}]}
+  }]
+}
+```
+
+| field | meaning |
+| --- | --- |
+| `when` | comparisons (`gt`, `ge`, `eq`) in the form a `guard` has: any clause, all of whose comparisons hold. They read the amounts, the parameters and the event time |
+| `initial_value` | what the condition counts as before the state start. `false` makes a condition that holds there fire there |
+| `persistent` | whether an event still waiting out its delay is given once its condition has turned false. `false` drops it |
+| `precedence` | optional expression; of the events due at one instant, the largest is given first |
+| `delay` | zero or more: a literal, an individual parameter or an expression, read where the rule fires |
+| `assign` | the compartments and the amounts they take, all computed before any is given |
+| `state_read` | `at_trigger` or `before_application`; required exactly where an amount given reads the state or the time |
+
+A rule has one event. A model's rules are all triggered by conditions or none is. A condition rule
+takes no `priority`, `lifecycle`, `guard` or `repeat`.
+
+**Order.** At one instant the event with the largest precedence is given, then every condition is
+read again, and so on until nothing is due. An event may so set off another rule, or itself, at the
+same instant. Two events with no order between them are given only where the order cannot matter: both
+orders are carried out, and the subject is refused by name unless they agree in value and in
+derivatives. No order is drawn at random.
+
+**A record at an event's time** reads the state after it. This differs from the other rules, whose
+ties with a record are refused.
+
+**Derivatives.** Crossings are found on the value-only solve and located again in the carrier's own
+algebra when the solve reaches them, so an instant and what is given there are exact at every order.
+What has no derivative, or only a one-sided one, is refused for the subject: a condition that is
+touched and not crossed, an equality of moving quantities, a condition a dose or reset turns, and an
+instant shared by events that move differently.
+
+**Refused by name:** rules that set each other off without end; beside condition rules, any component
+but a `generic_ode`, random effects above or below the subject level, registers (a compartment whose
+rate is zero remembers a number), processed values, `dose_values`, algebraic variables, delayed
+states and process noise; and in a rule's expressions a register, `assessed`, a processed value, a
+record's data and an anchored clock.
+
+`crates/mantra-engine/tests/condition_events.rs` holds values and derivatives to fourth order against
+a truncated power series, and `crates/mantra-fit/tests/condition_events_fit.rs` a fit against the same
+rescue written as a scheduled rule.
+
 ## Total order, ties and the horizon
+
+This section is about every rule but a condition's, whose order is given above.
+
 
 Generated events are ordered by the key `(time, priority, rule position, ordinal, firing)`. In words:
 
@@ -390,7 +457,8 @@ Refused by name, each with its own test: transit dosing, `population_mixture`, `
 `generic_ode` kernel, an individual parameter that reads the event time, a value that reads the state without `state_read`,
 and every command except
 `simulate`, `evaluate-population`, `fit`, `fit-pipeline`, `uncertainty`, `model-events` and `vpc`
-(`MODEL_EVENT_COMMANDS`). `vpc` (issue #393) compares the replicates' own generated events and reads
+(`MODEL_EVENT_COMMANDS`), and the leaves of `mantra qsp` (`QSP_MODEL_EVENT_COMMANDS`, #479), whose
+experiments are subjects of the same solve; `mantra reduce` refuses a plan with rules. `vpc` (issue #393) compares the replicates' own generated events and reads
 no dose time of the design: an uncorrected check against `x: time`; `time_after_dose`, a dose-number
 or after-dose selection, a correction and a derived-metric check are refused by name
 (`docs/vpc.md`). The entry points that

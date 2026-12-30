@@ -619,3 +619,70 @@ fn what_cannot_carry_the_state_refuses_it_by_name() {
         "{error}"
     );
 }
+
+/// A record read before anything has reached the peripheral compartment: the state its likelihood
+/// reads is a constant there while the prediction, a declared initial amount, is not (issue #479).
+/// Every graded carrier must give the dense one's derivatives in the slots it keeps.
+#[test]
+fn a_state_that_is_a_constant_beside_a_graded_prediction_is_scored_under_the_passes_grading() {
+    use mantra_engine::{
+        conditional_nll_joint_higher_order_derivatives,
+        conditional_nll_joint_third_order_derivatives,
+    };
+    use mantra_model::{retained_indices_order3, retained_indices_order4, GradingPolicy};
+    let mut document = document("Central", custom(state_reading_nll()));
+    document["scientific_model"]["components"][0]["initial_state"] =
+        json!({"Central": {"source": "individual", "id": "V_i"}});
+    let plan = plan(&document);
+    let records: Vec<EventRecord> = [(0.0, 19.0), (1.0, 14.0), (4.0, 7.0)]
+        .into_iter()
+        .enumerate()
+        .map(|(row, (time, value))| record(row, time, EventKind::Observation { value }))
+        .collect();
+    let subject = compile_events(&records).unwrap().subjects.remove(0);
+    let dense = conditional_nll_joint_higher_order_derivatives(
+        &plan,
+        &subject,
+        &ETA,
+        GradingPolicy::Dense,
+        solver(),
+    )
+    .unwrap();
+    let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * (1.0 + b.abs());
+    let n = dense.d1.len();
+    let mut kept = 0;
+    let fourth = conditional_nll_joint_higher_order_derivatives(
+        &plan,
+        &subject,
+        &ETA,
+        GradingPolicy::Hessian,
+        solver(),
+    )
+    .unwrap();
+    let third = conditional_nll_joint_third_order_derivatives(
+        &plan,
+        &subject,
+        &ETA,
+        GradingPolicy::Gradient,
+        solver(),
+    )
+    .unwrap();
+    for (what, graded) in [("third", &third), ("fourth", &fourth)] {
+        assert!(close(graded.value, dense.value), "{what}: value");
+        for i in 0..n {
+            assert!(close(graded.d1[i], dense.d1[i]), "{what}: d1[{i}]");
+        }
+        for &index in retained_indices_order3(n, graded.d3.grading()).iter() {
+            assert!(
+                close(graded.d3[index], dense.d3[index]),
+                "{what}: d3{index:?}"
+            );
+            kept += 1;
+        }
+    }
+    for &index in retained_indices_order4(n, fourth.d4.grading()).iter() {
+        assert!(close(fourth.d4[index], dense.d4[index]), "d4{index:?}");
+        kept += 1;
+    }
+    assert!(kept > 0);
+}

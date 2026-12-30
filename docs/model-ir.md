@@ -2403,7 +2403,8 @@ reads the event time and every clock on the subject's own timeline (issue #451).
 first): the subject's state then begins at the root of the `generic_ode` dynamics reached
 from the declared initial state, each declared conserved total held, with implicit derivatives at
 every order, and a reset restores the declared state (`docs/qsp.md`, "Equilibrated initial
-states"). It travels on the `ClockInstant` of the state start (`ClockInstant::equilibrate`), and
+states"). Dynamics that only switch at an instant start at the root after their last switch
+(#479). It travels on the `ClockInstant` of the state start (`ClockInstant::equilibrate`), and
 every path that does not evaluate one refuses it by name. A FREM trajectory's `time_origin` is either
 `{"anchor": "state_start"}` or an event time that every subject's state start must equal.
 
@@ -2680,6 +2681,12 @@ event or `set` value, or a dose value through an individual parameter), and `{"o
 "endpoint": E}`, the endpoint's prediction where a guard is read. Both resolve through synthetic
 `fixed` slots (`model_events::register_slot`, `assessed_slot`) the engine fills there; a read
 anywhere else is refused when the model compiles.
+
+Issue #479 adds the trigger `{"kind": "condition", "when", "initial_value", "persistent",
+"precedence"?}` and the action `{"kind": "assign", "targets": [{"compartment", "value"}]}`: each time
+`when` turns true, one event gives the named compartments new amounts, at once or after a delay. The
+two go together, and a model's rules are all of this kind or none is; `docs/model-events.md`,
+"Condition triggers", has the order, the ties and the refusals.
 
 ## Processed values (issue #317)
 

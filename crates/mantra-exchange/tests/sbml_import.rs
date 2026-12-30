@@ -286,9 +286,9 @@ fn every_construct_outside_the_subset_is_refused_by_name() {
         (
             base.replace(
                 "</listOfReactions>",
-                &format!(r#"</listOfReactions><listOfEvents><event id="e"><trigger>{}</trigger></event></listOfEvents>"#, math("<true/>")),
+                &format!(r#"</listOfReactions><listOfEvents><event id="e" useValuesFromTriggerTime="true"><trigger>{}</trigger></event></listOfEvents>"#, math("<true/>")),
             ),
-            "events are not read",
+            "event `e`: trigger `` does not declare `initialValue`",
         ),
         (
             base.replace(
@@ -300,19 +300,11 @@ fn every_construct_outside_the_subset_is_refused_by_name() {
         (base.replace(r#"reversible="true""#, r#"reversible="true" fast="true""#), "is fast"),
         (
             base.replace("<ci>kf</ci><ci>A</ci>", "<ci>kf</ci><ci>conversion</ci>"),
-            "math reads reaction `conversion`'s rate",
+            "algebraic loop",
         ),
         (
             base.replacen("<model ", r#"<model conversionFactor="A" "#, 1),
             "the conversion factor `A` is not a constant parameter",
-        ),
-        (
-            base.replace(r#"units="litre" constant="true"/>"#, r#"units="litre" constant="false"/>"#)
-                .replace(
-                    "</listOfParameters>",
-                    &format!(r#"</listOfParameters><listOfRules><rateRule variable="V">{}</rateRule></listOfRules>"#, math("<cn>1</cn>")),
-                ),
-            "changes size",
         ),
         (
             base.replace("<ci>kf</ci><ci>A</ci>", r#"<ci>kf</ci><apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/delay">d</csymbol><ci>A</ci><cn>1</cn></apply>"#),
@@ -327,7 +319,8 @@ fn every_construct_outside_the_subset_is_refused_by_name() {
             "<floor>",
         ),
         (
-            base.replace(r#"level="3" version="2""#, r#"level="3" version="2" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true""#),
+            base.replace(r#"level="3" version="2""#, r#"level="3" version="2" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true""#)
+                .replacen("<model ", r#"<model comp:used="yes" "#, 1),
             "requires the SBML package",
         ),
         (base.replace(r#"version="2""#, r#"version="9""#), "Level 3 Version 9"),
@@ -345,7 +338,7 @@ fn every_construct_outside_the_subset_is_refused_by_name() {
     ];
     for (text, needle) in cases {
         let mut observe = vec!["B"];
-        if needle == "algebraic loop" {
+        if text.contains(r#"id="x""#) {
             observe.push("x");
         }
         let mut request = request(&observe);

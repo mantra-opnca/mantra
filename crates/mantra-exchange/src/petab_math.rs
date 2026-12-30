@@ -493,6 +493,7 @@ fn call_mathml(name: &str, args: &[Ast]) -> Result<String, String> {
     }
     match name {
         "sqrt" => one("root"),
+        "ln" => one("ln"),
         "log" if args.len() == 1 => one("ln"),
         "log" => {
             arity(name, args, 2)?;
@@ -584,7 +585,7 @@ pub fn expression(
             Binary::Subtract => json!({"op": "subtract", "left": e(a)?, "right": e(b)?}),
             Binary::Multiply => json!({"op": "multiply", "args": terms(*op, a, b)?}),
             Binary::Divide => json!({"op": "divide", "numerator": e(a)?, "denominator": e(b)?}),
-            Binary::Power => json!({"op": "pow", "base": e(a)?, "exponent": e(b)?}),
+            Binary::Power => crate::mathml::power(e(a)?, e(b)?),
             _ => return Err(format!("the operator `{}` in a noise formula", op.mathml())),
         },
         Ast::Call(name, args) => {
@@ -598,6 +599,7 @@ pub fn expression(
             };
             match name.as_str() {
                 "exp" | "sqrt" | "abs" => one(name)?,
+                "ln" => one("log")?,
                 "log" if args.len() == 1 => one("log")?,
                 "log" => {
                     arity(name, args, 2)?;
@@ -614,7 +616,7 @@ pub fn expression(
                 }
                 "pow" => {
                     arity(name, args, 2)?;
-                    json!({"op": "pow", "base": e(&args[0])?, "exponent": e(&args[1])?})
+                    crate::mathml::power(e(&args[0])?, e(&args[1])?)
                 }
                 "min" | "max" => {
                     if args.len() < 2 {
@@ -677,7 +679,7 @@ pub fn evaluate(ast: &Ast, value_of: &dyn Fn(&str) -> Result<f64, String>) -> Re
                 "sqrt" => one(f64::sqrt)?,
                 "abs" => one(f64::abs)?,
                 "log" if values.len() == 2 => math::ln(values[0]) / math::ln(values[1]),
-                "log" => one(math::ln)?,
+                "log" | "ln" => one(math::ln)?,
                 "log10" => one(math::log10)?,
                 "log2" => one(math::log2)?,
                 "pow" => {

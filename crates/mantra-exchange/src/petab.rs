@@ -27,7 +27,7 @@
 //! models, or one in a language but SBML; a file given by URL; a mapping-table alias; a later
 //! period changing a covariate's value; a state target in a pre-equilibration period; a target
 //! value reading a species or `time`; a steady-state measurement (`inf`) where the last period is
-//! not at `-inf`; a noise formula reading a model symbol; a symbol no table or the model declares.
+//! not at `-inf`; a symbol no table or the model declares.
 //!
 //! **Lossy, accepted with `allow_lossy`.** Priors (the objective is the likelihood, never the
 //! posterior), name and annotation columns, columns PEtab does not define, an optional extension,
@@ -366,7 +366,8 @@ fn parameters(table: &Table, ledger: &mut Ledger) -> Result<BTreeMap<String, Par
         };
         let lower = bound("lowerBound", f64::NEG_INFINITY)?;
         let upper = bound("upperBound", f64::INFINITY)?;
-        if lower >= upper {
+        // The bounds of a parameter the problem holds bound nothing.
+        if estimate && lower >= upper {
             return Err(format!(
                 "{what}: lowerBound {lower} is not below upperBound {upper}"
             ));
@@ -376,13 +377,6 @@ fn parameters(table: &Table, ledger: &mut Ledger) -> Result<BTreeMap<String, Par
             "" => return Err(format!("{what} is not estimated and has no nominalValue")),
             text => Some(number(text, &format!("{what}'s nominalValue"), false)?),
         };
-        if let Some(value) = nominal {
-            if estimate && !(lower..=upper).contains(&value) {
-                return Err(format!(
-                    "{what}: nominalValue {value} lies outside [{lower}, {upper}]"
-                ));
-            }
-        }
         let prior = Table::cell(row, "priorDistribution");
         if !prior.is_empty() && estimate {
             priors.push(format!("{id} ({prior})"));
@@ -783,8 +777,31 @@ struct SbmlFacts {
     initial_reads: BTreeMap<String, BTreeSet<String>>,
     rule_reads: BTreeMap<String, BTreeSet<String>>,
     lists: BTreeMap<&'static str, Range<usize>>,
+    events: Vec<ModelEvent>,
     first_model_child: usize,
 }
+
+/// An event of the model, as far as what a period does at its instant bears on it.
+struct ModelEvent {
+    id: String,
+    /// From the start of its element to its first child.
+    head: Range<usize>,
+    priority: bool,
+    /// Whether its trigger reads the time, and the number it turns true at where it is a comparison
+    /// of the time with one.
+    timed: bool,
+    instant: Option<f64>,
+    /// Whether its values are read where it is triggered.
+    at_trigger: bool,
+    /// What is read where it is triggered whatever it declares, its trigger and delay.
+    trigger_reads: BTreeSet<String>,
+    delayed: bool,
+    value_reads: BTreeSet<String>,
+    targets: BTreeSet<String>,
+}
+
+/// Stands among what a rule reads for the time, which no id of a document can.
+const TIME: &str = "<time>";
 
 fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
     let document =
@@ -893,10 +910,18 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         .filter(|n| n.is_element() && n.tag_name().name() == "ci")
         .filter_map(|n| n.text().map(|t| t.trim().to_string()))
         .collect();
+    let is_time = |n: &Node<'_, '_>| {
+        n.tag_name().name() == "csymbol"
+            && n.attribute("definitionURL")
+                .is_some_and(|url| url.ends_with("/time"))
+    };
     let reads = |node: Node<'_, '_>| -> BTreeSet<String> {
         node.descendants()
-            .filter(|n| n.is_element() && n.tag_name().name() == "ci")
-            .filter_map(|n| n.text().map(|t| t.trim().to_string()))
+            .filter(|n| n.is_element())
+            .filter_map(|n| match n.tag_name().name() {
+                "ci" => n.text().map(|t| t.trim().to_string()),
+                _ => is_time(&n).then(|| TIME.to_string()),
+            })
             .collect()
     };
     let reads_of = |list: &str, name: &str, key: &str| -> BTreeMap<String, BTreeSet<String>> {
@@ -915,6 +940,7 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         "listOfParameters",
         "listOfRules",
         "listOfInitialAssignments",
+        "listOfEvents",
     ] {
         if let Some(node) = model
             .children()
@@ -923,12 +949,58 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
             lists.insert(list, node.range());
         }
     }
+    let events = item("listOfEvents", "event")
+        .into_iter()
+        .filter_map(|event| {
+            let first = event.children().find(|n| n.is_element())?.range().start;
+            let part = |name: &str| {
+                event
+                    .children()
+                    .find(|n| n.is_element() && n.tag_name().name() == name)
+            };
+            let part_reads = |name: &str| part(name).map(reads).unwrap_or_default();
+            // `time >= number` or `time > number`, alone.
+            let comparison: Vec<Node<'_, '_>> = part("trigger")
+                .and_then(|n| n.descendants().find(|n| n.tag_name().name() == "apply"))
+                .map(|n| n.children().filter(Node::is_element).collect())
+                .unwrap_or_default();
+            let instant = match comparison.as_slice() {
+                [op, time, number]
+                    if matches!(op.tag_name().name(), "geq" | "gt")
+                        && is_time(time)
+                        && number.tag_name().name() == "cn"
+                        && number.children().count() == 1 =>
+                {
+                    number.text().and_then(|t| t.trim().parse().ok())
+                }
+                _ => None,
+            };
+            Some(ModelEvent {
+                id: event.attribute("id").unwrap_or("").to_string(),
+                head: event.range().start..first,
+                priority: part("priority").is_some(),
+                timed: false,
+                instant,
+                at_trigger: !matches!(
+                    event.attribute("useValuesFromTriggerTime"),
+                    Some("false" | "0")
+                ),
+                trigger_reads: &part_reads("trigger") | &part_reads("delay"),
+                delayed: part("delay").is_some(),
+                value_reads: part_reads("listOfEventAssignments"),
+                targets: event
+                    .descendants()
+                    .filter_map(|n| n.attribute("variable").map(str::to_string))
+                    .collect(),
+            })
+        })
+        .collect();
     let first_model_child = model
         .children()
         .find(|n| n.is_element())
         .map(|n| n.range().start)
         .ok_or_else(|| "the SBML model is empty".to_string())?;
-    Ok(SbmlFacts {
+    let mut facts = SbmlFacts {
         species,
         constants,
         rule_targets,
@@ -941,8 +1013,25 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         initial_reads,
         rule_reads,
         lists,
+        events,
         first_model_child,
-    })
+    };
+    let time = BTreeSet::from([TIME.to_string()]);
+    let timed: Vec<bool> = facts
+        .events
+        .iter()
+        .map(|event| facts.reached(&event.trigger_reads, &time).is_some())
+        .collect();
+    for (event, timed) in facts.events.iter_mut().zip(timed) {
+        event.timed = timed;
+        // A concentration is read, and given, in the size of its compartment.
+        for id in event.value_reads.clone().iter().chain(&event.targets) {
+            if let Some(species) = facts.species.get(id).filter(|s| s.concentration) {
+                event.value_reads.insert(species.compartment.clone());
+            }
+        }
+    }
+    Ok(facts)
 }
 
 impl SbmlFacts {
@@ -1015,6 +1104,374 @@ fn edited_sbml(
     }
     out
 }
+
+/// The later periods written into the model as SBML events (issue #479).
+struct PeriodEvents {
+    /// The document with the events and what they need.
+    text: String,
+    /// The parameter-table entries the events read that the model does not declare.
+    reads: BTreeSet<String>,
+}
+
+/// Writes a period that a protocol cannot state (one that changes a parameter after the start, or
+/// gives a value that reads the state) as an SBML event of its experiment, and takes it out of
+/// `experiments`; `None` where there is none. In a model with events every later period is one, so
+/// that no reset stands beside a trigger.
+///
+/// Where several experiments share the model, an event's trigger reads a covariate that is 1 in its
+/// own experiment alone. A parameter an event changes starts at `petab_first_<id>` where a condition
+/// sets its first value.
+///
+/// A period differs from an event of SBML in two ways (PEtab v2, "Reinitialization semantics"). It is
+/// applied before any event of the model at its instant, so its event takes the largest priority. And
+/// a period that changes a compartment's size keeps the concentration of every species given as one,
+/// where an event keeps the amount, so its event gives each of them its value again in the new size.
+/// What an event of the model due at that instant reads where it is triggered would be the state
+/// before the period: see [`after_the_period`].
+fn periods_as_events(
+    text: &str,
+    facts: &SbmlFacts,
+    parameters: &BTreeMap<String, Parameter>,
+    conditions: &mut BTreeMap<String, Changes>,
+    experiments: &mut BTreeMap<String, Vec<Period>>,
+    used: &BTreeSet<String>,
+) -> Result<Option<PeriodEvents>, String> {
+    let states: BTreeSet<String> = facts
+        .species
+        .keys()
+        .chain(&facts.rate_rules)
+        .cloned()
+        .collect();
+    let changes_of = |period: &Period| -> Vec<(String, Ast)> {
+        period
+            .conditions
+            .iter()
+            .flat_map(|condition| conditions[condition].iter().cloned())
+            .collect()
+    };
+    // Which periods a protocol cannot state.
+    let mut unstated: BTreeSet<(String, usize)> = BTreeSet::new();
+    let mut later: BTreeSet<(String, usize)> = BTreeSet::new();
+    for (experiment, periods) in experiments.iter().filter(|(id, _)| used.contains(*id)) {
+        let mut in_force: BTreeMap<String, Ast> = BTreeMap::new();
+        let first = usize::from(periods.first().is_some_and(|p| p.start.is_infinite()));
+        for (index, period) in periods.iter().enumerate() {
+            if index > first {
+                later.insert((experiment.clone(), index));
+            }
+            for (target, value) in changes_of(period) {
+                let reads_state = facts.reached(&value.symbol_set(), &states).is_some();
+                let moves = !states.contains(&target)
+                    && index > first
+                    && *in_force.get(&target).unwrap_or(&Ast::Number(
+                        facts
+                            .constants
+                            .get(&target)
+                            .copied()
+                            .flatten()
+                            .unwrap_or(f64::NAN),
+                    )) != value;
+                if period.start.is_finite() && (reads_state || moves) {
+                    unstated.insert((experiment.clone(), index));
+                }
+                in_force.insert(target, value);
+            }
+        }
+    }
+    if unstated.is_empty() && !facts.lists.contains_key("listOfEvents") {
+        return Ok(None);
+    }
+    if let Some((id, _)) = experiments
+        .iter()
+        .find(|(id, periods)| used.contains(*id) && periods[0].start.is_infinite())
+    {
+        return Err(match unstated.iter().next() {
+            Some((other, index)) => format!(
+                "experiment {other}'s period at {} changes a parameter or reads the state, which \
+                 makes it an event of the model, and experiment {id} starts from an \
+                 equilibration: an event beside an equilibration is not read",
+                experiments[other][*index].start
+            ),
+            None => format!(
+                "the model has events and experiment {id} starts from an equilibration: an event \
+                 beside an equilibration is not read"
+            ),
+        });
+    }
+    unstated.extend(later);
+    if unstated.is_empty() {
+        return Ok(None);
+    }
+
+    let mut given: BTreeSet<String> = BTreeSet::new();
+    let mut starts: Vec<f64> = Vec::new();
+    for (experiment, index) in &unstated {
+        let period = &experiments[experiment][*index];
+        given.extend(changes_of(period).into_iter().map(|(target, _)| target));
+        starts.push(period.start);
+    }
+
+    let mut additions: BTreeMap<&'static str, String> = BTreeMap::new();
+    let mut parameters_xml = String::new();
+    let mut events_xml = String::new();
+    let mut reads = BTreeSet::new();
+    let mut moved: BTreeSet<String> = BTreeSet::new();
+    let mut gated: BTreeSet<String> = BTreeSet::new();
+    let claim = |id: &str| match facts.ids.contains(id) || parameters.contains_key(id) {
+        true => Err(format!(
+            "the import's id `{id}` is already used in the model; rename the model's"
+        )),
+        false => Ok(()),
+    };
+    let gate_of = |experiment: &str| format!("petab_in_{experiment}");
+    for (experiment, index) in &unstated {
+        let period = &experiments[experiment][*index];
+        let what = format!("experiment {experiment}'s period at {}", period.start);
+        let mut assignments = String::new();
+        let mut changes = changes_of(period);
+        // The sizes the period changes, and the concentrations it keeps by saying nothing of them.
+        let resized: BTreeMap<String, Ast> = changes
+            .iter()
+            .filter(|(target, _)| facts.compartments.contains(target))
+            .cloned()
+            .collect();
+        for (id, species) in &facts.species {
+            if species.concentration
+                && resized.contains_key(&species.compartment)
+                && !(facts.rule_targets.contains(id) && !facts.rate_rules.contains(id))
+                && changes.iter().all(|(target, _)| target != id)
+            {
+                changes.push((id.clone(), Ast::Symbol(id.clone())));
+            }
+        }
+        for (target, value) in changes {
+            if parameters.contains_key(&target) {
+                return Err(format!(
+                    "{what} sets {target}, which is listed in the parameter table: PEtab v2 \
+                     forbids it"
+                ));
+            }
+            if !states.contains(&target) {
+                if !facts.constants.contains_key(&target) {
+                    return Err(format!(
+                        "{what} sets {target}, which is neither a species nor a constant parameter \
+                         or compartment of the model"
+                    ));
+                }
+                moved.insert(target.clone());
+            }
+            for symbol in value.symbol_set() {
+                if symbol == "time" {
+                    return Err(format!(
+                        "{what} gives {target} a value that reads `time`, which is not read in a \
+                         target value"
+                    ));
+                }
+                if !facts.ids.contains(&symbol) {
+                    if !parameters.contains_key(&symbol) {
+                        return Err(format!(
+                            "{what} gives {target} a value that reads `{symbol}`, which neither \
+                             the model nor the parameter table declares"
+                        ));
+                    }
+                    reads.insert(symbol);
+                }
+            }
+            let mathml = |value: &Ast| {
+                petab_math::mathml(value).map_err(|e| format!("{what}, the value of {target}: {e}"))
+            };
+            let mut math = mathml(&value)?;
+            // An event reads a concentration it gives in the size before it.
+            if let Some(species) = facts.species.get(&target).filter(|s| s.concentration) {
+                if let Some(size) = resized.get(&species.compartment) {
+                    math = format!(
+                        "<apply><divide/><apply><times/>{math}{}</apply><ci>{}</ci></apply>",
+                        mathml(size)?,
+                        species.compartment
+                    );
+                }
+            }
+            assignments.push_str(&format!(
+                "<eventAssignment variable=\"{target}\">{}</eventAssignment>",
+                math_element(&math)
+            ));
+        }
+        if assignments.is_empty() {
+            continue;
+        }
+        let mut trigger = format!(
+            "<apply><geq/><csymbol encoding=\"text\" \
+             definitionURL=\"http://www.sbml.org/sbml/symbols/time\">time</csymbol>\
+             <cn>{:?}</cn></apply>",
+            period.start
+        );
+        if used.len() > 1 {
+            let gate = gate_of(experiment);
+            trigger = format!(
+                "<apply><and/>{trigger}<apply><geq/><ci>{gate}</ci><cn>0.5</cn></apply></apply>"
+            );
+            gated.insert(experiment.clone());
+        }
+        let id = format!("petab_{experiment}_period_{}", index + 1);
+        claim(&id)?;
+        // At the start of its experiment it is given there; later it waits for its time.
+        events_xml.push_str(&format!(
+            "<event id=\"{id}\" useValuesFromTriggerTime=\"false\">\
+             <trigger initialValue=\"{}\" persistent=\"true\">{}</trigger>\
+             <priority>{}</priority><listOfEventAssignments>{assignments}</listOfEventAssignments></event>",
+            *index > 0,
+            math_element(&trigger),
+            math_element(&format!("<cn>{:?}</cn>", f64::MAX)),
+        ));
+    }
+    // Where no event of the model declares a priority, a common one leaves their order among
+    // themselves as open as it was. Where some do, the others' order is SBML's to leave open, and
+    // one due with a period is refused by the solve.
+    let mut text = text.to_string();
+    let zero = if facts.events.iter().all(|event| !event.priority) {
+        format!("<priority>{}</priority>", math_element("<cn>0</cn>"))
+    } else {
+        String::new()
+    };
+    for (index, event) in facts.events.iter().enumerate().rev() {
+        let mut head = text[event.head.clone()].to_string();
+        if after_the_period(facts, index, &given, &starts)? {
+            head = head
+                .replace("useValuesFromTriggerTime=\"true\"", "")
+                .replacen("<event", "<event useValuesFromTriggerTime=\"false\"", 1);
+        }
+        text.replace_range(event.head.clone(), &(head + &zero));
+    }
+    let facts = &sbml_facts(&text)?;
+
+    // What is left for the protocol to state: the periods and the conditions they name.
+    for (experiment, periods) in experiments.iter_mut() {
+        let mut index = 0;
+        periods.retain_mut(|period| {
+            let event = unstated.contains(&(experiment.clone(), index));
+            index += 1;
+            if event {
+                period.conditions.clear();
+            }
+            !event || index == 1
+        });
+    }
+    let named: BTreeSet<&String> = experiments
+        .iter()
+        .filter(|(id, _)| used.contains(*id))
+        .flat_map(|(_, periods)| periods.iter().flat_map(|period| &period.conditions))
+        .collect();
+    conditions.retain(|id, _| named.contains(id));
+
+    // A parameter an event changes is not the covariate its first value may be.
+    let mut initial_xml = String::new();
+    let mut started: BTreeSet<String> = BTreeSet::new();
+    for (condition, changes) in conditions.iter_mut() {
+        for (target, value) in changes.iter_mut() {
+            if let Some(symbol) = facts.reached(&value.symbol_set(), &moved) {
+                return Err(format!(
+                    "condition {condition}'s value for {target} reads {symbol}, which a later \
+                     period changes: not read"
+                ));
+            }
+            if moved.contains(target) {
+                if facts.initial_assignments.contains_key(target) {
+                    return Err(format!(
+                        "condition {condition} sets {target}, which has an initial assignment in \
+                         the model and which a later period changes: not read"
+                    ));
+                }
+                started.insert(target.clone());
+                *target = format!("petab_first_{target}");
+            }
+        }
+    }
+    for target in &started {
+        let first = format!("petab_first_{target}");
+        claim(&first)?;
+        let value = facts.constants[target].map_or(String::new(), |v| format!(" value=\"{v:?}\""));
+        parameters_xml.push_str(&format!(
+            "<parameter id=\"{first}\"{value} constant=\"true\"/>"
+        ));
+        initial_xml.push_str(&format!(
+            "<initialAssignment symbol=\"{target}\">{}</initialAssignment>",
+            math_element(&format!("<ci>{first}</ci>"))
+        ));
+    }
+    for experiment in &gated {
+        let gate = gate_of(experiment);
+        claim(&gate)?;
+        if conditions.contains_key(&gate) {
+            return Err(format!(
+                "the import's condition id `{gate}` is already used; rename the condition"
+            ));
+        }
+        parameters_xml.push_str(&format!(
+            "<parameter id=\"{gate}\" value=\"0\" constant=\"true\"/>"
+        ));
+        conditions.insert(gate.clone(), vec![(gate.clone(), Ast::Number(1.0))]);
+        experiments.get_mut(experiment).expect("a gated experiment")[0]
+            .conditions
+            .push(gate);
+    }
+    additions.insert("listOfParameters", parameters_xml);
+    additions.insert("listOfInitialAssignments", initial_xml);
+    additions.insert("listOfEvents", events_xml);
+    Ok(Some(PeriodEvents {
+        text: edited_sbml(&text, facts, &additions, &[]),
+        reads,
+    }))
+}
+
+/// Whether the model's event `index` must read its values where it is applied, and no longer where
+/// it is triggered, to read the state after a period at its instant (PEtab v2: "the model state used
+/// for the evaluation of trigger functions or the execution of any event assignments" is the one
+/// after the period). The two differ only by what is applied between them. So where nothing but a
+/// period can change what the event reads, reading it at the application is exact; an event it
+/// would be another event for is refused. An event whose trigger reads no time, or that is due at no
+/// period's start, is triggered by the state after it as it is.
+fn after_the_period(
+    facts: &SbmlFacts,
+    index: usize,
+    given: &BTreeSet<String>,
+    starts: &[f64],
+) -> Result<bool, String> {
+    let event = &facts.events[index];
+    if !event.timed || event.instant.is_some_and(|at| !starts.contains(&at)) {
+        return Ok(false);
+    }
+    let refused = |symbol: String| {
+        Err(format!(
+            "event `{}` may be triggered where a later period starts, and reads {symbol}, which \
+             the period changes, as it was before: PEtab reads it after the period, which is not \
+             held",
+            event.id
+        ))
+    };
+    if let Some(symbol) = facts.reached(&event.trigger_reads, given) {
+        return refused(symbol);
+    }
+    let Some(symbol) = facts
+        .reached(&event.value_reads, given)
+        .filter(|_| event.at_trigger)
+    else {
+        return Ok(false);
+    };
+    let others: BTreeSet<String> = facts
+        .events
+        .iter()
+        .enumerate()
+        .filter(|(other, _)| *other != index)
+        .flat_map(|(_, other)| other.targets.iter().cloned())
+        .collect();
+    if event.delayed || facts.reached(&event.value_reads, &others).is_some() {
+        return refused(symbol);
+    }
+    Ok(true)
+}
+
+/// Stands in a noise expression for a symbol of the model until the model is imported.
+const MODEL_SYMBOL: &str = "petab_model_symbol";
 
 /// The state added to a model that declares none.
 const CLOCK_STATE: &str = "petab_constant_state";
@@ -1171,10 +1628,17 @@ fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String>
             ))
         }
     };
-    // A boxed coordinate may start on its box's side: the box is the fit's, and its trust region
-    // says whether it can start there. A bound the domain itself holds cannot be reached.
+    // A boxed coordinate may start on its box's side or outside it: the box is the fit's, and its
+    // trust region says whether it can start there. A bound the domain itself holds cannot be
+    // reached.
     Ok(if lower > 0.0 {
         if upper.is_finite() {
+            if start <= 0.0 {
+                return Err(format!(
+                    "parameter {id}'s start {start} is not positive, which its bounds [{lower}, \
+                     {upper}] and the log chart need"
+                ));
+            }
             Estimation {
                 domain: json!("positive"),
                 bound: Some((
@@ -1313,7 +1777,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             model_file.language
         ));
     }
-    let sbml_text = String::from_utf8(sources.read(&model_file.location)?)
+    let mut sbml_text = String::from_utf8(sources.read(&model_file.location)?)
         .map_err(|_| format!("the model {} is not UTF-8", model_file.location))?;
 
     // Tables.
@@ -1406,7 +1870,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
     let parameters = parameters(&parameter_table, &mut ledger)?;
     let observables = observables(&observable_table)?;
     let measured = measurements(&measurement_table, &observables, &parameters, model_id)?;
-    let conditions = conditions(condition_table.as_ref())?;
+    let mut conditions = conditions(condition_table.as_ref())?;
     let mut experiments = experiments(experiment_table.as_ref(), &conditions)?;
     for m in &measured {
         if let Some(e) = &m.experiment {
@@ -1434,8 +1898,94 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         );
     }
 
+    // A steady state that one period reaches from its start is the period's equilibrium.
+    let mut settled = Vec::new();
+    for (id, periods) in &mut experiments {
+        let mut times = measured
+            .iter()
+            .filter(|m| m.experiment.as_deref().unwrap_or(MODEL_AS_IS) == id.as_str())
+            .map(|m| m.time)
+            .peekable();
+        if let [period] = periods.as_mut_slice() {
+            if period.start.is_finite() && times.peek().is_some() && times.all(f64::is_infinite) {
+                period.start = f64::NEG_INFINITY;
+                settled.push(id.clone());
+            }
+        }
+    }
+    if !settled.is_empty() {
+        ledger.add(
+            "steady-state measurements",
+            TranslationClass::EquivalentRewrite,
+            format!(
+                "every measurement of {} is at time inf after one period from a finite start: the \
+                 steady state that period runs to, read as an equilibrated start",
+                settled.join(", ")
+            ),
+        );
+    }
+
     // The model's symbols and each target's kind.
-    let facts = sbml_facts(&sbml_text)?;
+    let mut facts = sbml_facts(&sbml_text)?;
+    let used: BTreeSet<String> = measured
+        .iter()
+        .map(|m| m.experiment.clone().unwrap_or(MODEL_AS_IS.into()))
+        .collect();
+    for (condition, changes) in &conditions {
+        let ruled = changes.iter().find(|(target, _)| {
+            facts.rule_targets.contains(target) && !facts.rate_rules.contains(target)
+        });
+        if let Some((target, _)) = ruled {
+            return Err(format!(
+                "condition {condition}'s target {target} is set by a rule of the model: an \
+                 algebraic entity cannot be changed"
+            ));
+        }
+        let unknown = changes.iter().find(|(target, _)| {
+            !facts.species.contains_key(target)
+                && !facts.rate_rules.contains(target)
+                && !facts.constants.contains_key(target)
+        });
+        if let Some((target, _)) = unknown {
+            return Err(format!(
+                "condition {condition}'s target {target} is neither a species nor a constant \
+                 parameter or compartment of the model"
+            ));
+        }
+    }
+    let mut event_reads = BTreeSet::new();
+    if let Some(events) = periods_as_events(
+        &sbml_text,
+        &facts,
+        &parameters,
+        &mut conditions,
+        &mut experiments,
+        &used,
+    )? {
+        ledger.add(
+            "later periods",
+            TranslationClass::EquivalentRewrite,
+            "a period that changes a parameter after the start, or gives a value that reads the \
+             state, is an event of the model at the period's time, in its own experiment alone; \
+             beside events every later period is one",
+        );
+        sbml_text = events.text;
+        facts = sbml_facts(&sbml_text)?;
+        event_reads = events.reads;
+    }
+    let (facts, conditions, experiments) = (facts, conditions, experiments);
+    let settles = experiments
+        .iter()
+        .any(|(id, periods)| used.contains(id) && periods[0].start.is_infinite());
+    if settles && sbml_text.contains("sbml/symbols/time") {
+        ledger.add(
+            "time in a pre-equilibration",
+            TranslationClass::Exact,
+            "the time of a period at -inf runs on from the model's start until the state settles, \
+             so its equilibrium is the one after every switch in time; dynamics that read the \
+             time in any other way are refused",
+        );
+    }
     let is_model_symbol = |s: &str| facts.ids.contains(s);
     let mut covariate_targets: BTreeSet<String> = BTreeSet::new();
     let mut state_targets: BTreeSet<String> = BTreeSet::new();
@@ -1451,11 +2001,6 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 return Err(format!(
                     "{what} is a compartment a rate rule changes: a varying compartment is not \
                      read"
-                ));
-            }
-            if facts.rule_targets.contains(target) && !facts.rate_rules.contains(target) {
-                return Err(format!(
-                    "{what} is set by a rule of the model: an algebraic entity cannot be changed"
                 ));
             }
             if value.symbol_set().contains("time") {
@@ -1727,7 +2272,10 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 id,
                 observable: index,
                 formula: observable.formula.substitute(&substitute_observable),
-                noise: observable.noise.substitute(&substitute_noise),
+                // A noise formula may read the placeholders of both (PEtab v2, `noiseFormula`).
+                noise: observable.noise.substitute(&|s: &str| {
+                    substitute_observable(s).or_else(|| substitute_noise(s))
+                }),
                 record_values: record_values.clone(),
             });
             let endpoint = endpoints.len() - 1;
@@ -1744,7 +2292,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
     }
 
     // Which parameter-table entries the model side reads and which the noise reads.
-    let mut model_side: BTreeSet<String> = BTreeSet::new();
+    let mut model_side: BTreeSet<String> = event_reads;
     // Model parameters an observable formula reads: read, even where no model expression is.
     let mut observable_reads: BTreeSet<String> = BTreeSet::new();
     for endpoint in &endpoints {
@@ -1802,6 +2350,8 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         }
     }
     let mut residuals: BTreeSet<String> = BTreeSet::new();
+    // The model's symbols a noise formula reads, as the model's expressions read them.
+    let mut noise_reads: BTreeSet<String> = BTreeSet::new();
     let mut noise_expressions: Vec<Value> = Vec::new();
     for endpoint in &endpoints {
         let observable = &observables[endpoint.observable];
@@ -1813,10 +2363,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 return Ok(json!({"op": "record_value", "id": rv}));
             }
             if model_side.contains(symbol) || is_model_symbol(symbol) {
-                return Err(format!(
-                    "`{symbol}` is a model symbol; a noise formula reads only the observable, \
-                     noise parameters and numbers"
-                ));
+                return Ok(json!({"op": MODEL_SYMBOL, "id": symbol}));
             }
             if parameters.contains_key(symbol) {
                 return Ok(json!({"op": "fixed", "id": symbol}));
@@ -1826,7 +2373,13 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         let expression = petab_math::expression(&endpoint.noise, &resolve)
             .map_err(|e| format!("observable {}'s noise formula: {e}", observable.id))?;
         for symbol in endpoint.noise.symbol_set() {
-            if parameters.contains_key(&symbol) && !model_side.contains(&symbol) {
+            let placeholder = endpoint.record_values.iter().any(|(p, _)| *p == symbol);
+            if symbol == observable.id || placeholder {
+                continue;
+            }
+            if model_side.contains(&symbol) || is_model_symbol(&symbol) {
+                noise_reads.insert(symbol);
+            } else if parameters.contains_key(&symbol) {
                 residuals.insert(symbol);
             }
         }
@@ -1856,8 +2409,14 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             ),
         );
     }
+    let mut unread: BTreeSet<String> = BTreeSet::new();
+    let mut held_unread = Vec::new();
     for id in parameters.keys() {
         if !is_model_symbol(id) && !model_side.contains(id) && !residuals.contains(id) {
+            if !parameters[id].estimate {
+                held_unread.push(id.clone());
+                continue;
+            }
             return Err(format!(
                 "parameter {id} is neither a model parameter nor read by the problem's tables"
             ));
@@ -1869,6 +2428,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         }
         let read = facts.math_symbols.contains(id)
             || observable_reads.contains(id)
+            || noise_reads.contains(id)
             || model_side.contains(id)
             || residuals.contains(id)
             || conditions
@@ -1876,11 +2436,25 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 .flatten()
                 .any(|(_, value)| value.symbol_set().contains(id));
         if parameters[id].estimate && !read {
-            return Err(format!(
-                "parameter {id} is estimated and read by nothing: no model expression, observable, \
-                 noise formula or condition reads it, so only a prior could inform it"
-            ));
+            unread.insert(id.clone());
+            ledger.add(
+                format!("parameter {id}"),
+                TranslationClass::Lossy,
+                "estimated and read by nothing: no model expression, observable, noise formula or \
+                 condition reads it, so only a prior could inform it; it is not imported",
+            );
         }
+    }
+
+    if !held_unread.is_empty() {
+        ledger.add(
+            "held parameters read by nothing",
+            TranslationClass::Exact,
+            format!(
+                "{}: not estimated and read by no expression that is left; not imported",
+                held_unread.join(", ")
+            ),
+        );
     }
 
     // Experiments: periods to protocol experiments.
@@ -2059,8 +2633,9 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                     start
                 } else {
                     return Err(format!(
-                        "{what}: a steady-state measurement (time inf) needs the experiment's \
-                         last period at -inf; a steady state after later periods is not read"
+                        "{what}: a steady-state measurement (time inf) needs one period and no \
+                         measurement at a finite time; a steady state after later periods, or \
+                         beside a time course, is not read"
                     ));
                 }
             } else {
@@ -2318,6 +2893,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 .iter()
                 .map(|e| format!("petab_obs_{}", e.id))
                 .collect(),
+            translate: noise_reads.clone(),
             time_unit: request.time_unit.clone(),
             dose_compartment: None,
             // Its lossy entries join the certificate and are refused below with the rest.
@@ -2331,6 +2907,18 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         },
     )
     .map_err(|e| format!("the SBML model {}: {e}", model_file.location))?;
+    if sbml.reads_initial_time {
+        for (id, periods) in &experiments {
+            let start = periods.iter().map(|p| p.start).find(|s| s.is_finite());
+            if used_experiments.contains(id.as_str()) && start.is_some_and(|s| s != 0.0) {
+                return Err(format!(
+                    "an initial value of the model reads the time, and experiment {id} starts at \
+                     {} and not at 0: not read",
+                    start.unwrap_or_default()
+                ));
+            }
+        }
+    }
     for entry in &sbml.certificate.entries {
         ledger.entries.push(TranslationEntry {
             construct: format!("SBML: {}", entry.construct),
@@ -2369,11 +2957,22 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             .filter(|s| residuals.contains(*s) && !shared.contains(*s))
             .cloned()
             .collect();
-        let reads_shared = symbols.iter().any(|s| shared.contains(s));
+        let reads_shared = symbols
+            .iter()
+            .any(|s| shared.contains(s) || noise_reads.contains(s));
+        let mut noise = noise.clone();
+        walk_mut(&mut noise, &mut |node| {
+            if node.get("op").and_then(Value::as_str) == Some(MODEL_SYMBOL) {
+                let id = node["id"].as_str().unwrap_or_default();
+                if let Some(Value::Object(read)) = sbml.translated.get(id) {
+                    *node = read.clone();
+                }
+            }
+        });
         imported["id"] = json!(endpoint.id);
         imported["likelihood"] = likelihood(
             observables[endpoint.observable].distribution,
-            noise.clone(),
+            noise,
             &reads,
             reads_shared,
         );
@@ -2393,7 +2992,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             );
             return false;
         }
-        !sd_parameters.contains(id)
+        !sd_parameters.contains(id) && !unread.contains(id)
     });
     for id in &residuals {
         let role = if shared.contains(id) {
@@ -2417,7 +3016,13 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         entry["value"] = json!(starts[&id]);
         if p.estimate {
             let e = estimation(&id, p, starts[&id])?;
-            if e.bound.is_some() && (starts[&id] == p.lower || starts[&id] == p.upper) {
+            if !(p.lower..=p.upper).contains(&starts[&id]) {
+                declared.push(format!(
+                    "the start of {id}, {}, lies outside its bounds [{}, {}]: it is the point the \
+                     problem states, and a fit refuses it until it is moved inside",
+                    starts[&id], p.lower, p.upper
+                ));
+            } else if e.bound.is_some() && (starts[&id] == p.lower || starts[&id] == p.upper) {
                 declared.push(format!(
                     "the start of {id}, {}, lies on its bound: the conventional trust region \
                      steps from inside its box, so move it inward before a fit",
@@ -2486,6 +3091,35 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             .get_mut(0)
             .ok_or("the imported package has no component")?;
         component["assignments"] = Value::Array(list);
+    }
+    // What no part of the package reads has no effect, whatever a condition sets it to.
+    let mut read = BTreeSet::new();
+    walk_mut(model, &mut |node| {
+        if node.get("op").and_then(Value::as_str) == Some("covariate") {
+            read.extend(node.get("id").and_then(Value::as_str).map(str::to_string));
+        }
+    });
+    let without_effect: Vec<String> = covariate_targets
+        .iter()
+        .filter(|id| !read.contains(*id))
+        .cloned()
+        .collect();
+    if !without_effect.is_empty() {
+        ledger.add(
+            "condition targets without effect",
+            TranslationClass::Exact,
+            format!(
+                "{}: set by conditions and read by nothing an observable, a noise formula or the \
+                 dynamics reach: not a covariate",
+                without_effect.join(", ")
+            ),
+        );
+        for id in &without_effect {
+            covariate_targets.remove(id);
+            for values in protocol_conditions.values_mut() {
+                values.remove(id);
+            }
+        }
     }
 
     // The protocol, measurements and request.

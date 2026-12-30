@@ -736,7 +736,7 @@ dependence, optimizer and search.
   - **Trajectories** (`qsp simulate --states --fluxes`): states and declared reaction fluxes in the
     trace.
   - **SBML import** (`docs/exchange.md`, `mantra-exchange`, `mantra exchange sbml-import`): the
-    Level 3 Core subset (and Level 2 Version 4) into one `generic_ode` component with its reactions
+    Level 3 Core subset (and Level 2 Versions 3 to 5) into one `generic_ode` component with its reactions
     declared, a translation certificate, every construct outside the subset refused by name and
     every loss accepted only by `--allow-lossy`; `--observe` declares each endpoint.
   - **SBML export** (`mantra exchange sbml-export`): one `generic_ode` component as SBML L3V2. The

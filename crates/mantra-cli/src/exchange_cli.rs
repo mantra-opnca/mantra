@@ -230,7 +230,7 @@ pub(crate) fn run(
                     time_unit,
                     dose_compartment,
                     allow_lossy,
-                    covariates: Default::default(),
+                    ..Default::default()
                 },
             )
             .map_err(|e| anyhow!("{}: {e}", sbml.display()))?;

@@ -44,6 +44,7 @@ pub use mammillary_backend::{
     CompilationNotice, CompilationNoticeCode, CompiledMammillaryBackend, ExecutionBackend,
     ANALYTICAL_PERIPHERAL_LIMIT,
 };
+pub mod condition_events;
 pub mod mbma;
 pub mod metric_contract;
 pub mod model_events;
@@ -13634,7 +13635,7 @@ feed-forward affine block"
                         .into(),
                 ));
             }
-            let conditioned = self.equilibration_conditions(fixed, dimension, &request)?;
+            let conditioned = self.equilibration_conditions(fixed, random, dimension, &request)?;
             let start = self.equilibration_start(&conditioned, random, dimension, at, &request)?;
             let root =
                 self.equilibrium_forward(&conditioned, random, dimension, &start, &request)?;
@@ -29243,6 +29244,10 @@ impl ExecutableModelPlan {
                 collect_expression_references(&value, "covariate", &mut raw);
                 ids.extend(raw.into_iter().map(SemanticId));
             }
+        }
+        // A condition may be the only reader of a covariate (issue #479).
+        for condition in &self.model_events.conditions {
+            ids.extend(condition.covariates.iter().cloned());
         }
         ids
     }

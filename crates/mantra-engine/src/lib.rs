@@ -36,6 +36,7 @@ mod switch_jumps;
 pub use dose_events::EventScopedValues;
 pub use explicit_flat::lane_drive_statistics;
 mod bolus_only_lanes;
+pub(crate) mod condition_events;
 pub mod dense;
 mod explicit_flat;
 mod first_order_lanes;
@@ -7961,32 +7962,54 @@ pub(crate) fn rows_under_the_pass_grading(
     let graded = rows
         .iter()
         .map(|row| &row.dual)
-        .find(|dual| !ungraded(dual));
-    let graded = graded.filter(|_| rows.iter().any(|row| ungraded(&row.dual)))?;
+        .find(|dual| !ungraded(dual))?;
+    // The state a likelihood reads beside the prediction may be a constant where the prediction is
+    // none (issue #479).
+    let carried_ungraded = |row: &PredictionJointHigherOrderSensitivity| {
+        matches!(
+            row.prediction.state.as_ref().map(|state| &state.carried),
+            Some(CarriedState::Higher(values)) if values.iter().any(ungraded)
+        )
+    };
+    if !rows
+        .iter()
+        .any(|row| ungraded(&row.dual) || carried_ungraded(row))
+    {
+        return None;
+    }
     let width = graded.d1.len();
     let in_place: Vec<usize> = (0..width).collect();
+    // As the pass's other rows are stored: under its gradings, and without a fourth-order tensor
+    // where the pass is to third order.
+    let regrade = |dual: &HigherOrderDual| {
+        if !ungraded(dual) {
+            return dual.clone();
+        }
+        let dual = dual.embed_graded(&in_place, width, graded.d3.grading(), graded.d4.grading());
+        if graded.max_order == 3 {
+            dual.truncate_to_third_order()
+        } else {
+            dual
+        }
+    };
     Some(
         rows.iter()
             .map(|row| {
-                if !ungraded(&row.dual) {
-                    return row.clone();
+                let mut row = row.clone();
+                row.dual = regrade(&row.dual);
+                if carried_ungraded(&row) {
+                    if let Some(CarriedState::Higher(values)) = row
+                        .prediction
+                        .state
+                        .as_mut()
+                        .map(|state| &mut state.carried)
+                    {
+                        for value in values {
+                            *value = regrade(value);
+                        }
+                    }
                 }
-                // As the pass's other rows are stored: under its gradings, and without a
-                // fourth-order tensor where the pass is to third order.
-                let dual = row.dual.embed_graded(
-                    &in_place,
-                    width,
-                    graded.d3.grading(),
-                    graded.d4.grading(),
-                );
-                PredictionJointHigherOrderSensitivity {
-                    prediction: row.prediction.clone(),
-                    dual: if graded.max_order == 3 {
-                        dual.truncate_to_third_order()
-                    } else {
-                        dual
-                    },
-                }
+                row
             })
             .collect(),
     )

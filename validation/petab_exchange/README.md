@@ -16,15 +16,26 @@ PEtab and refused by the box) and its records' predictions written (`mantra qsp 
 --fit`). Stated before the first run, the suite's own criteria: `|llh - expected| < tol_llh` and
 the mean absolute prediction error over the measurement rows below `tol_simulations`. No case that imports may fail; a construct outside the subset is refused by
 name, at import or, for an equilibrium whose conserved total no reaction declares, at evaluation.
+Stated before the recorded run of issue #479, from its development runs: at least 30 of the 34 cases
+pass (23 before it).
 
 Beside the suite, Fujita_SciSignal2010 (the benchmark of `validation/qsp_calibration`, fetched at
-that study's pinned digests) is converted from the collection's PEtab v1 by the script (the subset
-it uses, anything else refused), imported, and evaluated at its nominal values under the Fujita
+that study's pinned digests) is converted from the collection's PEtab v1 by
+`validation/scripts/petab_v1.py` (each noise law kept exactly or refused by name), imported, and evaluated at its nominal values under the Fujita
 study's declared solver tolerances; stated before the run, its log-likelihood holds AMICI's
 recorded value within 1e-3 and the hand translation's within 1e-5 nats.
 
 What the run is not: the suite's own runner, a claim of PEtab compliance, or a check of the
 derivatives, priors (`unnorm_log_posterior`) or `chi2`.
+
+`just on-demand petab-collection` (`validation/scripts/petab_collection.py`, class `record`, issue
+#479) takes the whole PEtab benchmark collection: every published problem at a pinned commit,
+converted by the same script, imported as it stands, and its log-likelihood read at the nominal
+values from a copy that estimates nothing (the same model, data and values, with no derivative to
+solve for), at two solver tolerances. Stated before the recorded run: a problem holds where the
+tighter evaluation is within 1e-3 nats of the log-likelihood AMICI's authors record for it. One
+AMICI records no value for is `unverified`, a number and never evidence. Every problem stays in the
+table, refused, unevaluated or not, with its reason.
 
 ## Result
 
@@ -85,3 +96,8 @@ No case that imported failed: every construct outside the subset was refused by 
 | AMICI's recorded value | 53.083777 | 1e-03 | yes |
 | the hand translation (`qsp-fujita` at `de174fbf9b`) | 53.083767 | 1e-05 | yes |
 <!-- generated:petab-test-suite:end -->
+
+## The benchmark collection
+
+<!-- generated:petab-collection:begin -->
+<!-- generated:petab-collection:end -->

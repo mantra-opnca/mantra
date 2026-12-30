@@ -2955,6 +2955,14 @@ petab-test-suite:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/petab_test_suite.py .
 
+# The PEtab benchmark collection's 35 published problems converted from PEtab v1, imported and
+# evaluated at their nominal values against AMICI's recorded log-likelihoods (issue #479,
+# validation/petab_exchange/README.md). Fetches the pinned commits and checks their sha256 (never
+# committed); on demand.
+petab-collection:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/petab_collection.py .
+
 # `mantra exchange omex-export` read back by an independent reader (libcombine, libsedml, libsbml,
 # libroadrunner in their own environment) against MANTRA's own predictions (issue #329,
 # validation/omex_exchange/README.md); needs network access, a few minutes.

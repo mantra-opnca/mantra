@@ -42,6 +42,8 @@ const SPREAD_STOP: &str = "__spread::";
 const INFUSION_STOP: &str = "__infusion::";
 const GENERATED_STOP: &str = "__generated::";
 const THRESHOLD_STOP: &str = "__threshold::";
+/// An instant at which a rule triggered by a condition fires or acts (issue #479).
+const CONDITION_STOP: &str = "__condition::";
 /// A stop at a record whose state a generated event's `at_trigger` value reads (issue #326).
 const CAPTURE_STOP: &str = "__capture::";
 /// Generated stops sort after every other stop at one time, in the schedule's own order, by an
@@ -245,6 +247,8 @@ pub(crate) struct Jumps<T> {
     generated: Vec<GeneratedStop<T>>,
     /// The located threshold crossings that reach the solve (stage 4).
     roots: Vec<RootStop<T>>,
+    /// The instants of the rules triggered by conditions (issue #479), where the model has any.
+    conditions: Option<crate::condition_events::ConditionStops<T>>,
     /// Every deferred dose's administration instant, by its record's source row, including one
     /// that falls after the last record (issue #317: a processed window's edge may be cut there).
     administered: Vec<(usize, T)>,
@@ -329,6 +333,7 @@ impl<T: DualNumber> Jumps<T> {
             infusions: Vec::new(),
             generated: Vec::new(),
             roots: Vec::new(),
+            conditions: None,
             administered: Vec::new(),
             inputs,
             last,
@@ -393,13 +398,152 @@ impl<T: DualNumber> Jumps<T> {
                 }
             }
         }
-        if !model.model_events.is_empty() {
+        if !model.model_events.conditions.is_empty() {
+            jumps.admit_conditions(model, subject, fixed, random, breakpoints, solver)?;
+        } else if !model.model_events.is_empty() {
             let schedule =
                 crate::model_events::resolve_schedule(model, subject, fixed, random, solver)?;
             jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
         }
         crate::covariates::sort_breakpoints(breakpoints);
         Ok(jumps)
+    }
+
+    /// Adds a stop for each instant at which a rule triggered by a condition fires or acts (issue
+    /// #479), in the order they come. No other rule, model-placed dose or processed value is ever
+    /// beside such a rule (the compiler refuses them), so nothing but a moving switch can tie.
+    fn admit_conditions(
+        &mut self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+        solver: mantra_model::GenericOdeSolverPolicy,
+    ) -> Result<()> {
+        let decided = crate::condition_events::resolve(model, subject, fixed, random, solver)?;
+        for (number, instant) in decided.instants.iter().enumerate() {
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time: instant.time,
+                order: None,
+                source_row: GENERATED_ROW_BASE + number,
+                id: SemanticId(format!("{CONDITION_STOP}{number}")),
+                value: number as f64,
+                stop_only: true,
+            });
+        }
+        self.conditions = Some(crate::condition_events::ConditionStops::new(
+            decided, subject,
+        ));
+        Ok(())
+    }
+
+    /// Carries `compartments` across instant `index` of the rules triggered by conditions.
+    fn cross_condition(
+        &self,
+        sides: &Sides<'_, T>,
+        index: usize,
+        compartments: &[T],
+    ) -> Result<Vec<T>> {
+        use mantra_model::condition_events::InstantSource;
+        let conditions = self
+            .conditions
+            .as_ref()
+            .expect("a condition's stop belongs to a plan with conditions");
+        let instant = &conditions.decided.instants[index];
+        let dimension = compartments.first().map_or(0, DualNumber::dimension);
+        let mut time: Option<T> = None;
+        for source in &instant.sources {
+            let found = match *source {
+                InstantSource::Start => T::constant(instant.time, dimension),
+                _ if self.values_only => T::constant(instant.time, dimension),
+                InstantSource::Turn {
+                    rule,
+                    clause,
+                    comparison,
+                } => {
+                    let atom =
+                        &sides.model.model_events.conditions[rule].when.any[clause].all[comparison];
+                    let span = (self.last - instant.time).abs().max(instant.time.abs());
+                    sides.locate_root(
+                        instant.time,
+                        compartments,
+                        1e-6 * span.max(f64::MIN_POSITIVE),
+                        &|state, time| {
+                            Ok(sides
+                                .read(&atom.lhs, state, time)?
+                                .subtract(&sides.read(&atom.rhs, state, time)?))
+                        },
+                    )?
+                }
+                InstantSource::Delay { firing } => {
+                    // The value is the stop's: a record or another event may share the instant.
+                    let due = conditions.due(firing)?;
+                    due.add(&T::constant(instant.time - due.value(), dimension))
+                }
+            };
+            match &time {
+                Some(known) if known.subtract(&found).has_derivatives() => {
+                    return Err(self.condition_one_sided(
+                        instant.time,
+                        "another that moves differently with the parameters",
+                    ));
+                }
+                Some(_) => {}
+                None => time = Some(found),
+            }
+        }
+        let time = time.unwrap_or_else(|| T::constant(instant.time, dimension));
+        if time.has_derivatives() {
+            if let Some(row) = conditions.observed_at(instant.time) {
+                return Err(self.condition_one_sided(
+                    instant.time,
+                    &format!("the record at source row {row}, which reads the state there"),
+                ));
+            }
+        }
+        if let Some(switch) = self
+            .switches
+            .iter()
+            .find(|switch| switch.time.value() == instant.time)
+        {
+            if switch.time.subtract(&time).has_derivatives() {
+                return Err(self.condition_one_sided(
+                    instant.time,
+                    "a switch of the dynamics that does not move with it",
+                ));
+            }
+        }
+        let failure: std::cell::RefCell<Option<MantraError>> = std::cell::RefCell::new(None);
+        let crossed = sides.cross(&time, compartments, [Side::AS_IS, Side::AS_IS], |x| {
+            conditions
+                .carry_out(
+                    sides.model,
+                    sides.fixed,
+                    sides.random,
+                    sides.compartment_ids,
+                    index,
+                    &time,
+                    x,
+                )
+                .unwrap_or_else(|error| {
+                    failure.borrow_mut().get_or_insert(error);
+                    x.to_vec()
+                })
+        })?;
+        match failure.into_inner() {
+            Some(error) => Err(error),
+            None => Ok(crossed),
+        }
+    }
+
+    fn condition_one_sided(&self, at: f64, other: &str) -> MantraError {
+        MantraError::Unsupported(format!(
+            "subject {}: an event triggered by a condition falls at {at}, an instant that moves \
+             with the parameters, together with {other}; its derivative there is one-sided (issue \
+             #479)",
+            self.subject
+        ))
     }
 
     /// The jumps of an execution path that carries generated events only (issue #194): the
@@ -461,6 +605,7 @@ impl<T: DualNumber> Jumps<T> {
             infusions: Vec::new(),
             generated: Vec::new(),
             roots: Vec::new(),
+            conditions: None,
             administered: Vec::new(),
             inputs,
             last,
@@ -819,7 +964,10 @@ together with model events or a moving switch (issue #451)",
             }
             None
         };
-        let mut instants = Vec::new();
+        let mut instants = self
+            .conditions
+            .as_ref()
+            .map_or_else(Vec::new, |conditions| conditions.read_later());
         for event in &self.generated {
             if let Some(crossing) = crossing_of(event) {
                 if crossing != event.value {
@@ -1075,7 +1223,8 @@ generic_ode integrated numerically does not cancel one (issue #495)",
         (id.0.starts_with(SWITCH_STOP)
             || id.0.starts_with(SPREAD_STOP)
             || id.0.starts_with(INFUSION_STOP)
-            || id.0.starts_with(THRESHOLD_STOP))
+            || id.0.starts_with(THRESHOLD_STOP)
+            || id.0.starts_with(CONDITION_STOP))
         .then_some(None)
     }
 
@@ -1343,6 +1492,7 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
             && self.infusions.is_empty()
             && self.generated.is_empty()
             && self.roots.is_empty()
+            && self.conditions.is_none()
         {
             return Ok(());
         }
@@ -1392,6 +1542,8 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                             out[dose.index] = out[dose.index].add(&dose.amount);
                             out
                         })?;
+                } else if breakpoint.id.0.starts_with(CONDITION_STOP) {
+                    *compartments = self.cross_condition(&sides, index, compartments)?;
                 } else if breakpoint.id.0.starts_with(THRESHOLD_STOP) {
                     // A threshold crossing: no state action, but the crossing's own derivatives
                     // are found here, from the state the solve has reached.
@@ -1565,6 +1717,7 @@ pub(crate) fn is_jump_stop(breakpoint: &SeriesCovariateBreakpoint) -> bool {
         INFUSION_STOP,
         GENERATED_STOP,
         THRESHOLD_STOP,
+        CONDITION_STOP,
         CAPTURE_STOP,
     ]
     .iter()
@@ -1677,12 +1830,20 @@ impl<T: DualNumber> Sides<'_, T> {
         Ok(values)
     }
 
-    /// The instant of the crossing of threshold rule `rule` that the solve has reached at `value`,
-    /// with its derivatives: a root of `expression(x(t)) - threshold` along the flow, whose value
-    /// the stop fixes, found in the algebra of the derivative carrier by the chord iteration
-    /// `delta <- delta - (g(flow(x, delta)) - c) / g'`, each pass fixing one more order (the same
-    /// iteration that locates a processed value's extremum or crossing). Where the state carries no
-    /// derivative the instant is the value.
+    /// `expression` at `state` and `time`.
+    fn read(&self, expression: &mantra_model::Expression, state: &[T], time: &T) -> Result<T> {
+        let mut at = self.fixed.clone();
+        at.insert(mantra_model::time_leaf_synthetic_id(), time.clone());
+        let named = self
+            .compartment_ids
+            .iter()
+            .cloned()
+            .zip(state.iter().cloned())
+            .collect();
+        self.model
+            .evaluate_expression_with_state(expression, &at, self.random, &named)
+    }
+
     /// The state at the moving instant `tau` from `x` at its value, on the dynamics as they are
     /// (issue #326: what an `at_trigger` value reads at a crossing or a breakpoint).
     fn reach(&self, tau: &T, x: &[T]) -> Result<Vec<T>> {
@@ -1697,11 +1858,12 @@ impl<T: DualNumber> Sides<'_, T> {
         })
     }
 
+    /// The instant of the crossing of threshold rule `rule` that the solve has reached at `value`,
+    /// with its derivatives ([`Self::locate_root`]).
     fn locate(&self, rule: usize, value: f64, x: &[T]) -> Result<T> {
         let dimension = x.first().map_or(0, DualNumber::dimension);
-        let tau0 = T::constant(value, dimension);
-        if !x.iter().any(DualNumber::has_derivatives) {
-            return Ok(tau0);
+        if self.values_only && !x.iter().any(DualNumber::has_derivatives) {
+            return Ok(T::constant(value, dimension));
         }
         let mantra_model::model_events::CompiledTrigger::Threshold {
             expression,
@@ -1737,6 +1899,29 @@ impl<T: DualNumber> Sides<'_, T> {
                 unreachable!("a threshold is a literal or an individual parameter (compile)")
             }
         };
+        self.locate_root(value, x, f64::INFINITY, &|state, _| {
+            Ok(g(state)?.subtract(&c))
+        })
+    }
+
+    /// The root of `g(x(t), t)` along the flow that the solve has reached at `value`, with its
+    /// derivatives. The stop fixes its value; they are found in the algebra of the derivative
+    /// carrier by the chord iteration `delta <- delta - g(flow(x, delta)) / g'`, each pass fixing
+    /// one more order (the same iteration that locates a processed value's extremum or crossing).
+    /// Where neither the state nor `g` carries a derivative the instant is the value. The rate `g'`
+    /// is measured over a time of at most `longest`.
+    fn locate_root(
+        &self,
+        value: f64,
+        x: &[T],
+        longest: f64,
+        g: &dyn Fn(&[T], &T) -> Result<T>,
+    ) -> Result<T> {
+        let dimension = x.first().map_or(0, DualNumber::dimension);
+        let tau0 = T::constant(value, dimension);
+        if !x.iter().any(DualNumber::has_derivatives) && !g(x, &tau0)?.has_derivatives() {
+            return Ok(tau0);
+        }
         // The rate of `g` along the flow, by a central difference of its value (the chord's
         // slope: its error only slows the iteration, never biases it).
         let velocity = self.rhs(x, &tau0, Side::AS_IS)?;
@@ -1745,14 +1930,17 @@ impl<T: DualNumber> Sides<'_, T> {
             .iter()
             .map(|v| v.value().abs())
             .fold(f64::MIN_POSITIVE, f64::max);
-        let h = 1e-6 * reach / speed;
+        let h = (1e-6 * reach / speed).min(longest);
         let moved = |sign: f64| -> Vec<T> {
             x.iter()
                 .zip(&velocity)
                 .map(|(a, f)| T::constant(a.value() + sign * h * f.value(), dimension))
                 .collect()
         };
-        let slope = (g(&moved(1.0))?.value() - g(&moved(-1.0))?.value()) / (2.0 * h);
+        let beside = |sign: f64| -> Result<f64> {
+            Ok(g(&moved(sign), &T::constant(value + sign * h, dimension))?.value())
+        };
+        let slope = (beside(1.0)? - beside(-1.0)?) / (2.0 * h);
         if !(slope.is_finite() && slope != 0.0) {
             return Err(MantraError::Unsupported(format!(
                 "the crossing at {value} has no rate along the flow: it is tangential and is \
@@ -1769,7 +1957,7 @@ impl<T: DualNumber> Sides<'_, T> {
             let shifted = flow(x, &tau0, &delta, order, &mut |y: &[T], t: &T| {
                 self.rhs(y, t, Side::AS_IS)
             })?;
-            let residual = g(&shifted)?.subtract(&c);
+            let residual = g(&shifted, &tau0.add(&delta))?;
             delta = delta.subtract(&residual.scale(1.0 / slope));
             // The stop fixes the value; only the derivatives of the instant move.
             delta = delta.add(&T::constant(-delta.value(), dimension));

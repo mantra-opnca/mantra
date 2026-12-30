@@ -554,7 +554,7 @@
   "validation/random_effect_transforms/kappa/fixtures/identity.model.json": "3b2d846d393c5c602d36cfb0b40f8b0c8c0ba4e87736731142c20ecaffaf455f",
   "validation/random_effect_transforms/kappa/fixtures/lumped_declared_shash.model.json": "7d53a55264f2fc8d8fad3f6b2b11517a778548edf14c8b95eb5278983a97d4f1",
   "validation/random_effect_transforms/kappa/reports/fitted_declared_shash.model.json": "6fdcde4a321602c8d5c0ac50a549cd4b294acfcbf16ba0a37772b4a957e03b02",
-  "validation/random_effect_transforms/kappa/reports/fitted_declared_tukey_g_h.model.json": "c2d7d3f963ceb6694b1626c7e2822c8114ae286a6942d41c97c304ac262c76a8",
+  "validation/random_effect_transforms/kappa/reports/fitted_declared_tukey_g_h.model.json": "31e5f4baf86d7f9019984cda429e3a3ef000ee9693681b5627ccfb047f794102",
   "validation/random_effect_transforms/kappa/reports/fitted_identity.model.json": "15692277b21f0ff3afb054849f69adb6dec0d79d1f7e817d960b18a2806ec7dc",
   "validation/random_effect_transforms/reports/shash_kurtosis_only.declared_heavy_tail_t_dist.fitted.model.json": "99b155774d914fceeb23d71613f3d70afe15274520ad7d86d6ee93c5a83036f0",
   "validation/random_effect_transforms/reports/shash_kurtosis_only.declared_heavy_tail_t_dist.perturbed_start.model.json": "afa5a96bd2d118b90efafd220e59c0ebe7c14e24e86a95f0f353a573926ca1e9",

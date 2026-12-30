@@ -6611,6 +6611,10 @@ fn simulate_subject_ode_forward_integrating_with(
         .values()
         .next()
         .map_or(0, |value| value.derivatives.len());
+    // With no coordinate there is no sensitivity to solve for, and the multistep solver indexes
+    // the first of them (issue #479: a plan with every parameter held).
+    let value_only =
+        value_only || (dimension == 0 && random.values().all(|value| value.derivatives.is_empty()));
     let n = ode.compartments.len();
     check_endpoint_readouts(model)?;
 

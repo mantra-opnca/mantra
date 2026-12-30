@@ -158,6 +158,17 @@
             "null"
           ]
         },
+        "assigned": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "The amounts an `assign` gave its compartments, by name (issue #479).",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "bioavailability": {
           "format": "double",
           "type": [
@@ -282,6 +293,11 @@
         {
           "const": "beyond_horizon",
           "description": "After the subject's last record: traced, applied to nothing.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Its rule's condition turned false before it was due, and the rule is not `persistent`\n(issue #479): traced, applied to nothing.",
           "type": "string"
         }
       ]

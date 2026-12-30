@@ -1354,6 +1354,21 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                             }
                         }
                     }
+                    mantra_model::model_events::ModelEventAction::Assign { targets } => {
+                        for target in targets {
+                            let id = state(&target.compartment.0);
+                            if let Some(node) = self.nodes.iter_mut().find(|n| n.id == id) {
+                                node.annotations.push(MapAnnotation {
+                                    code: "model_event_assign".to_string(),
+                                    text: format!(
+                                        "rule {} gives it a new amount each time its condition \
+                                         turns true",
+                                        rule.id.0
+                                    ),
+                                });
+                            }
+                        }
+                    }
                     mantra_model::model_events::ModelEventAction::Breakpoint
                     | mantra_model::model_events::ModelEventAction::Set { .. } => {}
                 }

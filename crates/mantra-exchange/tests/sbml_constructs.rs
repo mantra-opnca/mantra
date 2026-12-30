@@ -131,7 +131,7 @@ fn every_mathml_operator_in_the_subset_reads_as_its_value() {
         ),
         (
             r#"<apply><times/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/avogadro">NA</csymbol><cn>1e-23</cn></apply>"#.into(),
-            6.022_140_76e23 * 1e-23,
+            6.022_141_79e23 * 1e-23,
         ),
         ("<apply><plus/></apply>".into(), 0.0),
         ("<apply><plus/><cn>2</cn></apply>".into(), 2.0),
@@ -141,6 +141,19 @@ fn every_mathml_operator_in_the_subset_reads_as_its_value() {
         ("<apply><minus/><cn>2</cn><cn>0.5</cn></apply>".into(), 1.5),
         ("<apply><divide/><cn>3</cn><cn>4</cn></apply>".into(), 0.75),
         ("<apply><power/><cn>2</cn><cn>3</cn></apply>".into(), 8.0),
+        // An integer power of a negative number: `k - 1` is -0.5.
+        (
+            "<apply><power/><apply><minus/><ci>k</ci><cn>1</cn></apply><cn>2</cn></apply>".into(),
+            0.25,
+        ),
+        (
+            "<apply><power/><apply><minus/><ci>k</ci><cn>1</cn></apply><cn>-3</cn></apply>".into(),
+            -8.0,
+        ),
+        (
+            "<apply><power/><ci>k</ci><cn>1.5</cn></apply>".into(),
+            math::powf(k, 1.5),
+        ),
         ("<apply><root/><cn>9</cn></apply>".into(), 3.0),
         (
             "<apply><root/><degree><cn>3</cn></degree><cn>27</cn></apply>".into(),
@@ -166,6 +179,23 @@ fn every_mathml_operator_in_the_subset_reads_as_its_value() {
         (one("arcsinh", 0.5), math::asinh(0.5)),
         (one("arccosh", 1.5), math::acosh(1.5)),
         (one("arctanh", 0.5), math::atanh(0.5)),
+        (one("sec", 0.5), 1.0 / math::cos(0.5)),
+        (one("csc", 0.5), 1.0 / math::sin(0.5)),
+        (one("cot", 0.5), 1.0 / math::tan(0.5)),
+        (one("sech", 0.5), 1.0 / math::cosh(0.5)),
+        (one("csch", 0.5), 1.0 / math::sinh(0.5)),
+        (one("coth", 0.5), 1.0 / math::tanh(0.5)),
+        (one("arcsec", 2.0), math::acos(0.5)),
+        (one("arccsc", 2.0), math::asin(0.5)),
+        (one("arccot", 2.0), math::atan(0.5)),
+        (one("arcsech", 0.5), math::acosh(2.0)),
+        (one("arccsch", 0.5), math::asinh(2.0)),
+        (one("arccoth", 2.0), math::atanh(0.5)),
+        (one("floor", -1.5), -2.0),
+        (one("ceiling", -1.5), -1.0),
+        (one("factorial", 5.0), 120.0),
+        ("<apply><quotient/><cn>-7</cn><cn>2</cn></apply>".into(), -3.0),
+        ("<apply><rem/><cn>-7</cn><cn>2</cn></apply>".into(), -1.0),
         ("<apply><min/><cn>3</cn><cn>1</cn><cn>2</cn></apply>".into(), 1.0),
         ("<apply><max/><cn>3</cn><cn>1</cn><cn>2</cn></apply>".into(), 3.0),
         ("<apply><ci>f</ci><cn>2</cn><cn>3</cn></apply>".into(), 7.0),
@@ -198,6 +228,27 @@ fn every_mathml_operator_in_the_subset_reads_as_its_value() {
         (
             indicator("<apply><not/><apply><gt/><cn>0.5</cn><cn>1</cn></apply></apply>"),
             1.0,
+        ),
+        // Each of the relations between more than two holds, or the chain does not.
+        (indicator("<apply><lt/><cn>1</cn><cn>2</cn><cn>3</cn></apply>"), 1.0),
+        (indicator("<apply><lt/><cn>1</cn><cn>3</cn><cn>2</cn></apply>"), 0.0),
+        (indicator("<apply><xor/><true/><true/></apply>"), 0.0),
+        (indicator("<apply><xor/><true/><true/><true/></apply>"), 1.0),
+        (indicator("<apply><implies/><true/><false/></apply>"), 0.0),
+        (indicator("<apply><implies/><false/><false/></apply>"), 1.0),
+        (
+            indicator("<piecewise><piece><false/><true/></piece><otherwise><true/></otherwise></piecewise>"),
+            0.0,
+        ),
+        // A number where a boolean is read holds unless it is zero, and the other way round.
+        (indicator("<apply><plus/><cn>2</cn></apply>"), 1.0),
+        (indicator("<apply><minus/><cn>2</cn><cn>2</cn></apply>"), 0.0),
+        ("<apply><gt/><cn>1</cn><cn>2</cn></apply>".into(), 0.0),
+        ("<apply><plus/><true/><true/><false/></apply>".into(), 2.0),
+        // The rate of a constant.
+        (
+            r#"<apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf">r</csymbol><ci>k</ci></apply>"#.into(),
+            0.0,
         ),
         (indicator("<true/>"), 1.0),
         (indicator("<false/>"), 0.0),
@@ -233,8 +284,8 @@ fn every_mathml_construct_outside_the_subset_is_refused_by_name() {
         ("<infinity/>", "<infinity> is not in the subset"),
         ("<semantics/>", "an empty <semantics>"),
         (
-            r#"<apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf">r</csymbol><ci>k</ci></apply>"#,
-            "rateOf symbol is not held",
+            r#"<apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf">r</csymbol><cn>1</cn></apply>"#,
+            "rateOf symbol of anything but one symbol",
         ),
         (
             r#"<csymbol encoding="text" definitionURL="urn:unknown">u</csymbol>"#,
@@ -252,8 +303,18 @@ fn every_mathml_construct_outside_the_subset_is_refused_by_name() {
         ("<apply><exp/><cn>1</cn><cn>2</cn></apply>", "<exp> takes one argument, given 2"),
         ("<apply><root/><degree/><cn>4</cn></apply>", "an empty <degree>"),
         ("<apply><log/><logbase/><cn>4</cn></apply>", "an empty <logbase>"),
-        ("<apply><gt/><cn>1</cn><cn>2</cn></apply>", "outside a piecewise condition"),
-        ("<apply><factorial/><cn>3</cn></apply>", "<factorial> (with 1 arguments)"),
+        ("<apply><gt/><cn>1</cn></apply>", "a <gt> condition over 1 arguments"),
+        (
+            "<apply><not/><true/><false/></apply>",
+            "a <not> condition over 2 arguments",
+        ),
+        (
+            "<apply><neq/><cn>1</cn><cn>2</cn><cn>3</cn></apply>",
+            "a <neq> condition over 3 arguments",
+        ),
+        ("<apply><factorial/><cn>3.5</cn></apply>", "<factorial> (with 1 arguments)"),
+        ("<apply><ceiling/><ci>k</ci></apply>", "<ceiling> (with 1 arguments)"),
+        ("<apply><rem/><cn>3</cn><cn>0</cn></apply>", "<rem> of these numbers is not finite"),
         (
             "<piecewise><piece><cn>1</cn></piece><otherwise><cn>0</cn></otherwise></piecewise>",
             "without exactly a value and a condition",
@@ -266,19 +327,15 @@ fn every_mathml_construct_outside_the_subset_is_refused_by_name() {
         ),
         (
             "<piecewise><piece><cn>1</cn><ci>k</ci></piece><otherwise><cn>0</cn></otherwise></piecewise>",
-            "a piecewise condition <ci> is not held",
+            "reads the parameter `k`",
         ),
         (
             "<piecewise><piece><cn>1</cn><apply/></piece><otherwise><cn>0</cn></otherwise></piecewise>",
-            "an empty piecewise condition",
+            "an empty condition",
         ),
         (
-            "<piecewise><piece><cn>1</cn><apply><lt/><cn>1</cn><cn>2</cn><cn>3</cn></apply></piece><otherwise><cn>0</cn></otherwise></piecewise>",
-            "a <lt> condition over 3 arguments",
-        ),
-        (
-            "<piecewise><piece><cn>1</cn><apply><plus/><cn>1</cn></apply></piece><otherwise><cn>0</cn></otherwise></piecewise>",
-            "a piecewise condition <plus> is not held",
+            "<piecewise><piece><cn>1</cn><piecewise><piece><true/><true/></piece></piecewise></piece><otherwise><cn>0</cn></otherwise></piecewise>",
+            "without a last <otherwise>",
         ),
         (
             "<piecewise><piece><cn>1</cn><apply><gt/><ci>k</ci><cn>1</cn></apply></piece><otherwise><cn>0</cn></otherwise></piecewise>",
@@ -401,7 +458,7 @@ fn every_document_construct_outside_the_subset_is_refused_by_name() {
                     wrap("<cn>1</cn>")
                 ),
             ),
-            "neither a species nor a parameter",
+            "not a species, a parameter, a compartment or a stoichiometry",
         ),
         (
             base.replace(species, "")
@@ -414,7 +471,7 @@ fn every_document_construct_outside_the_subset_is_refused_by_name() {
                     ),
                     "",
                 ),
-            "no species or rate-rule variable",
+            "`A`, which the model does not declare",
         ),
         (
             base.replace(
@@ -428,7 +485,7 @@ fn every_document_construct_outside_the_subset_is_refused_by_name() {
         ),
         (
             base.replace(reference, r#"<speciesReference species="A" constant="true"/>"#),
-            "the stoichiometry of `A` is not declared",
+            "the stoichiometry of `A`: not declared",
         ),
         (
             base.replace(reference, r#"<speciesReference species="k" stoichiometry="1" constant="true"/>"#),
@@ -444,7 +501,7 @@ fn every_document_construct_outside_the_subset_is_refused_by_name() {
         (base.replace(&law, ""), "reaction `loss` has no kinetic law"),
         (
             base.replace(&law, "<kineticLaw/>"),
-            "reaction `loss`'s kinetic law has no math",
+            "reaction `loss` has no kinetic law with math",
         ),
         (
             base.replace(
@@ -470,8 +527,9 @@ fn every_document_construct_outside_the_subset_is_refused_by_name() {
             "is not finite",
         ),
         (
-            base.replace(r#"size="2" "#, ""),
-            "compartment `V` has no size",
+            base.replace(r#"size="2" "#, "")
+                .replace(r#"hasOnlySubstanceUnits="true""#, r#"hasOnlySubstanceUnits="false""#),
+            "the size of compartment `V`, which declares none",
         ),
         (
             base.replace(r#"initialAmount="4" "#, ""),
@@ -519,6 +577,17 @@ fn constraints_optional_packages_boundary_reactions_and_initial_assignments_are_
                 wrap("<true/>")
             ),
         );
+    // A package the document names and uses nothing of, required or not, changes nothing.
+    let unused = text.replace("fbc:required=\"false\"", "fbc:required=\"true\"");
+    let imported = import_sbml(&unused, &lossy(&["A"])).unwrap();
+    let entry = imported
+        .certificate
+        .entries
+        .iter()
+        .find(|e| e.construct.starts_with("package "))
+        .unwrap();
+    assert_eq!(entry.class, TranslationClass::Exact);
+    let text = text.replacen("<model ", "<model fbc:strict=\"true\" ", 1);
     let strict = SbmlImportRequest {
         observe: vec!["A".into()],
         ..SbmlImportRequest::default()

@@ -434,3 +434,103 @@ fn an_assignment_before_the_root_moves_the_conserved_total() {
         equilibrium.root
     );
 }
+
+/// Issue #479: `L` follows an input that doubles where `switch` turns positive, and `C` follows
+/// `L`, both at the rate `KOFF`.
+fn step_input(document: &Value, slope: Value, offset: f64) -> Value {
+    let mut document = document.clone();
+    let fixed = |id: &str| serde_json::json!({"op": "fixed", "id": id});
+    let state = |id: &str| serde_json::json!({"op": "state", "id": id});
+    let time = serde_json::json!({"op": "multiply", "args": [
+        {"op": "time", "unit": {"symbol": "h"}}, slope]});
+    let level = serde_json::json!({"op": "select", "cmp": "gt", "lhs": time,
+        "rhs": {"op": "constant", "value": offset},
+        "then": {"op": "constant", "value": 2.0}, "otherwise": {"op": "constant", "value": 1.0}});
+    let follows = |target: Value, id: &str| {
+        serde_json::json!({"op": "multiply", "args": [fixed("KOFF"),
+            {"op": "subtract", "left": target, "right": state(id)}]})
+    };
+    let component = &mut document["scientific_model"]["components"][0];
+    component.as_object_mut().unwrap().remove("reactions");
+    let input = serde_json::json!({"op": "multiply", "args": [level, fixed("L0"), fixed("V")]});
+    let full = serde_json::json!({"op": "multiply", "args": [fixed("R0"), fixed("V")]});
+    component["derivatives"] = serde_json::json!([
+        follows(input, "L"),
+        follows(full, "R"),
+        follows(state("L"), "C")
+    ]);
+    document
+}
+
+/// The equilibrium of dynamics that only switch in time is the one after their last switch, with
+/// no derivative from the instant, and the solve from the start has the switches still to come. A
+/// root read at the start's own time gives half of it.
+#[test]
+fn dynamics_that_only_switch_in_time_start_where_they_settle_after_the_last_switch() {
+    let base = document();
+    let (k, l0) = (parameter(&base, "KOFF"), parameter(&base, "L0"));
+    let one = serde_json::json!({"op": "constant", "value": 1.0});
+    // At a literal 3 h, and at an instant that is 3 h at this `KOFF` and moves with it, or sooner
+    // by a random effect.
+    let rate = serde_json::json!({"op": "fixed", "id": "KOFF"});
+    let varied = serde_json::json!({"op": "multiply", "args": [rate.clone(),
+        {"op": "exp", "arg": {"op": "random_effect", "id": "ETA"}}]});
+    let effect = 0.2;
+    for (slope, offset, moves, eta) in [
+        (one, 3.0, false, None),
+        (rate, 3.0 * k, true, None),
+        (varied, 3.0 * k, true, Some(effect)),
+    ] {
+        let mut document = step_input(&base, slope, offset);
+        if eta.is_some() {
+            document["scientific_model"]["random_effects"] = serde_json::json!([
+                {"id": "IIV", "effects": ["ETA"], "covariance": [[0.04]]}]);
+        }
+        let sooner = mantra_types::math::exp(-eta.unwrap_or(0.0));
+        let eta: Vec<f64> = eta.into_iter().collect();
+        let plan = compile_document(&document).unwrap();
+        let population = compile_events(&records(Some(newton(RootMethod::Newton)))).unwrap();
+        let predictions =
+            simulate_subject_with_sensitivities(&plan, &population.subjects[0], &eta, integrator())
+                .unwrap();
+        // Down towards the first level until 3 h, and up again.
+        let exp = mantra_types::math::exp;
+        let complex = |k: f64, at: f64| {
+            let l = exp(-k * at) - 1.0;
+            let c = exp(-k * at) * (1.0 + k * at) - 1.0;
+            let after = k * (5.0 - at);
+            l0 * (2.0 + exp(-after) * (c + after * l))
+        };
+        for (found, wanted) in predictions.iter().zip([2.0 * l0, complex(k, 3.0 * sooner)]) {
+            let found = found.prediction.prediction;
+            assert!(
+                (found - wanted).abs() <= 1e-6 * wanted,
+                "{found} against {wanted}"
+            );
+        }
+        let at = |id: &str| {
+            plan.fixed_parameter_ids
+                .iter()
+                .position(|candidate| candidate.0 == id)
+                .unwrap()
+        };
+        let start = &predictions[0].fixed_log_derivatives;
+        assert!((start[at("L0")] - 2.0 * l0).abs() <= 1e-9 * l0, "{start:?}");
+        assert!(start[at("KOFF")].abs() <= 1e-9 * l0, "{start:?}");
+        let instant = |k_moved: f64| {
+            if moves {
+                3.0 * sooner * k / k_moved
+            } else {
+                3.0
+            }
+        };
+        let h = 1e-5;
+        let (up, down) = (k * exp(h), k * exp(-h));
+        let wanted = (complex(up, instant(up)) - complex(down, instant(down))) / (2.0 * h);
+        let found = predictions[1].fixed_log_derivatives[at("KOFF")];
+        assert!(
+            (found - wanted).abs() <= 1e-5 * (l0 + wanted.abs()),
+            "moves {moves}: {found} against {wanted}"
+        );
+    }
+}

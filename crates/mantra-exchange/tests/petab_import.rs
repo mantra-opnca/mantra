@@ -435,10 +435,11 @@ fn every_unread_construct_is_refused_by_name() {
         )],
         "given by URL",
     );
+    // `e2` starts from an equilibration, which no event runs beside.
     refused(
         "later-parameter",
         &[("experiments.tsv", format!("{EXPERIMENTS}e1\t3\tdrug\n"))],
-        "a later change of a parameter is not read",
+        "an event beside an equilibration is not read",
     );
     refused(
         "unread-parameter",
@@ -455,7 +456,7 @@ fn every_unread_construct_is_refused_by_name() {
                 format!("{PARAMETERS}unused\t0.1\t10\t1\ttrue\n"),
             ),
         ],
-        "estimated and read by nothing",
+        "the import is lossy (parameter unused",
     );
     refused(
         "selected-reads-state",
@@ -463,7 +464,7 @@ fn every_unread_construct_is_refused_by_name() {
             "conditions.tsv",
             CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkf * A"),
         )],
-        "reads the species A",
+        "an event beside an equilibration is not read",
     );
     refused(
         "steady-state-measurement",
@@ -487,15 +488,7 @@ fn every_unread_construct_is_refused_by_name() {
             "conditions.tsv",
             CONDITIONS.replace("high\tA\t8", "high\tA\tB * 2"),
         )],
-        "reads the species B",
-    );
-    refused(
-        "noise-reads-model",
-        &[(
-            "observables.tsv",
-            OBSERVABLES.replace("\tsigma_B\tnormal", "\tsigma_B * kf\tnormal"),
-        )],
-        "is a model symbol",
+        "an event beside an equilibration is not read",
     );
     refused(
         "unknown-symbol",
@@ -765,14 +758,6 @@ fn every_malformed_table_is_refused_where_it_goes_wrong() {
             "held-without-value",
             vec![("parameters.tsv", format!("{PARAMETERS}kx\t\t\t\tfalse\n"))],
             "parameter kx is not estimated and has no nominalValue",
-        ),
-        (
-            "nominal-outside",
-            vec![(
-                "parameters.tsv",
-                format!("{PARAMETERS}kx\t1\t10\t20\ttrue\n"),
-            )],
-            "nominalValue 20 lies outside [1, 10]",
         ),
         (
             "nominal-infinite",
@@ -1052,6 +1037,7 @@ fn every_target_and_symbol_the_import_cannot_read_is_refused_by_name() {
             vec![
                 ("model.xml", sbml_with(&assignment("V", "<cn>2</cn>"))),
                 ("conditions.tsv", format!("{CONDITIONS}high\tV\t3\n")),
+                ("experiments.tsv", EXPERIMENTS.replace("e3\t5\thigh\n", "")),
             ],
             "sets the compartment V, which has an initial assignment",
         ),
@@ -1104,6 +1090,8 @@ fn every_target_and_symbol_the_import_cannot_read_is_refused_by_name() {
                     "conditions.tsv",
                     CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkf * s") + "high\ts\t2\n",
                 ),
+                // Without e3, whose later period would be an event.
+                ("experiments.tsv", EXPERIMENTS.replace("e3\t5\thigh\n", "")),
             ],
             "the value of kr reads s, which a condition also sets",
         ),
@@ -1115,7 +1103,7 @@ fn every_target_and_symbol_the_import_cannot_read_is_refused_by_name() {
         (
             "covariate-reads-state",
             vec![("conditions.tsv", CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tA * 2"))],
-            "reads A, which has no constant value",
+            "an event beside an equilibration is not read",
         ),
         (
             "state-target-reads-undeclared",
@@ -1184,10 +1172,14 @@ fn every_target_and_symbol_the_import_cannot_read_is_refused_by_name() {
             "parameter sigma_B's start 0 is not strictly inside its bounds [0, inf]",
         ),
     ];
+    let mut wrong = Vec::new();
     for (name, files, needle) in cases {
         let error = refusal(name, &files, &lossy_request());
-        assert!(error.contains(needle), "{name}: {error}");
+        if !error.contains(needle) {
+            wrong.push(format!("{name}: {error}"));
+        }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]
@@ -1713,4 +1705,487 @@ fn a_parameter_only_an_observable_formula_reads_is_estimated_and_reaches_the_lik
         .clone();
     assert_eq!(gain["value"], 1.0);
     holds_the_closed_form(&imported, 0.0);
+}
+
+/// Periods a protocol cannot state (issue #479): `drug` changes the rate `kr` at 3 in `e1` alone,
+/// and `bump` adds to A and sets B from A at 4 in `e3`, both read before either changes. Each is an
+/// event of the model, held here to the closed form pieced at the period's time.
+#[test]
+fn later_periods_that_change_a_parameter_or_read_the_state_hold_the_closed_form() {
+    let rows: [(&str, &str, f64); 9] = [
+        ("e1", "obs_A", 1.0),
+        ("e1", "obs_A", 3.0),
+        ("e1", "obs_A", 4.5),
+        ("e1", "obs_B", 6.0),
+        ("e3", "obs_A", 3.0),
+        ("e3", "obs_A", 4.0),
+        ("e3", "obs_B", 4.0),
+        ("e3", "obs_A", 5.0),
+        ("e3", "obs_B", 7.0),
+    ];
+    let mut measurements =
+        "observableId\texperimentId\ttime\tmeasurement\tobservableParameters\tnoiseParameters\n"
+            .to_string();
+    for (e, o, t) in rows {
+        let (scale, noise) = if o == "obs_B" { ("2", "") } else { ("", "0.1") };
+        measurements.push_str(&format!("{o}\t{e}\t{t}\t2.5\t{scale}\t{noise}\n"));
+    }
+    let imported = import(&write_problem(
+        "period-events",
+        &[
+            (
+                "conditions.tsv",
+                format!("{CONDITIONS}bump\tA\tA + 1\nbump\tB\t2 * A\n"),
+            ),
+            (
+                "experiments.tsv",
+                "experimentId\ttime\tconditionId\ne1\t0\thigh\ne1\t3\tdrug\ne3\t0\t\ne3\t4\tbump\n"
+                    .to_string(),
+            ),
+            ("measurements.tsv", measurements),
+        ],
+    ));
+    assert!(has_entry(&imported, "later periods"));
+    let expected = |experiment: &str, observable: &str, t: f64| -> f64 {
+        let (a, b) = if experiment == "e1" {
+            if t < 3.0 {
+                closed_form(8.0, 0.0, KR, t)
+            } else {
+                let (a, b) = closed_form(8.0, 0.0, KR, 3.0);
+                closed_form(a, b, 0.6, t - 3.0)
+            }
+        } else if t < 4.0 {
+            closed_form(A0, 0.0, KR, t)
+        } else {
+            let (a, _) = closed_form(A0, 0.0, KR, 4.0);
+            closed_form(a + 1.0, 2.0 * a, KR, t - 4.0)
+        };
+        if observable == "obs_B" {
+            2.0 * b + 0.1
+        } else {
+            a
+        }
+    };
+    let package = package_of(&imported.package);
+    let mut request = imported.request.clone();
+    request.max_iterations = Some(0);
+    let policy = RuntimePolicy::default();
+    let result = mantra_qsp::fit::fit(
+        &package,
+        &imported.protocol,
+        &imported.measurements,
+        &request,
+        &policy,
+    )
+    .unwrap();
+    let half_ln_2pi = 0.5 * ln(2.0 * std::f64::consts::PI);
+    let nll: f64 = rows
+        .iter()
+        .map(|&(e, o, t)| {
+            let m = expected(e, o, t);
+            if o == "obs_B" {
+                half_ln_2pi + ln(0.2) + 0.5 * ((2.5 - m) / 0.2).powi(2)
+            } else {
+                half_ln_2pi + ln(0.1) + ln(2.5) + 0.5 * ((ln(2.5) - ln(m)) / 0.1).powi(2)
+            }
+        })
+        .sum();
+    let total = result.total.expect("every experiment evaluated");
+    assert!(
+        (total - nll).abs() <= 1e-5 * nll.abs(),
+        "objective {total} against PEtab's {nll}"
+    );
+    let trajectories =
+        mantra_qsp::trajectories::simulate(&package, &imported.protocol, None, &policy).unwrap();
+    for (e, o, t) in rows {
+        let experiment = trajectories.experiments.iter().find(|x| x.id == e).unwrap();
+        let endpoint = experiment
+            .endpoints
+            .iter()
+            .find(|x| x.endpoint == o)
+            .unwrap();
+        let at = endpoint.times.iter().position(|x| *x == t).unwrap();
+        let (got, wanted) = (endpoint.values[at], expected(e, o, t));
+        assert!(
+            (got - wanted).abs() <= 1e-6 * wanted.abs().max(1.0),
+            "{e} {o} at {t}: {got} against {wanted}"
+        );
+    }
+}
+
+/// A start outside its bounds is the point the problem states: it imports, is said so, and a fit
+/// refuses it; a parameter only a prior reads is left out by name.
+#[test]
+fn a_start_outside_its_bounds_and_an_unread_parameter_are_read_and_named() {
+    let imported = import(&write_problem(
+        "start-outside",
+        &[
+            (
+                "model.xml",
+                sbml().replace(
+                    "</listOfParameters>",
+                    "<parameter id=\"unused\" value=\"1\" constant=\"true\"/></listOfParameters>",
+                ),
+            ),
+            (
+                "parameters.tsv",
+                format!(
+                    "{}unused\t0.1\t10\t1\ttrue\n",
+                    PARAMETERS.replace("kf\t0.001\t1000\t0.7", "kf\t1\t1000\t0.7")
+                ),
+            ),
+        ],
+    ));
+    assert!(imported
+        .declared
+        .iter()
+        .any(|line| line.contains("the start of kf, 0.7, lies outside its bounds [1, 1000]")));
+    assert!(has_entry(&imported, "parameter unused"));
+    let ids = imported.package["scientific_model"]["parameters"].to_string();
+    assert!(!ids.contains("unused"));
+    let package = package_of(&imported.package);
+    let fit = |iterations: Option<u32>| {
+        let mut request = imported.request.clone();
+        request.max_iterations = iterations.map(|n| n as _);
+        mantra_qsp::fit::fit(
+            &package,
+            &imported.protocol,
+            &imported.measurements,
+            &request,
+            &RuntimePolicy::default(),
+        )
+    };
+    assert!(fit(None).is_err(), "a fit started outside its box");
+}
+
+/// The measurement table of `rows`: `(observable, time as written)` in `e1`, each of value 2.5.
+fn rows_of_e1(rows: &[(&str, &str)]) -> String {
+    let mut out =
+        "observableId\texperimentId\ttime\tmeasurement\tobservableParameters\tnoiseParameters\n"
+            .to_string();
+    for (observable, time) in rows {
+        let (scale, noise) = match *observable {
+            "obs_B" => ("2", ""),
+            _ => ("", "0.1"),
+        };
+        out.push_str(&format!(
+            "{observable}\te1\t{time}\t2.5\t{scale}\t{noise}\n"
+        ));
+    }
+    out
+}
+
+/// The problem's objective at its nominal values.
+fn total(imported: &mantra_exchange::PetabImport) -> f64 {
+    let mut request = imported.request.clone();
+    request.max_iterations = Some(0);
+    mantra_qsp::fit::fit(
+        &package_of(&imported.package),
+        &imported.protocol,
+        &imported.measurements,
+        &request,
+        &RuntimePolicy::default(),
+    )
+    .unwrap()
+    .total
+    .expect("every experiment evaluated")
+}
+
+/// `0.5 ln(2 pi) + ln s + r^2 / 2` of the record 2.5 against `m`, on the log scale where `log`.
+fn nll_of(m: f64, sigma: f64, log: bool) -> f64 {
+    let y: f64 = 2.5;
+    let (residual, jacobian) = if log {
+        (ln(y) - ln(m), ln(y))
+    } else {
+        (y - m, 0.0)
+    };
+    0.5 * ln(2.0 * std::f64::consts::PI) + ln(sigma) + jacobian + 0.5 * (residual / sigma).powi(2)
+}
+
+/// A period that changes a compartment's size keeps the concentrations in it, reads one it gives in
+/// the new size, and goes before the model's own event at its instant (PEtab v2, "Reinitialization
+/// semantics"). An event of SBML keeps the amounts: read as one, the period would halve B at 3, and
+/// after the event would undo what that did.
+#[test]
+fn a_period_that_resizes_a_compartment_keeps_concentrations_and_goes_before_the_events() {
+    let time = "<csymbol encoding=\"text\" \
+                definitionURL=\"http://www.sbml.org/sbml/symbols/time\">t</csymbol>";
+    let event = format!(
+        "</listOfReactions><listOfEvents><event id=\"double\" useValuesFromTriggerTime=\"true\">\
+         <trigger initialValue=\"true\" persistent=\"true\"><math xmlns=\"{MATHML}\"><apply><geq/>\
+         {time}<cn>3</cn></apply></math></trigger><listOfEventAssignments>\
+         <eventAssignment variable=\"V\"><math xmlns=\"{MATHML}\"><apply><times/><cn>2</cn>\
+         <ci>V</ci></apply></math></eventAssignment></listOfEventAssignments></event></listOfEvents>"
+    );
+    let rows = [
+        ("obs_A", "2"),
+        ("obs_B", "2"),
+        ("obs_A", "4"),
+        ("obs_B", "4"),
+    ];
+    let problem = |name: &str, model: String| {
+        import(&write_problem(
+            name,
+            &[
+                ("model.xml", model),
+                (
+                    "conditions.tsv",
+                    format!("{CONDITIONS}grow\tV\t2 * V\ngrow\tA\t5\n"),
+                ),
+                (
+                    "experiments.tsv",
+                    "experimentId\ttime\tconditionId\ne1\t0\thigh\ne1\t3\tgrow\n".to_string(),
+                ),
+                ("measurements.tsv", rows_of_e1(&rows)),
+            ],
+        ))
+    };
+    let (a2, b2) = closed_form(8.0, 0.0, KR, 2.0);
+    let (_, b3) = closed_form(8.0, 0.0, KR, 3.0);
+    let expected = |after: (f64, f64)| {
+        nll_of(a2, 0.1, true)
+            + nll_of(2.0 * b2 + 0.1, 0.2, false)
+            + nll_of(after.0, 0.1, true)
+            + nll_of(2.0 * after.1 + 0.1, 0.2, false)
+    };
+    for (name, model, wanted) in [
+        ("resized", sbml(), expected(closed_form(5.0, b3, KR, 1.0))),
+        (
+            "resized-before-an-event",
+            sbml().replace("</listOfReactions>", &event),
+            expected(closed_form(2.5, 0.5 * b3, KR, 1.0)),
+        ),
+    ] {
+        let got = total(&problem(name, model));
+        assert!(
+            (got - wanted).abs() <= 1e-5 * wanted.abs(),
+            "{name}: {got} against {wanted}"
+        );
+    }
+}
+
+/// An event that a period may change under is read as PEtab reads it or refused: with a delay, or
+/// with another event that changes what it reads, reading its values later would be another event.
+#[test]
+fn an_event_that_would_read_the_state_before_a_period_is_refused() {
+    let event = |id: &str, at: &str, delay: &str, target: &str, reads: &str| {
+        format!(
+            "<event id=\"{id}\" useValuesFromTriggerTime=\"true\"><trigger initialValue=\"true\" \
+             persistent=\"true\"><math xmlns=\"{MATHML}\"><apply><geq/><csymbol encoding=\"text\" \
+             definitionURL=\"http://www.sbml.org/sbml/symbols/time\">t</csymbol>{at}</apply></math>\
+             </trigger>{delay}<listOfEventAssignments><eventAssignment variable=\"{target}\">\
+             <math xmlns=\"{MATHML}\"><ci>{reads}</ci></math></eventAssignment>\
+             </listOfEventAssignments></event>"
+        )
+    };
+    let delay = format!("<delay><math xmlns=\"{MATHML}\"><cn>1</cn></math></delay>");
+    let result = |name: &str, events: String| {
+        let problem = write_problem(
+            name,
+            &[
+                (
+                    "model.xml",
+                    sbml().replace(
+                        "</listOfReactions>",
+                        &format!("</listOfReactions><listOfEvents>{events}</listOfEvents>"),
+                    ),
+                ),
+                ("conditions.tsv", format!("{CONDITIONS}bump\tA\tA + 1\n")),
+                (
+                    "experiments.tsv",
+                    "experimentId\ttime\tconditionId\ne1\t0\thigh\ne1\t3\tbump\n".to_string(),
+                ),
+                (
+                    "measurements.tsv",
+                    rows_of_e1(&[("obs_A", "2"), ("obs_B", "2")]),
+                ),
+            ],
+        );
+        import_petab(&problem, &lossy_request()).map_err(|e| e.to_string())
+    };
+    let needle = "reads A, which the period changes, as it was before";
+    let late = event("late", "<cn>3</cn>", &delay, "B", "A");
+    let error = result("event-late", late.clone()).unwrap_err();
+    assert!(error.contains(needle), "{error}");
+    let two = event("one", "<cn>3</cn>", "", "B", "A") + &event("two", "<cn>3</cn>", "", "A", "B");
+    let error = result("event-two", two).unwrap_err();
+    assert!(error.contains(needle), "{error}");
+    let moving = event("moving", "<ci>kf</ci>", &delay, "B", "A");
+    let error = result("event-moving", moving).unwrap_err();
+    assert!(error.contains(needle), "{error}");
+    // At another instant the period has been applied, or not yet, whichever way it is read.
+    result("event-apart", late.replace("<cn>3</cn>", "<cn>4</cn>")).unwrap();
+}
+
+/// A noise formula reads the model as its expressions do: a parameter by its value, a species as
+/// its concentration (as its amount, `A` would be twice this).
+#[test]
+fn a_noise_formula_reads_the_models_parameters_and_species() {
+    let rows = [("obs_B", "1"), ("obs_B", "2")];
+    let imported = import(&write_problem(
+        "noise-reads-model",
+        &[
+            (
+                "observables.tsv",
+                OBSERVABLES.replace("\tsigma_B\tnormal", "\tsigma_B * kf + 0.1 * A\tnormal"),
+            ),
+            ("measurements.tsv", rows_of_e1(&rows)),
+        ],
+    ));
+    let wanted: f64 = [1.0, 2.0]
+        .iter()
+        .map(|&t| {
+            let (a, b) = closed_form(8.0, 0.0, KR, t);
+            nll_of(2.0 * b + 0.1, 0.2 * KF + 0.1 * a, false)
+        })
+        .sum();
+    let got = total(&imported);
+    assert!(
+        (got - wanted).abs() <= 1e-5 * wanted.abs(),
+        "{got} against {wanted}"
+    );
+}
+
+/// One period and measurements at `inf` alone are that period's steady state; `ln` is `log`; a
+/// condition's target nothing reads and a held parameter's bounds change nothing.
+#[test]
+fn a_steady_state_after_one_period_and_what_has_no_effect_are_read() {
+    let imported = import(&write_problem(
+        "steady-after-start",
+        &[
+            (
+                "model.xml",
+                sbml().replace(
+                    "</listOfParameters>",
+                    "<parameter id=\"flag\" value=\"0\" constant=\"true\"/></listOfParameters>",
+                ),
+            ),
+            (
+                "conditions.tsv",
+                "conditionId\ttargetId\ttargetValue\nhigh\tA\t8\nhigh\tflag\t1\n".to_string(),
+            ),
+            (
+                "experiments.tsv",
+                "experimentId\ttime\tconditionId\ne1\t0\thigh\n".to_string(),
+            ),
+            (
+                "observables.tsv",
+                OBSERVABLES.replace("obs_A\tA\t", "obs_A\texp(ln(A))\t"),
+            ),
+            (
+                "parameters.tsv",
+                format!("{PARAMETERS}kr\t0\t0\t0.3\tfalse\n"),
+            ),
+            (
+                "measurements.tsv",
+                rows_of_e1(&[("obs_A", "inf"), ("obs_B", "inf")]),
+            ),
+        ],
+    ));
+    assert!(has_entry(&imported, "steady-state measurements"));
+    assert!(has_entry(&imported, "condition targets without effect"));
+    let (a, b) = (8.0 * KR / (KF + KR), 8.0 * KF / (KF + KR));
+    let wanted = nll_of(a, 0.1, true) + nll_of(2.0 * b + 0.1, 0.2, false);
+    let got = total(&imported);
+    assert!(
+        (got - wanted).abs() <= 1e-5 * wanted.abs(),
+        "{got} against {wanted}"
+    );
+}
+
+/// An initial value that reads the time holds for a simulation that starts at 0 and no other; a held
+/// entry nothing reads changes nothing, and one estimated is refused.
+#[test]
+fn an_initial_value_that_reads_the_time_needs_a_start_at_zero_and_held_unread_entries_are_left_out()
+{
+    let time = "<csymbol encoding=\"text\" \
+                definitionURL=\"http://www.sbml.org/sbml/symbols/time\">t</csymbol>";
+    let model = sbml_with(&assignment(
+        "q",
+        &format!("<apply><plus/><cn>1</cn>{time}</apply>"),
+    ))
+    .replace(
+        "</listOfParameters>",
+        "<parameter id=\"q\" constant=\"true\"/></listOfParameters>",
+    );
+    let problem = |name: &str, start: &str| {
+        import(&write_problem(
+            name,
+            &[
+                ("model.xml", model.clone()),
+                (
+                    "parameters.tsv",
+                    format!("{PARAMETERS}extra\t0.1\t10\t1\tfalse\n"),
+                ),
+                (
+                    "experiments.tsv",
+                    format!("experimentId\ttime\tconditionId\ne1\t{start}\thigh\n"),
+                ),
+                (
+                    "measurements.tsv",
+                    rows_of_e1(&[("obs_A", "2"), ("obs_B", "2")]),
+                ),
+            ],
+        ))
+    };
+    let _ = problem("time-at-zero", "0");
+    let error = refusal(
+        "time-at-one",
+        &[
+            ("model.xml", model.clone()),
+            (
+                "experiments.tsv",
+                "experimentId\ttime\tconditionId\ne1\t1\thigh\n".to_string(),
+            ),
+            (
+                "measurements.tsv",
+                rows_of_e1(&[("obs_A", "2"), ("obs_B", "2")]),
+            ),
+        ],
+        &lossy_request(),
+    );
+    assert!(
+        error.contains("reads the time, and experiment e1 starts at 1 and not at 0"),
+        "{error}"
+    );
+}
+
+/// A pre-equilibration runs on through every switch in time, so it settles under the rate after
+/// the last one, and the experiment itself starts at 0 with the switch at 3 still to come.
+#[test]
+fn a_pre_equilibration_settles_after_the_last_switch_in_time() {
+    let time = "<csymbol encoding=\"text\" \
+                definitionURL=\"http://www.sbml.org/sbml/symbols/time\">t</csymbol>";
+    let rate = format!(
+        "<piecewise><piece><cn>0</cn><apply><lt/>{time}<cn>3</cn></apply></piece>\
+         <otherwise><ci>kf</ci></otherwise></piecewise>"
+    );
+    let imported = import(&write_problem(
+        "settles-late",
+        &[
+            (
+                "model.xml",
+                sbml().replace("<ci>kf</ci><ci>A</ci>", &format!("{rate}<ci>A</ci>")),
+            ),
+            (
+                "experiments.tsv",
+                "experimentId\ttime\tconditionId\ne1\t-inf\t\ne1\t0\t\n".to_string(),
+            ),
+            ("conditions.tsv", CONDITIONS.replace("pre\tkr\t0.1\n", "")),
+            (
+                "measurements.tsv",
+                rows_of_e1(&[("obs_A", "0"), ("obs_B", "2")]),
+            ),
+        ],
+    ));
+    assert!(has_entry(&imported, "time in a pre-equilibration"));
+    let settled = A0 * KF / (KF + KR);
+    // Until 3 nothing makes B, and it goes back to A.
+    let later = settled * mantra_types::math::exp(-KR * 2.0);
+    let wanted = nll_of(A0 - settled, 0.1, true) + nll_of(2.0 * later + 0.1, 0.2, false);
+    let got = total(&imported);
+    assert!(
+        (got - wanted).abs() <= 1e-5 * wanted.abs(),
+        "{got} against {wanted}"
+    );
 }

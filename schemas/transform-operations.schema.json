@@ -382,6 +382,24 @@
       ],
       "type": "string"
     },
+    "AssignedAmount": {
+      "additionalProperties": false,
+      "description": "One compartment an `assign` event gives an amount, and that amount.",
+      "properties": {
+        "compartment": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expression",
+          "description": "An expression of the compartment amounts, the parameters and the event time. Where it reads\nan amount or the time, the event's `state_read` says at which instant."
+        }
+      },
+      "required": [
+        "compartment",
+        "value"
+      ],
+      "type": "object"
+    },
     "CalendarProjection": {
       "description": "What a calendar clock projects the subject's declared calendar origin to.",
       "oneOf": [
@@ -868,6 +886,24 @@
           "required": [
             "source",
             "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An expression of the compartment amounts, the parameters and the event time, read where a\n`condition` trigger fires (issue #479); refused after any other trigger.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "source": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "expression"
           ],
           "type": "object"
         }
@@ -5034,6 +5070,27 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Gives compartments new amounts, all at once (issue #479): every value is read before any is\ngiven. After a `condition` trigger only.",
+          "properties": {
+            "kind": {
+              "const": "assign",
+              "type": "string"
+            },
+            "targets": {
+              "items": {
+                "$ref": "#/$defs/AssignedAmount"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "targets"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5245,6 +5302,46 @@
             "expression",
             "threshold",
             "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each time `when` turns from false to true (issue #479), whatever turns it: the flow, an\namount another rule assigns, or time. A model whose rules have this trigger has no rule\nwith another, and each such rule emits one `assign` event (`condition_events.rs`).",
+          "properties": {
+            "initial_value": {
+              "description": "What `when` counts as before the state start: false fires a rule whose condition holds\nthere, true does not.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "condition",
+              "type": "string"
+            },
+            "persistent": {
+              "description": "Whether a firing whose event is still to come is carried out although `when` has turned\nfalse again.",
+              "type": "boolean"
+            },
+            "precedence": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which of several events due at one instant is carried out first: the one whose\n`precedence` is larger, read as each is chosen. Where the choice is open and changes\nwhat follows, the subject is refused by name."
+            },
+            "when": {
+              "$ref": "#/$defs/RuleGuard",
+              "description": "Comparisons of the compartment amounts, the parameters and the event time."
+            }
+          },
+          "required": [
+            "kind",
+            "when",
+            "initial_value",
+            "persistent"
           ],
           "type": "object"
         }

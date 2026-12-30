@@ -426,3 +426,51 @@ fn the_checkpointed_adjoint_fits_the_likelihood_with_lbfgs() {
     .to_string();
     assert!(error.contains("bfgs and lbfgs"), "{error}");
 }
+
+/// Every parameter held: one evaluation of the likelihood, under each stiff integrator. The
+/// multistep one indexes the first sensitivity, so a plan with none must not ask it for any
+/// (issue #479).
+#[test]
+fn a_calibration_with_every_parameter_held_is_one_evaluation() {
+    let mut held = request();
+    held.held = serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.held-parameter-request/v1alpha1",
+        "held": package().scientific_model.parameters.iter()
+            .map(|p| serde_json::json!({"kind": "parameter", "id": p.id.0}))
+            .collect::<Vec<_>>(),
+    }))
+    .unwrap();
+    let start = |request: &QspCalibrationRequest, policy: &RuntimePolicy| {
+        fit(&package(), &protocol(), &measurements(), request, policy).unwrap()
+    };
+    let mut totals = Vec::new();
+    for method in ["bdf", "esdirk34"] {
+        let mut policy = threads(1);
+        let stepper: mantra_model::GenericOdeSolverMethod =
+            serde_json::from_value(serde_json::json!(method)).unwrap();
+        policy.generic_ode_solver.value_only = stepper;
+        policy.generic_ode_solver.first_order = stepper;
+        let result = start(&held, &policy);
+        assert_eq!(result.outcome, Outcome::Fitted, "{method}");
+        let evaluated = result.fit.as_deref().unwrap();
+        assert!(evaluated.converged, "{method}");
+        assert!(
+            evaluated.iterations.iter().all(|i| i.iteration == 0),
+            "{method}"
+        );
+        assert!(result.estimates.iter().all(|e| e.held), "{method}");
+        totals.push(result.total.unwrap());
+    }
+    let population = calibration_from_disk();
+    let plan = package().compile().unwrap();
+    let value = mantra_engine::evaluate_population(&plan, &population, &threads(1))
+        .unwrap()
+        .objective
+        .unwrap();
+    for total in totals {
+        assert!(
+            (total - value).abs() <= 1e-5 * value.abs(),
+            "{total} vs {value}"
+        );
+    }
+}

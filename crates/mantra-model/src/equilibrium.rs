@@ -17,6 +17,11 @@
 //! value of `R_x` there, gains at least one exact derivative order per step (the error's lowest
 //! order is multiplied by `I - J^-1 R_x`, whose value is zero), so [`CHORD_STEPS`] steps give
 //! every order a carrier holds.
+//!
+//! Dynamics that read the event time only to switch (a `select` comparing it with data or
+//! parameters: a step input) are autonomous once every switch has passed, and it is there that a
+//! run from the state start settles, so the root is of those dynamics (issue #479,
+//! `late_instant`). Dynamics that read the time otherwise have no equilibrium and are refused.
 
 use crate::{
     CompiledComponent, CompiledGenericOdeDosing, CompiledOdeComponent, DualNumber,
@@ -137,6 +142,7 @@ impl ExecutableModelPlan {
     pub fn equilibration_conditions<T: DualNumber>(
         &self,
         fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
         dimension: usize,
         request: &StartEquilibration,
     ) -> Result<BTreeMap<SemanticId, T>> {
@@ -153,7 +159,127 @@ impl ExecutableModelPlan {
             }
             conditioned.insert(id, T::constant(*value, dimension));
         }
+        if self.dynamics_read_time() {
+            self.switch_late(&mut conditioned, random, dimension)?;
+        }
         Ok(conditioned)
+    }
+
+    /// Whether the dynamics read the event time in the comparison of a `select` alone, so that
+    /// they no longer change once every such switch has passed (issue #479). An anchored clock, a
+    /// time-varying input and a time in any value count as reading it otherwise.
+    pub fn dynamics_only_switch_in_time(&self) -> bool {
+        fn walk(plan: &ExecutableModelPlan, value: &serde_json::Value, compared: bool) -> bool {
+            match value {
+                serde_json::Value::Object(map) => {
+                    let op = map.get("op").and_then(serde_json::Value::as_str);
+                    match op {
+                        Some("time") => return compared,
+                        Some(op) if crate::CLOCK_OPS.contains(&op) => return false,
+                        Some("individual") => {
+                            let definition = map
+                                .get("id")
+                                .and_then(serde_json::Value::as_str)
+                                .map(|id| SemanticId(id.into()))
+                                .filter(|id| plan.time_scoped_parameters.contains(id))
+                                .and_then(|id| plan.individual_parameter_definitions.get(&id));
+                            return definition.is_none_or(|definition| {
+                                serde_json::to_value(definition)
+                                    .is_ok_and(|value| walk(plan, &value, compared))
+                            });
+                        }
+                        _ => {}
+                    }
+                    let smoothed = map.get("smoothing").is_some_and(|s| !s.is_null());
+                    map.iter().all(|(field, child)| {
+                        let side = op == Some("select")
+                            && !smoothed
+                            && matches!(field.as_str(), "lhs" | "rhs");
+                        walk(plan, child, compared || side)
+                    })
+                }
+                serde_json::Value::Array(items) => {
+                    items.iter().all(|item| walk(plan, item, compared))
+                }
+                _ => true,
+            }
+        }
+        let CompiledComponent::GenericOde(ode) = &self.kernel else {
+            return false;
+        };
+        !self.model.has_dose_inputs()
+            && ode.clock_switches.iter().all(|switch| {
+                switch.covariates.iter().all(|id| {
+                    !id.0.starts_with("__clock::")
+                        && !self.series_backed_covariates.contains_key(id)
+                })
+            })
+            && ode.derivatives.iter().all(|derivative| {
+                serde_json::to_value(derivative).is_ok_and(|value| walk(self, &value, false))
+            })
+    }
+
+    /// Puts into `conditioned` an instant after every switch of the dynamics, and the side each
+    /// moving switch is on there. No derivative: the dynamics are constant in time around it.
+    fn switch_late<T: DualNumber>(
+        &self,
+        conditioned: &mut BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        dimension: usize,
+    ) -> Result<()> {
+        let CompiledComponent::GenericOde(ode) = &self.kernel else {
+            return Ok(());
+        };
+        let values = |map: &BTreeMap<SemanticId, T>| {
+            map.iter()
+                .map(|(id, value)| (id.clone(), value.value()))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let (fixed, effects) = (values(conditioned), values(random));
+        let evaluate = |expression: &Expression| {
+            crate::evaluate_expression(
+                expression,
+                &self.individual_parameter_definitions,
+                &fixed,
+                &effects,
+                &mut BTreeMap::new(),
+                &mut std::collections::BTreeSet::new(),
+                None,
+            )
+        };
+        let mut lines = Vec::new();
+        for switch in &ode.clock_switches {
+            lines.push((evaluate(&switch.slope)?, evaluate(&switch.offset)?));
+        }
+        let late = lines
+            .iter()
+            .filter(|(slope, _)| *slope != 0.0)
+            .map(|(slope, offset)| (offset / slope).abs())
+            .fold(1.0_f64, f64::max)
+            * 2.0;
+        if !late.is_finite() {
+            return Err(MantraError::Numerical(
+                "the state start's equilibration: a switch of the dynamics in time has no finite \
+                 instant"
+                    .into(),
+            ));
+        }
+        conditioned.insert(
+            crate::time_leaf_synthetic_id(),
+            T::constant(late, dimension),
+        );
+        for (index, (switch, (slope, offset))) in ode.clock_switches.iter().zip(&lines).enumerate()
+        {
+            if switch.moving {
+                let side = if slope * late + offset > 0.0 {
+                    1.0
+                } else {
+                    0.0
+                };
+                conditioned.insert(crate::switch_side_id(index), T::constant(side, dimension));
+            }
+        }
+        Ok(())
     }
 
     /// The equilibrium of a state start at `time` on values, as the engine finds it: the
@@ -171,8 +297,8 @@ impl ExecutableModelPlan {
                 .map(|(id, v)| (id.clone(), ForwardValue::constant(*v, 0)))
                 .collect::<BTreeMap<_, _>>()
         };
-        let conditioned = self.equilibration_conditions(&lift(fixed), 0, request)?;
         let random = lift(random);
+        let conditioned = self.equilibration_conditions(&lift(fixed), &random, 0, request)?;
         let start: Vec<f64> = self
             .equilibration_start(&conditioned, &random, 0, time.into(), request)?
             .into_iter()
@@ -244,10 +370,11 @@ impl ExecutableModelPlan {
                     .into(),
             ));
         }
-        if self.dynamics_read_time() {
+        if self.dynamics_read_time() && !self.dynamics_only_switch_in_time() {
             return Err(MantraError::Unsupported(
-                "an equilibrated state start is refused where the dynamics read the event time: \
-                 a system whose dynamics change with time has no equilibrium (issue #329)"
+                "an equilibrated state start is refused where the dynamics read the event time \
+                 other than to switch at an instant: a system whose dynamics keep changing with \
+                 time has no equilibrium (issue #329)"
                     .into(),
             ));
         }

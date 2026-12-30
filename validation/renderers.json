@@ -1617,6 +1617,14 @@
   ]
  },
  {
+  "script": "petab_collection.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/petab_exchange/reports/collection.json"
+  ]
+ },
+ {
   "script": "petab_test_suite.py",
   "args": [],
   "write": false,
