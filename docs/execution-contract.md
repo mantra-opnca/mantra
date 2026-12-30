@@ -862,15 +862,19 @@ per_fit` on `mantra fit` and `mantra fit-pipeline` (`mantra-fit`'s `ode_solver.r
 the `auto` *method* (#251), which starts every single solve on an explicit pair and falls back
 inside it. A per-fit choice holds for every solve of the fit.
 
-@@DEFAULT@@
+The declared solver is the default. `validation/ode_solver_cost/per_fit_go_rule.json` states what a
+per-fit choice must show before it replaces it.
 
 - **The choice.** Before its first evaluation the fit solves every subject once for values, at the
   starting parameters and the prior mean, on an explicit pair and on the declared solver.
-  `vern7_jet` is tried first and `tsit45_jet` where the first is refused; the refusals are the
-  factored joint pass's (`factored_joint::refusal`) and the pair's own, never restated. The pair is
+  `vern7_jet` is tried first and `tsit45_jet` where the first is refused. A pair needs one exact
+  joint pass on its own steps: the factored one wherever it covers the plan, else the contracted
+  adjoint (#455) where that covers it and the optimizer reads its gradient. A network's free weights
+  in the dynamics and initial amounts that read the parameters (a turnover model's baseline) take the
+  second route. The refusals are the passes' and the pair's own, never restated. The pair is
   taken where every one of its solves arrives inside the step budget at the pace test's rate
   (`StepCount`'s, #251, #270) and all of them together take at most `STEP_RATIO_LIMIT`
-  (@@LIMIT@@) times the declared solver's steps. The choice reads step counts and named failures,
+  (1.0) times the declared solver's steps. The choice reads step counts and named failures,
   never a time, a thread count or a lane count, so it is the same at every one.
 - **The restart.** While a fit runs on a chosen pair every solve is watched
   (`mantra-engine`'s `explicit_watch.rs`), with the pace test on, and the step comparison is made

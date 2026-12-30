@@ -188,6 +188,7 @@ fn a_request_is_refused_by_name_before_anything_is_evaluated() {
         approximation: MarginalApproximation::LaplaceContinuous,
         population_prior: None,
         penalized: None,
+        execution: None,
     };
     let mut bad = request(vec![]);
     bad.gate.alpha = 0.05;

@@ -111,6 +111,7 @@ fn a_maximum_a_posteriori_null_is_refused_by_its_prior_digest() {
         approximation: MarginalApproximation::LaplaceContinuous,
         population_prior,
         penalized: None,
+        execution: None,
     };
     // A penalized fit is no null either (issue #368).
     let Err(error) = screen_covariates(

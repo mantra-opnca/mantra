@@ -200,4 +200,57 @@ FeRx's `nlopt_lbfgs` on `warfarin_ode_laplace` takes 64.1 ms at 1e-8/1e-10 and 6
   `vern7_jet` fit at 1e-11, so the ceiling was under 2% of a fit. FeRx's first-order BFGS mode
   search was not built either: it is a measured difference, not a lever this study pulled.
 
+## One solver chosen per fit (issue #476)
+
+The stages above measure a solver someone named. Here the fit chooses for itself
+(`--ode-solver per_fit`, [`docs/execution-contract.md`](../../docs/execution-contract.md), "One ODE
+solver per fit") and is compared with today's defaults. [`per_fit_go_rule.json`](per_fit_go_rule.json)
+was committed before any measurement and decides whether the choice becomes the default. The two
+models marked `(dev)` set its constants; the rest were not looked at before the full run.
+
+<!-- per-fit-provenance:start -->
+<!-- per-fit-provenance:end -->
+
+<!-- per-fit-verdict:start -->
+<!-- per-fit-verdict:end -->
+
+<!-- per-fit-figure:start -->
+<!-- per-fit-figure:end -->
+
+Times are medians on one thread, the two arms alternating.
+
+<!-- per-fit-cost:start -->
+<!-- per-fit-cost:end -->
+
+What each fit chose and why:
+
+<!-- per-fit-choice:start -->
+<!-- per-fit-choice:end -->
+
+Each objective against a tight solve at the same estimates:
+
+<!-- per-fit-objective:start -->
+<!-- per-fit-objective:end -->
+
+<!-- per-fit-failures:start -->
+<!-- per-fit-failures:end -->
+
+## The implicit side (issue #476)
+
+A stiff fit keeps `bdf`, so what is left to gain there is a cheaper implicit solve. These are declared
+options that already exist, measured; no default changes on them.
+
+<!-- implicit-provenance:start -->
+<!-- implicit-provenance:end -->
+
+`rodas4_jet` at every derivative order, with the factored joint pass, on the stiff models above:
+
+<!-- implicit-stiff:start -->
+<!-- implicit-stiff:end -->
+
+Two iterations of `mantra qsp fit` on published reaction networks:
+
+<!-- implicit-networks:start -->
+<!-- implicit-networks:end -->
+
 <!-- evidence-tier: full -->

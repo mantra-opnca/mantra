@@ -2477,8 +2477,9 @@ enum Command {
         /// takes the pair for the whole fit where every solve arrives in no more steps, and starts
         /// the whole fit again on the default methods where a later solve fails or takes more.
         /// Taken by a `LaplaceContinuous` or adaptive Gauss-Hermite fit of a single-level
-        /// integrated plan by an optimizer that reads `--joint-pass`; every other fit integrates
-        /// as declared. The result's `ode_solver` entry says what was chosen, why, and any
+        /// integrated plan by an optimizer that reads `--joint-pass`, or, where the factored pass
+        /// does not cover the plan (a network's weights, a baseline that reads the parameters), by
+        /// one that reads the contracted adjoint; every other fit integrates as declared. The result's `ode_solver` entry says what was chosen, why, and any
         /// restart. Refused beside a named solver method. `docs/execution-contract.md`.
         #[arg(long, value_name = "CHOICE", value_parser = clap::builder::PossibleValuesParser::new(types::OdeSolverChoice::NAMES))]
         ode_solver: Option<String>,
@@ -2766,8 +2767,9 @@ enum Command {
         /// takes the pair for the whole fit where every solve arrives in no more steps, and starts
         /// the whole pipeline again on the default methods where a later solve fails or takes more.
         /// Taken by a `LaplaceContinuous` or adaptive Gauss-Hermite fit of a single-level
-        /// integrated plan by an optimizer that reads `--joint-pass`; every other fit integrates
-        /// as declared. The result's `ode_solver` entry says what was chosen, why, and any
+        /// integrated plan by an optimizer that reads `--joint-pass`, or, where the factored pass
+        /// does not cover the plan (a network's weights, a baseline that reads the parameters), by
+        /// one that reads the contracted adjoint; every other fit integrates as declared. The result's `ode_solver` entry says what was chosen, why, and any
         /// restart. Refused beside a named solver method. `docs/execution-contract.md`.
         #[arg(long, value_name = "CHOICE", value_parser = clap::builder::PossibleValuesParser::new(types::OdeSolverChoice::NAMES))]
         ode_solver: Option<String>,
