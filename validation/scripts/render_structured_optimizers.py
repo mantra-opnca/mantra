@@ -4,8 +4,9 @@
 The report is the on-demand study `cargo run --release -p mantra-fit --example
 structured_optimizers_study` writes: every optimizer that fits a marginal objective (the population
 searches polished), on each structure's acceptance cohort, against `rtr`'s fit of the same cohort.
-Fails unless the report is stamped at a clean tree, every pair ran, and no optimizer reported
-convergence outside the declared objective agreement of `rtr` (issue #494). `--check` writes nothing
+Fails unless the report is stamped at a clean tree, every pair the catalog lists ran, every other pair
+was refused by name, and no optimizer reported convergence outside the declared objective agreement of
+`rtr` (issue #494). `--check` writes nothing
 and fails when the page is out of date.
 
     python3 validation/scripts/render_structured_optimizers.py [ROOT] [--check]
@@ -24,6 +25,33 @@ STRUCTURES = ["occasion", "group", "group_occasion", "group_chain"]
 
 def fail(message):
     raise SystemExit(f"render_structured_optimizers: {message}")
+
+
+def take_refusals(report):
+    """The optimizers the catalog does not list for a structure, taken out of the report's rows: each
+    must have refused it by name. Returns `{optimizer: [structures]}`."""
+    refused = {}
+    for case in report["cases"]:
+        kept = []
+        for row in case["rows"]:
+            if row["optimizer"] == "rtr" or row["listed"]:
+                kept.append(row)
+                continue
+            if not (row.get("error") or "").startswith("unsupported feature: "):
+                fail(f"{case['structure']} {row['optimizer']}: the catalog does not list the pair, and it "
+                     f"was not refused by name: {row.get('error')}")
+            refused.setdefault(row["optimizer"], []).append(case["structure"])
+        case["rows"] = kept
+    return refused
+
+
+def refusals(refused):
+    """The sentence that names them, for the outcome block."""
+    if not refused:
+        return ""
+    named = "; ".join(f"`{optimizer}` on " + ", ".join(f"`{s}`" for s in structures)
+                      for optimizer, structures in refused.items())
+    return f" Not listed in the catalog, refused by name and not counted: {named}."
 
 
 def reaches(row, report):
@@ -46,7 +74,7 @@ def verify(report):
                 if not row["converged"]:
                     fail(f"{case['structure']}: rtr did not converge")
                 continue
-            if not row["listed"] or row.get("error") is not None:
+            if row.get("error") is not None:
                 fail(f"{case['structure']} {row['optimizer']}: did not run: {row.get('error')}")
             if row["converged"] and not reaches(row, report):
                 fail(f"{case['structure']} {row['optimizer']}: reports convergence "
@@ -151,6 +179,7 @@ def main():
     args = parser.parse_args()
     layer = Path(args.root) / "validation" / "structured_optimizers"
     report = json.loads((layer / "reports" / "structured_optimizers.json").read_text())
+    refused = take_refusals(report)
     verify(report)
     reached = sum(1 for case in report["cases"] for row in case["rows"]
                   if row["optimizer"] != "rtr" and reaches(row, report))
@@ -158,7 +187,7 @@ def main():
     stamp = (f"Computed at `{report['head'][:10]}` (clean tree), {report['threads']} threads, a budget of "
              f"{report['max_iterations']} iterations, objective agreement {report['objective_agreement']:g} nats.")
     outcome = (f"**{reached} of {total}** optimizer-structure pairs reach `rtr`'s optimum; the other "
-               f"{total - reached} stop short of it and none of them reports convergence.")
+               f"{total - reached} stop short of it and none of them reports convergence.{refusals(refused)}")
     collapse = collapses(report)
     collapse_text = ("; ".join(collapse) + ".") if collapse else \
         "No line search stopped at a variance the objective wanted raised."
