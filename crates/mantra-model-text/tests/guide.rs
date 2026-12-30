@@ -3,10 +3,12 @@
 //! A block of the guide is one of three things. A whole document compiles and is laid out as the
 //! formatter would. A quoted section, marked `<!-- from FILE -->`, is in that model's export. A
 //! message, marked `<!-- replace: A | B -->`, is what the document above says after that change
-//! (`of the next document:` takes the one below).
+//! (`of the next document:` takes the one below). Sections marked `<!-- after those operations -->`
+//! are in the export of the model the `json` block before them makes.
 
 use std::path::{Path, PathBuf};
 
+use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_model::load_model_package;
 use mantra_model_text::{analyze, export, format, reference, Severity};
 
@@ -37,16 +39,9 @@ fn blocks() -> Vec<(Option<String>, String)> {
     out
 }
 
-/// A document as an export or a file has it.
-fn document(path: &str) -> String {
-    let text = read(path);
-    if path.ends_with(".mantra") {
-        let analysis = analyze(&text, 1);
-        assert!(analysis.compiled.is_some(), "{path} does not compile");
-        assert_eq!(format(&text).text, text, "{path} is not laid out");
-        return text;
-    }
-    let mut package = load_model_package(text.as_bytes()).unwrap().package;
+/// A package as its export has it.
+fn exported(package: &[u8]) -> String {
+    let mut package = load_model_package(package).unwrap().package;
     package.extensions.clear();
     export(&package).unwrap()
 }
@@ -96,13 +91,34 @@ fn a_quoted_section_is_in_the_model_it_is_quoted_from() {
         let Some(path) = mark.as_deref().and_then(|m| m.strip_prefix("from ")) else {
             continue;
         };
-        let theirs = sections(&document(path));
+        let theirs = sections(&exported(read(path).as_bytes()));
         for section in sections(&text) {
             assert!(theirs.contains(&section), "{path} has no {section:#?}");
             quoted += 1;
         }
     }
-    assert!(quoted >= 25, "{quoted} sections");
+    assert!(quoted >= 22, "{quoted} sections");
+}
+
+#[test]
+fn the_operations_of_the_guide_make_the_sections_under_them() {
+    let guide = read("docs/model-text.md");
+    let (_, after) = guide.split_once("<!-- operations on ").unwrap();
+    let (path, after) = after.split_once(" -->\n```json\n").unwrap();
+    let (operations, _) = after.split_once("```").unwrap();
+    let operations: Vec<TransformOperation> = serde_json::from_str(operations).unwrap();
+    let base = read(path);
+    let made = apply_operations(base.as_bytes(), &operations, Gate::Compile).unwrap();
+    let theirs = sections(&exported(&made.bytes));
+    let (_, shown) = blocks()
+        .into_iter()
+        .find(|b| b.0.as_deref() == Some("after those operations"))
+        .unwrap();
+    let shown = sections(&shown);
+    assert_eq!(shown.len(), 3);
+    for section in shown {
+        assert!(theirs.contains(&section), "not made: {section:#?}");
+    }
 }
 
 #[test]
@@ -145,7 +161,12 @@ fn a_message_of_the_guide_is_what_the_reader_says() {
 #[test]
 fn every_block_of_the_guide_is_checked() {
     for (mark, text) in blocks() {
-        let known = ["from ", "replace: ", "of the next document: "];
+        let known = [
+            "from ",
+            "replace: ",
+            "of the next document: ",
+            "after those operations",
+        ];
         let marked = mark.is_some_and(|m| known.iter().any(|k| m.starts_with(k)));
         assert!(marked || text.starts_with("Model "), "unchecked: {text}");
     }

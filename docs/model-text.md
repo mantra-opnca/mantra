@@ -30,6 +30,8 @@ All of these give the same kind of package, and a model can go from one to anoth
 | `mantra model expand` ([`model-macros.md`](model-macros.md)) | The same structure recurs in many models and is worth a Lua module with arguments. |
 | `mantra compose` ([`model-composition.md`](model-composition.md)) | A model is put together from smaller models with declared ports. |
 
+Some sections are normally written by a command and only read here; see "Sections a command writes".
+
 `mantra document` is for the other JSON contracts (requests, bindings, plots) and does not write models.
 A document says only the model. Data bindings, fit settings, held parameters and priors stay in their
 own files.
@@ -334,46 +336,68 @@ Variability IOV
 
 A lumped declaration writes occasion variability as ordinary subject-level effects, one for each occasion
 a subject can have. All of them stand in the individual parameter, and only the effect of the occasion
-in force is active. An effect between subjects can stand beside them:
+in force is active. An effect between subjects can stand beside them.
 
-<!-- from crates/mantra-model-text/tests/documents/iiv-and-lumped-iov.mantra -->
+That is a lot of rows that must agree, so a typed operation writes them. Starting from an ordinary model
+with `ETA_CL`, `ETA_V` and `ETA_KA` in one block, put these two in `lump.json`:
+
+<!-- operations on fixtures/one_compartment_oral.model.json -->
+```json
+[
+  {"kind": "set_block_structure", "block": "IIV",
+   "structure": {"kind": "block_diagonal", "blocks": [["ETA_CL", "ETA_V", "ETA_KA"]]}},
+  {"kind": "add_iov_lumped", "id": "CL_IOV", "individual_parameter": "CL_i", "block": "IIV",
+   "rule": {"trigger": {"kind": "dose"}, "before_first_boundary": "own_occasion",
+            "sharing": {"mode": "independent"}},
+   "max_groups": 3, "variance": 0.03}
+]
+```
+
+```sh
+mantra model apply model.json --op @lump.json
+dsl export model.json
+```
+
+<!-- after those operations -->
 ```text
 Subject variability IIV
-    Structure = blocks (ETA_CL, ETA_V, ETA_KA), (ETA_CL_OCC1), (ETA_CL_OCC2),
-        (ETA_CL_OCC3)
+    Structure = blocks (ETA_CL, ETA_V, ETA_KA), (CL_IOV_OCC1), (CL_IOV_OCC2),
+        (CL_IOV_OCC3)
     variance ETA_CL           = 0.09
     variance ETA_V            = 0.09
     variance ETA_KA           = 0.16
-    covariance ETA_CL, ETA_V  = 0
+    variance CL_IOV_OCC1      = 0.03
+    variance CL_IOV_OCC2      = 0.03
+    variance CL_IOV_OCC3      = 0.03
+    covariance ETA_CL, ETA_V  = 0.01
     covariance ETA_CL, ETA_KA = 0
     covariance ETA_V, ETA_KA  = 0
-    variance ETA_CL_OCC1      = 0.03
-    variance ETA_CL_OCC2      = 0.03
-    variance ETA_CL_OCC3      = 0.03
-    Same as ETA_CL_OCC1 = ETA_CL_OCC2, ETA_CL_OCC3
+    Same as CL_IOV_OCC1 = CL_IOV_OCC2, CL_IOV_OCC3
 
 Lumped occasion variability CL_IOV
     Parameter = CL_i
-    Occasion effects = ETA_CL_OCC1, ETA_CL_OCC2, ETA_CL_OCC3
+    Occasion effects = CL_IOV_OCC1, CL_IOV_OCC2, CL_IOV_OCC3
     Max occasions = 3
     Starts at = each dose
     Before first = own occasion
     Sharing = independent
 
 Individual parameters
-    CL_i = CL * exp(ETA_CL + ETA_CL_OCC1 + ETA_CL_OCC2 + ETA_CL_OCC3) [L/h]
+    CL_i = CL * exp(ETA_CL) * exp(CL_IOV_OCC1 + CL_IOV_OCC2 + CL_IOV_OCC3) [L/h]
     V_i  = V * exp(ETA_V) [L]
     Ka_i = Ka * exp(ETA_KA) [1/h]
 ```
 
 `Same as` ties the three variances, so one variance between occasions is estimated.
 
-**Put each occasion effect in a group of its own, as here.** Under `Structure = dense` the first occasion's
-effect is free to covary with `ETA_CL` and the others, while the tied effects of later occasions are not.
-The occasions would then not be exchangeable. The compiler does not refuse that today (issue #506).
+**What to look for when reading one: each occasion effect in a group of its own, as here.** The first
+operation is what causes that. Without it the block stays `Structure = dense`, the first occasion's effect is
+free to covary with `ETA_CL` and the others, and the tied effects of later occasions are not. The occasions
+would then not be exchangeable. Neither the operation nor the compiler prevents that today (issue #506).
 
-Where the data have a recorded occasion, prefer `Level = occasion`. It has no limit on the number of
-occasions and cannot be written in the unbalanced way.
+Where the data have a recorded occasion, prefer `Level = occasion`, which `mantra model
+add-occasion-effect` adds. It has no limit on the number of occasions and cannot be written in the
+unbalanced way.
 
 ## Mixtures
 
@@ -626,8 +650,16 @@ Individual parameters
     CL_i = (CLNR + SLOPE * CRCL) * exp(ETA_CL) [L/h]
 ```
 
-**FREM** ([`frem.md`](frem.md)) models a covariate jointly with the random effects. Each covariate has an
-effect in the subject block, a mean parameter, a scale, and the value it is measured against:
+**FREM** ([`frem.md`](frem.md)) models a covariate jointly with the random effects. The model is normally built
+from an ordinary one, not written:
+
+```sh
+mantra frem construct base.json events.json --request construction-request.json --package model.json
+```
+
+The command reads the covariates in the data. From them it adds an effect and a mean for each covariate, with
+starting values, and joins the effects to the block of the parameters they may explain. The text form is for
+reading what it made:
 
 <!-- from examples/models/frem-covariates/model.json -->
 ```text
@@ -635,6 +667,10 @@ FREM
     Covariate WT = log, reference 70 [kg], effect Z_WT, mean MU_WT
     Covariate AGE = identity, reference 40 [a], effect Z_AGE, mean MU_AGE
 ```
+
+The other rows it adds are in their usual places: `MU_WT` and `MU_AGE` under `Covariate mean parameters`,
+`Z_WT` and `Z_AGE` in the subject block, which has `factor` rows because the package declares the factor.
+Those starting values come from the data, so build the model again with the command when the data change.
 
 Categorical covariates (`Categorical SEX = levels F, M, reference F`) and covariates followed over time
 (`Trajectory WT = state W, measured by WT_OBS on identity scale`) are rows of the same section.
@@ -660,6 +696,21 @@ Network EFF
 
 **Unit definitions** ([`unit-definitions.md`](unit-definitions.md)) declare molar masses and equivalences, one
 row each: `Equivalence = 1 oxycodone is 1.5 morphine by mass`.
+
+## Sections a command writes
+
+A few sections hold rows that must agree with each other or come from the data. A command writes them, and the
+text form is for reading, reviewing and small changes. `dsl export` shows what a command made, and a document
+built back with `dsl build` gives the same model.
+
+| Section | Written by |
+| --- | --- |
+| `FREM` | `mantra frem construct`; `mantra model add-trajectory` for a covariate followed over time |
+| `Lumped occasion variability` | the operation `add_iov_lumped`, through `mantra model apply` |
+| `Network`, with its weights | `mantra model add-network`, or `apply-network` for stated weights |
+| `Processed value` and its `Regimen` | `mantra compose`, from a composition |
+
+The other sections are short enough to write by hand, and `mantra model` has a command for most of them too.
 
 ## Checking
 
