@@ -56,6 +56,26 @@ Both were built so that a run can be given the card, not because the card is fas
 
 A closed form's term costs the processor about as much as handing it to a card does, so the card is ahead only at long records, and then barely. The kernel alone was 2.4 to 4.8 times as fast at long records (`data/values-4070.jsonl`); the rest of an item is the host's.
 
+The other closed forms, the ported functions and the other optimizers were timed on the same machine on 2026-12-29 (`data/batch28-4070.jsonl`; every card run the bytes of its run on the threads):
+
+| Run | Threads, s | Card, s |
+|---|---:|---:|
+| Importance sampling, two-compartment oral, 1,024,000 items | 0.68 | 1.73 |
+| `simulate`, two-compartment oral, 1,024,000 items | 12.4 | 13.5 |
+| Importance sampling, three-compartment infusion, 1,024,000 items | 0.82 | 2.02 |
+| `simulate`, one-compartment oral, 1,024,000 items | 5.8 | 7.7 |
+| Importance sampling, Michaelis-Menten elimination, 64,000 items | 0.10 | 0.61 |
+| Importance sampling, matrix exponential, 64,000 items | 0.09 | 0.63 |
+| `simulate`, an indirect response with `asin`, `atan` and the gamma functions in its right-hand side, 262,144 items | 168.0 | 8.6 |
+| Importance sampling, the same model, 262,144 items | 159.2 | 6.9 |
+| Laplace fit, `rtr`, contracted adjoint, 1,000 subjects, 3 iterations | 54.1 | 60.4 |
+| Laplace fit, `rbfgs`, contracted adjoint, the same | 31.0 | 33.4 |
+| Laplace fit, `natural-gradient`, forward gradient (mode searches on the card), the same | 93.5 | 98.1 |
+| Laplace fit, `fisher`, forward gradient, the same | 50.4 | 55.6 |
+| Laplace fit, `lbfgs`, 300 subjects, every state restored twice | 8.2 | 20.8 |
+
+The function gate on the card held all 58 cases, none refused, 3,454,986 points equal. Not measured: zero-order elimination (the example run for it was zero-order absorption, whose items stayed on the threads) and the three-compartment simulation at 1,024,000 items (the timing program was killed there). In the fit with restored states only 1,800 of 32,609 items were solved on the card; the rest went to the threads, counted as "a record's action depends on the item", and why is not yet known.
+
 | NUTS, myelosuppression, 4 chains, 12 transitions | Threads, forward, s | Threads, checkpointed adjoint, s | Card, checkpointed adjoint, s |
 |---|---:|---:|---:|
 | 24 subjects | 1.9 | 2.4 | 16.9 |

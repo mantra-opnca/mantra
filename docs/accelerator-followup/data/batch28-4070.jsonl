@@ -1,0 +1,29 @@
+{"date":"2026-12-29","machine":"RTX 4070 SUPER, 20 threads of an i9-10850K, NVRTC 12.9","binary":"3cef9e55a","run":"gate functions, 60000 points a case","cases":58,"refused":0,"equal":3454986,"stopped":25072,"different":0}
+{"run":"importance sampling","case":"one-compartment-oral","items":64000,"threads_s":0.06,"card_s":0.57,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"one-compartment-oral","items":1024000,"threads_s":0.18,"card_s":1.04,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"one-compartment-oral","items":64000,"threads_s":0.36,"card_s":0.98,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"one-compartment-oral","items":1024000,"threads_s":5.79,"card_s":7.75,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"two-compartment-oral","items":64000,"threads_s":0.13,"card_s":0.64,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"two-compartment-oral","items":1024000,"threads_s":0.68,"card_s":1.73,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"two-compartment-oral","items":64000,"threads_s":0.66,"card_s":2.38,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"two-compartment-oral","items":1024000,"threads_s":12.36,"card_s":13.5,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"three-compartment-iv-infusion","items":64000,"threads_s":0.15,"card_s":0.73,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"three-compartment-iv-infusion","items":1024000,"threads_s":0.82,"card_s":2.02,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"three-compartment-iv-infusion","items":64000,"threads_s":0.84,"card_s":1.76,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"three-compartment-iv-infusion","items":1024000,"note":"the timing program was killed here (exit 137); not measured"}
+{"run":"simulate","case":"indirect response with asin, atan, lgamma, digamma and trigamma in its right-hand side","items":16384,"threads_s":10.22,"card_s":0.95,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"the same","items":262144,"threads_s":167.99,"card_s":8.58,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"the same","items":16384,"threads_s":13.07,"card_s":5.48,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"the same","items":262144,"threads_s":159.16,"card_s":6.89,"on_device":"all","same_bytes":true}
+{"run":"LaplaceContinuous fit, lbfgs, contracted adjoint, 5 iterations, 300 subjects, every state restored at 200 h and 700 h","threads_s":8.20,"card_s":20.81,"on_device":"1800 of 32609 items; 30809 on the threads, a record's action depends on the item","same_bytes":true}
+{"run":"LaplaceContinuous fit, rtr, contracted adjoint, 3 iterations, 1000 subjects","threads_s":54.07,"card_s":60.42,"on_device":"31156 of 31156","same_bytes":true}
+{"run":"LaplaceContinuous fit, rbfgs, contracted adjoint, 3 iterations, 1000 subjects","threads_s":30.95,"card_s":33.38,"on_device":"36110 of 36110","same_bytes":true}
+{"run":"LaplaceContinuous fit, natural-gradient, forward gradient, 3 iterations, 1000 subjects","threads_s":93.46,"card_s":98.13,"on_device":"32108 of 32108 (mode searches)","same_bytes":true}
+{"run":"LaplaceContinuous fit, fisher, forward gradient, 3 iterations, 1000 subjects","threads_s":50.40,"card_s":55.57,"on_device":"32443 of 32443 (mode searches)","same_bytes":true}
+{"run":"importance sampling","case":"michaelis-menten-elimination","items":64000,"threads_s":0.10,"card_s":0.61,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"michaelis-menten-elimination","items":64000,"threads_s":0.54,"card_s":1.21,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"matrix exponential","items":64000,"threads_s":0.09,"card_s":0.63,"on_device":"all","same_bytes":true}
+{"run":"simulate","case":"matrix exponential","items":64000,"threads_s":0.32,"card_s":1.17,"on_device":"all","same_bytes":true}
+{"run":"importance sampling","case":"zero-first-order-absorption","items":64000,"threads_s":0.19,"card_s":0.66,"on_device":"none: every item on the threads","same_bytes":true}
+{"run":"simulate","case":"zero-first-order-absorption","items":64000,"threads_s":0.83,"card_s":1.36,"on_device":"none: every item on the threads","same_bytes":true}
+{"note":"zero-order elimination was not timed on a card: the example chosen for it is zero-order absorption, whose items stayed on the threads. Its bytes are held through the stand-in (tests/installed_values.rs)."}
