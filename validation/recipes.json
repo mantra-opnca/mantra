@@ -1291,20 +1291,20 @@
    "seconds": 1618.6
   },
   "iov-lumped-uncertainty-comparison": {
-   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "reports": [
     "validation/iov_lumped_eta/reports/uncertainty_comparison_full.json",
     "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_full.json"
    ],
-   "seconds": 102.4
+   "seconds": 190.5
   },
   "iov-lumped-uncertainty-comparison-smoke": {
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "reports": [
     "validation/iov_lumped_eta/reports/uncertainty_comparison_smoke.json",
     "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_smoke.json"
    ],
-   "seconds": 15.1
+   "seconds": 1445.3
   },
   "iov-shrinkage-cohort": {
    "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
@@ -2368,7 +2368,7 @@
    "seconds": 965.3
   },
   "validation-kappa-transforms": {
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "reports": [
     "validation/random_effect_transforms/kappa/reports/diagnostics_declared_shash.json",
     "validation/random_effect_transforms/kappa/reports/diagnostics_declared_tukey_g_h.json",
@@ -2382,7 +2382,7 @@
     "validation/random_effect_transforms/kappa/reports/fitted_identity.model.json",
     "validation/random_effect_transforms/kappa/reports/truth_recovery_summary.json"
    ],
-   "seconds": 9.6
+   "seconds": 1564.0
   },
   "validation-large-scale": {
    "head": "0de17271542f49a286247d9a39a6fd460be1d605",
