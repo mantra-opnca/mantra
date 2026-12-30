@@ -371,4 +371,17 @@ Two iterations of `mantra qsp fit` on published reaction networks:
 | SalazarCavazos_MBoC2020 | 75 | 6 | sparse, adjoint |  | Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value` |
 <!-- implicit-networks:end -->
 
+**What this shows.** Nothing here is a reason to change a default.
+
+- `rodas4_jet` is a declared alternative for its exact higher orders, not for its speed: it took 5 to
+  13 times as long as `bdf` on the fits it finished and did not finish the other seven in 300 s.
+- On these networks sparse and dense LU cost the same. The factorization is not where the time goes at
+  33 to 75 states.
+- The checkpointed adjoint finds the forward sensitivities' objective. On the network with 84
+  estimated parameters it saved 6 to 7% over two iterations, which is no measure of a whole fit.
+- The first run found a defect: the adjoint handed its records their observed lag and nothing else, so
+  a likelihood that reads a declared record value (here each measurement's own noise) was refused.
+  It now reads the same record data as every forward pass
+  (`crates/mantra-engine/tests/adjoint_qsp_paths.rs`).
+
 <!-- evidence-tier: full -->

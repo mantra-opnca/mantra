@@ -1077,6 +1077,13 @@
    ],
    "seconds": 118.5
   },
+  "geometric-residuals-study": {
+   "head": "a99957d6b17a1a87c739cb27f433510dc772f384",
+   "reports": [
+    "validation/geometric_residuals/reports/study.json"
+   ],
+   "seconds": 6807.5
+  },
   "geometric-uncertainty-full": {
    "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "reports": [
@@ -1920,6 +1927,13 @@
     "validation/pbpk/reports/pbpk_evidence.json"
    ],
    "seconds": 1338.5
+  },
+  "per-fit-solver": {
+   "head": "0fd08acebcf697bdaa4fda851cf491360eae9664",
+   "reports": [
+    "validation/ode_solver_cost/reports/per_fit_solver.json"
+   ],
+   "seconds": 4015.7
   },
   "petab-collection": {
    "head": "e3c36d9ea37d22bfde805c647e0935ba38d87807",
