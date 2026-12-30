@@ -468,6 +468,7 @@ pub(crate) fn run(
             request.validate().map_err(anyhow::Error::msg)?;
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let fit = surface_base(&fitted.fit, command)?;
             if request.bank.is_individual() {
                 let bank = {
@@ -558,6 +559,7 @@ pub(crate) fn run(
             }
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let fit = surface_base(&fitted.fit, command)?;
             let bank: SurfaceBank = read_json(&bank)?;
             let (report, bank) = {
@@ -606,6 +608,7 @@ pub(crate) fn run(
             let refit_request = request.refit.unwrap_or_default();
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let fit = surface_base(&fitted.fit, command)?;
             let bank: SurfaceBank = read_json(&bank)?;
             let selection: postre::select::SelectionReport = read_json(&selection)?;
@@ -911,6 +914,7 @@ pub(crate) fn run(
             let request: PostreRequest = read_json(&request)?;
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             // A method on a subject-surface bank reads the fitted model alone; `--exact`, a draw
             // bank and the searches on one read a single-level fit.
             let base = surface_base(&fitted.fit, command)?;
@@ -1173,6 +1177,7 @@ pub(crate) fn run(
             };
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let Some(fit) = fitted.fit.single_level() else {
                 bail!("mantra postre projpred reads a single-level fit");
             };
@@ -1246,6 +1251,7 @@ pub(crate) fn run(
             };
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let Some(fit) = fitted.fit.single_level() else {
                 bail!("mantra postre library reads a single-level fit");
             };
@@ -1312,6 +1318,7 @@ pub(crate) fn run(
             };
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let Some(fit) = fitted.fit.single_level() else {
                 bail!("mantra postre frem reads a single-level fit");
             };
@@ -1378,6 +1385,7 @@ pub(crate) fn run(
             };
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let Some(fit) = fitted.fit.single_level() else {
                 bail!("mantra postre full-model reads a single-level fit");
             };

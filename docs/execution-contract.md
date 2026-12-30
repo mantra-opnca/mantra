@@ -853,6 +853,62 @@ own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
   that depends on a value, which is the form a compiled or device program takes.
   `validation/laplace_fit_cost/` measures fits under both.
 
+## One ODE solver per fit (issue #476)
+
+A `generic_ode` fit that an integrator solves runs on the solver its request declares (`bdf`, with
+`auto` for the second-order solves, unless a `--generic-ode-solver-*` flag names a method), or on
+one solver it chooses for itself: `RuntimePolicy.execution.ode_solver = per_fit`, `--ode-solver
+per_fit` on `mantra fit` and `mantra fit-pipeline` (`mantra-fit`'s `ode_solver.rs`). This is not
+the `auto` *method* (#251), which starts every single solve on an explicit pair and falls back
+inside it. A per-fit choice holds for every solve of the fit.
+
+@@DEFAULT@@
+
+- **The choice.** Before its first evaluation the fit solves every subject once for values, at the
+  starting parameters and the prior mean, on an explicit pair and on the declared solver.
+  `vern7_jet` is tried first and `tsit45_jet` where the first is refused; the refusals are the
+  factored joint pass's (`factored_joint::refusal`) and the pair's own, never restated. The pair is
+  taken where every one of its solves arrives inside the step budget at the pace test's rate
+  (`StepCount`'s, #251, #270) and all of them together take at most `STEP_RATIO_LIMIT`
+  (@@LIMIT@@) times the declared solver's steps. The choice reads step counts and named failures,
+  never a time, a thread count or a lane count, so it is the same at every one.
+- **The restart.** While a fit runs on a chosen pair every solve is watched
+  (`mantra-engine`'s `explicit_watch.rs`), with the pace test on, and the step comparison is made
+  again at every point the fit accepts. A solve that fails in the stepper, an accepted point where
+  the pair is no longer the cheaper, or any other error of the fit ends the attempt: its result is
+  thrown away whole and the fit runs again from its start on the declared solver, giving that
+  fit's own numbers. No fit is finished on two solvers. A failure on the declared solver is the
+  fit's failure.
+- **What is recorded.** `execution.ode_solver` names a chosen pair (absent on the declared solver,
+  so such a fit's entry is the bytes it was), and `ode_solver` holds the solver, the `reason`, the
+  probe's step counts and failures, and any restart: the iterations it had completed and their
+  objective evaluations, gradients and metric assemblies. The iteration in which an attempt ended
+  is not counted in them. No time is recorded: a time is not the same twice.
+- **What is always kept.** A named method, the affine split, a declared implicit linear solver, an
+  adjoint gradient and the direct joint pass keep the declared solver, with `held_by_the_request`
+  and the name in `detail`. `--ode-solver per_fit` beside a `--generic-ode-solver-*` flag is an
+  error. The tolerances and the step budget are the request's under either solver.
+- **Which fits choose.** Single-level `LaplaceContinuous` and adaptive Gauss-Hermite fits by an
+  optimizer that reads a joint pass (`rtr`, `lbfgs`, `bfgs` and the rest of the list
+  `joint_pass.rs` keeps), the polishes of a population search included. SAEM, importance sampling
+  and importance EM, the posterior samplers, the variational stage, NPAG, the first-order laws, the
+  fixed-effects and QSP fits, and every occasion or group fit integrate on the declared solver and
+  record nothing: each needs its own measurement first. `group-lasso` chooses, but reports no point
+  while it runs, so only a failed solve restarts it.
+- **One solver for what is compared.** A pipeline chooses once, at its start, for every stage, and
+  a restart starts the pipeline again; a stage whose solver is not left to it holds the whole
+  pipeline on the declared solver. Work that reads a fit (its uncertainty, SIR, `simulate --fit`,
+  `outputs`, `vpc`, `explore`, `identifiability`, `laplace-adequacy`, `decode`, the covariate
+  searches and screens, `postre`, `propose-effect`, `mie-be`, `causal-er`, `held-out-density`, the
+  FREM commands) takes the solver the fit names (`with_the_fits_solver`), unless a
+  `--generic-ode-solver-*` flag names one. A refit such a command makes chooses nothing and does
+  not restart: one the pair cannot solve is a failed refit, counted by name. Commands that fit
+  several models themselves (`screen-models`, `average-models`, `discriminate`) stay on the
+  declared solver throughout. Separate fits choose separately, the trials of a tuning sweep
+  included. A project comparison shows the solver each chose and withholds nothing, since they
+  agree to the solver error `validation/ode_solver_cost` measures; name a method in every
+  request to compare objectives closer than that.
+
 ## The checkpointed adjoint gradient (issue #329, slice 5)
 
 A fit of a plan with no random effect differentiates its records' likelihood. By default the

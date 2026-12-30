@@ -225,9 +225,13 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         _ => VpcKind::Continuous(serde_json::from_value(raw).map_err(|e| parse("VPC request", e))?),
     };
     let (package, population) = ctx.load(&args.model, &args.events)?;
-    let package = match &args.fit {
-        Some(fit) => fitted::apply_fit(&package, fit)?.0,
-        None => package,
+    let (package, generic_ode_solver) = match &args.fit {
+        Some(fit) => {
+            let (package, _, execution) = fitted::apply_fit(&package, fit)?;
+            let solver = ctx.the_fits_solver(args.generic_ode_solver, execution.as_ref());
+            (package, solver)
+        }
+        None => (package, args.generic_ode_solver),
     };
     let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
     let plan = ctx.compile_checked(&package, &population)?;
@@ -251,7 +255,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         None => None,
     };
     let policy = model::RuntimePolicy {
-        generic_ode_solver: args.generic_ode_solver,
+        generic_ode_solver,
         ..model::RuntimePolicy::default()
     };
     let _phase = ctx.progress.phase("predictive check");

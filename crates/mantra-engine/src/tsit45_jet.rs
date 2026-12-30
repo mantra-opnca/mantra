@@ -390,6 +390,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
             ));
         }
     }
+    let watched = crate::explicit_watch::WatchedDrive::begin(budget)?;
     let t_stop = *targets.last().expect("non-empty targets");
     let n = compartments.len();
     let dimension = crate::rodas4_jet::jet_dimension(&y0, fixed, random);
@@ -467,6 +468,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
             ERROR_EXPONENT,
         );
         let mut covered = crate::step_trace::is_tracing().then(Vec::new);
+        let mut paced_from = 0.0;
 
         while t < t_stop {
             accepted_steps += 1;
@@ -578,6 +580,12 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
             std::mem::swap(&mut y, &mut y_new);
             t = end;
             h = next_h;
+            watched.look(
+                &mut paced_from,
+                accepted_steps,
+                t - base_time,
+                t_stop - base_time,
+            )?;
         }
 
         if let Some(attempts_at_target) = covered {
@@ -594,6 +602,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
         Ok(results)
     };
     let result = steps();
+    watched.end(&result);
 
     telemetry::record_segment_solve(
         solve_order,

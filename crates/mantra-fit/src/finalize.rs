@@ -1122,6 +1122,7 @@ pub(crate) fn finalize_result(
         stopping_policy: config.stopping.recorded(),
         lanes: None,
         execution: None,
+        ode_solver: None,
         conditional_hessian_audit,
         pathway_overlap: None,
         saddle_audit: None,

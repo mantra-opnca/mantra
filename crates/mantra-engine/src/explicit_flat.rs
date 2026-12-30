@@ -676,6 +676,10 @@ pub(crate) fn drive<T: FlatJet>(
     if y0.len() != n || y0.iter().any(|jet| jet.flat_shape() != shape) {
         return FlatOutcome::OtherShape;
     }
+    let watched = match crate::explicit_watch::WatchedDrive::begin(budget) {
+        Ok(watched) => watched,
+        Err(error) => return FlatOutcome::Solved(Err(error)),
+    };
     let entries = T::shape_entries(&shape);
     let width = n * entries;
     let mut buffer = Vec::new();
@@ -792,6 +796,7 @@ pub(crate) fn drive<T: FlatJet>(
         }
         let mut covered = crate::step_trace::is_tracing().then(Vec::new);
         let mut weights = vec![0.0; stages_count];
+        let mut paced_from = 0.0;
 
         while t < t_stop {
             accepted_steps += 1;
@@ -1007,6 +1012,12 @@ pub(crate) fn drive<T: FlatJet>(
             }
             t = end;
             h = next_h;
+            watched.look(
+                &mut paced_from,
+                accepted_steps,
+                t - base_time,
+                t_stop - base_time,
+            )?;
         }
 
         if let Some(attempts_at_target) = covered {
@@ -1025,6 +1036,7 @@ pub(crate) fn drive<T: FlatJet>(
     if other_shape {
         return FlatOutcome::OtherShape;
     }
+    watched.end(&result);
     FLAT_SOLVES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
     telemetry::record_segment_solve(
@@ -1128,6 +1140,12 @@ pub(crate) fn drive_lanes<T: FlatJet>(
     {
         return None;
     }
+    let watched = match crate::explicit_watch::WatchedDrive::begin(budget) {
+        Ok(watched) => watched,
+        // Each lane through [`drive`], which fails the same way.
+        Err(_) => return None,
+    };
+    let mut paced_from = vec![0.0; problems.len()];
     let stages_count = tableau.stages;
     let last = stages_count - 1;
     let t_stop = *targets.last().expect("non-empty targets");
@@ -1473,6 +1491,13 @@ pub(crate) fn drive_lanes<T: FlatJet>(
             lane.in_step = false;
             if lane.t >= t_stop {
                 lane.outcome = Some(FlatOutcome::Solved(Ok(std::mem::take(&mut lane.results))));
+            } else if let Err(error) = watched.look(
+                &mut paced_from[k],
+                lane.accepted_steps,
+                lane.t - base_time,
+                t_stop - base_time,
+            ) {
+                fail(lane, error);
             }
         }
     }
@@ -1483,6 +1508,7 @@ pub(crate) fn drive_lanes<T: FlatJet>(
             .map(|lane| {
                 let outcome = lane.outcome.expect("every lane ends");
                 if let FlatOutcome::Solved(result) = &outcome {
+                    watched.end(result);
                     FLAT_SOLVES.fetch_add(1, Relaxed);
                     telemetry::record_segment_solve(
                         solve_order,

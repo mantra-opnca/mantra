@@ -39,6 +39,7 @@ mod bolus_only_lanes;
 pub(crate) mod condition_events;
 pub mod dense;
 mod explicit_flat;
+pub mod explicit_watch;
 mod first_order_lanes;
 mod generic_ode_exponential;
 pub mod geometric;

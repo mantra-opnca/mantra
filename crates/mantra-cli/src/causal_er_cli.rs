@@ -21,6 +21,7 @@ pub(crate) fn run(
     request.validate().map_err(anyhow::Error::msg)?;
     let (package, population) = ctx.load(source, events)?;
     let fitted = fitted::read_fitted_for(&package, fit_path)?;
+    let policy = &ctx.on_the_fits_solver(policy, fitted.fit.execution());
     let Some(fit) = fitted.fit.single_level() else {
         bail!(
             "mantra causal-er reads exposure from a single-level popPK fit; {} is a {:?} fit",

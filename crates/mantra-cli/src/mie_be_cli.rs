@@ -51,6 +51,7 @@ pub(crate) fn run(
     request.validate().map_err(anyhow::Error::msg)?;
     let (package, study) = ctx.load(source, events)?;
     let fitted = fitted::read_fitted_for(&package, fit_path)?;
+    let policy = &ctx.on_the_fits_solver(policy, fitted.fit.execution());
     let scenario = load_events(scenario_path)?.document;
     let sir;
     let (fit, source) = match uncertainty {

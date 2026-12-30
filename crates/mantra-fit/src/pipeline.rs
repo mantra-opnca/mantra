@@ -443,6 +443,10 @@ pub struct PipelineResult {
     pub failed: usize,
     pub not_run: usize,
     pub total_wall_seconds: f64,
+    /// How the pipeline chose the one ODE solver of its every stage (issue #476), where that was
+    /// left to it and its stages are fits that may choose one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ode_solver: Option<Box<crate::ode_solver::OdeSolverRecord>>,
 }
 
 impl PipelineResult {
@@ -544,7 +548,75 @@ fn checkpointed_stage(
     Ok(result)
 }
 
+/// Runs every stage of `request` in order. Where the policy leaves the ODE solver to the fit
+/// (issue #476), the pipeline chooses it once at its own start, for every stage, and a stage that
+/// has to give the explicit pair up starts the whole pipeline again on the declared solver.
 pub fn run_pipeline(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &PipelineRequest,
+    compile: &dyn Fn(&ModelPackage) -> Result<ExecutableModelPlan>,
+) -> Result<PipelineResult> {
+    let run = |policy: &RuntimePolicy| run_stages(package, population, policy, request, compile);
+    if policy.execution.ode_solver != mantra_types::OdeSolverChoice::PerFit {
+        return run(policy);
+    }
+    // A request that is not valid, or a package that does not compile or bind, is refused by the
+    // run itself.
+    let bound = request.validate().ok().and_then(|()| compile(package).ok());
+    let bound = bound
+        .as_ref()
+        .and_then(|plan| crate::dispatch::bind_for_fit(plan, population).ok());
+    let stages_choosing = bound.as_ref().map_or(0, |plan| {
+        request
+            .stages
+            .iter()
+            .filter(|stage| {
+                crate::ode_solver::may_choose(stage.optimizer, plan, policy, &stage.config)
+            })
+            .count()
+    });
+    match bound {
+        Some(plan) if stages_choosing == request.stages.len() => {
+            let (mut result, record) = crate::ode_solver::run_on_one_solver(
+                &plan,
+                population,
+                policy,
+                |policy| {
+                    request.stages.iter().all(|stage| {
+                        crate::dispatch::reads_the_contracted_adjoint(
+                            stage.optimizer,
+                            &plan,
+                            policy,
+                            &stage.config,
+                        )
+                    })
+                },
+                run,
+            )?;
+            result.ode_solver = Some(Box::new(record));
+            Ok(result)
+        }
+        _ => {
+            let mut result = run(&crate::ode_solver::on_the_declared_solver(policy))?;
+            if stages_choosing > 0 {
+                result.ode_solver = Some(Box::new(crate::ode_solver::OdeSolverRecord {
+                    solver: mantra_types::OdeSolverChoice::Declared,
+                    reason: crate::ode_solver::OdeSolverReason::HeldByTheRequest,
+                    detail: Some(
+                        "a stage of the pipeline is one whose solver is not left to it".into(),
+                    ),
+                    probe: None,
+                    restart: None,
+                }));
+            }
+            Ok(result)
+        }
+    }
+}
+
+fn run_stages(
     package: &ModelPackage,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -730,6 +802,7 @@ pub fn run_pipeline(
         authoritative_stage,
         stages,
         total_wall_seconds: started.elapsed().as_secs_f64(),
+        ode_solver: None,
     })
 }
 

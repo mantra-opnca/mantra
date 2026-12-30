@@ -215,6 +215,67 @@ impl OdeGradientRealization {
     }
 }
 
+/// Who chose the ODE solver a fit integrates a `generic_ode` with, and what was chosen (issue
+/// #476). The solver itself is the runtime policy's solver policy; this says whether that policy is
+/// a declaration or a fit's own choice.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OdeSolverChoice {
+    /// The runtime policy's solver, as it is declared.
+    #[default]
+    Declared,
+    /// Left to the fit, which chooses one solver before its first evaluation and keeps it
+    /// throughout, or starts again on the declared one (`mantra_fit::ode_solver`). A request only: a
+    /// result names the solver that ran, never this. Whatever chooses none runs the declared
+    /// solver, and work that reads a fit takes the solver the fit names.
+    PerFit,
+    /// What a fit chose: `tsit45_jet` at every derivative order.
+    Tsit45Jet,
+    /// What a fit chose: `vern7_jet` at every derivative order.
+    Vern7Jet,
+}
+
+impl OdeSolverChoice {
+    /// What a request may ask for; the solvers themselves are named by the solver policy's flags.
+    pub const NAMES: &'static [&'static str] = &["declared", "per_fit"];
+
+    /// Whether the declared solver runs: every value but a chosen pair, a `per_fit` that nothing
+    /// resolved included.
+    pub fn is_declared(&self) -> bool {
+        self.taken() == Self::Declared
+    }
+
+    /// The choice that runs under this value as it stands.
+    pub fn taken(self) -> Self {
+        match self {
+            Self::Declared | Self::PerFit => Self::Declared,
+            Self::Tsit45Jet => Self::Tsit45Jet,
+            Self::Vern7Jet => Self::Vern7Jet,
+        }
+    }
+
+    fn is_unstated(&self) -> bool {
+        *self == Self::Declared
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Declared => "declared",
+            Self::PerFit => "per_fit",
+            Self::Tsit45Jet => "tsit45_jet",
+            Self::Vern7Jet => "vern7_jet",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "declared" => Some(Self::Declared),
+            "per_fit" => Some(Self::PerFit),
+            _ => None,
+        }
+    }
+}
+
 /// How a result may be computed, as opposed to what is computed (issue #17). The number of
 /// threads is not here on purpose: it never changes a result.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -229,14 +290,19 @@ pub struct ExecutionPolicy {
     /// #329, slice 5).
     #[serde(default, skip_serializing_if = "OdeGradientRealization::is_forward")]
     pub ode_gradient: OdeGradientRealization,
+    /// Whether the ODE solver is the declared one or left to the fit (issue #476).
+    #[serde(default, skip_serializing_if = "OdeSolverChoice::is_unstated")]
+    pub ode_solver: OdeSolverChoice,
 }
 
 impl ExecutionPolicy {
     /// Whether what runs under this policy is what the default runs, so that a result has nothing
-    /// to name: a joint pass left to `auto` that nothing resolved is the direct pass.
+    /// to name: a joint pass left to `auto` that nothing resolved is the direct pass, and an ODE
+    /// solver left to the fit that nothing resolved the declared one.
     pub fn is_default(&self) -> bool {
         Self {
             joint_pass: self.joint_pass.taken(),
+            ode_solver: self.ode_solver.taken(),
             ..*self
         } == Self::default()
     }
@@ -256,6 +322,7 @@ impl ExecutionPolicy {
             reduction: self.reduction(),
             joint_pass: self.joint_pass.taken(),
             ode_gradient: self.ode_gradient,
+            ode_solver: self.ode_solver.taken(),
         }
     }
 }
@@ -272,6 +339,10 @@ pub struct ExecutionProvenance {
     pub joint_pass: JointPassRealization,
     #[serde(default, skip_serializing_if = "OdeGradientRealization::is_forward")]
     pub ode_gradient: OdeGradientRealization,
+    /// The explicit pair a fit chose for itself at every derivative order (issue #476); absent
+    /// where the declared solver ran.
+    #[serde(default, skip_serializing_if = "OdeSolverChoice::is_declared")]
+    pub ode_solver: OdeSolverChoice,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -451,6 +522,35 @@ pub mod omit {
 
     pub fn none(count: &usize) -> bool {
         *count == 0
+    }
+}
+
+#[cfg(test)]
+mod ode_solver_choice_tests {
+    use super::{ExecutionPolicy, OdeSolverChoice};
+
+    /// Issue #476: a policy keeps the `per_fit` it was asked for and no report repeats it, a chosen
+    /// pair is named, and only the two requests parse, so that a pair is never asked for here.
+    #[test]
+    fn a_request_is_kept_and_only_a_choice_is_reported() {
+        let policy = |ode_solver| ExecutionPolicy {
+            ode_solver,
+            ..ExecutionPolicy::default()
+        };
+        let asked = policy(OdeSolverChoice::PerFit);
+        assert!(asked.is_default());
+        assert_eq!(
+            serde_json::to_value(asked).unwrap()["ode_solver"],
+            "per_fit"
+        );
+        assert_eq!(asked.provenance(), ExecutionPolicy::default().provenance());
+        let chosen = policy(OdeSolverChoice::Vern7Jet);
+        assert!(!chosen.is_default());
+        assert_eq!(chosen.provenance().ode_solver, OdeSolverChoice::Vern7Jet);
+        for name in OdeSolverChoice::NAMES {
+            assert_eq!(OdeSolverChoice::parse(name).unwrap().name(), *name);
+        }
+        assert_eq!(OdeSolverChoice::parse("vern7_jet"), None);
     }
 }
 

@@ -361,6 +361,11 @@ pub struct Settings {
     pub max_iterations: Option<u64>,
     pub held: bool,
     pub numerical_mode: String,
+    /// The `generic_ode` pair the fit chose for itself (issue #476); absent for a fit on its
+    /// declared solver. Shown, and gating nothing: two fits that chose apart agree to the solver
+    /// tolerance they share.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ode_solver: Option<String>,
     /// How the Laplace treatment integrates the random effects, where it is not the subject-level
     /// block alone: `joint_laplace` over the subject and occasion effects of an occasion-aware
     /// fit, with its inner treatment (issue #50).
@@ -1591,6 +1596,12 @@ pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
             .and_then(|r| r.held.as_ref())
             .is_some_and(|h| !h.held.is_empty()),
         numerical_mode: enum_word(&fit.policy.execution.numerical_mode),
+        ode_solver: fit
+            .result
+            .execution()
+            .map(|execution| execution.ode_solver)
+            .filter(|solver| !solver.is_declared())
+            .map(|solver| solver.name().to_string()),
         latent_treatment: match &fit.result {
             AnyFitResult::SingleLevel(_) => None,
             AnyFitResult::Occasion(r) => Some(format!(

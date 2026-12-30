@@ -68,6 +68,7 @@ mod metric_assembly;
 mod metric_blocks;
 pub mod no_estimated_coordinate;
 pub mod observation_limits;
+pub mod ode_solver;
 mod structured_two_start;
 mod two_start;
 pub mod variational;

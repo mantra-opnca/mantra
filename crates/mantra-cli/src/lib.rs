@@ -815,6 +815,7 @@ impl RuntimePolicyArgs {
                 ode_gradient: types::OdeGradientRealization::parse(&self.ode_gradient).ok_or_else(
                     || anyhow::anyhow!("unknown ODE gradient `{}`", self.ode_gradient),
                 )?,
+                ode_solver: types::OdeSolverChoice::Declared,
             },
             capture_subject_failures: self.capture_failures,
             retry_captured_subjects: self.retry_captured_subjects
@@ -1050,6 +1051,50 @@ fn parse_state_atol(values: &[String]) -> Result<std::collections::BTreeMap<Stri
 /// Assembles the `GenericOdeSolverPolicy` this invocation should use from the four
 /// `--generic-ode-solver-*` overrides; an order with no flag keeps the policy default for that order
 /// (`bdf`, except `auto` at second order, issue #251).
+/// Whether the command names how its `generic_ode` solves step, rather than leaving that to the
+/// defaults or to the fit it runs or reads (issue #476). A tolerance is not a solver.
+fn names_a_solver(cli: &Cli) -> bool {
+    [
+        &cli.generic_ode_solver_value_only,
+        &cli.generic_ode_solver_first_order,
+        &cli.generic_ode_solver_second_order,
+        &cli.generic_ode_solver_higher_order,
+    ]
+    .iter()
+    .any(|method| method.is_some())
+}
+
+/// `policy` with the solver choice `--ode-solver` asks for. A named solver is always kept: beside
+/// one, `per_fit` is an error and no flag means `declared`.
+fn with_solver_choice(
+    policy: model::RuntimePolicy,
+    choice: Option<&str>,
+    names_a_solver: bool,
+) -> Result<model::RuntimePolicy> {
+    let ode_solver = match choice {
+        Some(name) => types::OdeSolverChoice::parse(name)
+            .ok_or_else(|| anyhow::anyhow!("unknown ODE solver choice `{name}`"))?,
+        None if names_a_solver => types::OdeSolverChoice::Declared,
+        None => DEFAULT_ODE_SOLVER_CHOICE,
+    };
+    anyhow::ensure!(
+        !(names_a_solver && ode_solver == types::OdeSolverChoice::PerFit),
+        "--ode-solver per_fit leaves the solver to the fit, and a --generic-ode-solver-* flag names \
+         one: give one of them (issue #476)"
+    );
+    Ok(model::RuntimePolicy {
+        execution: types::ExecutionPolicy {
+            ode_solver,
+            ..policy.execution
+        },
+        ..policy
+    })
+}
+
+/// The solver choice of `fit` and `fit-pipeline` without `--ode-solver`
+/// (`validation/ode_solver_cost/README.md`).
+const DEFAULT_ODE_SOLVER_CHOICE: types::OdeSolverChoice = types::OdeSolverChoice::Declared;
+
 fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolverPolicy> {
     let defaults = model::GenericOdeSolverPolicy::default();
     let resolve = |value: &Option<String>,
@@ -2425,6 +2470,18 @@ enum Command {
         optimizer: String,
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
+        /// Who chooses the `generic_ode` solver of the fit (issue #476): `declared`, the default,
+        /// integrates on the solver methods `--generic-ode-solver-*` name or default to, and
+        /// `per_fit` leaves one choice to the fit. It solves every subject once at the starting
+        /// values on an explicit pair (`vern7_jet`, else `tsit45_jet`) and on the default methods,
+        /// takes the pair for the whole fit where every solve arrives in no more steps, and starts
+        /// the whole fit again on the default methods where a later solve fails or takes more.
+        /// Taken by a `LaplaceContinuous` or adaptive Gauss-Hermite fit of a single-level
+        /// integrated plan by an optimizer that reads `--joint-pass`; every other fit integrates
+        /// as declared. The result's `ode_solver` entry says what was chosen, why, and any
+        /// restart. Refused beside a named solver method. `docs/execution-contract.md`.
+        #[arg(long, value_name = "CHOICE", value_parser = clap::builder::PossibleValuesParser::new(types::OdeSolverChoice::NAMES))]
+        ode_solver: Option<String>,
         /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
         /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
         /// non-default value is rejected, not silently ignored, for the others. The default
@@ -2702,6 +2759,18 @@ enum Command {
         request: PathBuf,
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
+        /// Who chooses the `generic_ode` solver of every stage (issue #476): `declared`, the default,
+        /// integrates on the solver methods `--generic-ode-solver-*` name or default to, and
+        /// `per_fit` leaves one choice to the fit. It solves every subject once at the starting
+        /// values on an explicit pair (`vern7_jet`, else `tsit45_jet`) and on the default methods,
+        /// takes the pair for the whole fit where every solve arrives in no more steps, and starts
+        /// the whole pipeline again on the default methods where a later solve fails or takes more.
+        /// Taken by a `LaplaceContinuous` or adaptive Gauss-Hermite fit of a single-level
+        /// integrated plan by an optimizer that reads `--joint-pass`; every other fit integrates
+        /// as declared. The result's `ode_solver` entry says what was chosen, why, and any
+        /// restart. Refused beside a named solver method. `docs/execution-contract.md`.
+        #[arg(long, value_name = "CHOICE", value_parser = clap::builder::PossibleValuesParser::new(types::OdeSolverChoice::NAMES))]
+        ode_solver: Option<String>,
         /// Refuse an adaptive grid larger than this many nodes per subject in any stage (default
         /// 100000).
         #[arg(long, value_name = "N")]
@@ -4979,6 +5048,8 @@ impl LoadedEvaluation {
 struct Ctx<'a> {
     frontend: &'a dyn Frontend,
     backend: model::GenericOdeBackendChoice,
+    /// Whether the command names its solver methods ([`names_a_solver`]).
+    names_a_solver: bool,
     /// Live status (issue #76): phases, artifacts and captured-failure counts of the run.
     progress: &'a progress::Reporter,
     /// `--record-run PROJECT --attempt ID` (issue #288): the bundle goes to the project's store
@@ -5049,6 +5120,38 @@ const FREM_COMMANDS: [&str; 8] = [
 ];
 
 impl Ctx<'_> {
+    /// `policy` for work that reads a fit (issue #476): unless the command names a solver, the one
+    /// the fit chose for itself, from its `execution` entry.
+    fn on_the_fits_solver(
+        &self,
+        policy: &model::RuntimePolicy,
+        execution: Option<&types::ExecutionProvenance>,
+    ) -> model::RuntimePolicy {
+        if self.names_a_solver {
+            return policy.clone();
+        }
+        let left_to_the_fit = model::RuntimePolicy {
+            execution: types::ExecutionPolicy {
+                ode_solver: types::OdeSolverChoice::PerFit,
+                ..policy.execution
+            },
+            ..policy.clone()
+        };
+        fit::ode_solver::with_the_fits_solver(&left_to_the_fit, execution)
+    }
+
+    /// [`Self::on_the_fits_solver`] for a command that takes the solver policy alone.
+    fn the_fits_solver(
+        &self,
+        solver: model::GenericOdeSolverPolicy,
+        execution: Option<&types::ExecutionProvenance>,
+    ) -> model::GenericOdeSolverPolicy {
+        if self.names_a_solver {
+            return solver;
+        }
+        fit::ode_solver::the_fits_solver(solver, execution)
+    }
+
     fn write_json<T: Serialize>(&self, value: &T, output: Option<&Path>) -> Result<()> {
         // Issues #312, #401: a declared exclusion and an entry law are part of every result they
         // shaped. Without one the value is written as it is, byte for byte.
@@ -5743,6 +5846,7 @@ fn run(
     let ctx = &Ctx {
         frontend,
         backend: generic_ode_solver.backend,
+        names_a_solver: names_a_solver(&cli),
         progress: reporter,
         record_run,
         command: cli.command.invocation().0,
@@ -6243,7 +6347,7 @@ fn run(
             let (package, population) = ctx.load(&source, &events)?;
             let (package, fitted_estimates) = match &fit_path {
                 Some(path) => {
-                    let (package, record) = fitted::apply_fit(&package, path)?;
+                    let (package, record, _) = fitted::apply_fit(&package, path)?;
                     (package, Some(record))
                 }
                 None => (package, None),
@@ -6591,8 +6695,9 @@ fn run(
             );
             let (package, population) = ctx.load(&source, &events)?;
             // The entry law of a simulation at a fit's estimates is the fit's own (issue #401): the
-            // random effects' variance it carries is of that population.
-            let (package, fitted_estimates, fitted_law) = match &fit_path {
+            // random effects' variance it carries is of that population. So is the solver a fit
+            // chose for itself (issue #476).
+            let (package, fitted_estimates, fitted_law, generic_ode_solver) = match &fit_path {
                 Some(path) => {
                     let fitted = fitted::read_fitted_for(&package, path)?;
                     let law = fitted
@@ -6600,13 +6705,15 @@ fn run(
                         .single_level()
                         .and_then(|fit| fit.entry_law.as_ref())
                         .map(|record| record.law);
+                    let solver = ctx.the_fits_solver(generic_ode_solver, fitted.fit.execution());
                     (
                         fitted::with_fitted_model(&package, fitted.fit.model()),
                         Some(fitted.record),
                         law,
+                        solver,
                     )
                 }
-                None => (package, None, None),
+                None => (package, None, None, generic_ode_solver),
             };
             if let (Some(given), Some(fitted)) = (ctx.entry_law, fitted_law) {
                 anyhow::ensure!(
@@ -7221,6 +7328,8 @@ fn run(
                 // Issue #327: the request evaluated at a finished fit, never a refit.
                 let trace_request: engine::output_trace::OutputTraceRequest = read_json(&request)?;
                 let fitted = fitted::read_fitted_for(&package, &path)?;
+                let generic_ode_solver =
+                    ctx.the_fits_solver(generic_ode_solver, fitted.fit.execution());
                 let result = fitted.fit.single_level().ok_or_else(|| {
                     anyhow::anyhow!(
                         "--fit reads a single-level fit's estimates and conditional modes; the fit \
@@ -7566,9 +7675,12 @@ fn run(
             let exploration_request: explore::ExplorationRequest =
                 serde_json::from_slice(&request_bytes)
                     .with_context(|| format!("parse {}", request.display()))?;
+            let mut generic_ode_solver = generic_ode_solver;
             match (&exploration_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
                     let fitted: fit::FitResult = read_fit_result(path)?;
+                    generic_ode_solver =
+                        ctx.the_fits_solver(generic_ode_solver, fitted.execution.as_ref());
                     require_matching_fit_objective(
                         &fitted,
                         exploration_request.marginal_approximation,
@@ -7696,9 +7808,12 @@ fn run(
                 serde_json::from_slice(&request_bytes)
                     .with_context(|| format!("parse {}", request.display()))?;
             let mut anchor_objective: Option<String> = None;
+            let mut generic_ode_solver = generic_ode_solver;
             let anchor_kind = match (&sensitivity_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
                     let fitted: fit::FitResult = read_fit_result(path)?;
+                    generic_ode_solver =
+                        ctx.the_fits_solver(generic_ode_solver, fitted.execution.as_ref());
                     // Output-trace and derived-metric sensitivities differentiate the structural
                     // prediction at the anchor's fixed values; they never evaluate a marginal
                     // objective, so an adaptive fit's estimate anchors them as any estimate does.
@@ -8221,8 +8336,11 @@ fn run(
             output,
         } => {
             let (mut package, population) = ctx.load(&source, &events)?;
+            let mut generic_ode_solver = generic_ode_solver;
             if let Some(path) = fit_result {
                 let fitted: fit::FitResult = read_fit_result(&path)?;
+                generic_ode_solver =
+                    ctx.the_fits_solver(generic_ode_solver, fitted.execution.as_ref());
                 package = fitted::with_fitted_model(&package, &fitted.model);
             }
             let plan = ctx.compile_checked(&package, &population)?;
@@ -8577,12 +8695,13 @@ fn run(
             zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
-            let (package, fitted_estimates) = match &fit_path {
+            let (package, fitted_estimates, generic_ode_solver) = match &fit_path {
                 Some(path) => {
-                    let (package, record) = fitted::apply_fit(&package, path)?;
-                    (package, Some(record))
+                    let (package, record, execution) = fitted::apply_fit(&package, path)?;
+                    let solver = ctx.the_fits_solver(generic_ode_solver, execution.as_ref());
+                    (package, Some(record), solver)
                 }
-                None => (package, None),
+                None => (package, None, generic_ode_solver),
             };
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
@@ -8665,7 +8784,7 @@ fn run(
             let request_document: identifiability::IdentifiabilityRequest = read_json(&request)?;
             request_document.validate().map_err(anyhow::Error::msg)?;
             // Failed subjects stay in the report's denominators instead of aborting the operator.
-            let policy = model::RuntimePolicy {
+            let mut policy = model::RuntimePolicy {
                 num_threads: threads,
                 capture_subject_failures: true,
                 generic_ode_solver,
@@ -8680,6 +8799,7 @@ fn run(
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
                     let fitted: fit::FitResult = read_fit_result(path)?;
+                    policy = ctx.on_the_fits_solver(&policy, fitted.execution.as_ref());
                     require_matching_fit_objective(
                         &fitted,
                         request_document.marginal_approximation,
@@ -8944,6 +9064,7 @@ fn run(
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
+            let policy = ctx.on_the_fits_solver(&policy, fitted.execution());
             fit::estimate_uncertainty_for(
                 &package,
                 &mut fitted,
@@ -9057,6 +9178,7 @@ fn run(
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
+            let policy = ctx.on_the_fits_solver(&policy, fitted.execution());
             let report = fit::estimate_sir_uncertainty_for(
                 &package,
                 &fitted,
@@ -9143,6 +9265,7 @@ fn run(
             saddle,
             optimizer,
             runtime,
+            ode_solver,
             fixed_effect_metric,
             uncertainty_request,
             uncertainty_draws,
@@ -9414,7 +9537,11 @@ fn run(
                     .map_err(|why| anyhow::anyhow!("--latent-seed: {why}"))?;
                 config.latent_start = Some(std::sync::Arc::new(start));
             }
-            let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
+            let policy = with_solver_choice(
+                runtime.policy(generic_ode_solver, marginal.max_points())?,
+                ode_solver.as_deref(),
+                ctx.names_a_solver,
+            )?;
             let threads = runtime.threads;
             anyhow::ensure!(
                 checkpoint.resume.is_none() || fit::checkpointing::writes_checkpoints(opt_kind),
@@ -9884,7 +10011,7 @@ fn run(
                             &population,
                             &event_fingerprint,
                             request,
-                            generic_ode_solver,
+                            ctx.the_fits_solver(generic_ode_solver, result.execution.as_ref()),
                             threads.unwrap_or(1),
                         )
                         .map_err(anyhow::Error::msg)
@@ -10097,6 +10224,7 @@ fn run(
             events,
             request,
             runtime,
+            ode_solver,
             max_quadrature_points,
             held_request,
             no_uncertainty,
@@ -10117,9 +10245,14 @@ fn run(
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let (_, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
-            let policy = runtime.policy(
-                generic_ode_solver,
-                max_quadrature_points.unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT),
+            let policy = with_solver_choice(
+                runtime.policy(
+                    generic_ode_solver,
+                    max_quadrature_points
+                        .unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT),
+                )?,
+                ode_solver.as_deref(),
+                ctx.names_a_solver,
             )?;
             let compile = |stage_package: &model::ModelPackage| {
                 let plan = stage_package.compile()?;
@@ -10338,6 +10471,7 @@ fn run(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
             )?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.execution.as_ref());
             let screen = {
                 let _phase = ctx.progress.phase("score");
                 screening::covariate_score::screen_covariates(
@@ -10438,6 +10572,7 @@ fn run(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
             )?;
+            let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
             let report = {
                 let _phase = ctx.progress.phase("search");
                 search_request::search_covariates(
@@ -10773,6 +10908,7 @@ fn run(
                     let mut at = package.clone();
                     at.scientific_model = result.model.clone();
                     let plan = with_held(&at, result.held.as_ref())?;
+                    let policy = ctx.on_the_fits_solver(&policy, fitted.fit.execution());
                     fit::posterior_sampling::held_out_density(
                         &plan,
                         &population,
@@ -11063,15 +11199,27 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
             Some(threads_only(*threads))
         }
         Command::Fit {
-            marginal, runtime, ..
-        } => Some(runtime.policy(generic_ode_solver, marginal.max_points())?),
+            marginal,
+            runtime,
+            ode_solver,
+            ..
+        } => Some(with_solver_choice(
+            runtime.policy(generic_ode_solver, marginal.max_points())?,
+            ode_solver.as_deref(),
+            names_a_solver(cli),
+        )?),
         Command::FitPipeline {
             runtime,
+            ode_solver,
             max_quadrature_points,
             ..
-        } => Some(runtime.policy(
-            generic_ode_solver,
-            max_quadrature_points.unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT),
+        } => Some(with_solver_choice(
+            runtime.policy(
+                generic_ode_solver,
+                max_quadrature_points.unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT),
+            )?,
+            ode_solver.as_deref(),
+            names_a_solver(cli),
         )?),
         Command::ScreenModels { runtime, .. }
         | Command::ScreenCovariates { runtime, .. }

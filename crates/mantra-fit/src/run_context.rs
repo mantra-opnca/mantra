@@ -459,6 +459,7 @@ impl<'a> FitRunContext<'a> {
 
     /// Records the current point as one the run accepted (issue #225).
     fn record_point(&mut self) {
+        crate::ode_solver::point_accepted(&self.model, self.population);
         self.closing = None;
         let added = added_term(&self.prior, &self.selection, self.population_prior);
         self.decompositions
@@ -1058,6 +1059,7 @@ pub(crate) fn stamped(entry: FitIteration) -> FitIteration {
             rejection_detail: entry.rejection_detail.as_deref(),
         },
     );
+    crate::ode_solver::iteration_completed(&entry);
     entry
 }
 
