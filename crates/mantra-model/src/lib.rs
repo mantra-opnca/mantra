@@ -13609,7 +13609,7 @@ feed-forward affine block"
                         .into(),
                 ));
             }
-            let conditioned = self.equilibration_conditions(fixed, dimension, &request)?;
+            let conditioned = self.equilibration_conditions(fixed, random, dimension, &request)?;
             let start = self.equilibration_start(&conditioned, random, dimension, at, &request)?;
             let root =
                 self.equilibrium_forward(&conditioned, random, dimension, &start, &request)?;

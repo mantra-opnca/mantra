@@ -1974,6 +1974,18 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         event_reads = events.reads;
     }
     let (facts, conditions, experiments) = (facts, conditions, experiments);
+    let settles = experiments
+        .iter()
+        .any(|(id, periods)| used.contains(id) && periods[0].start.is_infinite());
+    if settles && sbml_text.contains("sbml/symbols/time") {
+        ledger.add(
+            "time in a pre-equilibration",
+            TranslationClass::Exact,
+            "the time of a period at -inf runs on from the model's start until the state settles, \
+             so its equilibrium is the one after every switch in time; dynamics that read the \
+             time in any other way are refused",
+        );
+    }
     let is_model_symbol = |s: &str| facts.ids.contains(s);
     let mut covariate_targets: BTreeSet<String> = BTreeSet::new();
     let mut state_targets: BTreeSet<String> = BTreeSet::new();

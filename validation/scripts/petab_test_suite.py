@@ -65,21 +65,14 @@ CASES = "petabtests/cases/v2.0.0/sbml"
 
 # The construct a refusal names, by the first pattern its sentence matches.
 CONSTRUCTS = [
-    ("SBML events", r"SBML events are not read"),
-    ("a later period changing a parameter", r"later change of a parameter"),
-    ("a species target before an equilibration", r"pre-equilibration period sets a species"),
-    ("a target value reading the state", r"reads the species|a value that reads the state"),
+    ("an event beside an equilibration", r"an event beside an equilibration"),
+    ("a selected value that reads another change", r"which a condition also sets|which the same period changes"),
     ("a target value reading time", r"reads `time`"),
     ("a steady state after later periods", r"steady-state measurement"),
     ("a mapping alias", r"aliases"),
-    ("a rate rule on a compartment", r"a rate rule names"),
-    ("an initial assignment replaced with no value", r"has no value of its own"),
-    ("a target set by an assignment rule", r"set by a rule"),
-    ("a condition overriding an initial assignment", r"initial assignment in the model"),
+    ("a target set by a rule", r"set by a rule"),
     ("a start on a bound its domain holds", r"chart cannot hold a point on a bound"),
-    ("a start outside its bounds", r"lies outside"),
     ("an estimated parameter only a prior reads", r"estimated and read by nothing"),
-    ("a compartment that changes size", r"compartment that is not constant|compartment a rate rule"),
 ]
 
 # A refusal the evaluation states by name, a construct the import cannot see: kept apart from a

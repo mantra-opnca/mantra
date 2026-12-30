@@ -710,7 +710,9 @@ pub(crate) fn equilibration_start(experiment: &Experiment) -> Option<f64> {
 }
 
 /// What an equilibration needs before it is compiled: dynamics that do not read the event time
-/// (a non-autonomous system has no equilibrium to reach), and no measurement inside the run.
+/// (a non-autonomous system has no equilibrium to reach), or, for a root, only switch on it (the
+/// root is where they settle once every switch has passed, issue #479; an `integrate` run ends
+/// at the start's own time, before it), and no measurement inside the run.
 fn check_equilibrations(
     plan: &ExecutableModelPlan,
     protocol: &QspProtocol,
@@ -725,10 +727,16 @@ fn check_equilibrations(
         return Ok(());
     }
     if let mantra_model::CompiledComponent::GenericOde(ode) = &plan.kernel {
-        if !ode.clock_switches.is_empty() || ode.derivatives.iter().any(reads_time) {
+        if (!ode.clock_switches.is_empty() || ode.derivatives.iter().any(reads_time))
+            && (equilibrated
+                .iter()
+                .any(|e| equilibration_start(e).is_some())
+                || !plan.dynamics_only_switch_in_time())
+        {
             return Err(MantraError::Unsupported(format!(
                 "experiment {} is equilibrated, but the model's dynamics read the event time; a \
-                 system whose dynamics change with time has no equilibrium to run to (issue #329)",
+                 system whose dynamics change with time has no equilibrium to run to, unless they \
+                 only switch at an instant and a root method is declared (issue #329)",
                 equilibrated[0].id
             )));
         }

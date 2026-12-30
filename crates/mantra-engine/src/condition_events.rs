@@ -383,8 +383,8 @@ impl<'a> Reader<'a> {
     /// Fires what has turned true and drops what has turned false; the firings due at `time`.
     fn turn(&self, world: &mut World, time: f64) -> Result<Vec<usize>> {
         let now = self.holds(&world.answers);
-        for rule in 0..self.rules.len() {
-            if now[rule] && !world.holds[rule] {
+        for (rule, &holds) in now.iter().enumerate() {
+            if holds && !world.holds[rule] {
                 self.fire(world, rule, time)?;
             }
         }
@@ -1189,7 +1189,10 @@ fn decide(
     let lean = lean_subject(plan, subject);
     let mut nested = plan.clone();
     let mut from = start;
-    while reader.span > 0.0 {
+    loop {
+        if reader.span <= 0.0 {
+            break;
+        }
         if instants.len() > MAX_INSTANTS {
             return Err(MantraError::Unsupported(format!(
                 "subject {}: the rules triggered by conditions act at more than {MAX_INSTANTS} \
@@ -1418,6 +1421,7 @@ impl<T: DualNumber> ConditionStops<T> {
     }
 
     /// The state instant `index` leaves of `state`, at `time` with its derivatives.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn carry_out(
         &self,
         plan: &ExecutableModelPlan,

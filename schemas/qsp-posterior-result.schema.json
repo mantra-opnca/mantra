@@ -2143,6 +2143,13 @@
             }
           ]
         },
+        "held_zero_form": {
+          "description": "Where random effects are held at zero (issue #494), that the sampler ran on the model\nwithout them: `model` and the retained draws are in the package's own form.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "lanes": {
           "anyOf": [
             {
@@ -2200,6 +2207,13 @@
         "rules": {
           "$ref": "#/$defs/PosteriorSamplingPolicy",
           "description": "The rules the run read, every kernel setting filled in."
+        },
+        "single_level_form": {
+          "description": "Where the plan has occasion effects (issue #494), the single-level form the sampler ran\non. The population coordinates and `model` are the package's own; retained effects are\nnamed one per occasion.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "start": {
           "$ref": "#/$defs/StartRecord"

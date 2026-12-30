@@ -2149,3 +2149,43 @@ fn an_initial_value_that_reads_the_time_needs_a_start_at_zero_and_held_unread_en
         "{error}"
     );
 }
+
+/// A pre-equilibration runs on through every switch in time, so it settles under the rate after
+/// the last one, and the experiment itself starts at 0 with the switch at 3 still to come.
+#[test]
+fn a_pre_equilibration_settles_after_the_last_switch_in_time() {
+    let time = "<csymbol encoding=\"text\" \
+                definitionURL=\"http://www.sbml.org/sbml/symbols/time\">t</csymbol>";
+    let rate = format!(
+        "<piecewise><piece><cn>0</cn><apply><lt/>{time}<cn>3</cn></apply></piece>\
+         <otherwise><ci>kf</ci></otherwise></piecewise>"
+    );
+    let imported = import(&write_problem(
+        "settles-late",
+        &[
+            (
+                "model.xml",
+                sbml().replace("<ci>kf</ci><ci>A</ci>", &format!("{rate}<ci>A</ci>")),
+            ),
+            (
+                "experiments.tsv",
+                "experimentId\ttime\tconditionId\ne1\t-inf\t\ne1\t0\t\n".to_string(),
+            ),
+            ("conditions.tsv", CONDITIONS.replace("pre\tkr\t0.1\n", "")),
+            (
+                "measurements.tsv",
+                rows_of_e1(&[("obs_A", "0"), ("obs_B", "2")]),
+            ),
+        ],
+    ));
+    assert!(has_entry(&imported, "time in a pre-equilibration"));
+    let settled = A0 * KF / (KF + KR);
+    // Until 3 nothing makes B, and it goes back to A.
+    let later = settled * mantra_types::math::exp(-KR * 2.0);
+    let wanted = nll_of(A0 - settled, 0.1, true) + nll_of(2.0 * later + 0.1, 0.2, false);
+    let got = total(&imported);
+    assert!(
+        (got - wanted).abs() <= 1e-5 * wanted.abs(),
+        "{got} against {wanted}"
+    );
+}

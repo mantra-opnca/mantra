@@ -2,7 +2,7 @@
 //! bolus the protocol states as an intervention, and the same bolus given by a rule of the model
 //! (`when 0.75 h has passed, L becomes L + 3`), are one experiment, so every leaf must give the two
 //! the same numbers. A leaf whose evaluator ran the model without its rules would give the answer
-//! with no bolus, which the last test shows is far outside the tolerance.
+//! with no bolus, which every comparison also shows is far outside its tolerance.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -42,11 +42,15 @@ impl Arm {
 
     /// Runs one leaf in the arm's directory and reads what it wrote to `out`.
     fn run(&self, args: &[&str], out: &str) -> Value {
+        self.call(&[args, &["--output", out]].concat());
+        read(&self.dir.join(out))
+    }
+
+    fn call(&self, args: &[&str]) {
         let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
             .current_dir(&self.dir)
             .arg("qsp")
             .args(args)
-            .args(["--output", out])
             .output()
             .unwrap();
         assert!(
@@ -54,7 +58,6 @@ impl Arm {
             "{args:?}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        read(&self.dir.join(out))
     }
 }
 
@@ -79,7 +82,7 @@ fn arms(name: &str) -> [Arm; 3] {
             model["scientific_model"]["model_events"] = json!([{
                 "id": "bolus",
                 "trigger": {"kind": "condition", "initial_value": true, "persistent": true,
-                    "when": {"any": [{"all": [{"cmp": "ge", "lhs": {"op": "time", "unit": "h"},
+                    "when": {"any": [{"all": [{"cmp": "ge", "lhs": {"op": "time", "unit": {"symbol": "h"}},
                         "rhs": {"op": "constant", "value": BOLUS_TIME}}]}]}},
                 "events": [{"delay": {"source": "literal", "value": 0.0}, "unit": {"symbol": "h"},
                     "state_read": "before_application",
@@ -133,7 +136,13 @@ fn largest_difference(a: &Value, b: &Value, at: &str, worst: &mut (f64, String))
             }
         }
         (Value::Array(x), Value::Array(y)) => {
-            assert_eq!(x.len(), y.len(), "{at}");
+            if x.len() != y.len() {
+                *worst = (
+                    f64::INFINITY,
+                    format!("{at}: {} entries against {}", x.len(), y.len()),
+                );
+                return;
+            }
             for (i, (value, other)) in x.iter().zip(y).enumerate() {
                 largest_difference(value, other, &format!("{at}/{i}"), worst);
             }
@@ -144,16 +153,20 @@ fn largest_difference(a: &Value, b: &Value, at: &str, worst: &mut (f64, String))
     }
 }
 
-fn assert_same(leaf: &str, tolerance: f64, by_protocol: &Value, by_rule: &Value) {
+/// The two statements of the bolus agree within `tolerance`, and the arm with no bolus lies more
+/// than a hundred tolerances away, so a leaf that ran the model without its rules would be seen.
+fn assert_same(leaf: &str, tolerance: f64, by_protocol: &Value, by_rule: &Value, by_none: &Value) {
+    assert!(!by_protocol.is_null(), "{leaf} is not in the report");
     let mut worst = (0.0, String::new());
     largest_difference(by_protocol, by_rule, "", &mut worst);
     assert!(worst.0 <= tolerance, "{leaf}: {} at {}", worst.0, worst.1);
-}
-
-fn differs(by_protocol: &Value, by_none: &Value) -> f64 {
-    let mut worst = (0.0, String::new());
-    largest_difference(by_protocol, by_none, "", &mut worst);
-    worst.0
+    let mut control = (0.0, String::new());
+    largest_difference(by_protocol, by_none, "", &mut control);
+    assert!(
+        control.0 > 100.0 * tolerance,
+        "{leaf} does not see the bolus: {}",
+        control.0
+    );
 }
 
 const HELD: [&str; 4] = ["V", "L0", "R0", "PROP"];
@@ -201,8 +214,17 @@ fn a_rule_and_an_intervention_calibrate_alike() {
         );
         let inputs = ["model.json", "two.protocol.json", "two.measurements.json"];
         for request in ["likelihood.json", "cost.json"] {
-            let args = [&["compile"], &inputs[..], &[request]].concat();
-            arm.run(&args, "compiled.json");
+            arm.call(&[
+                "compile",
+                inputs[0],
+                inputs[1],
+                "--measurements",
+                inputs[2],
+                "--request",
+                request,
+                "--out-dir",
+                "compiled",
+            ]);
         }
         let fit = |request: &str, out: &str| {
             let args = [&["fit"], &inputs[..], &[request]].concat();
@@ -242,28 +264,23 @@ fn a_rule_and_an_intervention_calibrate_alike() {
         }
         fits.push(json!({"likelihood": likelihood, "cost": cost, "profiles": profiles}));
     }
-    assert_same("simulate", 1e-7, &predictions[0], &predictions[1]);
-    assert_same("fit and profile", 1e-4, &fits[0], &fits[1]);
-    // The arm with no bolus is another experiment.
-    assert!(differs(&predictions[0], &predictions[2]) > 0.05);
-    assert!(differs(&fits[0], &fits[2]) > 0.05);
+    let [by_protocol, by_rule, by_none] = &predictions[..] else {
+        unreachable!()
+    };
+    assert_same("simulate", 1e-7, by_protocol, by_rule, by_none);
+    for leaf in ["likelihood", "cost", "profiles"] {
+        assert_same(leaf, 1e-4, &fits[0][leaf], &fits[1][leaf], &fits[2][leaf]);
+    }
 }
 
-/// A parameter's value in the package a fit wrote back.
 fn estimate(fit: &Value, id: &str) -> Value {
-    fn find(value: &Value, id: &str) -> Option<Value> {
-        match value {
-            Value::Object(map) => {
-                if map.get("id").and_then(Value::as_str) == Some(id) && map.contains_key("value") {
-                    return map.get("value").cloned();
-                }
-                map.values().find_map(|v| find(v, id))
-            }
-            Value::Array(items) => items.iter().find_map(|v| find(v, id)),
-            _ => None,
-        }
-    }
-    find(fit, id).unwrap_or_else(|| panic!("no {id} in {fit}"))
+    fit["estimates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["parameter"] == id)
+        .unwrap_or_else(|| panic!("no estimate of {id}"))["value"]
+        .clone()
 }
 
 fn lines(path: &Path) -> Value {
@@ -376,12 +393,12 @@ fn a_rule_and_an_intervention_give_the_same_virtual_patients() {
         results.push(result);
     }
     for (leaf, by_protocol) in &results[0] {
-        assert_same(leaf, 1e-5, by_protocol, &results[1][leaf]);
-    }
-    for leaf in ["summaries", "sensitivity"] {
-        assert!(
-            differs(&results[0][leaf], &results[2][leaf]) > 0.05,
-            "{leaf}"
+        assert_same(
+            leaf,
+            1e-5,
+            by_protocol,
+            &results[1][leaf],
+            &results[2][leaf],
         );
     }
 }
@@ -416,17 +433,13 @@ fn a_rule_and_an_intervention_give_the_same_posterior_and_archive() {
             .collect();
         results.push(json!({"draws": lines(&arm.dir.join("draws.ndjson")), "archive": values}));
     }
-    assert_same(
-        "posterior",
-        1e-3,
-        &results[0]["draws"],
-        &results[1]["draws"],
-    );
-    assert_same(
-        "pareto",
-        1e-3,
-        &results[0]["archive"],
-        &results[1]["archive"],
-    );
-    assert!(differs(&results[0]["draws"], &results[2]["draws"]) > 0.05);
+    for leaf in ["draws", "archive"] {
+        assert_same(
+            leaf,
+            1e-3,
+            &results[0][leaf],
+            &results[1][leaf],
+            &results[2][leaf],
+        );
+    }
 }

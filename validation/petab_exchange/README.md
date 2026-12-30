@@ -16,6 +16,8 @@ PEtab and refused by the box) and its records' predictions written (`mantra qsp 
 --fit`). Stated before the first run, the suite's own criteria: `|llh - expected| < tol_llh` and
 the mean absolute prediction error over the measurement rows below `tol_simulations`. No case that imports may fail; a construct outside the subset is refused by
 name, at import or, for an equilibrium whose conserved total no reaction declares, at evaluation.
+Stated before the recorded run of issue #479, from its development runs: at least 30 of the 34 cases
+pass (23 before it).
 
 Beside the suite, Fujita_SciSignal2010 (the benchmark of `validation/qsp_calibration`, fetched at
 that study's pinned digests) is converted from the collection's PEtab v1 by

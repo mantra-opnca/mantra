@@ -212,7 +212,10 @@ Refused by name: a non-positive or non-finite `duration`, `residual_tolerance` o
 a `duration` on a root method, `max_iterations`, `pre_condition` or `assignment` on `integrate` (a subject's
 condition is one set of covariate values, so a pre-condition is solved by a root method), and a
 `pre_condition` the protocol does not declare; an equilibrated experiment on a model whose dynamics
-read the event time (a non-autonomous system has no equilibrium); a measurement inside an
+read the event time (a non-autonomous system has no equilibrium), unless they only switch at an
+instant (a step input) and a root method is declared: the root is then of the dynamics after every
+switch, where a run from the start settles, and the experiment itself begins at its own time with
+the switches still to come (#479); a measurement inside an
 `integrate` run. A root equilibration is also refused by name by every path that does not evaluate
 one: closed-form kernels, a transit-dosed `generic_ode`, a hidden quadrature, occasion and
 lumped-occasion plans, model-triggered events and the factored joint pass. The checkpointed adjoint
@@ -278,7 +281,8 @@ Refused by name, before any evaluation:
 - a condition value the model never reads;
 - a condition value outside its declared domain;
 - an endpoint unit or covariate unit that disagrees with the model's by dimension or scale (UCUM);
-- an `equilibrated` experiment on a model whose dynamics read the event time, or with a
+- an `equilibrated` experiment on a model whose dynamics read the event time (but for a switch at
+  an instant under a root method), or with a
   measurement inside its run (see "Equilibrated initial states");
 - a failure policy other than `refuse_trial`;
 - a dependence other than `independent_records`;

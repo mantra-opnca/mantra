@@ -8,12 +8,16 @@ its expected time course computed by the suite's authors, imported and simulated
 
 `just on-demand sbml-test-suite` (`validation/scripts/sbml_test_suite.py`, class `record`) fetches
 the suite's release archive, checks its sha256 against the pinned digest and commits nothing of it.
-For each time-course case it imports the first level the importer reads (L3V2, L3V1, then L2V4) with
+For each time-course case it imports the first level the importer reads (L3V2, L3V1, then L2V5, L2V4 and L2V3) with
 `--allow-lossy` (most cases declare no units), observes each variable of the case's settings as an
 amount, a concentration or as SBML math reads it, as the settings list it, simulates the package at
 every expected time with `mantra simulate`, and compares each value with the suite's own criterion,
 `|simulated - expected| <= absolute + relative * |expected|` from the case's settings. Stated before
 the first run: no case that imports may fail; a construct outside the subset is refused by name.
+Stated before the recorded run of issue #479, from its development runs: at least 1,480 cases pass
+(806 before it), no case that passed before is lost, and none gives a wrong value. Two events due
+together that no priority orders are a refusal of the solve and not of the import, since only the
+solve knows which coincide; the suite's expected values for them are one order drawn at random.
 
 What the run is not: the suite's own test runner, a claim of SBML compliance, or a check of the
 derivatives (the cases state values only; the package's derivatives are the engine's, held by its

@@ -2403,7 +2403,8 @@ reads the event time and every clock on the subject's own timeline (issue #451).
 first): the subject's state then begins at the root of the `generic_ode` dynamics reached
 from the declared initial state, each declared conserved total held, with implicit derivatives at
 every order, and a reset restores the declared state (`docs/qsp.md`, "Equilibrated initial
-states"). It travels on the `ClockInstant` of the state start (`ClockInstant::equilibrate`), and
+states"). Dynamics that only switch at an instant start at the root after their last switch
+(#479). It travels on the `ClockInstant` of the state start (`ClockInstant::equilibrate`), and
 every path that does not evaluate one refuses it by name. A FREM trajectory's `time_origin` is either
 `{"anchor": "state_start"}` or an event time that every subject's state start must equal.
 

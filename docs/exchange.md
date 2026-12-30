@@ -56,7 +56,8 @@ condition reads a state (a switch the solver would have to locate), or a paramet
 (its branch would jump where the parameter crosses a value; beside the time a parameter sets a
 switch instant, which the grammar carries with its derivatives, `docs/model-ir.md`); a piecewise
 with no `otherwise`, unless its last piece holds exactly where an earlier one does not; a required
-package; a MathML element or function outside the list above; a model
+package the document uses (one it only declares changes nothing and is an exact entry, #479); a
+MathML element or function outside the list above; a model
 element the subset does not name.
 
 An event is refused where it changes what a rule sets, and where it gives a concentration computed at
@@ -66,7 +67,7 @@ chance and that do not commute, and a trigger that is touched and not crossed.
 
 ## What is lossy
 
-Annotations and notes, a package the document does not mark required, constraints, and a
+Annotations and notes, a package the document uses and does not mark required, constraints, and a
 declaration that carries no SBML unit or one UCUM cannot express. Units checked on some
 declarations and not on others would refuse a consistent model at the first expression mixing
 the two, so where any declaration's unit is missing, every parameter is declared dimensionless
@@ -151,13 +152,13 @@ written.
 | the one SBML model | `sbml-import`, after the problem's model-side declarations are written into the document (below), so every symbol is read as SBML reads it |
 | observable | an endpoint whose output is an assignment rule `petab_obs_<id>` written into the SBML; one endpoint `<id>__<k>` per distinct set of observable-placeholder values (an equivalent rewrite, the values written into the formula) |
 | noise distribution `normal`, `log-normal`, `laplace`, `log-laplace` | a `custom` likelihood: the distribution's full negative log density as PEtab writes it, its Fisher weight where the noise reads neither the prediction nor a shared parameter |
-| noise formula | the likelihood's scale; the observable's own id reads the prediction; a symbol of the model reads what the model's own math reads (#479): a parameter, a covariate, or a species in its compartment's size; a noise parameter one endpoint reads is a residual parameter, one several endpoints read a structural parameter read through `fixed`; numeric noise-placeholder values are per-record values (`record_value`), parameter-valued ones split the endpoint |
+| noise formula | the likelihood's scale; the observable's own id reads the prediction; it may read the observable's placeholders beside its own (#479); a symbol of the model reads what the model's own math reads (#479): a parameter, a covariate, or a species in its compartment's size; a noise parameter one endpoint reads is a residual parameter, one several endpoints read a structural parameter read through `fixed`; numeric noise-placeholder values are per-record values (`record_value`), parameter-valued ones split the endpoint |
 | parameter-table entry the model does not declare | a constant SBML parameter (observable formulas and target values) or a noise parameter |
 | condition target: constant parameter or compartment | a covariate the protocol's conditions set; the SBML import reads it through `covariate` where it read the parameter, so a piecewise may compare it with time (its value is data, not a parameter) |
 | condition target: constant parameter whose value under some condition reads an estimated parameter | an assignment rule `T = sum_k petab_select_<T>__<k> e_k` over its distinct values (`e_0` its model value, a value of 0 with no term), each selector a covariate the conditions set to 1 or 0 (an equivalent rewrite: a condition stays one set of numbers and the derivatives in the estimated parameters come through the rule) |
 | condition target: parameter the model computes by an initial assignment (#479) | the same selection, its model value a parameter `petab_model_<T>` that takes the initial assignment (an equivalent rewrite) |
 | condition target: species, or a parameter a rate rule makes a state | a declared state assignment `<condition>` (value `petab_<condition>__<species>`, an SBML initial assignment, times the compartment's size for a species read in concentration), applied by a reset at the period's start |
-| experiment period at `-inf` | an equilibrated start, `auto`, at the declared tolerances; its condition is the `pre_condition` where its covariate values differ from the next period's, and its species targets the equilibration's `assignment`, applied to the declared state before the root is found |
+| experiment period at `-inf` | an equilibrated start, `auto`, at the declared tolerances; its condition is the `pre_condition` where its covariate values differ from the next period's, and its species targets the equilibration's `assignment`, applied to the declared state before the root is found. Dynamics that switch at an instant (a step input) settle after their last switch, and that is the root (#479, `docs/qsp.md`) |
 | a model with no state | a state `petab_constant_state` with rate 0 (declared), since the solve needs one |
 | the first period after `-inf` | keeps every parameter value the equilibration set and it does not (PEtab v2, "Reinitialization semantics"): its condition holds both. A constant the model computes from a changed parameter by an initial assignment, or a reset value that reads one, would need the value before the change and is refused |
 | a later period | its species targets as resets where their values read no state |
@@ -179,7 +180,8 @@ an `estimate` other than `true`/`false`; an estimated start on a bound its domai
 `positive` or shifted-log chart). A start on a box's side is declared: the conventional trust
 region steps from inside its box, so a fit moves it inward first. A start outside its bounds is
 declared too: it is evaluated where the problem puts it, and a fit refuses it. The bounds of a
-parameter that is not estimated are not read. An estimated parameter nothing but a prior reads is
+parameter that is not estimated are not read, and one that nothing reads is left out by an exact
+entry (#479). An estimated parameter nothing but a prior reads is
 left out by a lossy entry. A period's event and an event of the model that declares a priority while
 others declare none have an open order at one instant, which the solve refuses. An equilibrium whose conserved
 total no reaction declares (a closed system written as rate rules) imports and is refused by name
@@ -202,7 +204,9 @@ test suite's v2 SBML cases (`validation/petab_exchange/`, `just on-demand petab-
 each case imported, evaluated at its nominal values and held to the suite's log-likelihood and
 simulations under the case's own tolerances; and Fujita_SciSignal2010, converted from the
 collection's PEtab v1 by the study, imported and held at its nominal values to AMICI's recorded
-log-likelihood and to the hand translation's (`validation/qsp_calibration`). Its development runs found a covariate read only by
+log-likelihood and to the hand translation's (`validation/qsp_calibration`). Every other problem of
+the PEtab benchmark collection is read the same way (#479, `just on-demand petab-collection`), and
+each that imports is held to AMICI's value or says why it is not. Its development runs found a covariate read only by
 an output port left unbound by the model (`ExecutableModelPlan::covariate_ids` now reads output
 ports, issue #34's contract), an ordered state start colliding with a reset's order at time 0,
 and the constructs this section now reads (selected values, rate-rule states, a pre-equilibration

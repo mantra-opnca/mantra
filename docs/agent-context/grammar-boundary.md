@@ -618,7 +618,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   by name); the value is found on values and the derivatives are implicit at every order (five chord
   steps on the caller's carrier, `CHORD_STEPS`). It travels on the state start's `ClockInstant`
   into `initial_state_forward`; `InitialState` keeps the declared state for resets. Refused by
-  name: closed-form kernels, transit dosing, hidden quadratures, time-reading dynamics, a root below
+  name: closed-form kernels, transit dosing, hidden quadratures, dynamics that read
+  the time other than to switch at an instant (those start at the root after every switch, #479,
+  `equilibrium.rs`'s `switch_late`), a root below
   `-absolute_floor`, occasion and `iov_lumped` schedules, model-triggered events and the factored
   joint pass. The checkpointed adjoint carries a root start (slice 5), seeding the root's
   forward-mode derivatives into its first chunk.

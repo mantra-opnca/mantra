@@ -729,6 +729,24 @@
       ],
       "type": "object"
     },
+    "AssignedAmount": {
+      "additionalProperties": false,
+      "description": "One compartment an `assign` event gives an amount, and that amount.",
+      "properties": {
+        "compartment": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expression",
+          "description": "An expression of the compartment amounts, the parameters and the event time. Where it reads\nan amount or the time, the event's `state_read` says at which instant."
+        }
+      },
+      "required": [
+        "compartment",
+        "value"
+      ],
+      "type": "object"
+    },
     "Availability": {
       "description": "When a processed value is available.",
       "oneOf": [
@@ -1916,6 +1934,24 @@
           "required": [
             "source",
             "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An expression of the compartment amounts, the parameters and the event time, read where a\n`condition` trigger fires (issue #479); refused after any other trigger.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "source": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "expression"
           ],
           "type": "object"
         }
@@ -8338,6 +8374,13 @@
             }
           ]
         },
+        "held_zero_form": {
+          "description": "Where random effects are held at zero (issue #494), that the stage ran on the model\nwithout them: `model` and `latent_seed` are in the package's own form.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "iterations": {
           "items": {
             "$ref": "#/$defs/ImportanceEmIteration"
@@ -8811,6 +8854,13 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "held_zero_form": {
+          "description": "Where random effects are held at zero (issue #494), that the evaluation ran on the model\nwithout them: `model` is in the package's own form.",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "laplace_objective": {
@@ -9910,6 +9960,13 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "held_zero_form": {
+          "description": "Where random effects are held at zero (issue #494), that the stage ran on the model\nwithout them: `model` and `latent_seed` are in the package's own form.",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "iterations": {
@@ -12714,6 +12771,27 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Gives compartments new amounts, all at once (issue #479): every value is read before any is\ngiven. After a `condition` trigger only.",
+          "properties": {
+            "kind": {
+              "const": "assign",
+              "type": "string"
+            },
+            "targets": {
+              "items": {
+                "$ref": "#/$defs/AssignedAmount"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "targets"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -12925,6 +13003,46 @@
             "expression",
             "threshold",
             "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each time `when` turns from false to true (issue #479), whatever turns it: the flow, an\namount another rule assigns, or time. A model whose rules have this trigger has no rule\nwith another, and each such rule emits one `assign` event (`condition_events.rs`).",
+          "properties": {
+            "initial_value": {
+              "description": "What `when` counts as before the state start: false fires a rule whose condition holds\nthere, true does not.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "condition",
+              "type": "string"
+            },
+            "persistent": {
+              "description": "Whether a firing whose event is still to come is carried out although `when` has turned\nfalse again.",
+              "type": "boolean"
+            },
+            "precedence": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which of several events due at one instant is carried out first: the one whose\n`precedence` is larger, read as each is chosen. Where the choice is open and changes\nwhat follows, the subject is refused by name."
+            },
+            "when": {
+              "$ref": "#/$defs/RuleGuard",
+              "description": "Comparisons of the compartment amounts, the parameters and the event time."
+            }
+          },
+          "required": [
+            "kind",
+            "when",
+            "initial_value",
+            "persistent"
           ],
           "type": "object"
         }
@@ -16759,6 +16877,13 @@
             }
           ]
         },
+        "held_zero_form": {
+          "description": "Where random effects are held at zero (issue #494), that the sampler ran on the model\nwithout them: `model` and the retained draws are in the package's own form.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "lanes": {
           "anyOf": [
             {
@@ -16816,6 +16941,13 @@
         "rules": {
           "$ref": "#/$defs/PosteriorSamplingPolicy",
           "description": "The rules the run read, every kernel setting filled in."
+        },
+        "single_level_form": {
+          "description": "Where the plan has occasion effects (issue #494), the single-level form the sampler ran\non. The population coordinates and `model` are the package's own; retained effects are\nnamed one per occasion.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "start": {
           "$ref": "#/$defs/StartRecord"
@@ -19235,6 +19367,13 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "held_zero_form": {
+          "description": "Where random effects are held at zero (issue #494), that the stage ran on the model\nwithout them: `model` and `latent_seed` are in the package's own form.",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "iterations": {
@@ -22856,11 +22995,29 @@
         "grid_stop": {
           "$ref": "#/$defs/GridStop"
         },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the request held, where it held random effects at zero (issue #494): the support has\na zero for each. Every other hold is in the shared parameters above."
+        },
         "held_as_reference": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "held_zero_form": {
+          "description": "That the stage ran on the model without those effects: `model`, `box`, the support and\nthe moments are in the package's own form.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "log_likelihood": {
           "description": "`sum_i ln sum_k p_k Psi_ik` at the reported support, weights and shared parameters.",
@@ -23945,6 +24102,13 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "held_zero_form": {
+          "description": "Where random effects are held at zero (issue #494), that the stage ran on the model\nwithout them: `model`, `posteriors` and `latent_seed` are in the package's own form.",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "iterations": {
