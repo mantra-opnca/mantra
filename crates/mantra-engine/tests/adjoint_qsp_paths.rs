@@ -8,7 +8,9 @@
 //! - the same subject on a negative timeline, which the adjoint moves to time zero;
 //! - a step-imputed series-backed covariate, each breakpoint opening a chunk under the binding in
 //!   force there (forward and backward imputation); a smooth one is `adjoint_events_clocks.rs`'s
-//!   (issue #451).
+//!   (issue #451);
+//! - a likelihood that reads each record's own data, a declared record value and a clock, on
+//!   either side of a reset.
 //!
 //! A pass that seeded the root as a constant, dropped a declared output's derivative in the
 //! parameters or the state, or kept one binding over the subject fails the comparison: each moves
@@ -270,4 +272,68 @@ fn a_time_invariant_covariate_is_read_under_the_subjects_binding() {
     // The weights differ, and so do the gradients: the covariate is read, not defaulted.
     assert_eq!(gradients.len(), 2);
     assert_ne!(gradients[0], gradients[1]);
+}
+
+/// Observations on either side of a dose and a reset, each with its own known standard deviation
+/// (issue #329) and its own nominal time, the whole subject moved by `start`.
+fn measured_subject(start: f64) -> SubjectEvents {
+    let observe = |time: f64, value: f64, sd: f64, nominal: f64| {
+        json!({"kind": "observation", "time": start + time, "order": 0, "endpoint": "COMPLEX",
+               "value": value, "record_values": {"sd": sd}, "nominal_time": start + nominal})
+    };
+    let mut records = vec![
+        json!({"kind": "state_start", "time": start, "order": 0}),
+        observe(1.0, 1.1, 0.1, 1.5),
+        json!({"kind": "dose", "administration": "iv", "time": start + 2.0, "order": 0,
+               "amount": 3.0}),
+        observe(3.0, 1.6, 0.4, 2.5),
+        json!({"kind": "reset", "time": start + 8.0, "order": 0}),
+        observe(9.0, 0.7, 0.05, 9.5),
+    ];
+    for (row, record) in records.iter_mut().enumerate() {
+        record["subject"] = json!("s1");
+        record["source_row"] = json!(row);
+    }
+    let document = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "nmol", "concentration": "nmol/L"},
+        "timeline": {"origin": {"name": "first_dose"}},
+        "record_values": [{"id": "sd", "value": {"type": "numeric", "unit": "nmol/L"},
+                           "missingness": {"policy": "forbidden"}}],
+        "records": records,
+    });
+    let document = serde_json::from_value(document).unwrap();
+    mantra_data::compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0)
+}
+
+/// The adjoint once carried only the observed lag to its chunks' records, so a likelihood that read
+/// a declared record value was refused as missing (found on a PEtab problem, issue #476). The
+/// standard deviations and nominal times differ by record and one record lies past a reset, so a
+/// value matched to the wrong record moves the gradient.
+#[test]
+fn a_record_keeps_its_declared_value_and_its_clock_in_every_chunk() {
+    let mut model = read("fixtures/reactions/binding.model.json");
+    // z^2 (2 + sin(nominal time / time)) / 2, z = (observation - prediction) / sd.
+    let z = json!({"op": "divide",
+        "numerator": {"op": "subtract", "left": {"op": "observation"},
+                      "right": {"op": "prediction"}},
+        "denominator": {"op": "record_value", "id": "sd"}});
+    let weight = json!({"op": "add", "args": [{"op": "constant", "value": 2.0},
+        {"op": "sin", "arg": {"op": "divide",
+            "numerator": {"op": "nominal_time", "unit": {"symbol": "h"}},
+            "denominator": {"op": "time", "unit": {"symbol": "h"}}}}]});
+    let half = json!({"op": "constant", "value": 0.5});
+    model["scientific_model"]["endpoints"][0]["likelihood"] = json!({
+        "kind": "custom",
+        "observed_nll": {"op": "multiply", "args": [half, z, z, weight]},
+    });
+    let plan = compile(&model);
+    for start in [0.0, -5.0] {
+        let (error, adjoint) = against_dense(&plan, &measured_subject(start), &[]);
+        assert!(error < 1e-5, "from {start}: {error:e}");
+        assert!(adjoint.iter().any(|g| g.abs() > 1e-1), "{adjoint:?}");
+    }
 }

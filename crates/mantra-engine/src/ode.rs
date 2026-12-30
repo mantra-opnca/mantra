@@ -9350,7 +9350,7 @@ fn value_only_prediction(
 
 /// How one adjoint chunk connects to its neighbours across a *partial* reset (issue #105).
 #[derive(Default)]
-struct AdjointChunkLink {
+struct AdjointChunkLink<'a> {
     /// Amounts carried in from the previous chunk's end (the survivors of the reset that opens
     /// this chunk); `None` for the first chunk and after a full reset, where nothing survives.
     carried_state: Option<Vec<f64>>,
@@ -9359,11 +9359,11 @@ struct AdjointChunkLink {
     terminal: Option<AdjointTerminal>,
     /// Stop after the forward solve and return only the end state (no `dgdu`, no backward pass).
     forward_only: bool,
-    /// The subject's observed lags (issue #82, stage 6), derived from the whole subject before it
-    /// is split at resets: a chunk holds only its own records and shifted times, so it could not
-    /// derive a lag that crosses a reset. `None` for a plan whose likelihoods read no lag leaf.
-    lags:
-        Option<std::collections::BTreeMap<crate::observed_lag::LagKey, mantra_types::ObservedLag>>,
+    /// What the likelihoods read of the subject's records (lags, declared record values, summary
+    /// statistics, clocks), derived from the whole subject before it is split at resets: a chunk
+    /// holds only its own records and shifted times, so it could not derive a lag that crosses a
+    /// reset. `None` for a plan whose likelihoods read no record data.
+    record_data: Option<&'a crate::record_data::SubjectRecordData<'a>>,
     /// Transit-absorbed doses given before this chunk (since the last reset), as `(time, amount)`
     /// in the chunk's own shifted time, so negative: their absorption continues into it. A chunk
     /// holds only its own records, so without them a split after a transit dose dropped its
@@ -9897,10 +9897,10 @@ fn adjoint_chain(
     resolved: Option<&ResolvedAdjointDoses>,
     timeline: Option<&AdjointTimeline<'_>>,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
-    let lags = model
-        .uses_observed_lag()
-        .then(|| crate::observed_lag::observed_lags(model, subject))
-        .transpose()?;
+    let record_data = crate::record_data::SubjectRecordData::resolve(
+        model,
+        timeline.map_or(subject, |timeline| timeline.subject),
+    )?;
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
     let n = ode.compartments.len();
@@ -10056,7 +10056,7 @@ fn adjoint_chain(
             dgdu,
             solver,
             &AdjointChunkLink {
-                lags: lags.clone(),
+                record_data: record_data.as_ref(),
                 start,
                 subject_origin: origin,
                 time: time.clone(),
@@ -10193,7 +10193,7 @@ fn adjoint_chain(
         chunk_fixed.push(next);
     }
     let link_at = |k: usize| AdjointChunkLink {
-        lags: lags.clone(),
+        record_data: record_data.as_ref(),
         transit_history: chunk_transit[k].clone(),
         start: if k == 0 { start.clone() } else { None },
         origin: origins[k],
@@ -11851,10 +11851,15 @@ unsplit (issues #129, #261)"
         let Some(mut prediction) = value_only_prediction(subject, record, endpoint, pred) else {
             continue;
         };
-        prediction.lag = link
-            .lags
-            .as_ref()
-            .and_then(|lags| lags.get(&(prediction.source_row, endpoint)).copied());
+        if let Some(data) = link.record_data {
+            // A clock is read at the record's own time, exactly as its record states it.
+            let own = link
+                .time
+                .as_ref()
+                .and_then(|time| time.record_times.get(&prediction.source_row).copied())
+                .unwrap_or(prediction.time + link.origin + link.subject_origin);
+            data.attach(&mut prediction, own);
+        }
         // The state the record's likelihood reads (issue #197), from the identity outputs.
         let reads = &model.endpoints[endpoint].state_reads;
         if !reads.is_empty() {

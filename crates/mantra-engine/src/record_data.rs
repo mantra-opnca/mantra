@@ -13,11 +13,76 @@
 //! that reads neither leaves every prediction — and every report built from it — byte-for-byte
 //! what it was.
 
+use std::collections::BTreeMap;
+
 use mantra_data::SubjectEvents;
 use mantra_model::ExecutableModelPlan;
-use mantra_types::Result;
+use mantra_types::{ObservedLag, Result, SemanticId};
 
 use crate::Prediction;
+
+/// The record data of one subject, derived once from all its records and then matched to a
+/// prediction by `(source_row, endpoint)`. A pass that solves the subject in pieces (the checkpointed
+/// adjoint) resolves it from the whole subject: a piece holds only its own records.
+pub(crate) struct SubjectRecordData<'a> {
+    subject: &'a SubjectEvents,
+    lags: Option<BTreeMap<crate::observed_lag::LagKey, ObservedLag>>,
+    summaries: Option<BTreeMap<usize, BTreeMap<SemanticId, f64>>>,
+    /// Issue #303: each record's clocks, from the subject's canonical records.
+    clocks: Option<crate::clocks::SubjectClocks>,
+    /// Issue #329: each observation-class record's declared record values.
+    record_values: Option<BTreeMap<(usize, usize), BTreeMap<SemanticId, f64>>>,
+}
+
+impl<'a> SubjectRecordData<'a> {
+    /// `None` where `model`'s likelihoods read no record data.
+    pub(crate) fn resolve(
+        model: &ExecutableModelPlan,
+        subject: &'a SubjectEvents,
+    ) -> Result<Option<Self>> {
+        let data = Self {
+            subject,
+            lags: model
+                .uses_observed_lag()
+                .then(|| crate::observed_lag::observed_lags(model, subject))
+                .transpose()?,
+            summaries: model
+                .reads_summary_statistics()
+                .then(|| crate::summary_statistics::summary_statistics(model, subject))
+                .transpose()?,
+            clocks: model
+                .endpoints_read_clocks()
+                .then(|| crate::clocks::SubjectClocks::resolve(model, subject))
+                .transpose()?,
+            record_values: model
+                .reads_record_values()
+                .then(|| crate::record_values::record_values(model, subject))
+                .transpose()?,
+        };
+        let any = data.lags.is_some()
+            || data.summaries.is_some()
+            || data.clocks.is_some()
+            || data.record_values.is_some();
+        Ok(any.then_some(data))
+    }
+
+    /// Attaches the record's data to `prediction`, a record at `time` on the subject's own timeline.
+    pub(crate) fn attach(&self, prediction: &mut Prediction, time: f64) {
+        let key = (prediction.source_row, prediction.endpoint);
+        if let Some(values) = &self.record_values {
+            prediction.record_values = values.get(&key).cloned();
+        }
+        if let Some(clocks) = &self.clocks {
+            prediction.clocks = Some(clocks.at(self.subject, time, Some(prediction.source_row)));
+        }
+        if let Some(lags) = &self.lags {
+            prediction.lag = lags.get(&key).copied();
+        }
+        if let Some(summaries) = &self.summaries {
+            prediction.summary = summaries.get(&prediction.source_row).cloned();
+        }
+    }
+}
 
 /// Attaches every per-record datum `model` reads to `predictions`, in a single pass.
 pub(crate) fn attach_record_data<'a>(
@@ -25,54 +90,10 @@ pub(crate) fn attach_record_data<'a>(
     subject: &SubjectEvents,
     predictions: impl IntoIterator<Item = &'a mut Prediction>,
 ) -> Result<()> {
-    let uses_lag = model.uses_observed_lag();
-    let uses_summary = model.reads_summary_statistics();
-    let uses_clocks = model.endpoints_read_clocks();
-    let uses_record_values = model.reads_record_values();
-    if !uses_lag && !uses_summary && !uses_clocks && !uses_record_values {
-        return Ok(());
-    }
-    // Both derivations walk the subject's records once, before any kernel or adjoint chunk has
-    // split them, and are then matched to predictions by `(source_row, endpoint)` / `source_row`.
-    let lags = if uses_lag {
-        crate::observed_lag::observed_lags(model, subject)?
-    } else {
-        Default::default()
-    };
-    let summaries = if uses_summary {
-        crate::summary_statistics::summary_statistics(model, subject)?
-    } else {
-        Default::default()
-    };
-    // Issue #303: each record's clocks, from the subject's canonical records.
-    let clocks = if uses_clocks {
-        crate::clocks::SubjectClocks::resolve(model, subject)?
-    } else {
-        Default::default()
-    };
-    // Issue #329: each observation-class record's declared record values.
-    let record_values = if uses_record_values {
-        crate::record_values::record_values(model, subject)?
-    } else {
-        Default::default()
-    };
-    for prediction in predictions {
-        if uses_record_values {
-            prediction.record_values = record_values
-                .get(&(prediction.source_row, prediction.endpoint))
-                .cloned();
-        }
-        if uses_clocks {
-            prediction.clocks =
-                Some(clocks.at(subject, prediction.time, Some(prediction.source_row)));
-        }
-        if uses_lag {
-            prediction.lag = lags
-                .get(&(prediction.source_row, prediction.endpoint))
-                .copied();
-        }
-        if uses_summary {
-            prediction.summary = summaries.get(&prediction.source_row).cloned();
+    if let Some(data) = SubjectRecordData::resolve(model, subject)? {
+        for prediction in predictions {
+            let time = prediction.time;
+            data.attach(prediction, time);
         }
     }
     Ok(())
