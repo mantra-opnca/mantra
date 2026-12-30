@@ -75,6 +75,58 @@ pub struct Diagnostic {
     pub suggestions: Vec<Suggestion>,
 }
 
+/// Every code a diagnostic has, with what it means, but for `unread_CLASS`: a warning that nothing
+/// reads a declaration of that class.
+pub const CODES: &[(&str, &str)] = &[
+    ("ambiguous_name", "An expression reads a bare name that two classes share. Say which: `fixed(CL)`, `individual(CL)`."),
+    ("compiler", "The compiler refuses the model. The message is its own."),
+    ("covariance", "A covariance row is not between two effects, or `Other covariances` is not 0."),
+    ("covariance_not_stated", "A covariance that will be estimated has no starting value."),
+    ("covariate", "A row under `Covariates` is not `NAME imputation = RULE`."),
+    ("duplicate_declaration", "A name is declared twice in one class. Both places are given."),
+    ("duplicate_derivative", "A state has two equations."),
+    ("duplicate_field", "Two rows say the same thing."),
+    ("duplicate_model", "There are two `Model` headings."),
+    ("duplicate_section", "A section a model has once is given twice."),
+    ("factor", "A `factor` row has the wrong number of values for its place in the lower triangle."),
+    ("grammar", "The rows can be read, but the declaration they make is not one the grammar takes."),
+    ("heading_name", "The name after a heading has a space and no quotes, or the heading takes no name."),
+    (
+        "incomplete_heading",
+        "A heading lacks the name it needs, or `Observe` lacks the component it reads.",
+    ),
+    ("initial", "A starting value is neither a number nor an individual parameter."),
+    ("input", "An input is not `covariate(NAME) [unit]`."),
+    ("language_version", "The document states a version of the language this MANTRA does not read."),
+    ("missing_derivative", "A state has no equation."),
+    ("missing_domain", "A parameter does not say which values it may take."),
+    ("missing_field", "A section lacks something it needs. The message names the row that gives it."),
+    ("missing_unit", "A value has no unit. A parameter without a dimension is `[1]`."),
+    ("missing_value", "A parameter has a unit and no starting value."),
+    ("name", "A name is not plain and not in quotes."),
+    ("no_component", "The model has no component or equations."),
+    ("no_endpoint", "The model observes nothing."),
+    ("no_heading", "A row stands above the first heading."),
+    ("no_model", "There is no `Model` heading."),
+    ("not_a_number", "A number was expected."),
+    ("not_a_row", "A line is neither a heading nor a row, or is a row its section does not read."),
+    ("resolved_value", "Note: the package stores a value in another form than it was given, such as an SD as a variance."),
+    ("structural_zero", "A covariance is given between two groups the structure keeps apart."),
+    ("structure", "A `Structure` is neither `dense` nor `blocks (A, B), (C)`."),
+    ("structure_not_stated", "A block of two or more effects does not say how they vary together."),
+    ("unclosed_bracket", "A bracket is open at the end of a row."),
+    ("undeclared_name", "Nothing declares the name. It is never taken for a covariate."),
+    ("unfinished_row", "A row ends with an operator, a comma or `=`."),
+    ("unknown_domain", "The words after a parameter's unit are no domain."),
+    ("unknown_field", "The section has no such row. The message lists those it has."),
+    ("unknown_heading", "A line looks like a heading and is none."),
+    ("unknown_word", "A value is not one of the words the row takes."),
+    ("unreadable", "A value or an expression cannot be read. The message says where it stopped."),
+    ("unsupported", "The document says something this version of the language has no form for."),
+    ("unverified_unit", "Note: the compiler could not check a unit, usually because a covariate declares none."),
+    ("wrong_class", "The name is declared, but as something the row cannot read."),
+];
+
 impl Diagnostic {
     /// A diagnostic with no second place and no suggestion yet.
     pub(crate) fn new(
@@ -83,6 +135,10 @@ impl Diagnostic {
         range: Range,
         message: impl Into<String>,
     ) -> Self {
+        debug_assert!(
+            code.starts_with("unread_") || CODES.iter().any(|(known, _)| *known == code),
+            "{code} is not in CODES"
+        );
         Self {
             code: code.into(),
             severity,
@@ -93,7 +149,7 @@ impl Diagnostic {
         }
     }
 
-    /// An error; `code` is one of those `docs/model-text.md` lists.
+    /// An error; `code` is one of [`CODES`].
     pub(crate) fn error(code: &str, range: Range, message: impl Into<String>) -> Self {
         Self::new(Severity::Error, code, range, message)
     }

@@ -212,6 +212,16 @@ pub fn variants(name: &str) -> Vec<String> {
         .collect()
 }
 
+/// The words `name` admits where it is an enumeration, in the schema's order; none for any other.
+pub fn enumeration(name: &str) -> Vec<String> {
+    let schema = definition(name);
+    let mut out: Vec<&str> = words(schema);
+    for alternative in alternatives(schema).into_iter().flatten() {
+        out.extend(words(resolve(alternative)));
+    }
+    out.into_iter().map(str::to_string).collect()
+}
+
 /// The object schema of `name`, or of its variant `variant` where it is a tagged union.
 fn object_schema(name: &str, variant: Option<&str>) -> Option<&'static Value> {
     let schema = definition(name);

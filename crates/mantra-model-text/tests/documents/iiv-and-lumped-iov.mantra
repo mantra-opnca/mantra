@@ -1,0 +1,53 @@
+Model oral-one-compartment-iiv-iov-lumped
+
+Structural parameters
+    CL = 4   [L/h] positive
+    V  = 20  [L]   positive
+    Ka = 1.2 [1/h] positive
+
+Residual parameters
+    SIGMA_ADD  = 0.05 [mg/L] nonnegative
+    SIGMA_PROP = 0.1  [1]    nonnegative
+
+Subject variability IIV
+    # Each occasion effect has its own group, so none can covary with the IIV or each other (#506)
+    Structure = blocks (ETA_CL, ETA_V, ETA_KA), (ETA_CL_OCC1), (ETA_CL_OCC2),
+        (ETA_CL_OCC3)
+    variance ETA_CL           = 0.09  # between subjects
+    variance ETA_V            = 0.09
+    variance ETA_KA           = 0.16
+    covariance ETA_CL, ETA_V  = 0  # starting value, estimated
+    covariance ETA_CL, ETA_KA = 0
+    covariance ETA_V, ETA_KA  = 0
+    variance ETA_CL_OCC1      = 0.03  # between occasions, one shared variance
+    variance ETA_CL_OCC2      = 0.03
+    variance ETA_CL_OCC3      = 0.03
+    Same as ETA_CL_OCC1 = ETA_CL_OCC2, ETA_CL_OCC3
+
+Lumped occasion variability CL_IOV
+    Parameter = CL_i
+    Occasion effects = ETA_CL_OCC1, ETA_CL_OCC2, ETA_CL_OCC3
+    Max occasions = 3
+    Starts at = each dose
+    Before first = own occasion
+    Sharing = independent
+
+Individual parameters
+    # Only the current occasion's effect is active; the other two are zero
+    CL_i = CL * exp(ETA_CL + ETA_CL_OCC1 + ETA_CL_OCC2 + ETA_CL_OCC3) [L/h]
+    V_i  = V * exp(ETA_V) [L]
+    Ka_i = Ka * exp(ETA_KA) [1/h]
+
+Component PK
+    Type = one compartment linear
+    Clearance = CL_i
+    Volume = V_i
+    Absorption rate = Ka_i
+    Administration = extravascular first order
+
+Observe DV from PK
+    Prediction = central concentration
+    Unit = mg/L
+    Likelihood = combined normal
+    sigma_add = SIGMA_ADD
+    sigma_prop = SIGMA_PROP

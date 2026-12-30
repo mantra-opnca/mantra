@@ -314,8 +314,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   (occasions, mixtures, hidden chains, model events and the rest) are one table, `spellings.rs`, each
   line a row's text beside the package fragment it means, read and written by the same line; what no
   line says falls back to the systematic form, so a readable row for a new field is optional and a
-  wrong one fails a test and never an export. A new **section**
-  of `ScientificModel` does: add it to `vocabulary::DECLARATIONS`, or `export` refuses it by path.
+  wrong one fails a test and never an export. A new row or diagnostic code changes the generated
+  `docs/model-text-reference.md` (`tests/guide.rs` fails until it is written again). A new **section**
+  of `ScientificModel` does need one: add it to `vocabulary::DECLARATIONS`, or `export` refuses it by path.
   Never lost or assumed: declaration order, a declared Cholesky factor, a free covariance at zero
   against a fixed one (`Structure` is required from two effects up), an unverified unit, and an
   undeclared name, which is an error and never a covariate. An export is read back to the same

@@ -50,11 +50,14 @@ crates/
                        `vocabulary.rs` (the headings; field names and words are computed from the grammar's),
                        `rows.rs` (one row through `grammar_text`'s per-field functions), `spellings.rs`
                        (the table of readable rows, each beside the fragment it means), `forms.rs` (reads
-                       and writes by a line of it), `kinds.rs` (what a hole holds), `assemble.rs` (names
-                       first, then the package as JSON with a map from model path to range), `analysis.rs`
+                       and writes by a line of it), `kinds.rs` (what a hole holds), `assemble/` (names first,
+                       then the package as JSON with a map from model path to range; a file per group of
+                       sections), `analysis.rs`
                        (`analyze`, the one entry point; the compiler's refusal placed by the draft status's
-                       path), `format.rs` (source to source, only space moves) and `export.rs` (read back to
-                       the same canonical digest, or refused by path). Depends on `mantra-authoring`,
+                       path), `format.rs` (source to source, only space moves), `export.rs` (read back to
+                       the same canonical digest, or refused by path) and `reference.rs`, which writes
+                       docs/model-text-reference.md from the table and `diagnostic.rs`'s `CODES`;
+                       `tests/guide.rs` holds both pages to the reader. Depends on `mantra-authoring`,
                        `mantra-model` and `mantra-types` alone
   mantra-data          canonical event/data types built on mantra-types
                        and the CSV binding (docs/data-binding.md); `adppk/` (#428, docs/adppk-import.md): a

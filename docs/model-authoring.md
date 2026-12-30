@@ -9,6 +9,9 @@ per leaf, which pipe). Nothing new "is" the model: a command rewrites the packag
 written as text is parsed into the graph at the command boundary and never stored, and `show`
 prints the graph back as text.
 
+To read or write a whole model at once instead of editing it step by step, see the `.mantra`
+documents of [`model-text.md`](model-text.md), which use the same expressions and specs.
+
 ## One vocabulary, two entry points
 
 Every edit is a typed operation of `crates/mantra-authoring`'s `TransformOperation` — the same

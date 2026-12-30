@@ -875,6 +875,11 @@ pub(crate) fn table(name: &str) -> &'static [Form] {
     TABLES.get(name).map_or(&[], Vec::as_slice)
 }
 
+/// The name of every table.
+pub(crate) fn tables() -> impl Iterator<Item = &'static str> {
+    TABLES.keys().copied()
+}
+
 /// What a person writes to give the field `name`: `Starts at` for a rule's `trigger`.
 pub(crate) fn title(tables: &[&str], name: &str) -> Option<String> {
     tables

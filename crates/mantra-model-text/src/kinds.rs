@@ -138,6 +138,7 @@ impl Kind {
             Self::Phrase(of) => match of.as_str() {
                 "TimeAnchor" => "ANCHOR",
                 "ModelEventAction" => "ACTION",
+                "Emission" => "LAW",
                 _ => "VALUE",
             },
         }

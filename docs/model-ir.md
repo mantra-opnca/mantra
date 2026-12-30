@@ -3,7 +3,9 @@
 `mantra.model-package/v1alpha5` is the stable JSON representation of the current
 scientific model. It is a typed graph rather than source code embedded in an
 estimator. Dataset bindings, analysis requests, and runtime policy remain separate
-artifacts and are excluded from the scientific-model hash.
+artifacts and are excluded from the scientific-model hash. A person can read and write the same
+model as a `.mantra` document ([`model-text.md`](model-text.md)), which is translated to and from
+this JSON and is not a second representation of it.
 
 The grammar names fixed parameters, random effects and their covariance order,
 individual-parameter expressions, structural components, endpoints, and likelihoods.

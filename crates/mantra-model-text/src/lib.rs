@@ -9,6 +9,7 @@
 //!   diagnostics with ranges and, where the text is complete, the compiled result.
 //! - [`export`] writes a package as a document, and refuses rather than lose a field.
 //! - [`format()`] lays a document out again; it never goes through the package.
+//! - [`reference()`] is every readable row and diagnostic code as a page, `docs/model-text-reference.md`.
 //!
 //! # From a line to the model, and back
 //!
@@ -44,6 +45,7 @@ mod export;
 mod format;
 mod forms;
 mod kinds;
+mod reference;
 mod rows;
 mod spellings;
 pub mod syntax;
@@ -51,9 +53,10 @@ pub mod vocabulary;
 
 pub use analysis::{analyze, Analysis, Compiled};
 pub use assemble::Declared;
-pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion};
+pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
 pub use export::{export, export_in, ExportError};
 pub use format::{format, Formatted};
+pub use reference::reference;
 
 /// The version of the language this crate reads and writes. A document may state it
 /// (`Language = 1`, under its `Model` heading); one that does not is read as this version.

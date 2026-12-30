@@ -1,24 +1,40 @@
 # Models as text: `.mantra` documents
 
 Issue #503. A `.mantra` document says one model in a form a person can read, write and review. It
-translates to and from an ordinary `mantra.model-package/v1alpha5` package.
+translates to and from an ordinary `mantra.model-package/v1alpha5` package
+([`model-ir.md`](model-ir.md)).
 
 The document is a source and never a second model object. The package built from it is the same typed
 graph every other command reads, compiled by the same compiler. Nothing in a package says it came
-from text, and its semantic hash is the hand-written package's.
+from text, and its semantic hash is the one the same model has when written by hand.
 
-What exists today is the language core, the library crate `mantra-model-text`. The `mantra dsl`
-command, `Composition` documents, Lua extensions with `expand`, and a live `--watch` are still open
-on #503. Until the command exists, a small example program runs the library:
+This page explains the language. [`model-text-reference.md`](model-text-reference.md) lists every
+readable row and every diagnostic code, and is generated from the reader's own table.
+
+**What exists.** The language core, the library crate `mantra-model-text`. Still open on #503 are the
+`mantra dsl` command, `Composition` documents, Lua extensions with `expand`, and a live `--watch`. Until
+the command exists, a small example program runs the library, and this page writes `dsl` for it:
 
 ```sh
-cargo run -p mantra-model-text --example dsl -- export examples/models/tmdd-full/model.json > tmdd.mantra
-cargo run -p mantra-model-text --example dsl -- check tmdd.mantra
-cargo run -p mantra-model-text --example dsl -- fmt tmdd.mantra --write
-cargo run -p mantra-model-text --example dsl -- build tmdd.mantra > model.json
+alias dsl='cargo run -q -p mantra-model-text --example dsl --'
 ```
 
-## A complete document
+## Which way to write a model
+
+All of these give the same kind of package, and a model can go from one to another.
+
+| Use | When |
+| --- | --- |
+| a `.mantra` document | You want to read a whole model, write one from scratch, discuss it with a colleague, or compare two versions line by line. Comments stay with the rows they explain. |
+| `mantra model` ([`model-authoring.md`](model-authoring.md)) | You change an existing package by single, recorded edits, from a script, from R or in a project. |
+| `mantra model expand` ([`model-macros.md`](model-macros.md)) | The same structure recurs in many models and is worth a Lua module with arguments. |
+| `mantra compose` ([`model-composition.md`](model-composition.md)) | A model is put together from smaller models with declared ports. |
+
+`mantra document` is for the other JSON contracts (requests, bindings, plots) and does not write models.
+A document says only the model. Data bindings, fit settings, held parameters and priors stay in their
+own files.
+
+## A first document
 
 ```text
 Model one-compartment-iv-bolus
@@ -53,11 +69,124 @@ Observe DV from PK
     sigma_prop = SIGMA_PROP
 ```
 
-## Lines
+From top to bottom: each parameter has a starting value, a unit and the values it may take. The block
+`IIV` gives the variance of each random effect, and says that the two may covary. The individual
+parameters combine the two into one patient's clearance and volume. The component turns those into a
+concentration, and `Observe` says how a measured concentration varies about it.
+
+## Changing it: a worked session
+
+The task is to add an effect of body weight on clearance, then allow an additive error beside the
+proportional one. Start from the package:
+
+```sh
+dsl export examples/models/one-compartment-iv-bolus/model.json > draft.mantra
+```
+
+**A name nothing declares.** Writing the weight straight into the clearance row is the natural first
+try:
+
+<!-- replace: CL_i = CL * exp(ETA_CL) | CL_i = CL * (WT / 70) ^ 0.75 * exp(ETA_CL) -->
+```text
+draft.mantra:17:18: error [undeclared_name]
+        CL_i = CL * (WT / 70) ^ 0.75 * exp(ETA_CL) [L/h]
+                     ^^
+    `WT` is not declared as a population parameter, random effect, individual parameter, covariate or state; write `covariate(WT)` to read it as data, or declare it first
+```
+
+A name is never taken for a covariate because nothing else explains it. A misspelled parameter would
+otherwise become a column of data that nobody has. Declaring the weight under `Inputs`, with its unit,
+says that it is data and lets the compiler check the arithmetic. Writing the exponent and the reference
+weight as parameters gives each a name and a unit.
+
+**A field that is missing.** Changing the likelihood to `combined normal` without its second scale
+gives:
+
+<!-- of the next document: Likelihood = combined normal\n    sigma_add = SIGMA_ADD | Likelihood = combined normal -->
+```text
+draft.mantra:35:18: error [missing_field]
+        Likelihood = combined normal
+                     ^^^^^^^^^^^^^^^
+    a combined normal likelihood needs `sigma_add`
+```
+
+With both repaired, `dsl fmt draft.mantra --write` lines the columns up:
+
+```text
+Model one-compartment-iv-bolus
+
+Structural parameters
+    CL      = 5    [L/h] positive
+    V       = 50   [L]   positive
+    WT_REF  = 70   [kg]  positive  # reference weight: hold it in the fit
+    BETA_WT = 0.75 [1]   real
+
+Residual parameters
+    SIGMA_PROP = 0.1 [1]    nonnegative
+    SIGMA_ADD  = 0.2 [mg/L] nonnegative
+
+Subject variability IIV
+    Structure = dense
+    variance ETA_CL          = 0.09
+    variance ETA_V           = 0.04
+    covariance ETA_CL, ETA_V = 0
+
+Inputs
+    WT_IN = covariate(WT) [kg]
+
+Individual parameters
+    CL_i = CL * (WT / WT_REF) ^ BETA_WT * exp(ETA_CL) [L/h]
+    V_i  = V * exp(ETA_V) [L]
+
+Component PK
+    Type = one compartment linear
+    Clearance = CL_i
+    Volume = V_i
+    Administration = IV bolus
+
+Observe DV from PK
+    Prediction = central concentration
+    Unit = mg/L
+    Likelihood = combined normal
+    sigma_add = SIGMA_ADD
+    sigma_prop = SIGMA_PROP
+```
+
+**A name of the wrong kind.** One more mistake is common enough to show: giving a slot the population
+parameter where it reads an individual one.
+
+<!-- replace: Clearance = CL_i | Clearance = CL -->
+```text
+draft.mantra:28:17: error [wrong_class]
+        Clearance = CL
+                    ^^
+    `Clearance` reads an individual parameter; `CL` is a population parameter (line 4)
+    `CL` is declared here (line 4)
+    could be: CL_i
+```
+
+**Building and fitting.** `dsl build` writes the package, and from there on nothing is special about it:
+
+```sh
+dsl build draft.mantra > model.json
+mantra fit model.json events.json --held-request held.json
+```
+
+The document cannot say that a fit holds `WT_REF`, because that is a decision about a fit and not about the
+model. It matters here: `CL` and `WT_REF` enter only as `CL / WT_REF ^ BETA_WT`, so the data cannot tell
+them apart, and a fit left to estimate both has no single answer. The request
+`{"schema_version": "mantra.held-parameter-request/v1alpha1", "held": [{"kind": "parameter", "id": "WT_REF"}]}`
+holds it ([`model-ir.md`](model-ir.md), "Held parameters"). A comment in the document, as above, tells the
+next reader.
+
+## How a document is read
+
+### Lines
 
 - A **heading** opens a section; every row belongs to the heading above it. Indentation, tabs and
   blank lines mean nothing.
-- A **row** is `name = value`. Two rows have no `=`: `State A, B [mg]` and `Dose into A`.
+- A **row** is `name = value`. Two rows have no `=`: `State A, B [mg]` and `Dose into A`, both under
+  `Differential equations`.
 - A **sub-heading** (`Initial logits`, `Emissions`, `Regimen`) stands over a table inside a section. Its
   rows run to the next sub-heading or heading, so a section's other rows go above the first one.
 - Headings, field names and the grammar's words are read in any case. Identifiers and units keep
@@ -68,11 +197,45 @@ Observe DV from PK
 - A row continues on the next line while a bracket is open or the line ends with an operator, a
   comma or `=`. A heading always ends it, and so does a line that begins a row of its own, so an
   unfinished formula never swallows what follows.
-- A name is letters, digits, `_` and `.`, not beginning with a digit. Any other name is written in
-  double quotes. A model's own id may hold hyphens without quotes.
 - `[...]` at the end of an expression is its unit, a UCUM code.
 - Order in the document is order in the package. A heading may be given again, which is how
   parameters of two roles stay interleaved.
+
+### Names
+
+A name is letters, digits, `_` and `.`, not beginning with a digit. Any other name is written in
+double quotes. A model's own id may hold hyphens without quotes.
+
+An expression reads bare names, looked up in what the document declares: parameters, random effects,
+individual parameters, declared covariates and states. The order of sections does not matter for that:
+a name may be used above its declaration. An undeclared covariate is read as `covariate(WT)`, which the
+compiler notes, because it cannot check a unit it was not given. Where two classes share a name, say
+which: `fixed(CL)`, `individual(CL)`.
+
+### Fields and words
+
+A field of the grammar is written as its name in words: `Dose compartment` is `dose_compartment` and
+`proportional normal` is `proportional_normal`, with spaces, hyphens and underscores alike. A residual
+scale keeps its symbol (`sigma_prop`). These names are read from the grammar's schema, so
+`mantra model kinds` and `mantra model explain` describe every one.
+
+Where a field holds a record, most sections have **readable rows** for it, which this page and the
+reference show. A field that has none is written in the **systematic form** `mantra model` uses:
+`tag(field = value)`, `{field = value}` and `[...]`. A list of records may be given one item to a row,
+under the same field name, and a variant that holds one id takes it alone: `output(CP)`. The systematic
+form is accepted for every field, so a new field of the grammar can be written before it has a readable
+row. An export uses the readable row wherever there is one.
+
+These are the fields a document still writes in the systematic form:
+
+- the absorption submodel of a `mammillary linear` or `transit absorption linear` component, and the stage
+  count of a transit chain;
+- `Bounded variability`, `Random effect transform`, `Residual effect` and `Parameter relation`, whose fields
+  are single values but for a transform's own parameters;
+- a `custom` likelihood, `transform both sides`, and a likelihood standing inside another (a `Term`, or
+  `After` and `Otherwise`);
+- the location law and the inadmissible-count rule of inferred occasions;
+- the history of a delayed state where it is not a number or a parameter.
 
 ## Sections
 
@@ -80,23 +243,23 @@ Observe DV from PK
 | --- | --- |
 | `Model ID` | optional `Language = 1`; optional `Requires = a, b` |
 | `Structural parameters`, `Residual parameters`, `Covariate mean parameters`, `Covariate level shift parameters`, `Covariate cell logit parameters`, `Covariate threshold parameters` | `CL = 5 [L/h] positive` |
-| `Subject variability ID` | the block's structure and values, below |
-| `Variability ID` | the same, and `Level = ...` for any other level |
+| `Subject variability ID`, `Variability ID` | see "Variability" and "Occasions" |
 | `Individual parameters` | `CL_i = CL * exp(ETA_CL) [L/h]` |
-| `Covariates` | `CRCL imputation = step forward` |
 | `Inputs` | `CP_IN = covariate(CP) [mg/L]` |
-| `Component ID` | `Type = ...`, then the kind's fields |
-| `Differential equations ID` | `State`, `Dose into` (or `Dosing = ...`), `Initial A, B = value`, `d(A)/dt = ...`, and the kind's other fields |
+| `Covariates` | `CRCL imputation = step forward` |
+| `Component ID` | `Type = ...`, then the type's fields |
+| `Differential equations ID` | see "The structural component" |
 | `Outputs` | `CP = A / V_i [mg/L]`, the unit optional |
 | `Observe DV from PK` | `Prediction`, `Unit`, `Likelihood`, then the likelihood's fields |
-| `Parameter relation`, `Bounded variability`, `Random effect transform`, `Lumped occasion variability`, `Residual effect`, `Network`, `Hidden Markov chain`, `Processed value`, `Model event register`, `Model event`, `Spatial field`, `Population mixture`, `Gauss-Hermite cohort` (each with an id), `Dose values`, `FREM`, `Unit definitions` | the declaration's own fields |
+| `Lumped occasion variability ID`, `Population mixture ID`, `Hidden Markov chain ID`, `Model event ID`, `Model event register ID`, `Processed value ID`, `Network ID`, `Spatial field ID`, `Gauss-Hermite cohort ID`, `Dose values`, `FREM`, `Unit definitions` | see the sections below |
+| `Parameter relation ID`, `Bounded variability ID`, `Random effect transform ID`, `Residual effect ID` | the declaration's own fields |
 
 A domain is `positive`, `nonnegative`, `real`, `between 0 and 1`, `greater than 0` or `less than 1`.
 
 `Requires` lists the package's capability requirements. Without it they are derived from the model,
 as `mantra model` derives them; an export writes the row only where a package lists others.
 
-### Variability
+## Variability
 
 A block of two or more effects must say how they vary together:
 
@@ -104,24 +267,22 @@ A block of two or more effects must say how they vary together:
 - `Structure = blocks (A, B), (C)`: a covariance between two groups is fixed at zero.
 
 Every free covariance needs a starting value, `covariance A, B = 0.01`. `Other covariances = 0`
-starts each one not listed at zero, still free. Leaving either out is an error, never a default.
+starts each one not listed at zero, still free. Leaving either out is an error and never a default. The
+two zeros mean different things: a starting value of zero is estimated, and a zero from the structure
+is an assumption.
 
 `sd X = 0.3` and `correlation A, B = 0.5` are accepted. The package stores the variance and the
 covariance, and the check reports the value given and the value stored. An export always writes
 variances and covariances. `factor X = l1, l2, ...` is a row of a declared Cholesky factor, kept to
 the bit.
 
-### Parameters a fit holds
+## Occasions
 
-A document says a model, and which parameters a fit holds is no part of one. A reference weight written
-as a parameter so that it carries a unit (`WT_REF = 70 [kg] positive`) looks like any other: a fit
-estimates it unless its `--held-request` holds it. Say so in a comment.
+`Subject variability` is drawn once per subject. `Variability` with a `Level` row is drawn per something
+else: `occasion`, `period`, `inferred occasion`, `group SITE` or `group SITE within STUDY`. An occasion
+or a period then needs the rule that divides a subject's records:
 
-### Occasions
-
-`Level` says what a block is drawn per: `occasion`, `period`, `inferred occasion`, `group SITE` or
-`group SITE within STUDY`. An occasion or a period then needs its rule:
-
+<!-- from examples/models/iov-occasions/model.json -->
 ```text
 Variability IOV
     Level = occasion
@@ -132,23 +293,91 @@ Variability IOV
     variance KAPPA_CL             = 0.04
     variance KAPPA_KA             = 0.09
     covariance KAPPA_CL, KAPPA_KA = 0
+
+Individual parameters
+    CL_i = CL * exp(ETA_CL + KAPPA_CL) [L/h]
+    V_i  = V * exp(ETA_V) [L]
+    Ka_i = Ka * exp(ETA_KA + KAPPA_KA) [1/h]
 ```
 
-| Row | Values |
-| --- | --- |
-| `Starts at` | `each dose`, `every 2 doses`, `each dose that changes tag FORM`, `each dose that changes administration`, `each record of VISIT`, `each change of VISIT` |
-| `Before first` | `reject`, `own occasion`, `join first` |
-| `Sharing` | `independent`, `by dose tag FORM`, `by value of VISIT`, `by administration` |
-| `Missing value` | `reject`, `as level` |
+- `Starts at` says when a new occasion begins. `each record of VISIT` begins one at every record of the
+  series; `each change of VISIT` only where the value differs from the one in force.
+- `Before first` says what happens to records before the first occasion: refuse them, give them an
+  occasion of their own, or put them in the first one.
+- `Sharing` says which occasions draw the same effect. `independent` is a fresh draw for each; the others
+  share a draw between occasions with the same tag, value or route.
 
-`each record of VISIT` begins an occasion at every record of the series; `each change of VISIT` only
-where its value differs from the one in force. `Lumped occasion variability` takes the same rows, with
-`Parameter`, `Occasion effects` and `Max occasions`, and `Same as A = B, C` in its block ties the
-variances. An inferred occasion has `Max breakpoints`, `Count probabilities = fixed at 0.6, 0.3, 0.1`
-(or `estimated from`), `Locations` and `Inadmissible count`.
+A block per site is shorter, because the events say which site a subject is at:
 
-### Mixtures
+<!-- from examples/models/site-level-effects/model.json -->
+```text
+Variability IOG
+    Level = group SITE
+    variance KAPPA_SITE = 0.09
+```
 
+**Inferred occasions** ([`segmented-iov.md`](segmented-iov.md)) have no recorded boundary. The block
+gives a prior for how many changes there are, here at most two:
+
+<!-- from fixtures/one_compartment_oral_segmented_iov.model.json -->
+```text
+Variability IOV
+    Level = inferred occasion
+    Max breakpoints = 2
+    Count probabilities = fixed at 0.6, 0.3, 0.1
+    Locations = uniform over admissible cut sets
+    Inadmissible count = renormalize
+    variance KAPPA_CL = 0.04
+```
+
+### Lumped occasions, with variability between subjects
+
+A lumped declaration writes occasion variability as ordinary subject-level effects, one for each occasion
+a subject can have. All of them stand in the individual parameter, and only the effect of the occasion
+in force is active. An effect between subjects can stand beside them:
+
+<!-- from crates/mantra-model-text/tests/documents/iiv-and-lumped-iov.mantra -->
+```text
+Subject variability IIV
+    Structure = blocks (ETA_CL, ETA_V, ETA_KA), (ETA_CL_OCC1), (ETA_CL_OCC2),
+        (ETA_CL_OCC3)
+    variance ETA_CL           = 0.09
+    variance ETA_V            = 0.09
+    variance ETA_KA           = 0.16
+    covariance ETA_CL, ETA_V  = 0
+    covariance ETA_CL, ETA_KA = 0
+    covariance ETA_V, ETA_KA  = 0
+    variance ETA_CL_OCC1      = 0.03
+    variance ETA_CL_OCC2      = 0.03
+    variance ETA_CL_OCC3      = 0.03
+    Same as ETA_CL_OCC1 = ETA_CL_OCC2, ETA_CL_OCC3
+
+Lumped occasion variability CL_IOV
+    Parameter = CL_i
+    Occasion effects = ETA_CL_OCC1, ETA_CL_OCC2, ETA_CL_OCC3
+    Max occasions = 3
+    Starts at = each dose
+    Before first = own occasion
+    Sharing = independent
+
+Individual parameters
+    CL_i = CL * exp(ETA_CL + ETA_CL_OCC1 + ETA_CL_OCC2 + ETA_CL_OCC3) [L/h]
+    V_i  = V * exp(ETA_V) [L]
+    Ka_i = Ka * exp(ETA_KA) [1/h]
+```
+
+`Same as` ties the three variances, so one variance between occasions is estimated.
+
+**Put each occasion effect in a group of its own, as here.** Under `Structure = dense` the first occasion's
+effect is free to covary with `ETA_CL` and the others, while the tied effects of later occasions are not.
+The occasions would then not be exchangeable. The compiler does not refuse that today (issue #506).
+
+Where the data have a recorded occasion, prefer `Level = occasion`. It has no limit on the number of
+occasions and cannot be written in the unbalanced way.
+
+## Mixtures
+
+<!-- from examples/models/population-mixture/model.json -->
 ```text
 Population mixture PHENOTYPE
     Weights = estimated
@@ -157,48 +386,280 @@ Population mixture PHENOTYPE
 
 Individual parameters
     CL_i = PHENOTYPE(EM = CL_EM, PM = CL_PM) * exp(ETA_CL) [L/h]
+    V_i  = V * exp(ETA_V) [L]
+    Ka_i = Ka * exp(ETA_KA) [1/h]
 ```
 
-`Weights` is `estimated` or `fixed`. The mixture's name chooses a value by class; every class is named,
-or the last value is `otherwise = ...`. `Class PM covariance of IIV = [[...]]` gives a class its own
-covariance. A `Gauss-Hermite cohort` has rows `Parameter = LOG_CL with spread OMEGA_CL, 2 nodes`. The
-compiler refuses a mixture beside an occasion-level block.
+The mixture's name chooses a value by class. Every class is named, or the last value is
+`otherwise = ...`. `Class PM covariance of IIV = [[...]]` gives a class its own covariance. The compiler
+refuses a mixture beside an occasion-level block. A `Gauss-Hermite cohort` averages a parameter over a
+cohort by quadrature: `Parameter = LOG_CL with spread OMEGA_CL, 2 nodes`.
 
-### Other readable rows
+## The structural component
 
-| Section | Rows |
-| --- | --- |
-| `Hidden Markov chain`, `Likelihood = hidden markov likelihood` | sub-headings `Initial logits`, `Transition logits from A`, `Transition rates from A`, `Correlation X, Y`, `Emissions`; rows `A = reference`, `B = T_AB + ETA + SLP * log(dt)`, `A = normal(mu = prediction, sigma = S)` |
-| `Observe` | `Likelihood = bernoulli(theta = expit(prediction))`; `Component = point mass at 1, logit weight W`; `After 0 = ...`, `Otherwise = ...`; `Cause drug = code 2, hazard H`; `Term mean observes = summary ybar` |
-| `Model event` | `When = state start`, `each marker VISIT`, `CP rises above 10, hysteresis 1`, `event 2 of RULE`; `If = assessed(DV) > 4.25 and register(hold) = 0`; `Then = IV dose of 500 after 1 [h]`, `set hold to 1 after 0 [h]` |
-| `Processed value` | `Source = A / V_i [mg/L]`; `Window = after 0 to before 24 from first dose record`; `Metric = duration below 16, strict`; `Available = after window, 0 before`, or `reference regimen` with a `Regimen` sub-heading |
-| `Network` | `Input WT = center 70, scale 15 [kg]`; `Layer = dense 4 tanh, weights W1_, biases B1_`; `Output EFFECT = positive, scale 1 [1]` |
-| `FREM` | `Covariate WT = log, reference 70 [kg], effect Z_WT, mean MU_WT`; `Categorical SEX = levels F, M, reference F`; `Cell SEX F = L`; `Trajectory WT = state W, measured by WT_OBS on identity scale` |
-| `Spatial field` | `Domain = planar, length 1 [cm]`; `Left boundary = zero flux`; `Sensor CORE = code 3 over 0.5 to 1` |
-| Components | `IV dose = into central`; `Extravascular dose lag = ALAG_i`; `Depot = rate KA_i, bolus doses, share FR_i`; `Transfer = A -> B at K`; `Reaction bind = L + R -> C`; `Assignment wash L = 0`; `Diffusion A by W = SW_i` |
+A closed form is a `Component` with a `Type` and an individual parameter for each slot, as in the first
+document. A system of equations is written out:
 
-A layer's stem stands for its parameters in order: `weights W1_` is `W1_0_0`, `W1_0_1`, ... (unit,
-then input) and `biases B1_` is `B1_0`, `B1_1`, .... A message that refuses a row lists what it may say.
+<!-- from validation/differential_classes/fixtures/dde/delayed_inhibition.model.json -->
+```text
+Differential equations PKPD
+    State A, R
+    Dose into A
+    Initial R = R0_i
+    History A = 0
 
-### Fields and words
+    d(A)/dt = -(K * A)
+    d(R)/dt = KOUT * (R0 * IC50 / (IC50 + delayed(A, lag = TAU, unit = h)) - R)
+```
 
-No list of kinds or fields is kept here: they are read from the grammar's schema. `Dose compartment`
-is `dose_compartment` and `proportional normal` is `proportional_normal`, with spaces, hyphens and
-underscores alike. A residual scale keeps its symbol (`sigma_prop`). `mantra model kinds` and
-`mantra model explain` describe every one.
+`State` lists the states, in the order of the package, with a unit if they have one. `Initial` takes a
+number or an individual parameter. `History` belongs to a delayed state and is what it was before the
+first record.
 
-These rows are a shorter way to write the grammar's own fields, which are read in every section too, and
-an export uses them for whatever no readable row says. There a nested record is written as
-`mantra model` writes it (`docs/model-authoring.md`):
-`tag(field = value)`, `{field = value}` and `[...]`. A list of records may be given one item to a
-row, under the same field name. A variant that holds one id takes it alone: `output(CP)`.
+Compartments joined by first-order flows can be listed instead of written as equations. This one also takes
+doses by two routes, and each dose record says which it used:
 
-### Names
+<!-- from fixtures/two_compartment_depot_matrix_exponential_multi_route.model.json -->
+```text
+Component PK
+    Type = matrix exponential
+    Transfer = Depot -> Central at Ka_i
+    Transfer = Central -> Peripheral at k12_i
+    Transfer = Peripheral -> Central at k21_i
+    Elimination = Central at k10_i
+    IV dose = into Central
+    Extravascular dose = into Depot
+    Compartments = Depot, Central, Peripheral
+```
 
-An expression reads bare names, looked up in what the document declares: parameters, random effects,
-individual parameters, declared covariates and states. **A name nothing declares is an error. It
-never becomes a covariate.** Read an undeclared covariate as `covariate(WT)`. Where two classes share
-a name, say which: `fixed(CL)`, `individual(CL)`.
+What the model supplies about a dose has its own rows. `Extravascular dose lag = ALAG_i` belongs to one
+route of a component; a `Dose values` section with `Lag = TLAG_i` belongs to every dose.
+
+Equations may declare the reactions they come from, and the compiler proves that the two agree:
+
+<!-- from validation/model_reduction/fixtures/fast_equilibrium.model.json -->
+```text
+Differential equations NET
+    State A, B, C [nmol]
+    Dose into A
+    Reaction binding = A -> B
+    Reaction binding forward = KF
+    Reaction binding reverse = KR
+    Reaction conversion = B -> C
+    Reaction conversion forward = KC
+
+    d(A)/dt = KR * B - KF * A
+    d(B)/dt = KF * A - KR * B - KC * B
+    d(C)/dt = KC * B
+```
+
+Algebraic variables, state assignments and process noise are more rows of the same section (`Algebraic X
+constraint = ...`, `Assignment wash L = 0`, `Diffusion A by W = SW_i`).
+
+A **spatial field** ([`differential-pde.md`](differential-pde.md)) takes the component's place. Its sensors
+are positions, and a record says which sensor it came from by a code:
+
+<!-- from validation/differential_classes/slices/pde/tissue.model.json -->
+```text
+Spatial field TISSUE
+    Domain = planar, length 1 [cm]
+    Mesh = 32 uniform cells
+    Initial = 0
+    Left boundary = exchange with 2 at H
+    Right boundary = zero flux
+    Sensor output = C_TISSUE
+    Sensor selector = sensor
+    Sensor SURFACE = code 1 at 0
+    Sensor MIDDLE = code 2 at 0.4
+    Sensor CORE = code 3 over 0.5 to 1
+    Diffusivity = fixed(D)
+    Unit = mg/L
+    Reaction = -(K * TISSUE)
+```
+
+## What is observed
+
+`Prediction` is `central concentration` for a closed form, `compartment(A)` or an output,
+`output(CP)`. For the normal-family kinds, `Likelihood` names the kind and the rows after it name its
+residual parameters. A distribution is one phrase, with `prediction` inside it where the model's value
+goes:
+
+<!-- from examples/models/weibull-tte-exposure/model.json -->
+```text
+Observe AE_ONSET from PK
+    Prediction = output(LOG_LAMBDA)
+    Unit = 1
+    Likelihood = weibull_ph(k = K, lambda = exp(prediction))
+```
+
+A mixture of distributions has a row per component. Here extra zeros are added to a count:
+
+<!-- from examples/models/zero-inflated-counts/model.json -->
+```text
+Observe SEIZURES from PK
+    Prediction = output(MEAN_COUNT)
+    Unit = 1
+    Likelihood = mixed likelihood
+    Component = poisson(lambda = prediction), reference
+    Component = point mass at 0, logit weight LOGIT_ZERO
+```
+
+An event time reads its prediction as a hazard. `End of follow up` names the covariate that says when a
+simulated subject stops being watched:
+
+<!-- from examples/models/joint-pk-tte-alectinib/model.json -->
+```text
+Observe PFS from PKTTE
+    Prediction = output(HAZ)
+    Unit = 1/d
+    Likelihood = time to event
+    End of follow up = FU
+```
+
+Competing causes, repeated events, a likelihood that reads the last observation, and summaries of a
+whole trial arm (`aggregate likelihood`) have rows of their own in the reference.
+
+### Hidden states
+
+A hidden Markov chain is written as tables under sub-headings. One state in each table is the reference
+and the others are logits against it:
+
+<!-- from examples/models/hmm-fev1/model.json -->
+```text
+Observe FEV1 from DISEASE
+    Prediction = output(FEV1R)
+    Unit = L
+    Likelihood = hidden markov likelihood
+
+    Initial logits
+        remission    = reference
+        exacerbation = PI_E
+
+    Transition logits from remission
+        remission    = reference
+        exacerbation = T_RE + ETA_RE - SLP * covariate(TRT)
+
+    Transition logits from exacerbation
+        remission    = T_ER
+        exacerbation = reference
+
+    Emissions
+        remission    = normal(mu = prediction, sigma = SIGMA)
+        exacerbation = normal(mu = prediction + SHIFT_E, sigma = SIGMA)
+```
+
+`T_RE + ETA_RE - SLP * covariate(TRT)` is the logit of leaving remission, with a random effect and an
+effect of treatment. A chain that several endpoints share is a section `Hidden Markov chain ID` with the
+first three tables, and each endpoint keeps its own `Emissions`
+([`likelihood-library.md`](likelihood-library.md)).
+
+## Doses and decisions the model makes
+
+A **model event** ([`model-events.md`](model-events.md)) has a time, optionally a condition, and one or more
+actions. This one gives a rescue dose an hour after the concentration falls below 10:
+
+<!-- from examples/models/model-events-rescue-dosing/model.json -->
+```text
+Model event rescue
+    When = A / V_i falls below 10
+    Then = IV dose of 500 after 1 [h]
+    Lifecycle = once
+```
+
+A rule can remember. A `Model event register` holds a number that rules read and set, here whether dosing
+is on hold and how often it has been:
+
+<!-- from validation/model_events/fixtures/platelet.model.json -->
+```text
+Model event hold
+    When = each marker VISIT
+    If = 25 > assessed(PLT) and register(hold) = 0 and register(term) = 0
+    Then = set count to register(count) + 1 after 0 [h]
+    Then = set term to select(cmp = ge, lhs = register(count), rhs = 4, then = 1,
+        otherwise = 0) after 0 [h]
+    Then = set hold to 1 after 0 [h]
+    Priority = 0
+```
+
+A **processed value** ([`model-composition.md`](model-composition.md)) is a metric of the model's own output
+that the model reads later, such as an average concentration at steady state. `Window` says over which
+times, and `Available` from when. With `reference regimen` it is solved from a regimen of its own:
+
+<!-- from validation/model_composition/fixtures/cavg_ss_driven_monolith.model.json -->
+```text
+Processed value processing.CAVGSS
+    Source = pk.central / pk.V_i [mg/L]
+    Source label = pk.CP
+    Estimand = continuous prediction
+    Window = after 0 to before 24
+    Available = reference regimen
+    Metric = time weighted average
+    Unit = mg/L
+
+    Regimen
+        Dose               = first dose record at 0
+        Period             = 24
+        Burn in            = until periodic
+        Maximum cycles     = 40
+        Consecutive cycles = 2
+        Absolute tolerance = 1e-8
+        Relative tolerance = 1e-8
+```
+
+`after 0` and `before 24` say on which side of a record at that very time the window begins and ends.
+
+## Covariates
+
+`Inputs` declares a covariate with its unit and lets expressions read it bare. `Covariates` says what its
+value is between records:
+
+<!-- from examples/models/time-varying-renal-function/model.json -->
+```text
+Covariates
+    CRCL imputation = step forward
+
+Inputs
+    CRCL_IN = covariate(CRCL) [mL/min]
+
+Individual parameters
+    V_i  = V * exp(ETA_V) [L]
+    CL_i = (CLNR + SLOPE * CRCL) * exp(ETA_CL) [L/h]
+```
+
+**FREM** ([`frem.md`](frem.md)) models a covariate jointly with the random effects. Each covariate has an
+effect in the subject block, a mean parameter, a scale, and the value it is measured against:
+
+<!-- from examples/models/frem-covariates/model.json -->
+```text
+FREM
+    Covariate WT = log, reference 70 [kg], effect Z_WT, mean MU_WT
+    Covariate AGE = identity, reference 40 [a], effect Z_AGE, mean MU_AGE
+```
+
+Categorical covariates (`Categorical SEX = levels F, M, reference F`) and covariates followed over time
+(`Trajectory WT = state W, measured by WT_OBS on identity scale`) are rows of the same section.
+
+A **network** ([`neural-networks.md`](neural-networks.md)) is a table of layers. Its weights are ordinary
+parameters, and a layer names them by a stem:
+
+<!-- from examples/models/neural-covariate-effect/model.json -->
+```text
+Network EFF
+    Input WT = center 70, scale 15 [kg]
+    Input AGE = center 45, scale 15 [a]
+    Layer = dense 4 tanh, weights EFF_L1_W, biases EFF_L1_B
+    Layer = dense 1 identity, weights EFF_L2_W, biases EFF_L2_B
+    Output EFFECT = positive, offset 0, scale 1 [1]
+    Initialization = glorot uniform, seed 17,
+        digest "sha256:384333adca7169732b154a8904407de9b07b283da76111de0ad09a7963d87835"
+```
+
+`weights EFF_L1_W` stands for `EFF_L1_W0_0`, `EFF_L1_W0_1`, ... (unit, then input) and `biases EFF_L1_B` for
+`EFF_L1_B0`, `EFF_L1_B1`, .... The document has every weight's value under `Structural parameters`.
+`Initialization` records where the starting values came from; nothing is drawn again from the seed.
+
+**Unit definitions** ([`unit-definitions.md`](unit-definitions.md)) declare molar masses and equivalences, one
+row each: `Equivalence = 1 oxycodone is 1.5 morphine by mass`.
 
 ## Checking
 
@@ -207,22 +668,17 @@ returns, with the tree, the names declared, the diagnostics and, for a document 
 package and what the compiler says. The caller's `version` comes back with the answer, so a late
 answer can be told from a current one.
 
-```text
-draft.mantra:22:17: error [wrong_class]
-        Clearance = CL
-                    ^^
-    `Clearance` reads an individual parameter; `CL` is a population parameter (line 4)
-    `CL` is declared here (line 4)
-    could be: CL_i
-```
-
 - Each diagnostic has a stable `code`, a severity, a byte range, related places and suggestions. A
-  suggestion is offered and never applied.
+  suggestion is offered and never applied. The reference lists the codes.
 - A row that cannot be read is reported once and still declares its name. The rest of the document
   is checked as usual, and the compiler is not run until there are no errors.
+- A row its section does not read is an error, wherever it stands. No row is ever dropped in silence.
 - What the compiler refuses is placed at the declaration `mantra-authoring`'s draft status names. If
   it names none, it is placed at the `Model` heading. No place is guessed from the wording.
 - A unit the compiler could not verify is a note, and a declaration nothing reads is a warning.
+
+A document that compiles is a model the runtime can execute. Whether it is the model you meant is
+another question, and `mantra model review` on the built package restates it for that purpose.
 
 ## Formatting
 
@@ -238,13 +694,13 @@ a document, so a package holding either is refused by path.
 
 ## What holds this
 
-`crates/mantra-model-text/tests/round_trip.rs` exports every package of the example library and every
-v1alpha5 package in `fixtures/` and under `validation/` that the grammar loads, in the readable form
-and in the systematic one. It formats each, reads it back and compares digest and semantic hash. New
-examples and studies are picked up by themselves; a study package's `extensions` are left out first.
-`src/spellings.rs`'s own tests read and write every readable row and hold its meaning to the schema.
-`tests/documents.rs` holds documents written by hand, broken drafts, the plausible wrong
-implementations (sorted parameters, a lost factor, a zero covariance taken for a fixed one, a missing
-name taken for a covariate, a copied unit, redrawn weights) and a sweep of damaged documents.
+| Claim | Held by |
+| --- | --- |
+| Every package of the example library, and every v1alpha5 package in `fixtures/` and under `validation/` that the grammar loads, exports, formats, reads back and compiles to the same digest and semantic hash, in the readable form and in the systematic one. A study package's `extensions` are left out first. New examples are picked up by themselves. | `tests/round_trip.rs` |
+| Every readable row reads and writes as itself, and means something the schema has. | `src/spellings.rs` |
+| Every document, quoted section and message on this page is what the reader takes and says. The reference page is what the table gives. | `tests/guide.rs` |
+| Documents written by hand give the committed package. Broken drafts report what is wrong and where. The plausible wrong implementations fail: sorted parameters, a lost factor, a zero covariance taken for a fixed one, a missing name taken for a covariate, a copied unit, redrawn weights. A document damaged anywhere is still read. | `tests/documents.rs` |
 
-These are tests of translation. Whether the notation is easy to use is not established by them.
+The files are in `crates/mantra-model-text/`, whose crate documentation follows a row from the file to the
+package. These are tests of translation. There is no recorded study under `validation/` yet, and whether the
+notation is easy to use is not established by any of them.

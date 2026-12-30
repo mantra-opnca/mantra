@@ -1,18 +1,24 @@
 //! A small program over `.mantra` documents, until `mantra dsl` exists (issue #503).
 //!
-//! `check FILE`, `fmt FILE [--write]`, `export MODEL.json` and `build FILE`. It writes to standard
-//! output, except `fmt --write`, which rewrites the file it read.
+//! `check FILE`, `fmt FILE [--write]`, `export MODEL.json`, `build FILE` and `reference`, the page
+//! of every readable row. It writes to standard output, except `fmt --write`, which rewrites the
+//! file it read.
 
 use std::process::ExitCode;
 
-use mantra_model_text::{analyze, export, format, Severity};
+use mantra_model_text::{analyze, export, format, reference, Severity};
 
-const USAGE: &str = "usage: dsl check FILE | fmt FILE [--write] | export MODEL.json | build FILE";
+const USAGE: &str =
+    "usage: dsl check FILE | fmt FILE [--write] | export MODEL.json | build FILE | reference";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let (command, path, write) = match words.as_slice() {
+        ["reference"] => {
+            print!("{}", reference());
+            return ExitCode::SUCCESS;
+        }
         [command @ ("check" | "export" | "build" | "fmt"), path] => (*command, *path, false),
         ["fmt", path, "--write"] => ("fmt", *path, true),
         _ => {
