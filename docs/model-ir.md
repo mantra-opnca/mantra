@@ -1548,6 +1548,16 @@ truncated or pooled. Pair with `same` to tie `group_etas[1..]` back to `group_et
 group shares one fitted variance (`compile()` cross-checks that the tie, when declared, covers
 every group).
 
+An occasion eta may covary only with the etas of its own occasion on other parameters (issue #506).
+A block with no `structure` estimates every covariance, and `same` fixes only the later occasions'
+at zero, so the first occasion's eta would covary with the subject effects and the others could not:
+with IIV and IOV on one parameter, its variance would differ between the first occasion and the
+rest. `compile()` refuses such a model, naming the pair and a block-diagonal `structure` that
+compiles. Two parameters' etas of one occasion may share a group where one `same` group ties them
+together, `source: [CL_1, V_1]`, `replicas: [[CL_2, V_2]]`, or where nothing is tied; under separate
+ties the later occasions could not have the covariance, and it is refused too. `mantra model
+add-iov-lumped` writes the effects, the tie, the structure and the declaration.
+
 **Execution status.** Masked-eta execution and its sensitivities reach every derivative order for
 the one-compartment analytical kernel and (issue #100) the Michaelis-Menten, zero-order-elimination,
 `mammillary_linear` (every dosing mode), `matrix_exponential` and integer-stage transit kernels,

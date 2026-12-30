@@ -110,7 +110,25 @@
               ]
             ]
           }
-        ]
+        ],
+        "structure": {
+          "kind": "block_diagonal",
+          "blocks": [
+            [
+              "ETA_V",
+              "ETA_KA"
+            ],
+            [
+              "ETA_CL_OCC1"
+            ],
+            [
+              "ETA_CL_OCC2"
+            ],
+            [
+              "ETA_CL_OCC3"
+            ]
+          ]
+        }
       },
       {
         "id": "KAPPA",

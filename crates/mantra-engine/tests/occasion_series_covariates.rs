@@ -661,7 +661,9 @@ fn lumped_model(name: &str, scenario: Scenario, imputation: Imputation) -> Value
     let etas = ["ETA_CL", "ETA_CL_1", "ETA_CL_2", "ETA_CL_3"];
     scientific["random_effects"] = json!([{"id": "IIV", "effects": etas,
         "covariance": [[0.09, 0.0, 0.0, 0.0], [0.0, 0.03, 0.0, 0.0],
-                       [0.0, 0.0, 0.03, 0.0], [0.0, 0.0, 0.0, 0.03]]}]);
+                       [0.0, 0.0, 0.03, 0.0], [0.0, 0.0, 0.0, 0.03]],
+        "structure": {"kind": "block_diagonal", "blocks": [
+            ["ETA_CL"], ["ETA_CL_1"], ["ETA_CL_2"], ["ETA_CL_3"]]}}]);
     scientific["iov_lumped"] = json!([{"id": "CL_IOV", "parameter": "CL_i",
         "rule": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
                  "before_first_boundary": "own_occasion"},

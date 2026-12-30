@@ -774,6 +774,8 @@ fn lumped_twin(case: &Case) -> Value {
         row[g] = 0.04;
     }
     iiv["covariance"] = json!(covariance);
+    iiv["structure"] = json!({"kind": "block_diagonal",
+        "blocks": [[eta], ["ETA_OCC1"], ["ETA_OCC2"], ["ETA_OCC3"]]});
     // The individual parameter that carried `eta + kappa` now carries the three group etas.
     let (individual, base) = match case.label {
         "michaelis_menten" => ("Vmax_i", "VMAX"),

@@ -228,3 +228,80 @@ fn compile_rejects_iov_lumped_and_occasion_block_together() {
         "{stderr}"
     );
 }
+
+/// Issue #506, with IIV and IOV on one clearance: the lumped model `add-iov-lumped` writes and the
+/// occasion-level model `add-occasion-effect` writes are one model. Both estimate as many
+/// parameters and reach one objective, and no occasion effect of the lumped fit, the first
+/// included, covaries with anything. With the first occasion's covariances free, the lumped fit
+/// had three more coordinates and a lower objective.
+#[test]
+fn a_lumped_model_and_its_occasion_twin_are_one_model() {
+    let dir = std::env::temp_dir().join(format!("mantra-lumped-twin-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |args: &[&str]| -> Value {
+        let output = run_mantra(args);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{args:?}: {stderr}");
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    let rule = ["--trigger", "dose", "--sharing", "independent"];
+    let rule = [&rule[..], &["--before-first-boundary", "reject"]].concat();
+    let fit = |name: &str, edit: &[&str]| -> Value {
+        let path = dir.join(format!("{name}.json"));
+        let path = path.to_str().unwrap();
+        run(&["model", "new", path, "--template", "one_compartment_oral"]);
+        let report = run(&[&["model", edit[0], path], &edit[1..], &rule].concat());
+        assert_eq!(report["compiles"], true, "{report}");
+        let events = "examples/models/iov-occasions/events.json";
+        let fit = ["fit", path, events, "--max-iterations", "300"];
+        run(&[&fit[..], &["--no-uncertainty"]].concat())
+    };
+    let variance = ["--variance", "0.04"];
+    let lumped = [
+        &["add-iov-lumped", "CL_IOV", "CL_i", "--block", "IIV"],
+        &variance[..],
+    ]
+    .concat();
+    let lumped = fit("lumped", &[&lumped[..], &["--max-groups", "3"]].concat());
+    let occasion = ["add-occasion-effect", "KAPPA_CL", "CL_i", "--block", "IOV"];
+    let occasion = fit("occasion", &[&occasion[..], &variance].concat());
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert_eq!(lumped["converged"], true);
+    assert_eq!(occasion["converged"], true);
+    let block = |fit: &Value, k: usize| fit["model"]["random_effects"][k].clone();
+    let covariance = |block: &Value| -> Vec<Vec<f64>> {
+        serde_json::from_value(block["covariance"].clone()).unwrap()
+    };
+    let omega = covariance(&block(&lumped, 0));
+    assert_eq!(omega.len(), 6);
+    for (occasion, row) in omega.iter().enumerate().skip(3) {
+        for (other, cell) in row
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| *other != occasion)
+        {
+            assert_eq!(*cell, 0.0, "{occasion}, {other}");
+        }
+    }
+    let close = |a: f64, b: f64, tolerance: f64, what: &str| {
+        assert!(
+            (a - b).abs() < tolerance * b.abs().max(0.01),
+            "{what}: {a} and {b}"
+        );
+    };
+    let twin = covariance(&block(&occasion, 0));
+    for i in 0..3 {
+        for j in 0..=i {
+            close(omega[i][j], twin[i][j], 2e-2, "omega");
+        }
+    }
+    close(
+        omega[3][3],
+        covariance(&block(&occasion, 1))[0][0],
+        2e-2,
+        "the occasion variance",
+    );
+    let objective = |fit: &Value| fit["objective"].as_f64().unwrap();
+    assert!((objective(&lumped) - objective(&occasion)).abs() < 1e-2);
+}

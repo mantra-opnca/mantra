@@ -60,6 +60,13 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   solves the block in closed form and integrates the rest on `tsit45_jet`/`vern7_jet` with the
   error test over the rest alone, and refuses every other method, model events, occasion plans,
   dose or transit inputs and the adjoint/directional primitives by name; `docs/model-ir.md`.
+- Lumped occasion effects (`iov_lumped`, #183, `docs/model-ir.md`): one eta per occasion in the
+  subject block, tied by `same`. The compiler refuses one that may covary outside its own occasion,
+  with a subject effect or another occasion's (#506, `refuse_covariance_across_occasions`): `same` holds only the
+  later occasions' covariances at zero, so in a block with no `structure` the first occasion's
+  variance would differ from the rest. The refusal names the pair and a `block_diagonal` structure that
+  compiles; `mantra model add-iov-lumped` writes it. Never write a lumped model by hand in a test
+  or fixture without the structure.
 - A package may declare no random effect (#389, `docs/model-ir.md` "Models with no random
   effect"): a single-level fixed-effects model, compiled against an empty subject block, whose one
   objective is `FixedEffectsLikelihood` whatever approximation is requested; every other level, a

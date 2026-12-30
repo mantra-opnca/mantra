@@ -23,7 +23,6 @@ use mantra_information::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached, InformationKind,
 };
 use mantra_manifolds::CovarianceChart;
-use mantra_manifolds::SpdPoint;
 use mantra_model::{
     load_model_package, AgqSpec, ExecutableModelPlan, GenericOdeSolverPolicy, GenericOdeTolerances,
     GridFactor, MarginalApproximation, RuntimePolicy,
@@ -95,7 +94,6 @@ fn cases() -> Vec<(&'static str, ExecutableModelPlan, SegmentedPopulation)> {
 fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let p = base.fixed_parameter_ids.len();
     let r = base.residual_parameter_count();
-    let q = base.omega_free_dimension();
     let (fixed, rest) = theta.split_at(p);
     let (residual, omega) = rest.split_at(r);
     let plan = base
@@ -103,11 +101,7 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         .unwrap()
         .with_residual_log_coordinates(residual)
         .unwrap();
-    let free = SpdPoint::from_coordinates(q, omega)
-        .unwrap()
-        .matrix()
-        .clone();
-    plan.with_omega(&base.expand_omega_like(&free)).unwrap()
+    plan.with_free_omega_coordinates(omega).unwrap()
 }
 
 fn theta_of(base: &ExecutableModelPlan) -> Vec<f64> {

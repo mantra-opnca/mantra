@@ -21635,6 +21635,12 @@ masking to the active one; pick one IOV representation"
                     .into(),
             ));
         }
+        refuse_covariance_across_occasions(
+            &iov_lumped,
+            block,
+            omega_structure.as_deref(),
+            &omega_replicas,
+        )?;
         // `desugar_random_effect_transforms` (called by the outer `compile()` wrapper before this
         // body runs) already validated every declaration semantically; this only registers each
         // declaration's own id in the model-wide uniqueness check every other compiled construct
@@ -30974,6 +30980,97 @@ to group eta {}, which is a `same` source — either tie every group eta via `sa
     Ok(compiled)
 }
 
+/// Refuses a lumped model whose estimated covariances do not treat the occasions alike (issue
+/// #506). An occasion eta may covary with the etas of its own occasion on other parameters and with
+/// nothing else; and since a `same` replica covaries only within its own sub-block, a covariance of
+/// two tied occasion etas has to be inside their tie, or the first occasion alone would have it.
+fn refuse_covariance_across_occasions(
+    lumped: &[CompiledIovLumped],
+    block: &RandomEffectBlock,
+    structure: Option<&[usize]>,
+    replicas: &[CompiledCovarianceReplica],
+) -> Result<()> {
+    if lumped.is_empty() {
+        return Ok(());
+    }
+    let dimension = block.effects.len();
+    let mut occasion_of = vec![None; dimension];
+    for declaration in lumped {
+        for (occasion, &index) in declaration.eta_indices.iter().enumerate() {
+            occasion_of[index] = Some(occasion);
+        }
+    }
+    let replica_place = |index: usize| {
+        replicas.iter().enumerate().find_map(|(group, replica)| {
+            let offset = replica.replica_indices.iter().position(|&r| r == index)?;
+            Some((group, offset))
+        })
+    };
+    let same_group =
+        |i: usize, j: usize| structure.is_none_or(|group_of| group_of[i] == group_of[j]);
+    // A replica's cell is its source's within the replica's sub-block and zero outside it.
+    let may_covary = |i: usize, j: usize| match (replica_place(i), replica_place(j)) {
+        (None, None) => same_group(i, j),
+        (Some((a, p)), Some((b, q))) if a == b => {
+            let source = &replicas[a].source_indices;
+            same_group(source[p], source[q])
+        }
+        _ => false,
+    };
+    let source_group = |index: usize| {
+        replicas
+            .iter()
+            .find(|replica| replica.source_indices.contains(&index))
+            .map(|replica| &replica.source_indices)
+    };
+    for i in 0..dimension {
+        for j in 0..i {
+            if (occasion_of[i].is_none() && occasion_of[j].is_none()) || !may_covary(i, j) {
+                continue;
+            }
+            let (a, b) = (&block.effects[j].0, &block.effects[i].0);
+            let why = if occasion_of[i] != occasion_of[j] {
+                "an occasion eta may covary only with the etas of its own occasion"
+            } else if source_group(i) != source_group(j) {
+                "their `same` ties are separate, so no later occasion could have that covariance; \
+tie them as one sub-block or put them in different groups"
+            } else {
+                continue;
+            };
+            return Err(MantraError::Validation(format!(
+                "iov_lumped: the covariance of {a} and {b} in random-effect block {} would be \
+estimated, and {why}. Declare the block's `structure` with {a} and {b} in different groups, for \
+example {}",
+                block.id.0,
+                structure_apart(block, structure, &occasion_of)
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The block-diagonal structure that keeps `block`'s subject effects as they are grouped now and
+/// gives each occasion eta a group of its own, as the JSON a package declares.
+fn structure_apart(
+    block: &RandomEffectBlock,
+    structure: Option<&[usize]>,
+    occasion_of: &[Option<usize>],
+) -> String {
+    let mut subject: BTreeMap<usize, Vec<SemanticId>> = BTreeMap::new();
+    let mut occasions = Vec::new();
+    for (index, id) in block.effects.iter().enumerate() {
+        if occasion_of[index].is_some() {
+            occasions.push(vec![id.clone()]);
+        } else {
+            let group = structure.map_or(0, |group_of| group_of[index]);
+            subject.entry(group).or_default().push(id.clone());
+        }
+    }
+    let blocks = subject.into_values().chain(occasions).collect();
+    serde_json::to_string(&CovarianceStructure::BlockDiagonal { blocks })
+        .expect("a structure of ids is JSON")
+}
+
 /// Validates and compiles a `RandomEffectBlock`'s `same` declarations into index-space
 /// `CompiledCovarianceReplica` entries (issues #98/#186). Called after `validate_covariance` has
 /// already confirmed `block.covariance` is a well-formed, symmetric, positive-definite matrix.
@@ -39758,7 +39855,113 @@ got {a1}"
     ) -> ScientificModel {
         let mut model = model_with_covariance_replication(same);
         model.iov_lumped = iov_lumped;
+        model.random_effects[0].structure = Some(grouped(&[
+            &["ETA_V"],
+            &["ETA_CL_OCC1"],
+            &["ETA_CL_OCC2"],
+            &["ETA_CL_OCC3"],
+        ]));
         model
+    }
+
+    fn grouped(blocks: &[&[&str]]) -> CovarianceStructure {
+        CovarianceStructure::BlockDiagonal {
+            blocks: blocks
+                .iter()
+                .map(|group| group.iter().map(|id| SemanticId((*id).into())).collect())
+                .collect(),
+        }
+    }
+
+    /// Issue #506: only the first of three tied occasion etas has free covariances in a dense
+    /// block, so a check of the replicas alone would pass this model.
+    #[test]
+    fn iov_lumped_refuses_an_occasion_eta_that_may_covary_outside_its_occasion() {
+        for same in [valid_replication(), Vec::new()] {
+            let mut model = model_with_iov_lumped(valid_iov_lumped(), same);
+            model.random_effects[0].structure = None;
+            let error = model.compile().unwrap_err().to_string();
+            assert!(
+                error.contains("covariance of ETA_V and ETA_CL_OCC1 in random-effect block OMEGA"),
+                "{error}"
+            );
+            // The structure it names is one that compiles.
+            let json = &error[error.find('{').unwrap()..=error.rfind('}').unwrap()];
+            model.random_effects[0].structure = Some(serde_json::from_str(json).unwrap());
+            let plan = model.compile().unwrap();
+            assert!(plan
+                .omega_free_coordinate_entries()
+                .iter()
+                .all(|(i, j)| i == j));
+        }
+        // Untied occasions may not covary with each other either.
+        let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+        model.random_effects[0].structure = Some(grouped(&[
+            &["ETA_V"],
+            &["ETA_CL_OCC1", "ETA_CL_OCC2"],
+            &["ETA_CL_OCC3"],
+        ]));
+        let error = model.compile().unwrap_err().to_string();
+        assert!(
+            error.contains("ETA_CL_OCC1 and ETA_CL_OCC2") && error.contains("its own occasion"),
+            "{error}"
+        );
+    }
+
+    /// Etas of one occasion on two parameters may covary, in every occasion or in none.
+    #[test]
+    fn iov_lumped_lets_the_etas_of_one_occasion_covary_only_inside_one_tie() {
+        let ids = |names: &[&str]| -> Vec<SemanticId> {
+            names.iter().map(|id| SemanticId((*id).into())).collect()
+        };
+        let model = |same: Vec<CovarianceReplicationGroup>| {
+            let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+            let block = &mut model.random_effects[0];
+            block.effects = ids(&["CL_1", "V_1", "CL_2", "V_2"]);
+            block.covariance = (0..4)
+                .map(|i| (0..4).map(|j| if i == j { 0.04 } else { 0.0 }).collect())
+                .collect();
+            block.same = same;
+            block.structure = Some(grouped(&[&["CL_1", "V_1"], &["CL_2", "V_2"]]));
+            let mut volume = model.iov_lumped[0].clone();
+            volume.id = SemanticId("V_IOV".into());
+            volume.parameter = SemanticId("V_i".into());
+            volume.group_etas = ids(&["V_1", "V_2"]);
+            model.iov_lumped[0].group_etas = ids(&["CL_1", "CL_2"]);
+            model.iov_lumped.push(volume);
+            for declaration in &mut model.iov_lumped {
+                declaration.max_groups = 2;
+            }
+            let read = |id: &str| Expression::RandomEffect {
+                id: SemanticId(id.into()),
+            };
+            for (parameter, etas) in model
+                .individual_parameters
+                .iter_mut()
+                .zip([["CL_1", "CL_2"], ["V_1", "V_2"]])
+            {
+                parameter.expression = Expression::Exp {
+                    arg: Box::new(Expression::Add {
+                        args: etas.iter().map(|id| read(id)).collect(),
+                    }),
+                };
+            }
+            model
+        };
+        let tie = |source: &[&str], replica: &[&str]| CovarianceReplicationGroup {
+            source: ids(source),
+            replicas: vec![ids(replica)],
+        };
+        let joint = model(vec![tie(&["CL_1", "V_1"], &["CL_2", "V_2"])]);
+        assert_eq!(joint.compile().unwrap().omega_coordinate_dimension(), 3);
+        let untied = model(Vec::new());
+        assert_eq!(untied.compile().unwrap().omega_coordinate_dimension(), 6);
+        let apart = model(vec![tie(&["CL_1"], &["CL_2"]), tie(&["V_1"], &["V_2"])]);
+        let error = apart.compile().unwrap_err().to_string();
+        assert!(
+            error.contains("CL_1 and V_1") && error.contains("ties are separate"),
+            "{error}"
+        );
     }
 
     #[test]
