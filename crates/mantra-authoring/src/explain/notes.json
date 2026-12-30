@@ -1758,7 +1758,7 @@
     "commands": [
      "mantra model remove-endpoint MODEL DV",
      "mantra model add-parameter MODEL S 1.0 --unit 1 --domain positive --role residual",
-     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --unit mg/L --likelihood 'geometric_distance(dispersion = S, interval = {end = 24.0, start = 0.0, unit = h}, response_scale = {unit = \"mg/L\", value = 0.2}, time_scale = {unit = h, value = 0.5})'"
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --unit mg/L --likelihood 'geometric_distance(dispersion = S, interval = {end = 24.0, start = 0.0, unit = {symbol = h}}, response_scale = {unit = {symbol = \"mg/L\"}, value = 0.2}, time_scale = {unit = {symbol = h}, value = 0.5})'"
     ]
    },
    "fields": {

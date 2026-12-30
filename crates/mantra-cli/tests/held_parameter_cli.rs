@@ -288,7 +288,12 @@ fn a_fit_with_an_effect_held_at_zero_is_read_back_by_its_readers() {
         "--held-request",
         HELD_ZERO_REQUEST,
     ]);
-    assert!(simulated.is_object());
+    let rows = simulated.as_array().unwrap();
+    assert!(!rows.is_empty());
+    assert!(
+        rows.iter().all(|row| row["prediction"].is_f64()),
+        "{rows:?}"
+    );
     std::fs::remove_dir_all(&dir).ok();
 }
 

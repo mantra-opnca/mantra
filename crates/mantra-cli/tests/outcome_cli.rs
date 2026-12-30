@@ -130,6 +130,13 @@ fn an_incomplete_result_is_partial_with_its_failures_and_warnings() {
     }
     let model = dir.join("collapsed.model.json");
     fs::write(&model, package.to_string()).unwrap();
+    // Its metric is indefinite far past the one ridge this request allows.
+    let request = dir.join("one-ridge.json");
+    fs::write(
+        &request,
+        r#"{"schema_version":"mantra.parameter-uncertainty-request/v1alpha1","regularization":{"initial_relative_ridge":1e-6,"multiplier":10.0,"maximum_attempts":1}}"#,
+    )
+    .unwrap();
     let (found, plain) = outcome(
         &dir,
         &[
@@ -139,6 +146,8 @@ fn an_incomplete_result_is_partial_with_its_failures_and_warnings() {
             "--max-iterations",
             "0",
             "--capture-failures",
+            "--uncertainty-request",
+            request.to_str().unwrap(),
         ],
     );
     assert_eq!(plain.status.code(), Some(0));

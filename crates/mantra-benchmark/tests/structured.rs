@@ -66,7 +66,10 @@ fn an_optimizer_a_structure_does_not_list_is_refused_by_name_before_timing() {
         "one_compartment_oral_iov_formulation.model.json",
         "one_compartment_oral_iov.events.json",
     );
-    let report = run(&with_optimizer("rbfgs"), &prepared(&fixture, 4));
+    let report = run(
+        &with_optimizer("joint-simultaneous"),
+        &prepared(&fixture, 4),
+    );
     assert_eq!(report.status, ReportStatus::Refused);
     assert_eq!(report.refusals[0].code, "unsupported_for_structure");
     assert!(report.refusals[0].message.contains("occasion"));

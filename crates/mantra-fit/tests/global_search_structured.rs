@@ -171,7 +171,7 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
         &case,
     );
     config.global_search.as_deref_mut().unwrap().polish = Some(PolishSpec {
-        optimizer: OptimizerKind::Fisher,
+        optimizer: OptimizerKind::JointSimultaneous,
         representatives: 1,
         alternative_optimum_tolerance: 0.0,
     });
@@ -186,7 +186,7 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
     .unwrap_err();
     assert!(
         matches!(&error, MantraError::Unsupported(m)
-            if m.contains("fisher") && m.contains("occasion-level")),
+            if m.contains("joint-simultaneous") && m.contains("occasion-level")),
         "{error}"
     );
 

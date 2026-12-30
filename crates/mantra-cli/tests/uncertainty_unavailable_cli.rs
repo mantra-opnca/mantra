@@ -2,8 +2,8 @@
 //! 0, writes the fit with `uncertainty_unavailable` naming the error, warns on stderr, bundles it
 //! as `partial` with the failure counted and the attempted request recorded (a plot that wants
 //! the report names why there is none), and its progress ends `run_partial`. The trigger is the basic fixture with both residual scales collapsed to
-//! `1e-9` and no iterations: the fit's own evaluation captures its failed subjects, and the
-//! observed Laplace Hessian the uncertainty reads at that point is indefinite at every ridge.
+//! `1e-9`, no iterations, and a request that allows one small ridge: the observed Laplace Hessian
+//! the uncertainty reads at that point is indefinite far past it.
 
 use serde_json::Value;
 use std::fs;
@@ -27,7 +27,7 @@ fn scratch(label: &str) -> PathBuf {
     dir
 }
 
-fn mantra(args: &[&str]) -> Output {
+fn mantra(args: &[impl AsRef<std::ffi::OsStr>]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
         .args(args)
@@ -39,7 +39,8 @@ fn read_json(path: impl AsRef<Path>) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
-/// The basic fixture with both residual scales at `1e-9`, written into `dir`.
+/// The basic fixture with both residual scales at `1e-9`, written into `dir` with the request
+/// [`fit_args`] reads beside it.
 fn collapsed_model(dir: &Path) -> PathBuf {
     let mut package = read_json(root().join(MODEL));
     for parameter in package["scientific_model"]["parameters"]
@@ -52,10 +53,20 @@ fn collapsed_model(dir: &Path) -> PathBuf {
     }
     let path = dir.join("collapsed.model.json");
     fs::write(&path, serde_json::to_vec_pretty(&package).unwrap()).unwrap();
+    fs::write(
+        request_beside(path.to_str().unwrap()),
+        r#"{"schema_version":"mantra.parameter-uncertainty-request/v1alpha1","regularization":{"initial_relative_ridge":1e-6,"multiplier":10.0,"maximum_attempts":1}}"#,
+    )
+    .unwrap();
     path
 }
 
-fn fit_args<'a>(model: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+fn request_beside(model: &str) -> String {
+    model.replace("collapsed.model.json", "one-ridge.json")
+}
+
+fn fit_args(model: &str, extra: &[&str]) -> Vec<String> {
+    let request = request_beside(model);
     let mut args = vec![
         "fit",
         model,
@@ -64,8 +75,12 @@ fn fit_args<'a>(model: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
         "0",
         "--capture-failures",
     ];
+    // Without the step, a request for it is refused.
+    if !extra.contains(&"--no-uncertainty") {
+        args.extend(["--uncertainty-request", &request]);
+    }
     args.extend_from_slice(extra);
-    args
+    args.into_iter().map(str::to_owned).collect()
 }
 
 #[test]
@@ -117,10 +132,10 @@ fn its_bundle_is_partial_counts_the_failure_and_records_the_request() {
     let manifest = read_json(bundle.join("manifest.json"));
     assert_eq!(manifest["status"], "partial");
     let estimates = read_json(bundle.join("estimates.json"));
+    // Absent where every subject was scored.
     let subject_failures = estimates["population_evaluation"]["failures"]
         .as_array()
-        .unwrap()
-        .len() as u64;
+        .map_or(0, Vec::len) as u64;
     assert!(estimates["uncertainty_unavailable"].is_string());
     // One more warning and one more failure than the captured subjects: the uncertainty step.
     assert_eq!(manifest["warnings_count"], subject_failures + 1);
