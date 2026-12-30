@@ -209,6 +209,7 @@ pub(crate) fn refuse_unsupported_for(
             mantra_engine::reject_population_mixture_for_fitting(plan, what)?;
         }
     }
+    mantra_engine::sde_kalman::refuse_without_exact_law(plan, what)?;
     mantra_engine::reject_occasion_level_random_effects(plan, what)?;
     mantra_engine::reject_group_level_random_effects(plan, what)?;
     match consumer {

@@ -586,6 +586,7 @@ fn approximation_population_terms(
         }
     };
     let objective_name = declaration.objective_name.clone();
+    crate::sde_kalman::refuse_without_exact_law(model, &objective_name)?;
 
     let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
         if let Some(theta) = target_theta {

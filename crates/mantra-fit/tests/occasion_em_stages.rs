@@ -686,3 +686,147 @@ fn the_samplers_give_the_exact_posterior_in_the_packages_own_coordinates() {
         assert_eq!(found.draws_artifact.sha256, run(1).draws_artifact.sha256);
     }
 }
+
+/// Issue #494: a posterior predictive simulation of an occasion plan. New subjects take a fresh
+/// effect in every occasion, with the draw's own occasion variance; sampled subjects are simulated
+/// at the effects their draw holds, each in its own occasion.
+#[test]
+fn a_posterior_predictive_simulation_reads_each_occasions_effect() {
+    use mantra_fit::posterior_sampling::{
+        fit_posterior_sampling, posterior_predictive, PosteriorPredictiveRequest,
+        PosteriorSamplingPolicy, PredictiveSubjects,
+    };
+    let (subjects, population) = data(12);
+    let plan = plan();
+    let scalar = |id: &str, chart: &str, mean: f64| {
+        json!({"kind": "scalar", "parameter": id, "measure": "chart", "chart": chart,
+            "family": {"kind": "normal", "mean": mean, "dispersion": {"sd": 2.0}}})
+    };
+    let prior = json!({
+        "schema_version": "mantra.population-prior/v1alpha1", "factors": [
+        scalar("A", "identity_euclidean", 10.0), scalar("B", "identity_euclidean", 0.5),
+        scalar("SIGMA_ADD", "log_positive", math::ln(0.3)),
+        {"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_A", "ETA_B"],
+         "input": {"convention": "mode", "matrix": [[1.0, 0.0], [0.0, 0.05]], "df": 6.0}},
+        {"kind": "inverse_wishart", "block": "IOV", "effects": ["KAPPA_B"],
+         "input": {"convention": "mode", "matrix": [[0.09]], "df": 6.0}}]});
+    let request = FitConfig {
+        population_prior: Some(serde_json::from_value(prior).unwrap()),
+        posterior_sampling: Some(PosteriorSamplingPolicy {
+            chains: 2,
+            warmup: 60,
+            draws: 40,
+            retain_latent: true,
+            ..PosteriorSamplingPolicy::default()
+        }),
+        ..config(PopulationObjective::BayesianJointContinuous)
+    };
+    let sample = fit_posterior_sampling(
+        OptimizerKind::MetropolisGibbs,
+        &plan,
+        &population,
+        &policy(4),
+        &request,
+    )
+    .unwrap();
+    let draws = sample.verified_draws(None).unwrap();
+    let run = |subjects| {
+        posterior_predictive(
+            &sample,
+            &draws,
+            &plan,
+            &population,
+            &policy(4),
+            &mantra_engine::SimulationConfig {
+                follow_up_ends_at: None,
+                grid_rows: Default::default(),
+                seed: 494,
+                replicates: 1,
+                with_random_effects: true,
+                with_residual_noise: false,
+                run_id: None,
+                capture_failures: false,
+                generic_ode_solver: Default::default(),
+            },
+            &PosteriorPredictiveRequest { subjects, thin: 1 },
+            "hash",
+        )
+        .unwrap()
+    };
+    let named = |report: &mantra_fit::posterior_sampling::PosteriorPredictiveReport, id: &str| {
+        report
+            .natural_parameters
+            .iter()
+            .position(|name| name.contains(id))
+            .unwrap_or_else(|| panic!("{id} in {:?}", report.natural_parameters))
+    };
+
+    let sampled = run(PredictiveSubjects::Sampled);
+    let header = &sample.draws_artifact.header;
+    let effect = |id: &str| header.effects.iter().position(|e| e == id).unwrap();
+    let (a, b) = (named(&sampled, "A"), named(&sampled, "B"));
+    for record in &sampled.simulation.records {
+        let picked = &sampled.replicate_draws[record.replicate];
+        let draw = draws
+            .iter()
+            .find(|d| d.chain == picked.chain && d.draw == picked.draw)
+            .unwrap();
+        let i = header
+            .subjects
+            .iter()
+            .position(|s| *s == record.subject)
+            .unwrap();
+        let eta = &draw.eta.as_ref().unwrap()[i];
+        let slope: f64 = (0..subjects[i].occasions)
+            .map(|k| {
+                eta[effect(&format!("KAPPA_B__occasion_{}", k + 1))]
+                    * spent(subjects[i].occasions, k, record.time)
+            })
+            .sum();
+        let expected = picked.natural[a]
+            + eta[effect("ETA_A")]
+            + (picked.natural[b] + eta[effect("ETA_B")]) * record.time
+            + slope;
+        assert!(
+            (record.prediction - expected).abs() < 1e-6 * (1.0 + expected.abs()),
+            "{} at {}: {} against {expected}",
+            record.subject.0,
+            record.time,
+            record.prediction
+        );
+    }
+
+    // Two slopes of one subject differ by two independent occasion effects: their squared
+    // difference over twice the draw's variance is a chi-square of one degree.
+    let fresh = run(PredictiveSubjects::New);
+    let variance = named(&fresh, "KAPPA_B");
+    let mut path = std::collections::BTreeMap::<(usize, String), Vec<(f64, f64)>>::new();
+    for record in &fresh.simulation.records {
+        path.entry((record.replicate, record.subject.0.clone()))
+            .or_default()
+            .push((record.time, record.prediction));
+    }
+    let slope_in = |points: &[(f64, f64)], occasion: usize| {
+        let end = SWITCHES.get(occasion + 1).copied().unwrap_or(f64::INFINITY);
+        let inside: Vec<_> = points
+            .iter()
+            .filter(|(t, _)| *t >= SWITCHES[occasion] && *t <= end)
+            .collect();
+        let (first, last) = (inside.first()?, inside.last()?);
+        (last.0 > first.0).then(|| (last.1 - first.1) / (last.0 - first.0))
+    };
+    let squares: Vec<f64> = path
+        .iter()
+        .filter_map(|((replicate, _), points)| {
+            let apart = slope_in(points, 1)? - slope_in(points, 0)?;
+            Some(apart * apart / (2.0 * fresh.replicate_draws[*replicate].natural[variance]))
+        })
+        .collect();
+    let n = squares.len() as f64;
+    let mean = squares.iter().sum::<f64>() / n;
+    assert!(n > 500.0, "{n} pairs");
+    assert!(
+        (mean - 1.0).abs() < 4.0 * (2.0 / n).sqrt(),
+        "{mean} over {n} pairs"
+    );
+}

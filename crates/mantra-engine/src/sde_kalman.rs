@@ -57,6 +57,16 @@ the conditional objective's value, gradient and Hessian passes and `LaplaceConti
     Ok(())
 }
 
+/// Refuses, by name and before any subject is scored, a plan whose process noise has no exact law
+/// (`mantra_model::process_noise::KalmanScoring::Refused`): `who` names the reader. It fails for
+/// every subject alike, so a caller that only counted failures would lose the reason.
+pub fn refuse_without_exact_law(model: &ExecutableModelPlan, who: &str) -> Result<()> {
+    if let Some(noise) = model.process_noise() {
+        noise.require_exact(who)?;
+    }
+    Ok(())
+}
+
 /// How the exact expected information of a subject's records is computed (issue #22). Both are
 /// the Fisher information of the same Gaussian law; tests hold them to each other.
 pub use mantra_model::process_noise::KalmanInformationRoute;

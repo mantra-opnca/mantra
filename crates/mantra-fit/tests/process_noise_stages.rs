@@ -79,6 +79,11 @@ impl Point {
     }
 
     fn plan(&self) -> ExecutableModelPlan {
+        self.plan_eliminating(json!({"op": "state", "id": "Central"}))
+    }
+
+    /// The same model, `eliminated` in the amount's place in its drift.
+    fn plan_eliminating(&self, eliminated: serde_json::Value) -> ExecutableModelPlan {
         let positive = |id: &str, value: f64, role: &str| {
             json!({"id": id, "value": value, "unit": {"symbol": "1"},
                 "domain": "positive", "role": role})
@@ -106,7 +111,7 @@ impl Point {
                 "components": [{
                     "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
                     "derivatives": [{"op": "negate",
-                        "arg": times(individual("K_i"), json!({"op": "state", "id": "Central"}))}],
+                        "arg": times(individual("K_i"), eliminated)}],
                     "dosing": {"mode": "routes",
                         "extravascular": {"kind": "direct", "compartment": "Central"}},
                     "process_noise": {"drivers": ["w"],
@@ -473,4 +478,70 @@ fn the_stages_over_draws_reach_the_exact_estimate() {
     assert!(importance.failures.is_empty());
     let by_importance = check("importance EM", &importance.model);
     assert!(by_saem && by_importance, "see the distances above");
+}
+
+/// A saturable drift has no exact Kalman law. Every stage says so before it takes a step: none
+/// counts the refusal as a failed draw, proposal or support point and carries on.
+#[test]
+fn a_drift_with_no_exact_law_is_refused_by_every_stage() {
+    let (population, _) = simulate(4);
+    let amount = json!({"op": "state", "id": "Central"});
+    let plan = TRUTH.plan_eliminating(json!({"op": "divide", "numerator": amount,
+        "denominator": {"op": "add", "args": [{"op": "constant", "value": 1.0},
+            {"op": "divide", "numerator": amount, "denominator": {"op": "constant", "value": 50.0}}]}}));
+    let policy = RuntimePolicy::default();
+    let config = |population_objective| FitConfig {
+        population_objective,
+        ..FitConfig::default()
+    };
+    let refused = |stage: &str, error: Option<String>| {
+        let error = error.unwrap_or_else(|| panic!("{stage} ran"));
+        println!("{stage}: {error}");
+        assert!(
+            error.contains("needs the exact Kalman innovation law"),
+            "{stage}: {error}"
+        );
+    };
+    macro_rules! refused {
+        ($stage:ident, $objective:ident $(, $field:ident: $value:expr)?) => {{
+            let config = FitConfig {
+                $($field: $value,)?
+                ..config(PopulationObjective::$objective)
+            };
+            refused(
+                stringify!($stage),
+                $stage(&plan, &population, &policy, &config)
+                    .err()
+                    .map(|e| e.to_string()),
+            );
+        }};
+    }
+    refused!(fit_iterative_two_stage, IterativeTwoStageGaussian);
+    refused!(fit_saem, StochasticApproximationEm);
+    refused!(fit_importance_em, ImportanceSamplingEm);
+    refused!(evaluate_importance_sampling, ImportanceSamplingContinuous);
+    refused!(fit_variational, GaussianVariationalBound,
+        variational: Some(VariationalPolicy::default()));
+    refused!(fit_support_distribution, DiscreteMixingContinuous,
+        support_distribution: Some(serde_json::from_value(json!({
+            "box": {"lower": [-1.2], "upper": [1.2]}, "initial_points": 8,
+        })).unwrap()));
+    let scalar = |id: &str| {
+        json!({"kind": "scalar", "parameter": id, "measure": "chart", "chart": "log_positive",
+            "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 2.0}}})
+    };
+    let prior: PopulationPriorDocument = serde_json::from_value(json!({
+        "schema_version": POPULATION_PRIOR_SCHEMA,
+        "factors": [scalar("K"), scalar("SW"), scalar("SE"),
+            {"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_K"],
+             "input": {"convention": "mode", "matrix": [[0.08]], "df": 6.0}}],
+    }))
+    .unwrap();
+    for kernel in ["nuts", "metropolis-gibbs"] {
+        let error = PosteriorTarget::new(&plan, &population, &policy, &prior, kernel)
+            .and_then(|target| target.potential_with_gradient(&target.start()?).map(|_| ()))
+            .err()
+            .map(|e| e.to_string());
+        refused(kernel, error);
+    }
 }

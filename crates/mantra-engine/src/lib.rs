@@ -11636,6 +11636,7 @@ fn evaluate_population_terms(
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_non_subject_residual_effect_bindings(model, "evaluate_population_with_predicted_seed")?;
+    sde_kalman::refuse_without_exact_law(model, "the population objective")?;
     let resolve_seed = |subject_id: &SubjectId| resolve_mode_seed(cache, target_theta, subject_id);
 
     let ordered_subjects = in_canonical_order(population);

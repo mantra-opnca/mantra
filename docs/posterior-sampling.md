@@ -286,8 +286,8 @@ occasions' copies sharing one covariance.
   coordinates of the two forms are the same numbers in the same order, which is checked at the start.
 - Retained effects are named by occasion (`KAPPA_CL__occasion_2`), and a subject's absent occasions are
   drawn from their prior. The result's `single_level_form` says so.
-- `simulate --posterior-sample` simulates new subjects from such a sample. It refuses the `sampled`
-  subjects, whose effects are named in the other form.
+- `simulate --posterior-sample` simulates in the same form: `sampled` subjects at their drawn effect of
+  each occasion, `new` subjects with a fresh one in each, under the draw's one occasion covariance.
 - `metropolis-gibbs` walks a covariance with more than one occasion copy; it has no conjugate draw for one.
 
 Plans with period effects, a held occasion covariance, or a dose whose parameters outlive its

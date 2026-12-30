@@ -26,6 +26,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::result::{PosteriorDraw, PosteriorSampleResult};
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::geometric_uncertainty::{
     apply_coordinates_of, natural_parameter_descriptors_of, parameter_point_at_of,
 };
@@ -164,10 +165,23 @@ pub fn posterior_predictive(
     }
     let count = selected.len();
     let descriptors = natural_parameter_descriptors_of(plan)?;
+    // A plan with occasion effects was sampled in its single-level form (issue #494) and is
+    // simulated in it: one effect per occasion, all with the draw's one occasion covariance, under
+    // the names the retained draws have. Its chart coordinates are the plan's own.
+    let form = OccasionReplicas::of(
+        plan,
+        population,
+        policy,
+        "a posterior predictive simulation",
+    )?;
+    let (simulated, population) = match &form {
+        Some(form) => (&form.plan, &form.population),
+        None => (plan, population),
+    };
     let mut models = Vec::with_capacity(count);
     let mut replicate_draws = Vec::with_capacity(count);
     for (replicate, draw) in selected.iter().enumerate() {
-        models.push(apply_coordinates_of(plan, &draw.population)?);
+        models.push(apply_coordinates_of(simulated, &draw.population)?);
         replicate_draws.push(ReplicateDraw {
             replicate,
             chain: draw.chain,
@@ -186,7 +200,7 @@ pub fn posterior_predictive(
             )?
         }
         PredictiveSubjects::Sampled => {
-            let supplied = sampled_effects(plan, population, header, &selected, &config)?;
+            let supplied = sampled_effects(simulated, population, header, &selected, &config)?;
             mantra_engine::simulate_population_stochastic_with_replicate_draws(
                 &models, &supplied, population, &config, policy, model_hash,
             )?
