@@ -372,6 +372,17 @@ impl CompiledFremBlock {
 /// of its `covariance` (whose product the declared factor is, once
 /// `with_declared_factor_covariances` has run).
 pub(crate) fn joint_factor(block: &RandomEffectBlock) -> Result<Vec<Vec<f64>>> {
+    let n = block.effects.len();
+    let declared = block
+        .covariance_cholesky
+        .as_ref()
+        .unwrap_or(&block.covariance);
+    if declared.len() != n || declared.iter().any(|row| row.len() != n) {
+        return Err(invalid(format!(
+            "FREM block {} has {n} effects, so its covariance must be a {n}x{n} matrix",
+            block.id.0
+        )));
+    }
     match &block.covariance_cholesky {
         Some(lower) => Ok(lower.clone()),
         None => cholesky(&block.covariance).map_err(|_| {
@@ -2075,6 +2086,12 @@ mod tests {
             block[j][4] = 0.0;
         }
         assert!(refusal(&constant).contains("not numerically positive definite"));
+
+        for rows in [0, 4] {
+            let mut short = model();
+            short.random_effects[0].covariance.truncate(rows);
+            assert!(refusal(&short).contains("must be a 5x5 matrix"));
+        }
 
         let mut orphan = model();
         orphan.frem = None;
