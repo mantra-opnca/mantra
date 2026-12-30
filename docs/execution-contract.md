@@ -586,9 +586,11 @@ and of a `LaplaceContinuous` fit's mode searches and contracted gradients, on th
   name since this issue); 1 is solved on the device for 5 of its 120 items, the rest stopping at a
   time that is not the schedule's; and 1 is stiff and runs out of steps on the processor too
   (issue #483).
-- **More than one card.** One run uses the machine's first device. Several runs on several cards,
-  one each by `CUDA_VISIBLE_DEVICES`, should work as any CUDA program does and is untested: no
-  machine with two cards was used.
+- **More than one card.** One run uses the first device it is shown. Several runs on several
+  cards, one each by `CUDA_VISIBLE_DEVICES`, were run on a machine with two A100s
+  (`docs/accelerator-followup/data/two-cards-a100.jsonl`): two Laplace fits at once, one on each
+  card, each the bytes of its run on the threads, and at 1,000 subjects no slower than one alone.
+  One run does not split its batches over several cards.
 - **Whole items of a closed form** (`mantra_engine::value_batch`, `ode_batch/terms.rs`, issue
   #480). For a closed form the device computes an item whole: random effects go in and one number
   comes out, or a simulation's predictions. A population's records are uploaded once, and
@@ -631,9 +633,10 @@ and of a `LaplaceContinuous` fit's mode searches and contracted gradients, on th
   the lane stops at the reset, the host adds the amounts' transpose to the leaves' cotangents in
   the engine's order and the lane goes on. The result is the bytes of the same fit on the threads
   (`a_laplace_fit_by_the_contracted_adjoint_is_the_same_bytes`,
-  `a_restored_state_gives_the_contracted_pass_to_the_bit`). By one of those four optimizers a fit by the forward gradient is
+  `a_restored_state_gives_the_contracted_pass_to_the_bit`). By `lbfgs` or `bfgs` a fit by the forward gradient is
   refused by name before anything runs, as is a plan whose searches or passes have no batched
-  form. What has no device pass stays on the threads, the same bytes: `rbfgs`' metric, and `rtr`'s
+  form; `rbfgs` and `rtr` by the forward gradient, which a population search's polish also
+  reads, run with their mode searches at the back end alone. What has no device pass stays on the threads, the same bytes: `rbfgs`' metric, and `rtr`'s
   metric and its Hessian by tangents. `natural-gradient`, `fisher` and `euclidean` read the
   forward gradient alone, which has no batched form: at a back end their mode searches are its
   passes and their derivatives the threads'

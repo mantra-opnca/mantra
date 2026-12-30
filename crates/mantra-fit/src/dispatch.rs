@@ -193,10 +193,20 @@ pub fn refuse_ode_gradient_unless_read(
     let entry_point = optimizer.spec().entry_point;
     if mantra_engine::ode_batch::is_installed() {
         match optimizer {
-            OptimizerKind::Bfgs
-            | OptimizerKind::Lbfgs
-            | OptimizerKind::Rbfgs
-            | OptimizerKind::Rtr => refuse_installed_unless_batched(entry_point, plan, policy)?,
+            OptimizerKind::Bfgs | OptimizerKind::Lbfgs => {
+                refuse_installed_unless_batched(entry_point, plan, policy)?
+            }
+            // Under the declared contracted adjoint their gradient is the back end's too; under
+            // the forward gradient, which a population search's polish also reads, their mode
+            // searches alone are.
+            OptimizerKind::Rbfgs | OptimizerKind::Rtr
+                if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint =>
+            {
+                refuse_installed_unless_batched(entry_point, plan, policy)?
+            }
+            OptimizerKind::Rbfgs | OptimizerKind::Rtr => {
+                mantra_engine::check_populations_together(plan, policy)?
+            }
             // They read the forward gradient alone: their mode searches are the back end's.
             OptimizerKind::NaturalGradient | OptimizerKind::Fisher | OptimizerKind::Euclidean => {
                 mantra_engine::check_populations_together(plan, policy)?

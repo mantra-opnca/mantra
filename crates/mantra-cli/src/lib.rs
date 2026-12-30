@@ -82,8 +82,8 @@ pub struct Cli {
     /// `vern7_jet`, or a closed form other than transit absorption (where the items are observation terms, and a simulation's records); any other run, and a program built without a device back end (the R package),
     /// refuses it by name. `saem`, `complete_data_louis`, `sir`, a population search and a
     /// subject-surface bank need such a second-order method too, `variational` and `nuts` the checkpointed
-    /// adjoint (`--ode-gradient`) under such a first-order one, and `lbfgs`, `bfgs`, `rbfgs` and `rtr` the
-    /// contracted adjoint (`--ode-gradient contracted_adjoint`) under such a higher-order one. What a device does not finish is
+    /// adjoint (`--ode-gradient`) under such a first-order one, and `lbfgs` and `bfgs` the
+    /// contracted adjoint (`--ode-gradient contracted_adjoint`) under such a higher-order one; `rbfgs` and `rtr` take it too, and without it only their mode searches run there. What a device does not finish is
     /// computed here and counted on stderr.
     #[arg(long, global = true, value_name = "DEVICE", default_value = "off", value_parser = ["off", "cuda"])]
     device: String,

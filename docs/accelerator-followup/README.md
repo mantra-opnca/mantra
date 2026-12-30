@@ -5,12 +5,12 @@ Notes from batch 24 (December 2026), for issues #480 and #483. What runs on a CU
 | Work | State | Read | Code | First step | Stop if |
 |---|---|---|---|---|---|
 | Stiff models (#483) | Processor form built; a probe ran on two cards | `stiff.md` | `rodas4-static-bdf`; probe on `stiff-probe-483` | Profile the 4-state model, remove the small allocations around each step, time it again | The whole step stays over about twice the probe's cost against `bdf` |
-| Laplace fits (#480, 3a) | Measured on two cards; not built | `laplace-fits.md` | prototype on `b1-laplace-480` | - | Decided: with the passes timed on an RTX 4070 SUPER and an A100, a whole `lbfgs` or `bfgs` fit comes to 0.87 to 0.96x at 3,000 subjects on the A100, under the 2x rule |
+| Laplace fits (#480, 3a) | Built, as a choice: mode searches and the contracted gradient on the card | `laplace-fits.md` | `contracted_adjoint/batch/effects.rs`, `effects_device.rs` | A device pass for the metric, `rtr`'s Hessian by tangents and the forward gradient (the issue is open for it) | - |
 | Memory around a simulation's solves (#480) | Built: the binary keeps freed memory on Linux | "Memory around a simulation" below | `keep_freed_memory` in `mantra-cli`'s `main.rs` | - | - |
-| Closed-form models on the card (#480) | Built for the one-compartment form, as a choice | "Closed forms and NUTS on the card" below | `ode_batch/terms.rs`, `value_batch.rs` | Another kernel's whole-item form, recorded from the engine | - |
+| Closed-form models on the card (#480) | Built, as a choice, for every closed form but transit absorption; observation terms and `simulate` | "Closed forms and NUTS on the card" below | `ode_batch/terms.rs`, `value_batch.rs`, `kernel_program/stepped.rs` | Transit absorption (#504) | - |
 | NUTS on the card (#480) | Built, by the declared checkpointed adjoint; behind the threads on a network | the same section | `PosteriorTarget::adjoint_terms`, `subject_gradient::SharedGradients` | Count why a network's items go back to the engine, and record its branches before the first batch | - |
-| MIE bioequivalence on the card (#480) | Not built | the same section | - | - | Its two parts, a closed form's terms and SIR's mode searches, are each slower on the card at a study's 24 to 40 subjects |
-| More than one card (#480) | Untested: no machine with two cards was used | `docs/execution-contract.md` | - | Two runs under `CUDA_VISIBLE_DEVICES` on a two-card machine | - |
+| MIE bioequivalence on the card (#505) | Not built; moved out of #480 | the same section | - | Occasion effects and derived metrics on the device | - |
+| More than one card (#480) | Tested on two A100s: two fits at once, one card each, the bytes of the threads | `docs/execution-contract.md`, `data/two-cards-a100.jsonl` | `CUDA_VISIBLE_DEVICES` | - | - |
 | A many-core processor or a card? | Not started | below | - | Time the study's jobs at 8 to 128 threads on a named processor | - |
 
 Also here: `long-records.md`, single runs with 100 doses a subject and the byte comparisons that were never made; `backward-pass.md`, the approved design of the gradient pass that was built (#484), with its measured split; and `lanes-and-launches.md`, what sets the time of a launch. `data/` holds the exploratory rows behind the pages: `results-a100.json` and `results-h100.json` for SAEM, Gibbs and variational fits on rented cards, `first-a100.json` for an earlier rental (importance sampling, a draw bank, a held-out density, a cohort, stiff models), `stiff-cards.json` for the stiff probe.
@@ -74,7 +74,7 @@ The card passes the same route on the threads at about 400 subjects and is 1.6 t
 
 On the network the gain is the route, not the card: the adjoint on the threads is 9 to 17 times as fast as forward sensitivities, with or without a device. The card gave the same bytes and was behind at every size on this machine. Its time is mostly not solving: a network's right-hand side branches (its activations), each branch a lane meets is recorded and compiled, which took 15 to 42 s of these short runs and would be paid once in a long one; and three items in ten went back to the engine for a branch not yet recorded. Without the compiling the card took 65 s against 33 s at 1,024 subjects. So for a network, `nuts` on this card is a choice that costs time, and whether a data-centre card or a long run changes that is not known. About one item in seven went back to the engine (a lane that met an unrecorded branch of the right-hand side, the smallest step or the step budget), each counted by its reason.
 
-MIE bioequivalence was not built. A study has 24 to 40 subjects; its draws' terms are a closed form's, where the card is behind at that size, and its SIR arm is mode searches, whose passes were not faster on either card at 3,000 subjects (`laplace-fits.md`), far above a study's size.
+MIE bioequivalence was not built. A study has 24 to 40 subjects; its draws' terms are a closed form's, where the card is behind at that size, and its SIR arm is mode searches, whose passes were not faster on either card at 3,000 subjects (`laplace-fits.md`), far above a study's size. It is issue #505 now: it needs occasion effects and derived metrics on the device, which nothing here has.
 
 ## Processor or card
 
@@ -83,6 +83,6 @@ The question is for users who can take 64 or more cores as easily as a card. Wha
 - A card's time hardly grows with the number of subjects until it is full, and a run is a chain of launches that wait for each other. A processor's time grows with every subject. So size decides, and the method sets the size.
 - The same card looks worse beside a better processor. SAEM at 1,000 subjects was 1.8 times as fast on an RTX 4070 SUPER as on 20 threads of an i9-10850K, and level on an A100 against 27 threads of an EPYC 7763.
 - An H100 was 1.2 to 1.4 times as fast as an A100 on the three jobs tried.
-- One fit uses one card. Several fits on several cards, one each by `CUDA_VISIBLE_DEVICES`, is untested.
+- One fit uses one card. Several fits on several cards, one each by `CUDA_VISIBLE_DEVICES`, was run on two A100s (`data/two-cards-a100.jsonl`): two Laplace fits at once took 56.8 and 57.3 s at 1,000 subjects against 56.9 s for one alone, and 105.6 and 105.9 s against 94.2 s at 3,000, where the two share the host's 32 processors for the work around the solves. Each gave the bytes of its run on the threads.
 
 What is missing: how each job scales from 8 to 128 threads, on processors named by model; one large fit against many small ones; and cost per job.

@@ -389,6 +389,8 @@ fn a_laplace_fit_by_the_forward_gradient_searches_its_modes_at_the_back_end() {
         ("laplace-natural-gradient", OptimizerKind::NaturalGradient),
         ("laplace-fisher", OptimizerKind::Fisher),
         ("laplace-euclidean", OptimizerKind::Euclidean),
+        ("laplace-rtr-forward", OptimizerKind::Rtr),
+        ("laplace-rbfgs-forward", OptimizerKind::Rbfgs),
     ] {
         let (plan, population) = example("friberg-myelosuppression", 6);
         let config = FitConfig {
@@ -414,12 +416,7 @@ fn a_laplace_fit_by_the_forward_gradient_is_refused_by_name() {
     let (plan, population) = example("friberg-myelosuppression", 2);
     let installed = Installed::new(Arc::new(HostCompiler::default()));
     let config = FitConfig::default();
-    for optimizer in [
-        OptimizerKind::Lbfgs,
-        OptimizerKind::Bfgs,
-        OptimizerKind::Rbfgs,
-        OptimizerKind::Rtr,
-    ] {
+    for optimizer in [OptimizerKind::Lbfgs, OptimizerKind::Bfgs] {
         let fit =
             || mantra_fit::fit_with_optimizer(optimizer, &plan, &population, &policy(), &config);
         let refused = installed.run(fit).unwrap_err().to_string();
