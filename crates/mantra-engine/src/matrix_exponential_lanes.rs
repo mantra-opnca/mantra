@@ -239,6 +239,7 @@ mod tests {
         let reset = |compartments: &[&str]| EventKind::Reset {
             compartments: compartments.iter().map(|name| name.to_string()).collect(),
             assignment: None,
+            steady_state: None,
         };
 
         // A depot, a central and a peripheral compartment, with an intravenous route into

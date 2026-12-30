@@ -932,6 +932,40 @@ and CSV binding still rejects a `RESET` column, while a declared `EVID` code bin
 source's reset meant, and one bound as `zero` is refused against a model that declares an initial
 state.
 
+**Steady-state resets (issue #495).** A reset of every compartment may carry a regimen:
+
+```json
+{"kind": "reset", "compartments": [], "steady_state": {
+  "administration": "extravascular", "amount": 100.0, "interval": 12.0, "mode": "replace"}}
+```
+
+The state it sets is the one just before the reset had one dose of the regimen been given at every
+`interval` for ever, the last one interval before it. The dose of that instant is a record of its own.
+A dose reaches the state after its lag, so with a lag the state is a later point of the cycle, and an
+infusion longer than what is left of the cycle continues after the reset. The regimen's lag, rate,
+duration and bioavailability may be the model's own `dose_values`. A `rate` with no interval is a constant
+infusion that ends at the reset.
+
+- `mode: "replace"` sets the state and cancels what earlier doses left running or on its way.
+  `mode: "add"` adds to the state in force, and earlier doses continue. It is superposition, so it is
+  refused on a system that is not proved linear.
+- On a linear system (`one_compartment_linear`, `mammillary_linear` dosed into central or into depots,
+  `matrix_exponential`, a `generic_ode` proved affine) the state is `(I - Phi)^-1 b`, computed in the
+  derivative carrier. On any other `generic_ode` it is found by Newton's method on one interval's map and
+  certified by its residual and by the map's spectral radius; its derivatives are implicit at every order.
+- What the implied doses read is evaluated once, at the reset. A covariate, a clock or an occasion effect
+  that varies in the subject is refused unless the event says `history: "held_at_record"`.
+
+Refused by name: a regimen with no periodic state, a lag not shorter than the interval, closed-form
+Michaelis-Menten and zero-order elimination, transit and other absorption submodels (write the model as
+a `generic_ode`), dynamics that read the event time, delayed states, model-triggered events, processed
+values, a dose value that reads the state, a model-supplied infusion still running at the reset, and
+the checkpointed and contracted adjoints. The factored joint pass refuses it too, and `--joint-pass auto`
+then takes the direct one. A numerically integrated `generic_ode` refuses a `replace` that would cancel a
+dose whose lag, rate or duration the model supplies. A command that changes a subject's doses (a dose
+decision, an optimized regimen) refuses a subject with a steady-state reset, whose state would still be the
+old dose's.
+
 **State assignments (issue #329, slice 3).** A `generic_ode` component may declare named
 `assignments`, each a map from states to values in the `initial_state` shape (a `literal` or an
 `individual` parameter):
@@ -1084,10 +1118,12 @@ by an **event-triggered rule**, never by a running dataset occasion column:
   S), `{"kind": "series_change", "series": S}` (every value change of S), or
   `{"kind": "dose"}` with at most one of `every_nth` (≥ 2), `administration_change`, or
   `tag_change` (a declared dose tag). The trigger record and every record ordered after it belong
-  to the new occasion. A kernel switches effects at the first record of the new occasion that it
-  executes (a dose, an observation or a reset). A series record executes nothing, so where one
-  declares an occasion before that record, the interval up to it runs under the previous
-  occasion's effects. Put a dose, or a missing observation, at the boundary where the switch must be there.
+  to the new occasion. So does a steady-state reset right before a dose that opens one, at the dose's
+  time: it is that dose's history (issue #495). A kernel switches effects at the first record of the
+  new occasion that it executes (a dose, an observation or a reset). A series record executes
+  nothing, so where one declares an occasion before that record, the interval up to it runs under the
+  previous occasion's effects. Put a dose, or a missing observation, at the boundary where the switch
+  must be there.
 - `sharing` — `{"mode": "independent"}` (a fresh draw per occasion) or
   `{"mode": "pooled_by_key", "key": ...}` (occasions with an equal key share one draw within a
   subject). The key must be read from the trigger's own source (`series_value` of the trigger

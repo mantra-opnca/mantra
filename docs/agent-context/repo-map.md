@@ -60,7 +60,8 @@ crates/
                        `tests/guide.rs` holds both pages to the reader. Depends on `mantra-authoring`,
                        `mantra-model` and `mantra-types` alone
   mantra-data          canonical event/data types built on mantra-types
-                       and the CSV binding (docs/data-binding.md); `adppk/` (#428, docs/adppk-import.md): a
+                       and the CSV binding (docs/data-binding.md); `dataset_codes.rs` (#495): what a source's
+                       steady-state, rate and missing codes mean, and the named convention set; `adppk/` (#428, docs/adppk-import.md): a
                        declared CDISC ADPPK request expanded once into an ordinary profile and a
                        normalized table (`expand.rs`, `rows.rs`), then `bind_csv_with_definitions`
                        unchanged: never a second binder. `state.rs` is the one total state table and
@@ -69,6 +70,8 @@ crates/
                        only by a declared rule, and a repeated amount is never a dose. ADaM conformance
                        is never evaluated or claimed. `validation/adppk_binding/` is the evidence
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
+                       `steady_state.rs` (#495): the periodic state a steady-state reset sets, on every
+                       carrier, and the refusals of what has none (`mantra-reference`'s is the oracle);
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
                        read losslessly), declared series, typed outputs (indicator, count, censored event
                        time, series, episodes), exact tails, EBE sources; `validation/derived_events`

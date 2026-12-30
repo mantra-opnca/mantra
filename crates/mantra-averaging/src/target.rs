@@ -55,6 +55,10 @@ pub fn scenario_events(
     let subjects: std::collections::BTreeSet<_> =
         template.records.iter().map(|r| r.subject.clone()).collect();
     if let Some(dose) = scenario.dose {
+        mantra_data::refuse_dose_change_at_steady_state(
+            &template.records,
+            &format!("scenario `{}`", scenario.id),
+        )?;
         let mut doses = 0;
         for record in &mut document.records {
             if let EventKind::Dose { amount, .. } = &mut record.event {

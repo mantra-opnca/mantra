@@ -11105,7 +11105,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_value(eta, kappa)?;
@@ -11144,7 +11145,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         period: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_and_period_value(eta, kappa, period)?;
@@ -11185,7 +11187,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) =
@@ -11226,7 +11229,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_group_value(eta, group)?;
@@ -11267,7 +11271,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_second_order(eta, kappa)?;
@@ -11303,7 +11308,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         period: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_and_period_second_order(eta, kappa, period)?;
@@ -11342,7 +11348,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) =
@@ -11381,7 +11388,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.joint_seeds_with_kappa_second_order(eta, kappa)?;
@@ -11417,7 +11425,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         period: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) =
@@ -11459,7 +11468,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self
@@ -11504,7 +11514,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_masked_value(eta, masked_indices)?;
@@ -11538,7 +11549,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_masked_second_order(eta, masked_indices)?;
@@ -11571,7 +11583,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.joint_seeds_masked_first_order(eta, masked_indices)?;
@@ -11605,7 +11618,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.joint_seeds_masked_second_order(eta, masked_indices)?;
@@ -13567,6 +13581,13 @@ feed-forward affine block"
         at: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<T>>> {
         let mut at = at.into();
+        if at.steady_state.is_some() {
+            return Err(MantraError::Unsupported(
+                "this evaluator does not compute the periodic state of a steady-state reset \
+                 (issue #495)"
+                    .into(),
+            ));
+        }
         // Issue #22: every solve starts here, so its algebraic roots start afresh.
         algebraic::begin_solve(self);
         if self.algebraic().is_some() && at.equilibrate.is_some() {

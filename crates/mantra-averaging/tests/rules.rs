@@ -319,3 +319,45 @@ fn a_bioequivalence_target_brings_its_own_decision_and_needs_uncertainty() {
         json!({"kind": "first_scenario", "threshold": 1.0, "direction": "at_least"});
     assert!(refusal(document).contains("its own request's limits"));
 }
+
+/// A scenario's dose replaces every dose record's amount, and a steady-state reset states its own
+/// (issue #495): refused where the template has one, taken where the scenario keeps the doses.
+#[test]
+fn a_scenario_dose_is_refused_where_a_steady_state_states_another() {
+    use mantra_averaging::request::ScenarioSpec;
+    use mantra_averaging::target::scenario_events;
+    let template = |steady: bool| {
+        let mut records = vec![
+            json!({"subject": "s1", "time": 0.0, "order": 2, "source_row": 1, "kind": "dose",
+                "administration": "iv", "amount": 100.0}),
+            json!({"subject": "s1", "time": 1.0, "source_row": 2, "kind": "missing_observation"}),
+        ];
+        if steady {
+            records.push(
+                json!({"subject": "s1", "time": 0.0, "order": 1, "source_row": 0,
+                "kind": "reset", "steady_state": {"administration": "iv", "amount": 100.0,
+                "interval": 12.0, "mode": "replace"}}),
+            );
+        }
+        let document = json!({"schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records});
+        mantra_data::load_event_document(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .document
+    };
+    let scenario = |dose: Option<f64>| ScenarioSpec {
+        id: "high".into(),
+        value: 200.0,
+        dose,
+        covariates: Default::default(),
+    };
+    scenario_events(&template(false), &scenario(Some(200.0))).unwrap();
+    scenario_events(&template(true), &scenario(None)).unwrap();
+    let error = scenario_events(&template(true), &scenario(Some(200.0)))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("scenario `high` changes the doses of subject s1") && error.contains("#495"),
+        "{error}"
+    );
+}

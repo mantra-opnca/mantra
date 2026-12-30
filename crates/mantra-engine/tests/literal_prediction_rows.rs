@@ -174,6 +174,7 @@ fn a_record_no_parameter_reaches_adds_its_closed_form_term_to_the_objective() {
     let reset = EventKind::Reset {
         compartments: Vec::new(),
         assignment: None,
+        steady_state: None,
     };
     // (name, the records, the index of the record whose prediction is a literal, its value).
     let cases: Vec<(&str, Records, usize, f64)> = vec![

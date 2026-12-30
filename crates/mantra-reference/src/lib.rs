@@ -44,6 +44,7 @@ pub mod reported_information;
 pub mod saem;
 pub mod score_test;
 pub mod sde;
+pub mod steady_state;
 pub mod transit_absorption;
 pub mod variability;
 pub mod zero_order_elimination;

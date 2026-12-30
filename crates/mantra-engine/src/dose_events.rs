@@ -357,7 +357,7 @@ pub(crate) fn events_for_execution<'a>(
             if mantra_data::is_lowered_where(subject, |_| false) {
                 return Ok(None);
             }
-            Ok(Some(mantra_data::nominal_events_for_execution(subject)))
+            mantra_data::nominal_events_for_execution(subject).map(Some)
         })
     } else {
         lowered_events(subject)
@@ -855,7 +855,46 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         self.extra_ids = ids.into_iter().collect();
     }
 
+    /// Ends what earlier doses left queued where record `index` is a steady-state reset that
+    /// replaces the state (issue #495, decision 8): an infusion under way stops there, just before
+    /// the reset, and a dose still on its way never arrives. What the event states itself was
+    /// ended when the stream was formed (`mantra_data::cancelling_reset`); this is the dose whose
+    /// lag, rate or duration is the model's.
+    fn end_what_is_queued_at(&mut self, index: usize) {
+        use mantra_types::steady_state::SteadyStateMode;
+        let events = self.events;
+        let record = &events.events[index];
+        if !crate::steady_state::regimen_of(record)
+            .is_some_and(|regimen| regimen.mode == SteadyStateMode::Replace)
+        {
+            return;
+        }
+        let queued = std::mem::take(&mut self.heap).into_vec();
+        let is_stop =
+            |entry: &Entry<'_, T>| matches!(entry.slot, Slot::Action(Action::InfusionStop { .. }));
+        // `resolve_in` queues a dose's stop, then its start where that is later than the record.
+        let to_start: std::collections::BTreeSet<usize> = queued
+            .iter()
+            .filter(|Reverse(entry)| !is_stop(entry))
+            .map(|Reverse(entry)| entry.sequence)
+            .collect();
+        for Reverse(entry) in queued {
+            if is_stop(&entry) && !to_start.contains(&(entry.sequence + 1)) {
+                self.heap.push(Reverse(Entry {
+                    time: EventTime::fixed(record.time),
+                    order: i64::MIN,
+                    ..entry
+                }));
+            }
+        }
+    }
+
     pub fn pop(&mut self) -> Option<Step<'a, T>> {
+        if !self.heap.is_empty() {
+            if let Some(index) = self.next_is_record() {
+                self.end_what_is_queued_at(index);
+            }
+        }
         let entry = match self.next_is_record() {
             Some(index) => {
                 self.taken += 1;
@@ -1316,7 +1355,7 @@ a quantity has exactly one source and there is no override precedence",
     Ok(())
 }
 
-fn check_slot<T: DualNumber>(name: &str, value: &T) -> Result<()> {
+pub(crate) fn check_slot<T: DualNumber>(name: &str, value: &T) -> Result<()> {
     let admissible = match name {
         "lag" | "bioavailability" => value.value().is_finite() && value.value() >= 0.0,
         _ => value.value().is_finite() && value.value() > 0.0,

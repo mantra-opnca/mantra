@@ -108,6 +108,7 @@ pub mod simulation_draws;
 pub mod sobol;
 pub mod spatial_refinement;
 mod staged_absorption;
+mod steady_state;
 pub mod step_trace;
 pub mod structural_marginalization;
 pub mod summary_statistics;
@@ -2066,7 +2067,13 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         };
         let individual = covariate_model.individual_values_with_group(eta, group)?;
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model.with_covariates(&covariate_values.numeric)?
@@ -2540,7 +2547,13 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         let recompute =
             |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
@@ -2965,7 +2978,13 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         let values = model.michaelis_menten_values_with_group(eta, group)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
@@ -3087,7 +3106,13 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         let values = model.zero_order_elimination_values_with_group(eta, group)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
@@ -3209,7 +3234,13 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
     ) -> Result<Vec<Prediction>> {
         let values = model.transit_absorption_values_with_group(eta, group)?;
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
@@ -4912,19 +4943,18 @@ fn simulate_subject_forward<T: DualNumber>(
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                ref steady_state,
             } => {
                 for index in
                     initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
-                    let amount = initial_state::amount_or_zero(
-                        initial.at_reset(record.time, assignment.as_deref()),
-                        index,
-                        dimension,
-                    );
-                    match index {
-                        0 => state.central = amount,
-                        _ => state.gut = amount,
-                    }
+                    let amount =
+                        initial_state::amount_or_zero(initial.at_record(record), index, dimension);
+                    let held = match index {
+                        0 => &mut state.central,
+                        _ => &mut state.gut,
+                    };
+                    *held = steady_state::after_reset(steady_state.as_deref(), held, amount);
                 }
             }
             EventKind::BolusDose { .. }
@@ -15067,6 +15097,7 @@ mod tests {
                         EventKind::Reset {
                             compartments: Vec::new(),
                             assignment: None,
+                            steady_state: None,
                         },
                     ),
                     (3.0, None, oral(40.0)),

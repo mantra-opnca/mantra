@@ -131,6 +131,7 @@ fn assign(row: usize, time: f64, assignment: &str) -> EventRecord {
         EventKind::Reset {
             compartments: Vec::new(),
             assignment: Some(assignment.into()),
+            steady_state: None,
         },
     )
 }
@@ -379,6 +380,7 @@ fn the_grammar_refuses_a_malformed_assignment() {
     let both = EventKind::Reset {
         compartments: vec!["A".into()],
         assignment: Some("medium".into()),
+        steady_state: None,
     };
     let error = compile_events(&[record(0, 1.0, None, both)])
         .unwrap_err()

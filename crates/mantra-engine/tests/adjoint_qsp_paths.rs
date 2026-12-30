@@ -111,6 +111,7 @@ fn binding_subject(start: f64, equilibrate: bool) -> SubjectEvents {
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
         ),
         record(6, 9.0, Some(2), true, EventKind::Observation { value: 0.7 }),

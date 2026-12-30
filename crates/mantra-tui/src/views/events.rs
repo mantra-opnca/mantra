@@ -111,12 +111,29 @@ fn value_text(record: &EventRecord) -> String {
         EventKind::StateStart { .. } => String::new(),
         EventKind::CalendarOrigin { instant, time_zone } => format!("{instant} ({time_zone})"),
         EventKind::Reset {
+            steady_state: Some(regimen),
+            ..
+        } => {
+            let part = |name: &str, value: Option<f64>| value.map(|v| format!("{name} {v}"));
+            let regimen = [
+                part("amount", regimen.amount),
+                part("rate", regimen.rate),
+                part("duration", regimen.duration),
+                part("every", regimen.interval),
+            ];
+            format!(
+                "steady state: {}",
+                regimen.into_iter().flatten().collect::<Vec<_>>().join(", ")
+            )
+        }
+        EventKind::Reset {
             assignment: Some(assignment),
             ..
         } => format!("assignment {assignment}"),
         EventKind::Reset {
             compartments,
             assignment: None,
+            ..
         } => {
             if compartments.is_empty() {
                 "all compartments".into()

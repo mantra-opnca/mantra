@@ -559,8 +559,21 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   model resolves, and a row whose time goes back; `mantra-engine`'s `bound_resets.rs`, called from
   `validate_events_against_plan`, refuses `zero` against a declared initial state and a reset
   inside a model lag (a parameter-valued lag refuses every reset after a dose). A document with no
-  `resets` is not read, and an authored reset keeps its meaning. `SS` stays refused; no kernel
-  changed.
+  `resets` is not read, and an authored reset keeps its meaning.
+- Steady-state resets and dosing codes (#495, `docs/model-ir.md` "Steady-state resets",
+  `docs/data-binding.md` "Steady-state doses"): `EventKind::Reset` carries an optional `steady_state`
+  regimen (`mantra_types::steady_state`), never a field on `Dose`, so a kernel that does not compute one
+  must refuse it (`mantra-engine`'s `steady_state::refuse`) and cannot drop it. The baseline is computed
+  where a reset's is (`steady_state::baseline`): `(I - Phi)^-1 b` on the carrier for a linear system,
+  certified Newton then chord steps for a nonlinear `generic_ode`, never derivatives of Newton's
+  iterations. A `replace` cancels what is queued (`EventScheduler::end_what_is_queued_at`); a loop on
+  `Jumps` refuses a model-supplied dose still pending (`refuse_pending_at`). Where a dose opens an
+  occasion, the steady-state reset right before it at its time takes that occasion
+  (`occasions::opens_at`), because it is the same row's history. A path that rewrites a
+  subject's doses refuses one. `mantra-data`'s `dataset_codes.rs` owns the source codes (`steady_state`,
+  `rate_codes`, `missing_tokens`, the class `other`) and the set `nonmem-codes/v1`, which expands to
+  those declarations before anything is read and is never a default. Refusals are listed in
+  `docs/model-ir.md`; keep the two in step.
 - Declared state assignments (#329 slice 3, `docs/model-ir.md` "State assignments"): a
   `generic_ode` component's optional `assignments` (an id and a map from states to `initial_state`-
   shaped values), applied by a reset event that names one (`{"kind": "reset", "assignment": id}`):

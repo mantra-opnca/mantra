@@ -211,7 +211,7 @@ pub(crate) fn occasion_aware_joint_higher_order_records(
             record_group: &schedule.record_group,
             random_by_group,
             contexts,
-            baseline: Box::new(|group, time| seeder.baseline(group, 0, time.into())),
+            baseline: Box::new(|group, time| seeder.baseline(group, 0, time)),
         };
         let rows = crate::ode::simulate_subject_ode_forward_higher_order_driven(
             model,
@@ -303,13 +303,17 @@ impl LatentSeeder<HigherOrderDual> for HigherOrderSeeder<'_> {
         _period: usize,
         time: mantra_model::clocks::ClockInstant,
     ) -> Result<Vec<Option<HigherOrderDual>>> {
-        if !self.model.declares_state_values() {
+        if !self.model.declares_state_values() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.local_seeds(group)?;
-        let local =
-            self.model
-                .initial_state_forward(&fixed, &random, self.p + self.q + self.r, time)?;
+        let local = crate::steady_state::baseline(
+            self.model,
+            &fixed,
+            &random,
+            self.p + self.q + self.r,
+            time,
+        )?;
         Ok(local
             .into_iter()
             .map(|amount| amount.map(|dual| self.embed(group, &dual)))

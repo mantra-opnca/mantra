@@ -5248,6 +5248,7 @@ mod tests {
             record_values: Default::default(),
             unit_definitions: None,
             resets: None,
+            model_infusions: Vec::new(),
             timeline: None,
             measured_covariates: Vec::new(),
             schema_version: mantra_data::EVENTS_SCHEMA.into(),

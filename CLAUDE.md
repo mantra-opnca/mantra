@@ -233,6 +233,8 @@ feature below has refusals and derivative contracts that only the long form stat
 - A dose's route is a property of the **event** (#259); acceptance is decided in the compiled
   `RouteTable`, and an undeclared route or shape is an error, never a coercion. Complex
   administration: #171.
+- Steady state (#495, `docs/model-ir.md` "Steady-state resets"): a regimen on the **reset**, never a
+  field on a dose; `nonmem-codes/v1` is a named set of source codes, never a default.
 - Likelihoods: built-in continuous and censored kinds, the `distribution` library (#82,
   `docs/likelihood-library.md`), `mixed_likelihood`, `observed_lag_likelihood`,
   `hidden_markov_likelihood` (and chains shared by several endpoints, #386), `time_to_event` (#387, a hazard along the solve; #401, delayed entry under a declared `--entry-law`, recurrence, assessments, causes), `transform_both_sides`, `sample_size_scaled` and aggregate records

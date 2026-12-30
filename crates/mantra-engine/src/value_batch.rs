@@ -523,6 +523,9 @@ fn steps(
     if subject.start_equilibration().is_some() {
         return Err(refused("the subject starts at an equilibrium"));
     }
+    if subject.has_steady_state_reset() {
+        return Err(refused("the subject has a steady-state reset"));
+    }
     let program = ValueProgram::new(plan, solver)
         .and_then(|program| program.subject_of_bound_plan(subject))
         .map_err(|why| ValueRefusal::Subject(why.to_string()))?;

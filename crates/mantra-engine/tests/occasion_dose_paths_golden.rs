@@ -136,6 +136,7 @@ fn subject(administration: DoseAdministration, infusion: bool) -> SubjectEvents 
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
         ),
         record(10, T_OBS[6], EventKind::Observation { value: 0.0 }),

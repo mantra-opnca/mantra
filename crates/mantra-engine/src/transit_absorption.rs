@@ -381,6 +381,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                steady_state: _,
             } => {
                 // The kernel is a dose-history superposition with no persistent state, so only a
                 // reset of *everything* is exact: it discards the history (unabsorbed transit stages
@@ -402,9 +403,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 historical_doses.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(
-                        initial.at_reset(record.time, assignment.as_deref()),
-                    ),
+                    amounts: declared_baseline(initial.at_record(record)),
                     time: record.time,
                 };
             }
@@ -1551,6 +1550,7 @@ rate with a data amount): its stop time is a data time (issue #259)"
             EventKind::Reset {
                 compartments,
                 assignment,
+                steady_state: _,
             } => {
                 // A dose-history superposition has no persistent state, so only a reset of
                 // *everything* is exact (issue #105).
@@ -1569,9 +1569,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 histories.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(
-                        initial.at_reset(record.time, assignment.as_deref()),
-                    ),
+                    amounts: declared_baseline(initial.at_record(record)),
                     time: record.time,
                 };
                 continue;

@@ -5,6 +5,7 @@ use super::columns::{NOT_THE_AMOUNT_RECEIVED, SINCE_PREVIOUS_DOSE};
 use super::report::{NormalizationPlan, NormalizedColumn, RowMap};
 use super::request::*;
 use super::{ADPPK_IMPORT_SCHEMA, ADPPK_PROFILE_REVISION};
+use crate::dataset_codes::SteadyStateBinding;
 use crate::{
     BindingColumns, BindingRoute, BindingRowClass, BindingUnits, BooleanStateMapping,
     CalendarBinding, DataBindingProfile, EventPriorities, MultiplicativeUnitConversion, Timeline,
@@ -37,6 +38,7 @@ pub(super) mod names {
     pub const DURATION: &str = "MANTRA_DURATION";
     pub const ADDITIONAL: &str = "MANTRA_ADDITIONAL_DOSES";
     pub const INTERVAL: &str = "MANTRA_DOSE_INTERVAL";
+    pub const STEADY_STATE: &str = "MANTRA_STEADY_STATE";
 }
 
 pub(super) const DOSE: &str = "dose";
@@ -209,6 +211,16 @@ say what the source's reset meant: `zero` (NONMEM's EVID 3) or `declared_initial
                 )
             }
             _ => {}
+        }
+        if let (Some(additional), Some(steady)) =
+            (&self.dosing.additional, &self.dosing.steady_state)
+        {
+            if additional.interval != steady.interval {
+                return fail(
+                    "dosing.additional.interval and dosing.steady_state.interval name different \
+columns; a row has one dosing interval (issue #495)",
+                );
+            }
         }
         let endpoints: BTreeSet<&str> = self
             .analytes
@@ -579,6 +591,23 @@ to [{}]",
                 )),
             ),
         };
+        let steady = self.dosing.steady_state.as_ref();
+        let ss = steady.map(|steady| {
+            column(
+                names::STEADY_STATE,
+                &[&steady.column],
+                &format!("the steady-state code as written{dose_blank}"),
+            )
+        });
+        let ii = ii.or_else(|| {
+            steady.map(|steady| {
+                column(
+                    names::INTERVAL,
+                    &[&steady.interval],
+                    &format!("the interval as written{dose_blank}"),
+                )
+            })
+        });
         let identity_of = |unit: &str| MultiplicativeUnitConversion {
             source_unit: unit.to_owned(),
             canonical_unit: unit.to_owned(),
@@ -662,6 +691,7 @@ table's own"
                 nominal_time,
                 addl,
                 ii,
+                ss,
                 observation_unit,
             },
             event_codes: self
@@ -734,6 +764,13 @@ table's own"
             observation_units,
             state_start: self.state_start.clone(),
             resets: self.resets,
+            steady_state: steady.map(|steady| SteadyStateBinding {
+                codes: steady.codes.clone(),
+                history: steady.history,
+            }),
+            rate_codes: BTreeMap::new(),
+            missing_tokens: Vec::new(),
+            conventions: None,
         };
         profile
             .validate_with(definitions)

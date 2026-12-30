@@ -2149,6 +2149,18 @@ pub(crate) fn instantaneous_effect<A>(
     })
 }
 
+/// The compartment an instantaneous dose of `shape` lands in; a transit input is refused.
+pub(crate) fn instantaneous_index(ode: &CompiledOdeComponent, shape: DoseShape) -> Result<usize> {
+    match dose_landing(ode, shape)? {
+        DoseLanding::Compartment(index) => Ok(index),
+        DoseLanding::Transit => Err(MantraError::Unsupported(
+            "a steady-state reset is not computed for a transit input, whose doses are a history \
+             (issue #495)"
+                .into(),
+        )),
+    }
+}
+
 /// The effect of a statically lowered dose record, `None` for any other record.
 pub(crate) fn static_dose_effect(
     ode: &CompiledOdeComponent,
@@ -6606,7 +6618,7 @@ fn simulate_subject_ode_forward_integrating_with(
     let coordinate_of = coordinate_index(model);
     // Declared baseline (issue #105); a reset event reseeds from the same values.
     let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(fixed, random, dimension, time)
+        crate::steady_state::baseline(model, fixed, random, dimension, time)
     })?;
     let mut state = OdeState {
         compartments: (0..n)
@@ -7471,12 +7483,18 @@ supplied to simulate_subject_ode_occasion_aware_forward"
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
             let baseline = crate::initial_state::InitialState::constant(
                 if let EventKind::Reset { assignment, .. } = &record.event {
-                    model.initial_state_forward(
+                    crate::steady_state::baseline(
+                        model,
                         &fixed,
                         &random,
                         0,
-                        mantra_model::clocks::ClockInstant::from(record.time)
-                            .with_assignment(assignment.as_deref()),
+                        crate::steady_state::at_record(
+                            model,
+                            subject,
+                            record,
+                            mantra_model::clocks::ClockInstant::from(record.time)
+                                .with_assignment(assignment.as_deref()),
+                        )?,
                     )?
                 } else {
                     Vec::new()
@@ -7856,6 +7874,7 @@ fn apply_ode_boundary_effect<'a>(
         EventKind::Reset {
             ref compartments,
             ref assignment,
+            ref steady_state,
         } => {
             // A component with a transit input keeps a dose history that is pure superposition
             // with no persistent state, exactly like `transit_absorption_linear`'s own reset
@@ -7876,13 +7895,20 @@ transit_absorption_linear's own rule)"
                 }
                 state.transit_history.clear();
             }
+            if let Some((jumps, _)) = &jumps {
+                jumps.refuse_pending_at(steady_state.as_deref(), record.time)?;
+            }
             for index in
                 crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
             {
-                state.compartments[index] = crate::initial_state::amount_or_zero(
-                    initial.at_reset(record.time, assignment.as_deref()),
-                    index,
-                    dimension,
+                state.compartments[index] = crate::steady_state::after_reset(
+                    steady_state.as_deref(),
+                    &state.compartments[index],
+                    crate::initial_state::amount_or_zero(
+                        initial.at_record(record),
+                        index,
+                        dimension,
+                    ),
                 );
             }
             Ok(())
@@ -8873,7 +8899,7 @@ which changes with time between events (issue #303); the forward first-order pas
     let plan = Rc::new(model.clone());
     // Declared baseline (issue #105); a reset event reseeds from the same values.
     let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(fixed, random, dimension, time)
+        crate::steady_state::baseline(model, fixed, random, dimension, time)
     })?;
     let mut state = OdeState {
         compartments: (0..n)
@@ -9039,7 +9065,7 @@ fn simulate_subject_ode_scheduled_directional(
     let n = ode.compartments.len();
     let plan = Rc::new(model.clone());
     let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(fixed, random, dimension, time)
+        crate::steady_state::baseline(model, fixed, random, dimension, time)
     })?;
     let mut state = OdeState {
         compartments: (0..n)
@@ -9144,6 +9170,7 @@ or jumps (n = 1) at the dose start, which no smooth tangent equation represents"
                 EventKind::Reset {
                     compartments,
                     assignment,
+                    steady_state,
                 } => {
                     if is_transit {
                         // As for value execution: a transit history is pure superposition, so
@@ -9164,10 +9191,14 @@ compartment (no compartment names): absorption-history state cannot be partially
                         compartments,
                         assignment.as_deref(),
                     )? {
-                        state.compartments[index] = crate::initial_state::amount_or_zero(
-                            initial.at_reset(record.time, assignment.as_deref()),
-                            index,
-                            dimension,
+                        state.compartments[index] = crate::steady_state::after_reset(
+                            steady_state.as_deref(),
+                            &state.compartments[index],
+                            crate::initial_state::amount_or_zero(
+                                initial.at_record(record),
+                                index,
+                                dimension,
+                            ),
                         );
                     }
                 }
@@ -9480,6 +9511,10 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
     model.refuse_delays("the checkpointed adjoint (`--ode-gradient adjoint`)")?;
+    crate::steady_state::refuse(
+        subject,
+        "the checkpointed adjoint (`--ode-gradient adjoint`)",
+    )?;
     // An index-one algebraic part (issue #22) is solved by elimination inside the forward
     // right-hand side; the adjoint's backward solve and its vector-Jacobian products were not
     // validated through it.
@@ -10041,6 +10076,7 @@ fn adjoint_chain(
             if let EventKind::Reset {
                 compartments,
                 assignment,
+                ..
             } = &record.event
             {
                 for index in
@@ -10605,6 +10641,7 @@ time between events (issue #303); the forward passes do"
                 if let EventKind::Reset {
                     compartments,
                     assignment,
+                    ..
                 } = &record.event
                 {
                     let values = model.initial_state_forward(
@@ -11127,6 +11164,7 @@ where
             EventKind::Reset {
                 compartments,
                 assignment,
+                ..
             } => {
                 // A reset after t=0 was split into its own independent adjoint problem by the
                 // wrapper below, so only a t=0 reset (folded into the initial condition like any
@@ -13484,7 +13522,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
 
     let plan = Rc::new(model.clone());
     let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(fixed, random, dimension, time)
+        crate::steady_state::baseline(model, fixed, random, dimension, time)
     })?;
     let mut state = OdeStateSecondOrder {
         compartments: (0..n)
@@ -13802,6 +13840,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                ref steady_state,
             } => {
                 if is_transit {
                     if !compartments.is_empty() {
@@ -13814,13 +13853,18 @@ compartment (no compartment names): absorption-history state cannot be partially
                     }
                     state.transit_history.clear();
                 }
+                jumps.refuse_pending_at(steady_state.as_deref(), record.time)?;
                 for index in
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
-                    state.compartments[index] = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time, assignment.as_deref()),
-                        index,
-                        dimension,
+                    state.compartments[index] = crate::steady_state::after_reset(
+                        steady_state.as_deref(),
+                        &state.compartments[index],
+                        crate::initial_state::amount_or_zero(
+                            initial.at_record(record),
+                            index,
+                            dimension,
+                        ),
                     );
                 }
             }
@@ -13990,7 +14034,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_lanes(
         )
         .ok()?;
         let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_forward(fixed, random, dimension, time)
+            crate::steady_state::baseline(model, fixed, random, dimension, time)
         })
         .ok()?;
         let state = OdeStateSecondOrder {
@@ -14275,16 +14319,23 @@ pub(crate) fn simulate_subject_ode_forward_second_order_lanes(
                     EventKind::Reset {
                         ref compartments,
                         ref assignment,
+                        ref steady_state,
                     } => {
+                        lane.jumps
+                            .refuse_pending_at(steady_state.as_deref(), record.time)?;
                         for index in crate::initial_state::reset_indices(
                             model,
                             compartments,
                             assignment.as_deref(),
                         )? {
-                            lane.state.compartments[index] = crate::initial_state::amount_or_zero(
-                                lane.initial.at_reset(record.time, assignment.as_deref()),
-                                index,
-                                lane.dimension,
+                            lane.state.compartments[index] = crate::steady_state::after_reset(
+                                steady_state.as_deref(),
+                                &lane.state.compartments[index],
+                                crate::initial_state::amount_or_zero(
+                                    lane.initial.at_record(record),
+                                    index,
+                                    lane.dimension,
+                                ),
                             );
                         }
                     }
@@ -15329,19 +15380,32 @@ the full derivative scope (issue #197)"
             EventKind::Reset {
                 compartments,
                 assignment,
+                steady_state,
             } => {
-                let baseline = model.initial_state_forward(
+                let baseline = crate::steady_state::baseline(
+                    model,
                     &fixed,
                     &random,
                     width,
-                    mantra_model::clocks::ClockInstant::from(record.time)
-                        .with_assignment(assignment.as_deref()),
+                    crate::steady_state::at_record(
+                        model,
+                        subject,
+                        record,
+                        mantra_model::clocks::ClockInstant::from(record.time)
+                            .with_assignment(assignment.as_deref()),
+                    )?,
                 )?;
+                if let Some(jumps) = &jumps {
+                    jumps.refuse_pending_at(steady_state.as_deref(), record.time)?;
+                }
                 for index in
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
-                    state.compartments[index] =
-                        crate::initial_state::amount_or_zero(&baseline, index, width);
+                    state.compartments[index] = crate::steady_state::after_reset(
+                        steady_state.as_deref(),
+                        &state.compartments[index],
+                        crate::initial_state::amount_or_zero(&baseline, index, width),
+                    );
                 }
             }
             EventKind::BolusDose { .. }
@@ -17008,7 +17072,10 @@ pub(crate) struct OccasionHigherOrderDrive<'a> {
     pub contexts: crate::occasions::DoseContexts<HigherOrderDual>,
     /// The declared baseline of a group at an event time (empty without one).
     #[allow(clippy::type_complexity)]
-    pub baseline: Box<dyn Fn(usize, f64) -> Result<Vec<Option<HigherOrderDual>>> + 'a>,
+    pub baseline: Box<
+        dyn Fn(usize, mantra_model::clocks::ClockInstant) -> Result<Vec<Option<HigherOrderDual>>>
+            + 'a,
+    >,
 }
 
 /// [`simulate_subject_ode_forward_higher_order`], under an occasion drive where one is given.
@@ -17101,7 +17168,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
         .map(HigherOrderDual::zeros_like)
         .unwrap_or_else(|| HigherOrderDual::constant(0.0, dimension));
     let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-        model.initial_state_forward(fixed, random, dimension, time)
+        crate::steady_state::baseline(model, fixed, random, dimension, time)
     })?;
     let mut state = OdeStateHigherOrder {
         compartments: (0..n)
@@ -17461,6 +17528,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                ref steady_state,
             } => {
                 if is_transit {
                     if !compartments.is_empty() {
@@ -17475,23 +17543,34 @@ compartment (no compartment names): absorption-history state cannot be partially
                 }
                 // Under a drive the baseline is the active group's (issue #293).
                 let group_baseline = match drive {
-                    Some(drive) => Some((drive.baseline)(active_group, record.time)?),
+                    Some(drive) => {
+                        let instant = crate::steady_state::at_record(
+                            model,
+                            subject,
+                            record,
+                            record.time.into(),
+                        )?;
+                        Some((drive.baseline)(active_group, instant)?)
+                    }
                     None => None,
                 };
+                jumps.refuse_pending_at(steady_state.as_deref(), record.time)?;
                 for index in
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
                     let amount = match &group_baseline {
                         Some(baseline) => baseline.get(index).and_then(Option::as_ref),
                         None => initial
-                            .at_reset(record.time, assignment.as_deref())
+                            .at_record(record)
                             .get(index)
                             .and_then(Option::as_ref),
                     };
-                    state.compartments[index] = match amount {
-                        Some(amount) => amount.clone(),
-                        None => zero_compartment.clone(),
-                    };
+                    let amount = amount.unwrap_or(&zero_compartment).clone();
+                    state.compartments[index] = crate::steady_state::after_reset(
+                        steady_state.as_deref(),
+                        &state.compartments[index],
+                        amount,
+                    );
                 }
             }
             EventKind::BolusDose { .. }

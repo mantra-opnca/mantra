@@ -232,6 +232,7 @@ fn transit_with_assignment(reset_at: f64) -> (ExecutableModelPlan, SubjectEvents
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: Some("wash".into()),
+                steady_state: None,
             },
         ),
     ];

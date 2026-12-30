@@ -252,16 +252,20 @@ crate::simulate_subject_forward for a model without one"
             mantra_data::EventKind::Reset {
                 compartments,
                 assignment,
+                steady_state,
             } => {
-                let reset_baseline = baseline(active_group, initial_clocks.instant(record.time))?;
+                let instant = initial_clocks.instant(record.time);
+                let instant = crate::steady_state::at_record(model, subject, record, instant)?;
+                let reset_baseline = baseline(active_group, instant)?;
                 for index in
                     initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
                     let amount = initial_state::amount_or_zero(&reset_baseline, index, dimension);
-                    match index {
-                        0 => state.central = amount,
-                        _ => state.gut = amount,
-                    }
+                    let held = match index {
+                        0 => &mut state.central,
+                        _ => &mut state.gut,
+                    };
+                    *held = crate::steady_state::after_reset(steady_state.as_deref(), held, amount);
                 }
             }
             mantra_data::EventKind::BolusDose { .. }
@@ -481,7 +485,13 @@ pub(crate) fn simulate_subject_with_iov_lumped_probing(
                 masked = masked_eta_for_segment(&masked, decl, group);
             }
             let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
-            model.initial_state_masked_value(&masked, &masked_indices, time)
+            crate::steady_state::with_seeds(
+                &model.with_transform_masked_definitions(&masked_indices),
+                time,
+                0,
+                || model.seeds_masked_value(&masked, &masked_indices),
+                |time| model.initial_state_masked_value(&masked, &masked_indices, time),
+            )
         },
         |group| {
             let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
@@ -669,9 +679,21 @@ impl SecondOrderPass for OneCompartmentLumpedPass<'_> {
             |group, time| {
                 let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
                 Ok(lower_initial(if joint {
-                    model.joint_initial_state_masked_second_order(eta, &masked, time)?
+                    crate::steady_state::with_seeds(
+                        &model.with_transform_masked_definitions(&masked),
+                        time,
+                        model.fixed_parameter_ids.len() + model.eta_ids.len(),
+                        || model.joint_seeds_masked_second_order(eta, &masked),
+                        |time| model.joint_initial_state_masked_second_order(eta, &masked, time),
+                    )?
                 } else {
-                    model.initial_state_masked_second_order(eta, &masked, time)?
+                    crate::steady_state::with_seeds(
+                        &model.with_transform_masked_definitions(&masked),
+                        time,
+                        model.eta_ids.len(),
+                        || model.seeds_masked_second_order(eta, &masked),
+                        |time| model.initial_state_masked_second_order(eta, &masked, time),
+                    )?
                 }))
             },
             |group| {
@@ -718,7 +740,13 @@ pub fn simulate_subject_with_iov_lumped_joint_first_order_sensitivities(
                     plans,
                     maps: Box::new(move |g| model.joint_seeds_masked_first_order(eta, &a[g])),
                     baseline: Box::new(move |g, time| {
-                        model.joint_initial_state_masked_first_order(eta, &b[g], time)
+                        crate::steady_state::with_seeds(
+                            &model.with_transform_masked_definitions(&b[g]),
+                            time,
+                            width,
+                            || model.joint_seeds_masked_first_order(eta, &b[g]),
+                            |time| model.joint_initial_state_masked_first_order(eta, &b[g], time),
+                        )
                     }),
                     context: Box::new(move |g| {
                         dose_events::styles::masked_first_order(model, eta, &c[g])
@@ -743,7 +771,13 @@ pub fn simulate_subject_with_iov_lumped_joint_first_order_sensitivities(
             },
             |group, time| {
                 let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-                model.joint_initial_state_masked_first_order(eta, &masked, time)
+                crate::steady_state::with_seeds(
+                    &model.with_transform_masked_definitions(&masked),
+                    time,
+                    width,
+                    || model.joint_seeds_masked_first_order(eta, &masked),
+                    |time| model.joint_initial_state_masked_first_order(eta, &masked, time),
+                )
             },
             |group| {
                 let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
@@ -845,7 +879,7 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
             ))
         },
         |group, time| {
-            if model.initial_state.is_empty() {
+            if model.initial_state.is_empty() && time.steady_state.is_none() {
                 return Ok(Vec::new());
             }
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
@@ -853,9 +887,13 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
             let dimension = model.fixed_parameter_ids.len()
                 + model.eta_ids.len()
                 + usize::from(fixed_direction.is_some());
-            let amounts = model
-                .with_transform_masked_definitions(&masked)
-                .initial_state_forward(&fixed, &random, dimension, time)?;
+            let amounts = crate::steady_state::linear_baseline(
+                &model.with_transform_masked_definitions(&masked),
+                &fixed,
+                &random,
+                dimension,
+                time,
+            )?;
             Ok(amounts
                 .into_iter()
                 .map(|amount| amount.map(&truncate))
@@ -928,10 +966,18 @@ fn closed_form_value(
                 plans,
                 maps: Box::new(move |g| model.seeds_masked_value(eta, &a[g])),
                 baseline: Box::new(move |g, time| {
-                    model.initial_state_masked_value(
-                        &masked_eta_for_group(model, eta, g),
-                        &b[g],
+                    crate::steady_state::with_seeds(
+                        &model.with_transform_masked_definitions(&b[g]),
                         time,
+                        0,
+                        || model.seeds_masked_value(&masked_eta_for_group(model, eta, g), &b[g]),
+                        |time| {
+                            model.initial_state_masked_value(
+                                &masked_eta_for_group(model, eta, g),
+                                &b[g],
+                                time,
+                            )
+                        },
                     )
                 }),
                 context: Box::new(move |g| dose_events::styles::masked_value(model, eta, &c[g])),
@@ -964,9 +1010,21 @@ fn closed_form_second_order_seeder<'a>(
         }),
         baseline: Box::new(move |g, time| {
             if joint {
-                model.joint_initial_state_masked_second_order(eta, &b[g], time)
+                crate::steady_state::with_seeds(
+                    &model.with_transform_masked_definitions(&b[g]),
+                    time,
+                    width,
+                    || model.joint_seeds_masked_second_order(eta, &b[g]),
+                    |time| model.joint_initial_state_masked_second_order(eta, &b[g], time),
+                )
             } else {
-                model.initial_state_masked_second_order(eta, &b[g], time)
+                crate::steady_state::with_seeds(
+                    &model.with_transform_masked_definitions(&b[g]),
+                    time,
+                    width,
+                    || model.seeds_masked_second_order(eta, &b[g]),
+                    |time| model.initial_state_masked_second_order(eta, &b[g], time),
+                )
             }
         }),
         context: Box::new(move |g| {
@@ -1010,14 +1068,18 @@ fn closed_form_higher_order(
                     Ok((fixed, random))
                 }),
                 baseline: Box::new(move |g, time| {
-                    if model.initial_state.is_empty() {
+                    if model.initial_state.is_empty() && time.steady_state.is_none() {
                         return Ok(Vec::new());
                     }
                     let (fixed, random) =
                         model.joint_higher_order_seeds_masked(eta, seeding, &b[g])?;
-                    let amounts = model
-                        .with_transform_masked_definitions(&b[g])
-                        .initial_state_forward(&fixed, &random, dimension, time)?;
+                    let amounts = crate::steady_state::linear_baseline(
+                        &model.with_transform_masked_definitions(&b[g]),
+                        &fixed,
+                        &random,
+                        dimension,
+                        time,
+                    )?;
                     Ok(amounts
                         .into_iter()
                         .map(|amount| amount.map(truncate))
@@ -2287,6 +2349,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
             event: mantra_data::EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
         }
     }

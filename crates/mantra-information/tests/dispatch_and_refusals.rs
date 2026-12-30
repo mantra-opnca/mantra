@@ -149,6 +149,7 @@ fn every_record_state_is_classified_and_only_observation_classes_carry_informati
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
             "reset",
             false,

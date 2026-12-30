@@ -600,6 +600,7 @@ fn compile(scenario: &Scenario, records: &[EventRecord]) -> SegmentedPopulation 
         record_values: Default::default(),
         unit_definitions: None,
         resets: None,
+        model_infusions: Vec::new(),
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),

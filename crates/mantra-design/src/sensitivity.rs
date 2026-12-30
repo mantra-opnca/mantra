@@ -219,11 +219,19 @@ keyed by source row, which must be unique across the decided subjects",
                             .push((start + length, stop_moves));
                     }
                 }
-                EventKind::Reset { .. } => {
-                    per_subject
-                        .entry(&record.subject)
-                        .or_default()
-                        .push((record.time, false));
+                EventKind::Reset { steady_state, .. } => {
+                    let times = per_subject.entry(&record.subject).or_default();
+                    times.push((record.time, false));
+                    // An implied infusion still running at a steady-state reset ends later (#495).
+                    if let Some(regimen) = steady_state {
+                        times.extend(
+                            regimen
+                                .running_at_reset()
+                                .into_iter()
+                                .flatten()
+                                .map(|(_, remaining)| (record.time + remaining, false)),
+                        );
+                    }
                 }
                 _ => {}
             }

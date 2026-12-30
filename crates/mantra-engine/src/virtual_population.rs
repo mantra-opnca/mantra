@@ -550,6 +550,7 @@ impl VirtualPopulationRequest {
             timeline: None,
             unit_definitions: None,
             resets: None,
+            model_infusions: Vec::new(),
             records: Vec::new(),
         }
     }

@@ -87,6 +87,10 @@ Everything else is refused. In particular:
   the bound document carry it, and the generic binding's refusals apply unchanged
   (`docs/data-binding.md`, "Resets"). In `event_order.sequence` both classes are the kind `reset`;
   a reset-then-dose row's dose takes the order right after its reset.
+- **A steady-state dose is declared** (issue #495). `dosing.steady_state` names the code column, the
+  interval column and what each code means, and is bound as the generic binding binds one
+  (`docs/data-binding.md`, "Steady-state doses"). The row stays one dose row in the report, with two
+  records. With `dosing.additional` as well, both name the same interval column.
 
 `validation/adppk_binding/README.md` shows the table as a figure and holds all of it, under every
 policy, to an independent statement of the rules.
@@ -109,7 +113,8 @@ policy, to an independent statement of the rules.
 | §3.2 | `EVID` 0 and 1 | conditional | `events.codes` |
 | §3.2 | `EVID` 3 and 4 | conditional | `events.codes` with `resets.to` (issue #495); refused inside an infusion, an unfinished `ADDL` or a model lag, and where time goes back |
 | §3.2 | `EVID` 2 | refused | other events have no reading in this revision |
-| §3.2 | `SS`, `RESET` | conditional | accepted only where every cell holds a declared inactive code; a steady-state dose has no reading yet (issue #495) |
+| §3.2 | `SS` with `II` | conditional | `dosing.steady_state`: declared codes, bound as a steady-state reset and then the row's dose (issue #495). Without it, every cell must hold a declared inactive code |
+| §3.2 | `RESET` | conditional | accepted only where every cell holds a declared inactive code |
 | §3.2 | `MDV`, `DV`, `AVAL` | supported | `DV` and `AVAL` together need a declared copy and tolerance |
 | §3.2 | `BLQFL`, `BLQFN`, `ALLOQ` | conditional | the state table; paired flags must agree on every row |
 | §3.2 | `ALQFL`, `ALQFN`, `AULOQ` | conditional | the same on the upper side |
@@ -127,8 +132,7 @@ policy, to an independent statement of the rules.
 | §4 | missing values, `-99` | conditional | only the declared `missing_tokens`; an undeclared `-99` in a time or numeric covariate is refused |
 | §5 | imputation flags | conditional | listed row by row in the report; no value is imputed here |
 
-What a reset or steady-state record would have to declare before either is read is
-`docs/reset-steady-state-conventions.md`.
+What a reset or steady-state record has to declare, and why, is `docs/reset-steady-state-conventions.md`.
 
 Not in scope: XPT files, Define-XML, building ADPPK from SDTM or ADSL, and writing ADPPK.
 

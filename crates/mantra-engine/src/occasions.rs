@@ -516,6 +516,22 @@ fn administration_key(administration: DoseAdministration) -> String {
     }
 }
 
+/// Where the occasion the record at `trigger` opens begins: at the record itself, or at the
+/// steady-state reset right before it at its time. That reset is the history of the dose that
+/// follows it, one row of a dataset, so its implied doses take that dose's occasion (issue #495).
+fn opens_at(subject: &SubjectEvents, trigger: usize) -> usize {
+    let events = &subject.events;
+    let its_history = |before: &usize| {
+        matches!(events[trigger].event, EventKind::Dose { .. })
+            && events[*before].time == events[trigger].time
+            && crate::steady_state::regimen_of(&events[*before]).is_some()
+    };
+    trigger
+        .checked_sub(1)
+        .filter(its_history)
+        .unwrap_or(trigger)
+}
+
 /// Resolves one subject's occasion schedule.
 pub fn build_subject_schedule(
     rule: &OccasionRule,
@@ -613,7 +629,11 @@ pub fn build_subject_schedule(
     // boundary carries no state action or likelihood term, so it joins the first occasion without
     // invoking the policy (a covariate value was once counted, which refused a `reject` model whose
     // covariate records were ordered before the first dose; found under issue #300).
-    let first_trigger = triggers.first().map(|(index, _)| *index);
+    let opens: Vec<usize> = triggers
+        .iter()
+        .map(|(index, _)| opens_at(subject, *index))
+        .collect();
+    let first_trigger = opens.first().copied();
     // A state start (issue #303) is neither: it says where the state begins. Nor is an output
     // trace's probe (issue #327): it reads the state where it stands and is never a record, so a
     // probe before the first dose joins the first occasion instead of opening one of its own (it
@@ -723,7 +743,7 @@ pub fn build_subject_schedule(
     let mut current: Option<usize> = if own_pre_boundary { Some(0) } else { None };
     let trigger_offset = usize::from(own_pre_boundary);
     for index in 0..subject.events.len() {
-        if next_trigger < triggers.len() && triggers[next_trigger].0 == index {
+        if opens.get(next_trigger) == Some(&index) {
             current = Some(next_trigger + trigger_offset);
             next_trigger += 1;
         }

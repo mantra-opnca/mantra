@@ -53,6 +53,7 @@ fn document(records: Vec<EventRecord>) -> CanonicalEventDocument {
         timeline: None,
         unit_definitions: None,
         resets: None,
+        model_infusions: Vec::new(),
         records,
     }
 }
@@ -83,6 +84,7 @@ fn a_record_is_refused_for_a_nominal_time_or_endpoint_it_cannot_carry() {
         EventKind::Reset {
             compartments: Vec::new(),
             assignment: None,
+            steady_state: None,
         },
     );
     reset.nominal_time = Some(1.0);
@@ -293,7 +295,7 @@ fn mixed_subject() -> SubjectEvents {
 #[test]
 fn the_nominal_stream_keeps_doses_unlowered_and_drops_declared_values() {
     let subject = mixed_subject();
-    let nominal = nominal_events_for_execution(&subject);
+    let nominal = nominal_events_for_execution(&subject).unwrap();
     let rows: Vec<usize> = nominal.events.iter().map(|r| r.source_row).collect();
     // Sorted by time: the dose at 1, the observation at 5; series and covariate values dropped.
     assert_eq!(rows, vec![2, 4]);
@@ -377,6 +379,7 @@ fn every_event_kind_has_its_own_state_word() {
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
             "reset",
         ),
