@@ -1,0 +1,330 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "mixed-absorption-two-compartment",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 1.4,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 12.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.05,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "ABS_FK0",
+        "value": 0.65,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": {
+          "bounded": {
+            "lower": 0.0,
+            "upper": 1.0
+          }
+        },
+        "role": "structural"
+      },
+      {
+        "id": "ABS_TK0",
+        "value": 2.5,
+        "unit": {
+          "symbol": "h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "ABS_KA",
+        "value": 0.45,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "ABS_TLAG",
+        "value": 0.6,
+        "unit": {
+          "symbol": "h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "P1_Q",
+        "value": 0.9,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "P1_V",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ABS_ETA_TK0",
+          "ABS_ETA_KA"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.01,
+            0.0,
+            0.0
+          ],
+          [
+            0.01,
+            0.06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.05
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "ABS_FK0_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "ABS_FK0"
+        }
+      },
+      {
+        "id": "ABS_TK0_i",
+        "unit": {
+          "symbol": "h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "ABS_TK0"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ABS_ETA_TK0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "ABS_KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "ABS_KA"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ABS_ETA_KA"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "ABS_TLAG_i",
+        "unit": {
+          "symbol": "h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "ABS_TLAG"
+        }
+      },
+      {
+        "id": "P1_Q_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "P1_Q"
+        }
+      },
+      {
+        "id": "P1_V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "P1_V"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "mammillary_linear",
+        "id": "PK",
+        "dosing": {
+          "mode": "absorption",
+          "model": {
+            "model": "k0ka",
+            "amount": {
+              "source": "event"
+            },
+            "zero_order_fraction": {
+              "source": "individual",
+              "id": "ABS_FK0_i"
+            },
+            "duration": {
+              "source": "individual",
+              "id": "ABS_TK0_i"
+            },
+            "rate": {
+              "source": "individual",
+              "id": "ABS_KA_i"
+            },
+            "lag": {
+              "source": "individual",
+              "id": "ABS_TLAG_i"
+            },
+            "bioavailability": {
+              "source": "literal",
+              "value": 1.0
+            }
+          }
+        },
+        "central_clearance": "CL_i",
+        "central_volume": "V_i",
+        "peripherals": [
+          {
+            "clearance": "P1_Q_i",
+            "volume": "P1_V_i"
+          }
+        ]
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

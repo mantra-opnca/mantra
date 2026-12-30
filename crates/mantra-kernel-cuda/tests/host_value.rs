@@ -7,81 +7,14 @@ mod closed_form_items;
 #[allow(dead_code)]
 #[path = "../support/host_c.rs"]
 mod host_c;
+#[path = "../support/host_values.rs"]
+mod host_values;
 
 use std::sync::Arc;
 
 use closed_form_items::{censor_every_third, effects, plan, population, Records};
-use mantra_engine::value_batch::{
-    ValueBatch, ValueBatchBackend, ValueEnd, ValueItems, ValueLane, ValueProblem, ValueStep,
-    ValueTables,
-};
-
-struct HostValues(&'static str);
-
-type Run = unsafe extern "C" fn(
-    *const ValueStep,
-    *const i32,
-    *const f64,
-    *const i32,
-    *const f64,
-    *mut f64,
-    *mut i32,
-    i32,
-);
-
-impl ValueBatchBackend for HostValues {
-    fn name(&self) -> String {
-        "host C".into()
-    }
-
-    fn evaluate(
-        &self,
-        problem: &ValueProblem,
-        tables: &Arc<ValueTables>,
-        items: &ValueItems<'_>,
-    ) -> Result<Vec<ValueEnd>, String> {
-        let mut source =
-            mantra_kernel_cuda::value::source(problem).map_err(|why| why.to_string())?;
-        source.push_str(&format!(
-            "void run(const Step *steps, const int *ranges, const double *inputs, \
-             const int *lanes, const double *effects, double *values, int *ends, int count) {{\n\
-             for (int at = 0; at < count; at++) {{ int lane = lanes[at];\n\
-             ends[at] = value_item(steps, ranges[2 * lane], ranges[2 * lane + 1], \
-             inputs + lane * {}, effects + at * {}, values + at); }}\n}}\n",
-            problem.fixed + 2 * problem.terms.len(),
-            problem.effects,
-        ));
-        let name = format!("value-{}-{}", self.0, problem.identity);
-        // SAFETY: the function just compiled, whose parameters `Run` lists.
-        let run: Run = unsafe { std::mem::transmute(host_c::compiled(&source, &name)) };
-        let flat = |&(first, last): &(u32, u32)| [first as i32, last as i32];
-        let ranges: Vec<i32> = items.ranges.iter().flat_map(flat).collect();
-        let lanes: Vec<i32> = items.lane.iter().map(|&lane| lane as i32).collect();
-        let (mut values, mut ends) = (vec![0.0; lanes.len()], vec![0; lanes.len()]);
-        // SAFETY: the arrays are of the sizes the source indexes, as the engine laid them out.
-        unsafe {
-            run(
-                tables.steps.as_ptr(),
-                ranges.as_ptr(),
-                items.inputs.as_ptr(),
-                lanes.as_ptr(),
-                items.effects.as_ptr(),
-                values.as_mut_ptr(),
-                ends.as_mut_ptr(),
-                lanes.len() as i32,
-            )
-        }
-        Ok(values
-            .into_iter()
-            .zip(ends)
-            .map(|(value, end)| match end {
-                0 => ValueEnd::Value(value),
-                1 => ValueEnd::NoArm,
-                _ => ValueEnd::Unfinished,
-            })
-            .collect())
-    }
-}
+use host_values::HostValues;
+use mantra_engine::value_batch::{ValueBatch, ValueLane};
 
 fn hold(law: &'static str, two_paths: bool) {
     for censored in [false, true] {
@@ -138,4 +71,87 @@ fn a_whole_item_in_the_generated_source_gives_the_engine_s_bits() {
     hold("combined", false);
     hold("lognormal", false);
     hold("two endpoints", false);
+}
+
+/// A model and events of the repository, compiled, with its first six subjects: an example by
+/// its name, or a fixture by `fixtures/<stem>`.
+fn example(
+    name: &str,
+) -> (
+    mantra_model::ExecutableModelPlan,
+    Vec<mantra_data::SubjectEvents>,
+) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (model, events) = match name.strip_prefix("fixtures/") {
+        Some(_) => (format!("{name}.model.json"), format!("{name}.events.json")),
+        None => (
+            format!("examples/models/{name}/model.json"),
+            format!("examples/models/{name}/events.json"),
+        ),
+    };
+    let read = |file: &str| std::fs::read(root.join(file)).unwrap();
+    let plan = mantra_model::load_model_package(&read(&model))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let events = mantra_data::load_event_document(&read(&events))
+        .unwrap()
+        .document;
+    let events = mantra_data::compile_event_document(&events).unwrap();
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(plan, &events.declarations);
+    (plan.unwrap(), events.subjects.into_iter().take(6).collect())
+}
+
+/// The kernels the engine seeds an item of, in the generated source: a mammillary model's modes
+/// (with a depot, and under an infusion), Michaelis-Menten elimination's Lambert W and a linear
+/// system's matrix exponential, an arm per scaling power and pivot order met, each the engine's
+/// own step as recorded.
+#[test]
+fn a_whole_item_of_every_stepped_kernel_gives_the_engine_s_bits() {
+    for name in [
+        "two-compartment-iv",
+        "two-compartment-oral",
+        "three-compartment-iv-infusion",
+        "michaelis-menten-elimination",
+        "fixtures/two_compartment_matrix_exponential",
+        "fixtures/parent_metabolite_enterohepatic",
+    ] {
+        let name: &'static str = name;
+        let ((plan, subjects), solver) = (example(name), Default::default());
+        let bound: Vec<_> = subjects
+            .iter()
+            .map(|subject| {
+                mantra_engine::covariates::bind_subject_covariates(&plan, subject)
+                    .unwrap()
+                    .unwrap_or_else(|| plan.clone())
+            })
+            .collect();
+        let batch = ValueBatch::new(
+            Arc::new(HostValues(name.trim_start_matches("fixtures/"))),
+            &plan,
+            solver,
+        )
+        .unwrap();
+        let pairs: Vec<_> = bound.iter().zip(&subjects).collect();
+        let tables = batch.tables(&pairs);
+        let lane = |(table, &(plan, subject)): (usize, &(_, _))| ValueLane {
+            plan,
+            subject,
+            table,
+        };
+        let lanes = batch.lanes(&tables, pairs.iter().enumerate().map(lane).collect());
+        let count = subjects.len() as u32;
+        let items: Vec<u32> = (0..120).map(|item| item % count).collect();
+        let width = plan.eta_ids.len();
+        let effects = effects(items.len(), width, 37);
+        let (found, report) = batch.evaluate(&lanes, &items, &effects);
+        assert_eq!(report.solved, items.len(), "{name}: {report:?}");
+        for (item, found) in found.into_iter().enumerate() {
+            let (plan, subject) = pairs[items[item] as usize];
+            let eta = &effects[width * item..width * (item + 1)];
+            let engine = mantra_engine::observation_nll_at_eta(plan, subject, eta, solver).unwrap();
+            assert_eq!(found.unwrap().to_bits(), engine.to_bits(), "{name} {item}");
+        }
+    }
 }

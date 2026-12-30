@@ -642,6 +642,10 @@ fn dedicated_leaf(operation: &str, m: &str) -> Option<String> {
             "mantra model add-occasion-effect {m} EFFECT INDIVIDUAL --block BLOCK --variance \
              VARIANCE --trigger dose --sharing independent --before-first-boundary reject"
         ),
+        "add_iov_lumped" => format!(
+            "mantra model add-iov-lumped {m} ID INDIVIDUAL --block BLOCK --variance VARIANCE \
+             --max-groups N --trigger dose --sharing independent --before-first-boundary reject"
+        ),
         other => {
             let leaf = match other {
                 "json_patch" => "patch",

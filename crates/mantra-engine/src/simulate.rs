@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::group_membership::{self, GroupMembership};
 use crate::rng::KeyedRng;
+use crate::time_to_event::PlacedEvents;
 use crate::{simulate_subject_predictions, simulate_subject_with_group, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 #[cfg(test)]
@@ -76,12 +77,17 @@ pub struct SimulationConfig {
     /// (`residual_error/grid/<row>`), so the design's records draw what they draw without a grid.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub grid_rows: std::collections::BTreeSet<usize>,
+    /// The `time_to_event` endpoint whose event ends the subject's follow-up (issue #401): the
+    /// design's records after a drawn event are kept as excluded, with that reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up_ends_at: Option<SemanticId>,
 }
 
 impl Default for SimulationConfig {
     fn default() -> Self {
         Self {
             grid_rows: Default::default(),
+            follow_up_ends_at: None,
             seed: 20260901,
             replicates: 1,
             with_random_effects: true,
@@ -116,6 +122,10 @@ pub struct SimulatedRecord {
     /// #82, stage 7); absent for every other likelihood, so existing output is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_state: Option<SemanticId>,
+    /// The cause of a drawn event of a `time_to_event` endpoint with competing causes (issue
+    /// #401); absent for every other record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<SemanticId>,
     pub eta: Vec<f64>,
     /// The `population_mixture` class this subject/replicate was drawn into (issue #175); absent
     /// for every model without a `population_mixture`, so existing output is unchanged.
@@ -155,6 +165,22 @@ pub struct SimulationProvenance {
     /// The Euler-Maruyama scheme and grid a plan with process noise was simulated on (issue #22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub process_noise: Option<crate::sde_simulation::SdeSimulationProvenance>,
+    /// The declarations a simulation of event processes was made under (issue #401); absent where
+    /// neither was declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_processes: Option<EventProcessProvenance>,
+}
+
+/// What a simulation of `time_to_event` endpoints was declared to do (issue #401).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EventProcessProvenance {
+    /// Whose random effects the subjects of a delayed entry were drawn with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_law: Option<crate::time_to_event::EntryLaw>,
+    /// The endpoint whose event ended a subject's follow-up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up_ends_at: Option<SemanticId>,
 }
 
 /// The fit a package took its values from (a simulation's, a Laplace-adequacy report's): the
@@ -579,6 +605,34 @@ impl SharedSubject<'_> {
             self.shared.subjects[self.index].get_or_init(|| program.subject(subject).ok());
         program.predictions(prepared.as_ref()?, subject, eta)
     }
+
+    /// [`Self::predictions`] where a batch in force holds the numbers (issue #480): the
+    /// program's rows with them, or the error that stops a pass run only to here.
+    fn batched(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Option<Result<Vec<crate::Prediction>>> {
+        if !std::ptr::eq(self.shared.model, model) || !std::ptr::eq(self.subject, subject) {
+            return None;
+        }
+        let program = &self.shared.program;
+        let prepared =
+            self.shared.subjects[self.index].get_or_init(|| program.subject(subject).ok());
+        let rows = prepared.as_ref()?.rows();
+        match crate::ode_batch::predictions(model, subject, eta)? {
+            Err(stopped) => Some(Err(stopped)),
+            Ok(numbers) if numbers.len() == rows.len() => {
+                let mut rows = rows.to_vec();
+                for (row, number) in rows.iter_mut().zip(numbers) {
+                    row.prediction = number;
+                }
+                Some(Ok(rows))
+            }
+            Ok(_) => None,
+        }
+    }
 }
 
 /// [`simulate_subject_stochastic`] with what its guards read and the draws a caller supplies
@@ -620,6 +674,23 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
     // above already rule out an occasion- or group-bearing plan, so any binding a compiled plan
     // reaching this point declares must be `Subject`-level, which `add_residual_noise` (via
     // `resolved_endpoint_residual`) now applies for real.
+    crate::time_to_event::first_to_enter(subject, |draw| {
+        simulate_drawn_subject(model, subject, replicate, config, draws, shared, draw)
+    })
+}
+
+/// The `draw`-th subject drawn for one seat of the design: its class, random effects and event
+/// times, then its records; `None` where its event came before its entry (issue #401).
+fn simulate_drawn_subject(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    draws: Option<&crate::simulation_draws::DrawsRequest>,
+    shared: Option<SharedSubject<'_>>,
+    draw: usize,
+) -> Result<Option<Vec<SimulatedRecord>>> {
+    let stream = |name| crate::time_to_event::origin_stream(name, draw);
     let class_bound;
     let (model, mixture_class) = match &model.population_mixture {
         Some(mixture) => {
@@ -628,7 +699,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
                 config.run_id.as_deref(),
                 replicate,
                 &subject.subject.0,
-                "mixture_class",
+                &stream("mixture_class"),
             );
             let chosen = inverse_cdf_index(mixture.weights.values(), class_rng.sample_uniform());
             let class = &mixture.classes[chosen];
@@ -651,7 +722,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
             config.run_id.as_deref(),
             replicate,
             &subject.subject.0,
-            "random_effects",
+            &stream("random_effects"),
         );
         sample_eta(model.omega_lower()?, &mut eta_rng)
     } else {
@@ -660,8 +731,17 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
 
     // A time_to_event record is placed at its drawn event time before the subject is predicted
     // (issue #387): the design the subject is solved on is then the drawn one.
-    let placed = crate::time_to_event::place_event_times(model, subject, replicate, config, &eta)?;
-    let subject = placed.as_ref().unwrap_or(subject);
+    let placed;
+    let subject = match crate::time_to_event::place_event_times(
+        model, subject, replicate, config, &eta, draw,
+    )? {
+        PlacedEvents::AsDesigned => subject,
+        PlacedEvents::Placed(drawn) => {
+            placed = drawn;
+            &placed
+        }
+        PlacedEvents::NeverEntered => return Ok(None),
+    };
     let predictions = if measured {
         crate::simulation_draws::with_measured(
             crate::simulation_draws::MeasuredReads {
@@ -676,12 +756,18 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
             || predictions_with_grid(model, subject, &eta, config),
         )?
     } else {
-        match shared
-            .filter(|_| !has_grid(subject, config))
-            .and_then(|shared| shared.predictions(model, subject, &eta))
-        {
-            Some(predictions) => predictions,
-            None => predictions_with_grid(model, subject, &eta, config)?,
+        let shared = shared.filter(|_| !has_grid(subject, config));
+        match shared.and_then(|shared| shared.batched(model, subject, &eta)) {
+            Some(batched) => batched?,
+            None => {
+                let found = match shared.and_then(|shared| shared.predictions(model, subject, &eta))
+                {
+                    Some(predictions) => predictions,
+                    None => predictions_with_grid(model, subject, &eta, config)?,
+                };
+                crate::ode_batch::note_predictions(found.iter().map(|row| row.prediction));
+                found
+            }
         }
     };
     add_residual_noise(
@@ -701,6 +787,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
         },
         supplied,
     )
+    .map(Some)
 }
 
 /// Group-aware sibling of `simulate_subject_stochastic` (issue #81 axis 1, phase 4b-i): `group` is
@@ -881,7 +968,12 @@ fn predictions_with_grid(
         events: subject
             .events
             .iter()
-            .filter(|r| in_grid(r.source_row) || !r.event.is_observation())
+            // An event process's records are its hazard's history (issue #401), not only outputs.
+            .filter(|r| {
+                in_grid(r.source_row)
+                    || !r.event.is_observation()
+                    || crate::time_to_event::is_history(model, r)
+            })
             .cloned()
             .collect(),
     };
@@ -1128,6 +1220,16 @@ fn add_residual_noise(
             lloq: pred.lloq,
             uloq: pred.uloq,
             hidden_state,
+            cause: time_to_event
+                .then(|| {
+                    let of = subject.events.iter().find(|record| {
+                        record.source_row == pred.source_row
+                            && model.endpoint_index(record.endpoint.as_ref()).ok()
+                                == Some(pred.endpoint)
+                    })?;
+                    crate::time_to_event::cause_of(model, pred.endpoint, of)
+                })
+                .flatten(),
             eta: eta.to_vec(),
             mixture_class: mixture_class.cloned(),
             grid,
@@ -1168,19 +1270,29 @@ pub fn simulate_subject_stochastic_record_keyed(
                 .into(),
         ));
     }
-    let eta = if config.with_random_effects && model.eta_dimension() > 0 {
-        let mut eta_rng = KeyedRng::new(
-            config.seed,
-            config.run_id.as_deref(),
-            replicate,
-            &subject.subject.0,
-            "random_effects",
-        );
-        sample_eta(model.omega_lower()?, &mut eta_rng)
-    } else {
-        vec![0.0; model.eta_dimension()]
-    };
-    let placed = crate::time_to_event::place_event_times(model, subject, replicate, config, &eta)?;
+    let (eta, placed) = crate::time_to_event::first_to_enter(subject, |draw| {
+        let eta = if config.with_random_effects && model.eta_dimension() > 0 {
+            let mut eta_rng = KeyedRng::new(
+                config.seed,
+                config.run_id.as_deref(),
+                replicate,
+                &subject.subject.0,
+                &crate::time_to_event::origin_stream("random_effects", draw),
+            );
+            sample_eta(model.omega_lower()?, &mut eta_rng)
+        } else {
+            vec![0.0; model.eta_dimension()]
+        };
+        Ok(
+            match crate::time_to_event::place_event_times(
+                model, subject, replicate, config, &eta, draw,
+            )? {
+                PlacedEvents::AsDesigned => Some((eta, None)),
+                PlacedEvents::Placed(drawn) => Some((eta, Some(drawn))),
+                PlacedEvents::NeverEntered => None,
+            },
+        )
+    })?;
     let subject = placed.as_ref().unwrap_or(subject);
     let predictions = predictions_with_grid(model, subject, &eta, config)?;
     add_residual_noise(
@@ -1822,7 +1934,7 @@ fn simulate_population_stochastic_replicates_drawn(
         for (part, subjects) in subjects.chunks(TASKS_AT_ONCE).enumerate() {
             let first = part * TASKS_AT_ONCE;
             let items: Vec<usize> = (0..subjects.len()).collect();
-            outcomes.extend(crate::ode_batch::batched(
+            outcomes.extend(crate::ode_batch::batched_predictions(
                 REPLICATE_SUBJECT,
                 &config.generic_ode_solver,
                 subjects,
@@ -1924,6 +2036,15 @@ fn simulate_population_stochastic_replicates_drawn(
             sample_grid: None,
             fitted_estimates: None,
             process_noise: None,
+            event_processes: {
+                let entry_law = crate::time_to_event::declared_entry_law(model_for(0), population);
+                (entry_law.is_some() || config.follow_up_ends_at.is_some()).then(|| {
+                    EventProcessProvenance {
+                        entry_law,
+                        follow_up_ends_at: config.follow_up_ends_at.clone(),
+                    }
+                })
+            },
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),
@@ -2008,6 +2129,9 @@ fn simulate_occasion_population(
     replicates: std::ops::Range<usize>,
     segmenter: Option<Segmenter<'_>>,
 ) -> Result<SimulationReport> {
+    crate::ode_batch::refuse_unbatched(
+        "a simulation with occasion-level random effects has no batched form",
+    )?;
     for model in replicate_models {
         if model.occasion_block.is_none() {
             return Err(MantraError::Validation(
@@ -2244,6 +2368,7 @@ fn simulate_occasion_population(
             sample_grid: None,
             fitted_estimates: None,
             process_noise: None,
+            event_processes: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),
@@ -2851,6 +2976,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 7,
             replicates: 1,
@@ -2882,6 +3008,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 123,
             replicates: 1,
@@ -2942,6 +3069,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 999,
             replicates: 2,
@@ -2987,6 +3115,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 777,
             replicates: 5,
@@ -3019,6 +3148,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 555,
             replicates: 3,
@@ -3061,6 +3191,7 @@ mod tests {
             .unwrap();
 
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 111,
             replicates: 2,
@@ -3125,6 +3256,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 1,
             replicates: 3,
@@ -3155,6 +3287,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 304,
             replicates: 2,
@@ -3323,6 +3456,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
             replicates: 1,
@@ -3415,6 +3549,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
             replicates: 1,
@@ -3486,6 +3621,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
             replicates: 1,

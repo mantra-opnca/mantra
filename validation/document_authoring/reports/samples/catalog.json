@@ -29,8 +29,8 @@
           "argument": "composition"
         }
       ],
-      "fields": 324,
-      "described_fields": 243
+      "fields": 326,
+      "described_fields": 244
     },
     {
       "key": "composition-stage",
@@ -96,8 +96,8 @@
           "argument": "binding"
         }
       ],
-      "fields": 156,
-      "described_fields": 156
+      "fields": 159,
+      "described_fields": 159
     },
     {
       "key": "adppk-import",
@@ -131,8 +131,8 @@
           "argument": "adppk_request"
         }
       ],
-      "fields": 252,
-      "described_fields": 225
+      "fields": 254,
+      "described_fields": 227
     },
     {
       "key": "identifiability-request",
@@ -156,8 +156,8 @@
           "argument": "request"
         }
       ],
-      "fields": 74,
-      "described_fields": 50
+      "fields": 75,
+      "described_fields": 51
     },
     {
       "key": "structural-identifiability-request",
@@ -281,8 +281,8 @@
           "argument": "request"
         }
       ],
-      "fields": 336,
-      "described_fields": 151
+      "fields": 338,
+      "described_fields": 152
     },
     {
       "key": "transform-operations",
@@ -316,8 +316,37 @@
           "argument": "operations"
         }
       ],
-      "fields": 1237,
-      "described_fields": 608
+      "fields": 1255,
+      "described_fields": 621
+    },
+    {
+      "key": "model-source",
+      "schema_id": "mantra.model-source/v1alpha1",
+      "title": "MANTRA model source",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_macros::source::ModelSource",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "model expand",
+          "argument": "source"
+        },
+        {
+          "command": "*",
+          "argument": "model_source"
+        }
+      ],
+      "fields": 15,
+      "described_fields": 9
     },
     {
       "key": "network-replay-request",
@@ -366,8 +395,8 @@
           "argument": "proposals"
         }
       ],
-      "fields": 345,
-      "described_fields": 156
+      "fields": 347,
+      "described_fields": 157
     },
     {
       "key": "population-description",
@@ -556,6 +585,10 @@
         {
           "command": "exchange omex-export",
           "argument": "measurements"
+        },
+        {
+          "command": "pbpk calibrate",
+          "argument": "measurements"
         }
       ],
       "fields": 37,
@@ -624,8 +657,259 @@
           "argument": "request"
         }
       ],
-      "fields": 325,
-      "described_fields": 137
+      "fields": 327,
+      "described_fields": 138
+    },
+    {
+      "key": "pbpk-system",
+      "schema_id": "mantra.pbpk-system/v1alpha1",
+      "title": "MANTRA PBPK system (physiology)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_pbpk::system::PbpkSystem",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "pbpk compile",
+          "argument": "system"
+        },
+        {
+          "command": "pbpk audit",
+          "argument": "system"
+        },
+        {
+          "command": "pbpk trial",
+          "argument": "system"
+        },
+        {
+          "command": "pbpk population",
+          "argument": "system"
+        },
+        {
+          "command": "pbpk calibrate",
+          "argument": "system"
+        },
+        {
+          "command": "pbpk credibility",
+          "argument": "system"
+        }
+      ],
+      "fields": 58,
+      "described_fields": 38
+    },
+    {
+      "key": "pbpk-compound",
+      "schema_id": "mantra.pbpk-compound/v1alpha1",
+      "title": "MANTRA PBPK compound",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_pbpk::compound::PbpkCompound",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "pbpk compile",
+          "argument": "compounds"
+        },
+        {
+          "command": "pbpk audit",
+          "argument": "compounds"
+        },
+        {
+          "command": "pbpk trial",
+          "argument": "compounds"
+        },
+        {
+          "command": "pbpk population",
+          "argument": "compounds"
+        },
+        {
+          "command": "pbpk calibrate",
+          "argument": "compounds"
+        },
+        {
+          "command": "pbpk credibility",
+          "argument": "compounds"
+        }
+      ],
+      "fields": 110,
+      "described_fields": 73
+    },
+    {
+      "key": "pbpk-model",
+      "schema_id": "mantra.pbpk-model/v1alpha1",
+      "title": "MANTRA PBPK model",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_pbpk::model::PbpkModel",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "pbpk compile",
+          "argument": "model"
+        },
+        {
+          "command": "pbpk audit",
+          "argument": "model"
+        },
+        {
+          "command": "pbpk trial",
+          "argument": "model"
+        },
+        {
+          "command": "pbpk population",
+          "argument": "model"
+        },
+        {
+          "command": "pbpk calibrate",
+          "argument": "model"
+        },
+        {
+          "command": "pbpk credibility",
+          "argument": "model"
+        }
+      ],
+      "fields": 55,
+      "described_fields": 39
+    },
+    {
+      "key": "pbpk-protocol",
+      "schema_id": "mantra.pbpk-protocol/v1alpha1",
+      "title": "MANTRA PBPK protocol (virtual trial)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_pbpk::protocol::PbpkProtocol",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "pbpk audit",
+          "argument": "protocol"
+        },
+        {
+          "command": "pbpk trial",
+          "argument": "protocol"
+        },
+        {
+          "command": "pbpk population",
+          "argument": "protocol"
+        },
+        {
+          "command": "pbpk calibrate",
+          "argument": "protocol"
+        },
+        {
+          "command": "pbpk credibility",
+          "argument": "protocol"
+        }
+      ],
+      "fields": 42,
+      "described_fields": 24
+    },
+    {
+      "key": "pbpk-population",
+      "schema_id": "mantra.pbpk-population/v1alpha1",
+      "title": "MANTRA PBPK virtual population",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_pbpk::population::PbpkPopulation",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "pbpk population",
+          "argument": "population"
+        }
+      ],
+      "fields": 327,
+      "described_fields": 139
+    },
+    {
+      "key": "pbpk-analysis-request",
+      "schema_id": "mantra.pbpk-analysis-request/v1alpha1",
+      "title": "MANTRA PBPK analysis request (calibration)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_pbpk::request::PbpkAnalysisRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "pbpk calibrate",
+          "argument": "request"
+        }
+      ],
+      "fields": 16,
+      "described_fields": 11
+    },
+    {
+      "key": "pbpk-credibility-plan",
+      "schema_id": "mantra.pbpk-credibility-plan/v1alpha1",
+      "title": "MANTRA PBPK credibility plan",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_pbpk::credibility::CredibilityPlan",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "pbpk credibility",
+          "argument": "plan"
+        }
+      ],
+      "fields": 36,
+      "described_fields": 15
     },
     {
       "key": "qsp-surrogate-cohort-request",
@@ -649,8 +933,8 @@
           "argument": "request"
         }
       ],
-      "fields": 334,
-      "described_fields": 145
+      "fields": 336,
+      "described_fields": 146
     },
     {
       "key": "qsp-abc-request",
@@ -674,8 +958,8 @@
           "argument": "request"
         }
       ],
-      "fields": 327,
-      "described_fields": 141
+      "fields": 329,
+      "described_fields": 142
     },
     {
       "key": "qsp-posterior-request",
@@ -873,8 +1157,8 @@
           "argument": "request"
         }
       ],
-      "fields": 383,
-      "described_fields": 179
+      "fields": 483,
+      "described_fields": 236
     },
     {
       "key": "postre-request",
@@ -1873,8 +2157,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2172,
-      "described_fields": 1229
+      "fields": 2191,
+      "described_fields": 1243
     },
     {
       "key": "covariate-screening-request",
@@ -2237,6 +2521,45 @@
       "described_fields": 33
     },
     {
+      "key": "event-process-vpc-request",
+      "schema_id": "mantra.event-process-vpc-request/v1alpha1",
+      "title": "MANTRA event-process visual predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::event_process::EventProcessVpcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the check is of (the fitted model's package)"
+        },
+        {
+          "name": "events",
+          "description": "the observed events the check compares"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "vpc",
+          "argument": "request"
+        },
+        {
+          "command": "project starter-plotset",
+          "argument": "vpc_request"
+        }
+      ],
+      "fields": 32,
+      "described_fields": 32
+    },
+    {
       "key": "derived-metric-vpc-request",
       "schema_id": "mantra.derived-metric-vpc-request/v1alpha3",
       "title": "MANTRA derived-metric visual predictive check request",
@@ -2401,8 +2724,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1296,
-      "described_fields": 652
+      "fields": 1314,
+      "described_fields": 665
     },
     {
       "key": "step-analysis",
@@ -2447,104 +2770,104 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 82,
-      "entries": 82
+      "nodes": 91,
+      "entries": 91
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 84,
-      "entries": 84
+      "nodes": 93,
+      "entries": 93
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 4666,
-      "entries": 82
+      "nodes": 4930,
+      "entries": 91
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 84,
-      "entries": 84
+      "nodes": 93,
+      "entries": 93
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 4175,
-      "entries": 84
+      "nodes": 4427,
+      "entries": 93
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 959,
-      "entries": 61
+      "nodes": 1013,
+      "entries": 67
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 4325,
-      "entries": 82
+      "nodes": 4580,
+      "entries": 91
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 731,
-      "entries": 52
+      "nodes": 736,
+      "entries": 54
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 9571,
-      "entries": 84
+      "nodes": 10040,
+      "entries": 93
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 408,
-      "entries": 65
+      "nodes": 423,
+      "entries": 72
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 2960,
-      "entries": 78
+      "nodes": 3072,
+      "entries": 86
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 2139,
-      "entries": 76
+      "nodes": 2232,
+      "entries": 84
     },
     {
       "keyword": "format:int32",
       "supported": true,
-      "nodes": 20,
+      "nodes": 21,
       "entries": 12
     },
     {
       "keyword": "format:int64",
       "supported": true,
-      "nodes": 3,
+      "nodes": 6,
       "entries": 3
     },
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 601,
-      "entries": 60
+      "nodes": 613,
+      "entries": 66
     },
     {
       "keyword": "format:uint32",
       "supported": true,
-      "nodes": 49,
-      "entries": 17
+      "nodes": 51,
+      "entries": 18
     },
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 143,
-      "entries": 45
+      "nodes": 144,
+      "entries": 46
     },
     {
       "keyword": "format:uint8",
@@ -2555,8 +2878,8 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 1245,
-      "entries": 79
+      "nodes": 1291,
+      "entries": 88
     },
     {
       "keyword": "maxItems",
@@ -2579,38 +2902,38 @@
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 798,
-      "entries": 65
+      "nodes": 813,
+      "entries": 71
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 1058,
-      "entries": 77
+      "nodes": 1107,
+      "entries": 85
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 4466,
-      "entries": 84
+      "nodes": 4723,
+      "entries": 93
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 4327,
-      "entries": 84
+      "nodes": 4580,
+      "entries": 93
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 91,
-      "entries": 84
+      "nodes": 100,
+      "entries": 93
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 17072,
-      "entries": 84
+      "nodes": 17994,
+      "entries": 93
     },
     {
       "keyword": "uniqueItems",

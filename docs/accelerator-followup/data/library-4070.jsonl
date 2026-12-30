@@ -1,0 +1,49 @@
+{"case": "allometry-maturation", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "alzheimer-disease-progression", "exit": 0, "solved": 0, "items": 120, "engine": {"the item has no solve of this kind": 120}}
+{"case": "binary-logistic-exposure-response", "exit": 0, "solved": 0, "items": 128, "engine": {"the item has no solve of this kind": 128}}
+{"case": "carbamazepine-autoinduction", "exit": 0, "solved": 64, "items": 64, "engine": {}}
+{"case": "claret-tumor-size", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "enterohepatic-recirculation", "exit": 0, "solved": 0, "items": 48, "engine": {"a covariate varies smoothly within the subject": 48}}
+{"case": "frem-covariates", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "friberg-myelosuppression", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "glucose-insulin-minimal-model", "exit": 0, "solved": 0, "items": 64, "engine": {"a covariate varies smoothly within the subject": 64}}
+{"case": "hmm-fev1", "exit": 0, "solved": 0, "items": 80, "engine": {"the item has no solve of this kind": 80}}
+{"case": "hmm-fev1-arm-split", "exit": 0, "solved": 0, "items": 80, "engine": {"the item has no solve of this kind": 80}}
+{"case": "hmm-fev1-pro-bivariate", "exit": 0, "solved": 0, "items": 160, "engine": {"the item has no solve of this kind": 160}}
+{"case": "indirect-response-type-1", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "indirect-response-type-2", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "indirect-response-type-3", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "indirect-response-type-4", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "iov-occasions", "exit": 0, "solved": 0, "items": 0, "engine": {}}
+{"case": "irt-adas-cog-reduced", "exit": 0, "solved": 0, "items": 120, "engine": {"the item has no solve of this kind": 120}}
+{"case": "irt-mixed-item-3pl", "exit": 0, "solved": 0, "items": 120, "engine": {"the item has no solve of this kind": 120}}
+{"case": "joint-pk-tte-alectinib", "exit": 0, "solved": 5, "items": 120, "engine": {"a solve's times are not the schedule's": 115}}
+{"case": "michaelis-menten-elimination", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "model-events-rescue-dosing", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "neural-covariate-effect", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "one-compartment-iv-bolus", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "one-compartment-iv-infusion", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "one-compartment-oral", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "oral-lag-repeated-dosing", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "ordinal-proportional-odds", "exit": 0, "solved": 0, "items": 160, "engine": {"the item has no solve of this kind": 160}}
+{"case": "parent-metabolite", "exit": 0, "solved": 0, "items": 64, "engine": {"the item has no solve of this kind": 64}}
+{"case": "pkpd-composition", "exit": 0, "solved": 72, "items": 72, "engine": {}}
+{"case": "population-mixture", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "qsp-ligand-receptor-signal", "exit": 0, "solved": 36, "items": 36, "engine": {}}
+{"case": "seizure-counts", "exit": 0, "solved": 0, "items": 96, "engine": {"a record's action depends on the item": 96}}
+{"case": "sigmoid-emax-effect-compartment", "exit": 0, "solved": 0, "items": 96, "engine": {"the item has no solve of this kind": 96}}
+{"case": "simeoni-tumor-growth", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "site-level-effects", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "three-compartment-iv-infusion", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "time-varying-renal-function", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "tmdd-full", "exit": 1, "solved": 24, "items": 96, "engine": {"the step budget": 72}}
+{"case": "tolerance-moderator", "exit": 0, "solved": 96, "items": 96, "engine": {}}
+{"case": "transform-both-sides-box-cox", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "transit-absorption", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "two-compartment-iv", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "two-compartment-oral", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "viral-kinetics-target-cell-limited", "exit": 0, "solved": 80, "items": 80, "engine": {}}
+{"case": "voriconazole-autoinhibition", "exit": 0, "solved": 0, "items": 64, "engine": {"a record's action depends on the item": 64}}
+{"case": "weibull-tte-exposure", "exit": 0, "solved": 0, "items": 480, "engine": {"the item has no solve of this kind": 480}}
+{"case": "zero-first-order-absorption", "exit": 1, "solved": 0, "items": 0, "engine": {}}
+{"case": "zero-inflated-counts", "exit": 0, "solved": 0, "items": 72, "engine": {"a record's action depends on the item": 72}}

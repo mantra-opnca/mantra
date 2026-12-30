@@ -150,19 +150,37 @@ def rq_e_reading(layer):
 
     cl = [coverage("occasion", "CL"), coverage("lumped_expected_block_product", "CL")]
     v = [coverage("occasion", "V"), coverage("lumped_expected_block_product", "V")]
+    observed = [coverage("lumped_full_observed_laplace_hessian", p) for p in ("CL", "V")]
+    inside = {
+        p: all(
+            checks[f"{arm}_coverage_wilson_ci_contains_nominal_{p}"]["wilson_95_ci"][0]
+            <= 0.95
+            <= checks[f"{arm}_coverage_wilson_ci_contains_nominal_{p}"]["wilson_95_ci"][1]
+            for arm in ("occasion", "lumped_expected_block_product", "lumped_full_observed_laplace_hessian")
+        )
+        for p in ("CL", "V")
+    }
+    outside = [p for p, ok in inside.items() if not ok]
+    verdict = (
+        "each interval on the coverage contains the nominal 95%"
+        if not outside
+        else f"the interval on the coverage of {' and '.join(outside)} misses the nominal 95% in at least one arm; "
+        "it is reported, not gated"
+    )
     return (
         f"- `expected_block_product_information` tracks the occasion arm's SE for every parameter "
-        f"({min(ebp):.2f}-{max(ebp):.2f}x). `full_observed_laplace_hessian` is {min(fixed):.1f}-{max(fixed):.1f}x "
-        f"larger for the two fixed effects and within about {100 * worst:.0f}% on every variance-type parameter.\n"
-        f"- CL/V empirical 95% coverage runs below nominal in the occasion and `expected_block_product` arms "
-        f"alike (CL {span(cl, 1)}, V {span(v, 0)}): a "
-        "finite-sample property of this K=3/50-subject design's two coupled fixed effects, the same in the two "
-        "arms and so a design property, not a representational one. It is reported, not gated, following "
-        "`calibration_ladder`'s handling of boundary/design-driven under-coverage (issues #132, #134). "
-        f"`full_observed_laplace_hessian`'s larger CL/V SEs cover {100 * coverage('lumped_full_observed_laplace_hessian', 'CL'):.0f}% "
-        f"and {100 * coverage('lumped_full_observed_laplace_hessian', 'V'):.0f}%: variance inflation, not a "
-        "correction of the under-coverage, so they are not \"conservative\"."
+        f"({min(ebp):.2f}-{max(ebp):.2f}x). `full_observed_laplace_hessian` is {span_x(fixed)} "
+        f"the occasion arm's for the two fixed effects and within about {100 * worst:.0f}% on every "
+        "variance-type parameter.\n"
+        f"- CL/V empirical 95% coverage is alike in the occasion and `expected_block_product` arms (CL {span(cl, 1)}, "
+        f"V {span(v, 1)}) and under `full_observed_laplace_hessian` (CL {100 * observed[0]:.1f}%, "
+        f"V {100 * observed[1]:.1f}%): {verdict}."
     )
+
+
+def span_x(ratios):
+    low, high = f"{min(ratios):.2f}", f"{max(ratios):.2f}"
+    return f"{low}x" if low == high else f"{low}-{high}x"
 
 
 def rq_e_verification(layer):

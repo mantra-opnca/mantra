@@ -164,6 +164,28 @@ impl<'a> PopulationPoint<'a> {
         Ok(Some(composed.collect()))
     }
 
+    /// [`Self::gradients_together`] for a caller that is one of several asking at once, each at a
+    /// point of its own (a sampler's chains): `shared` sends what they ask to the back end
+    /// together. Each item names its subject once more, for as long as `shared` may hold it. The
+    /// same results whoever asks beside it.
+    pub fn gradients_among<'p>(
+        &self,
+        shared: &SharedGradients<'p>,
+        items: &[(&SubjectPoint<'_>, &'p SubjectEvents, &[f64])],
+    ) -> Result<Vec<Result<SubjectJointGradient>>> {
+        self.check_batches()?;
+        let asked = items
+            .iter()
+            .map(|(at, subject, w)| (at.plan().clone(), *subject, self.basis.eta(w)))
+            .collect();
+        let found = shared.ask(self.model, self.solver, asked)?;
+        let composed = found.into_iter().zip(items).map(|(found, (at, _, w))| {
+            let (value, gradient) = found?;
+            compose_moving_gradient(at.plan(), w, &self.basis, value, &gradient)
+        });
+        Ok(composed.collect())
+    }
+
     pub fn route(&self) -> SubjectGradientRoute {
         self.route
     }
@@ -184,6 +206,110 @@ impl<'a> PopulationPoint<'a> {
                 None => None,
             },
         })
+    }
+}
+
+/// An item of [`SharedGradients`]: a subject under its bound plan at its random effects.
+type Asked<'p> = (ExecutableModelPlan, &'p SubjectEvents, Vec<f64>);
+
+type Found = Vec<Result<(f64, Vec<f64>)>>;
+
+#[derive(Default)]
+struct Waiting<'p> {
+    next: u64,
+    asked: Vec<(u64, Vec<Asked<'p>>)>,
+    found: BTreeMap<u64, Result<Found>>,
+    /// Whether a caller is at the back end with what was asked before it went.
+    running: bool,
+}
+
+/// What several callers ask of the installed back end at once, sent to it together
+/// ([`PopulationPoint::gradients_among`]): whoever finds the back end free takes everything asked
+/// so far, and those who asked meanwhile go next, together. An item's gradient is its lane's own
+/// whatever shares its batch, so who went with whom moves no result.
+#[derive(Default)]
+pub struct SharedGradients<'p> {
+    waiting: std::sync::Mutex<Waiting<'p>>,
+    done: std::sync::Condvar,
+}
+
+impl std::fmt::Debug for SharedGradients<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("SharedGradients")
+    }
+}
+
+impl<'p> SharedGradients<'p> {
+    fn ask(
+        &self,
+        model: &ExecutableModelPlan,
+        solver: GenericOdeSolverPolicy,
+        asked: Vec<Asked<'p>>,
+    ) -> Result<Found> {
+        /// Frees the back end for the callers that wait, on a panic as well.
+        struct Running<'a, 'p>(&'a SharedGradients<'p>, Vec<u64>);
+        impl Drop for Running<'_, '_> {
+            fn drop(&mut self) {
+                let lock = self.0.waiting.lock();
+                let mut waiting = lock.unwrap_or_else(std::sync::PoisonError::into_inner);
+                waiting.running = false;
+                for ticket in &self.1 {
+                    waiting.found.entry(*ticket).or_insert_with(|| {
+                        Err(MantraError::Numerical(
+                            "the batch these gradients went in did not end".into(),
+                        ))
+                    });
+                }
+                self.0.done.notify_all();
+            }
+        }
+        let mut waiting = self.waiting.lock().expect("the gradients asked");
+        let ticket = waiting.next;
+        waiting.next += 1;
+        waiting.asked.push((ticket, asked));
+        loop {
+            if let Some(found) = waiting.found.remove(&ticket) {
+                return found;
+            }
+            if waiting.running {
+                waiting = self.done.wait(waiting).expect("the gradients asked");
+                continue;
+            }
+            waiting.running = true;
+            let batch = std::mem::take(&mut waiting.asked);
+            drop(waiting);
+            let running = Running(self, batch.iter().map(|(ticket, _)| *ticket).collect());
+            let items: Vec<_> = batch
+                .iter()
+                .flat_map(|(_, asked)| asked)
+                .map(|(plan, subject, eta)| (plan, *subject, eta.as_slice()))
+                .collect();
+            let found = mantra_engine::contracted_adjoint::batch::gradients(model, solver, &items)
+                .unwrap_or_else(|| {
+                    Err(MantraError::Unsupported(
+                        "no back end is installed for these gradients".into(),
+                    ))
+                });
+            {
+                let mut waiting = self.waiting.lock().expect("the gradients asked");
+                match found {
+                    Ok(found) => {
+                        let mut found = found.into_iter();
+                        for (ticket, asked) in &batch {
+                            let own = found.by_ref().take(asked.len()).collect();
+                            waiting.found.insert(*ticket, Ok(own));
+                        }
+                    }
+                    Err(error) => {
+                        for (ticket, _) in &batch {
+                            waiting.found.insert(*ticket, Err(error.clone()));
+                        }
+                    }
+                }
+            }
+            drop(running);
+            waiting = self.waiting.lock().expect("the gradients asked");
+        }
     }
 }
 

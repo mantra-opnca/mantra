@@ -5,7 +5,7 @@
 use std::sync::{Arc, OnceLock};
 
 use anyhow::{bail, Result};
-use mantra_api::engine::ode_batch::{Installed, OdeBatchBackend};
+use mantra_api::engine::ode_batch::Installed;
 use mantra_api::fit::OptimizerKind;
 
 use super::outcome::DeviceOutcome;
@@ -13,8 +13,8 @@ use super::postre_cli::PostreCommand;
 use super::qsp_cli::QspCommand;
 use super::{Cli, Command};
 
-/// Opens a back end, or says why this machine has none.
-pub type Opener = fn() -> std::result::Result<Arc<dyn OdeBatchBackend>, String>;
+/// Opens a device's back ends for one run, or says why this machine has none.
+pub type Opener = fn() -> std::result::Result<Arc<Installed>, String>;
 
 static CUDA: OnceLock<Opener> = OnceLock::new();
 
@@ -49,7 +49,20 @@ fn takes_batches(command: &Command) -> bool {
                 | OptimizerKind::Saem
                 | OptimizerKind::Variational
                 | OptimizerKind::MetropolisGibbs
-                // The candidates a search ranks; its local fits run on this machine's threads.
+                // Its gradients, by the declared checkpointed adjoint (issue #480).
+                | OptimizerKind::Nuts
+                // A Laplace fit's mode searches and, by the declared contracted adjoint, its
+                // gradients (issue #480); refused by name without that declaration.
+                | OptimizerKind::Lbfgs
+                | OptimizerKind::Bfgs
+                | OptimizerKind::Rbfgs
+                | OptimizerKind::Rtr
+                // The forward gradient's readers: their mode searches alone.
+                | OptimizerKind::NaturalGradient
+                | OptimizerKind::Fisher
+                | OptimizerKind::Euclidean
+                // The candidates a search ranks; a local fit's mode searches go where the plan
+                // has a batched form.
                 | OptimizerKind::Gage
                 | OptimizerKind::CmaEs
                 | OptimizerKind::Multistart
@@ -78,8 +91,9 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     if !takes_batches(&cli.command) {
         bail!(
             "`--device {}` is taken by `simulate`, by `sir`, by `fit` with `importance-sampling`, \
-             `importance-em`, `npag`, `saem`, `variational`, `metropolis-gibbs`, `gage`, `cma-es`, \
-             `multistart` or `ess`, by \
+             `importance-em`, `npag`, `saem`, `variational`, `metropolis-gibbs`, `nuts`, `lbfgs`, `bfgs`, \
+             `rbfgs`, `rtr`, `natural-gradient`, `fisher`, `euclidean`, \
+             `gage`, `cma-es`, `multistart` or `ess`, by \
              `information --kind complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
              `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \
              the residual cost, by `held-out-density`, and by `postre bank` and the `postre` \
@@ -95,7 +109,7 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
         );
     };
     match open() {
-        Ok(backend) => Ok(Some(Installed::new(backend))),
+        Ok(installed) => Ok(Some(installed)),
         Err(why) => bail!("`--device {}`: {why}", cli.device),
     }
 }

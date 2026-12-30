@@ -650,6 +650,20 @@ fn add_iov_lumped(
                 "block `{block}` is not subject-level; lumped occasion etas live in a subject block"
             ));
         }
+        // A block with no structure estimates every covariance, and the tie frees only the first
+        // occasion's: it would covary with the subject effects and the later ones not (#506). A
+        // declared structure has already taken each new effect as a group of its own.
+        if owner.structure.is_none() {
+            let (occasions, subject): (Vec<_>, Vec<_>) = owner
+                .effects
+                .iter()
+                .cloned()
+                .partition(|effect| etas.contains(&effect.0));
+            let mut blocks = vec![subject];
+            blocks.extend(occasions.into_iter().map(|effect| vec![effect]));
+            blocks.retain(|group| !group.is_empty());
+            owner.structure = Some(mantra_model::CovarianceStructure::BlockDiagonal { blocks });
+        }
         owner.same.push(mantra_model::CovarianceReplicationGroup {
             source: vec![mantra_model::SemanticId(etas[0].clone())],
             replicas: etas[1..]

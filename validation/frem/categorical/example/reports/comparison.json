@@ -1,6 +1,6 @@
 {
  "schema_version": "mantra.frem-categorical-example/v1alpha1",
- "pharmpy_core": "2.2.0",
+ "pharmpy_core": "2.4.0",
  "subjects": 300,
  "sexes_recorded": 227,
  "draws": 500,
@@ -13,22 +13,22 @@
  },
  "general_location": {
   "converged": true,
-  "ratio": 1.230042465841984,
-  "shift": 0.20704869386313313,
-  "shift_se": 0.03881840499769942,
-  "adjusted_shift": 0.3448676457822548,
-  "adjusted_se": 0.030724441447969104,
-  "probability_F": 0.3761954292452778
+  "ratio": 1.2300424658419828,
+  "shift": 0.20704869386313215,
+  "shift_se": 0.038818404997699466,
+  "adjusted_shift": 0.34486764578225426,
+  "adjusted_se": 0.030724441447969156,
+  "probability_F": 0.376195429245278
  },
  "surrogate": {
   "converged": true,
-  "pharmpy_draw_mean": 1.2304644323067782,
-  "formula_draw_mean": 1.2304644323067782,
-  "at_estimate": 1.2308792818907586,
-  "difference": 0.0,
-  "mean_of_column": 0.3728302389472317,
-  "mass_off_the_levels": 0.048391306789498566
+  "pharmpy_draw_mean": 1.2304644323067784,
+  "formula_draw_mean": 1.2304644323067786,
+  "at_estimate": 1.230879281890759,
+  "difference": -2.220446049250313e-16,
+  "mean_of_column": 0.37283023894723183,
+  "mass_off_the_levels": 0.048391306789498593
  },
- "head": "c27fa1ff23552600335c885a264134bf9dc02a96",
+ "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
  "working_tree_dirty": false
 }

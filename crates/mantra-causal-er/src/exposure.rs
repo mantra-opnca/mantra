@@ -50,6 +50,14 @@ impl<'a> ExposureModel<'a> {
         })
     }
 
+    pub fn endpoint_index(&self) -> usize {
+        self.endpoint_index
+    }
+
+    pub fn modes(&self) -> &BTreeMap<String, (Vec<f64>, bool)> {
+        &self.modes
+    }
+
     /// Subjects whose mode search stopped short (their exposure is still computed at it).
     pub fn unconverged_modes(&self, table: &Table) -> usize {
         table

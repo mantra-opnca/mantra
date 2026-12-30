@@ -19,6 +19,7 @@ mantra-aggregation = { path = "../mantra-aggregation" }
 mantra-causal-er = { path = "../mantra-causal-er" }
 mantra-postre = { path = "../mantra-postre" }
 mantra-qsp = { path = "../mantra-qsp" }
+mantra-pbpk = { path = "../mantra-pbpk" }
 mantra-exchange = { path = "../mantra-exchange" }
 mantra-discrimination = { path = "../mantra-discrimination" }
 mantra-averaging = { path = "../mantra-averaging" }

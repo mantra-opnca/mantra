@@ -61,7 +61,7 @@
   "issue": 17,
   "kernels": [
     {
-      "checked_in_models": 280,
+      "checked_in_models": 281,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -91,7 +91,7 @@
       "second_order_in_lanes": true
     },
     {
-      "checked_in_models": 10,
+      "checked_in_models": 11,
       "doses_in_lanes": [],
       "first_order_in_lanes": false,
       "kernel": "mammillary_linear",
@@ -156,7 +156,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 106,
+      "checked_in_models": 114,
       "doses_in_lanes": [],
       "first_order_in_lanes": false,
       "kernel": "generic_ode",
@@ -174,8 +174,8 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 642,
-  "models_not_compiled": 24,
+  "models_found": 656,
+  "models_not_compiled": 28,
   "passes": [
     {
       "how": "in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have a lane form and no wider one is instantiated",

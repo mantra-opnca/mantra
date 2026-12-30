@@ -397,6 +397,7 @@ pub fn expected_below_limit(
     policy: &RuntimePolicy,
 ) -> Result<Vec<ExpectedBelowLimit>> {
     let config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: draws.seed,
         replicates: draws.virtual_subjects,

@@ -7,6 +7,7 @@
  * change here; `tests/host_bits.rs` and the `gate` example hold the two together.
  *
  * What is not ported sets `*stop`: the item is then the engine's to compute.
+ * `m_powi` is the integer power of the toolchain's runtime (compiler-rt's `__powidf2`).
  *
  * The functions derive from FreeBSD's msun:
  *
@@ -622,6 +623,170 @@ FN_CALLED double m_ln_ndtr_slope(double x) {
 }
 /* Outside its domain a rule has no value and no slope, whatever libm would return there. */
 FN double m_no_value(void) { return m_double(0x7ff8000000000000ULL); }
+
+/* libm's asin and atan (issue #480). */
+FN double m_asin_r(double z) {
+    const double p = z * (1.66666666666666657415e-01 + z * (-3.25565818622400915405e-01 + z * (2.01212532134862925881e-01
+        + z * (-4.00555345006794114027e-02 + z * (7.91534994289814532176e-04 + z * 3.47933107596021167570e-05)))));
+    const double q = 1.0 + z * (-2.40339491173441421878e+00 + z * (2.02094576023350569471e+00
+        + z * (-6.88283971605453293030e-01 + z * 7.70381505559019352791e-02)));
+    return p / q;
+}
+FN_CALLED double m_asin(double x) {
+    const double pio2_hi = 1.57079632679489655800e+00, pio2_lo = 6.12323399573676603587e-17;
+    const m_u32 hx = m_high(x), ix = hx & 0x7fffffff;
+    double z, s, r;
+    if (ix >= 0x3ff00000) {
+        const m_u32 lx = (m_u32)m_bits(x);
+        if (((ix - 0x3ff00000) | lx) == 0) return x * pio2_hi + m_double(0x3870000000000000ULL);
+        return 0.0 / (x - x);
+    }
+    if (ix < 0x3fe00000) {
+        if (ix >= 0x00100000 && ix < 0x3e500000) return x;
+        return x + x * m_asin_r(x * x);
+    }
+    z = (1.0 - m_abs(x)) * 0.5;
+    s = sqrt(z);
+    r = m_asin_r(z);
+    if (ix >= 0x3fef3333) x = pio2_hi - (2. * (s + s * r) - pio2_lo);
+    else {
+        const double f = m_with_low(s, 0);
+        const double c = (z - f * f) / (s + f);
+        x = 0.5 * pio2_hi - (2.0 * s * r - (pio2_lo - 2.0 * c) - (0.5 * pio2_hi - 2.0 * f));
+    }
+    return (hx >> 31) != 0 ? -x : x;
+}
+FN double m_atan_hi(int id) {
+    switch (id) {
+    case 0: return 4.63647609000806093515e-01;
+    case 1: return 7.85398163397448278999e-01;
+    case 2: return 9.82793723247329054082e-01;
+    default: return 1.57079632679489655800e+00;
+    }
+}
+FN double m_atan_lo(int id) {
+    switch (id) {
+    case 0: return 2.26987774529616870924e-17;
+    case 1: return 3.06161699786838301793e-17;
+    case 2: return 1.39033110312309984516e-17;
+    default: return 6.12323399573676603587e-17;
+    }
+}
+FN_CALLED double m_atan(double x) {
+    m_u32 ix = m_high(x);
+    const m_u32 sign = ix >> 31;
+    int id;
+    double z, w, s1, s2;
+    ix &= 0x7fffffff;
+    if (ix >= 0x44100000) {
+        if (x != x) return x;
+        z = m_atan_hi(3) + m_double(0x03800000ULL);
+        return sign != 0 ? -z : z;
+    }
+    if (ix < 0x3fdc0000) {
+        if (ix < 0x3e400000) return x;
+        id = -1;
+    } else {
+        x = m_abs(x);
+        if (ix < 0x3ff30000) {
+            if (ix < 0x3fe60000) { x = (2. * x - 1.) / (2. + x); id = 0; }
+            else { x = (x - 1.) / (x + 1.); id = 1; }
+        } else if (ix < 0x40038000) { x = (x - 1.5) / (1. + 1.5 * x); id = 2; }
+        else { x = -1. / x; id = 3; }
+    }
+    z = x * x;
+    w = z * z;
+    s1 = z * (3.33333333333329318027e-01 + w * (1.42857142725034663711e-01 + w * (9.09088713343650656196e-02
+        + w * (6.66107313738753120669e-02 + w * (4.97687799461593236017e-02 + w * 1.62858201153657823623e-02)))));
+    s2 = w * (-1.99999999998764832476e-01 + w * (-1.11111104054623557880e-01 + w * (-7.69187620504482999495e-02
+        + w * (-5.83357013379057348645e-02 + w * -3.65315727442169155270e-02))));
+    if (id < 0) return x - x * (s1 + s2);
+    z = m_atan_hi(id) - (x * (s1 + s2) - m_atan_lo(id) - x);
+    return sign != 0 ? -z : z;
+}
+/* `mantra-model`'s asin_outer and atan_outer at orders zero and one. */
+FN double m_asin_rule(double x) { return m_abs(x) > 1.0 ? m_no_value() : m_asin(x); }
+FN double m_asin_slope(double x) { return m_abs(x) > 1.0 ? m_no_value() : m_pow(1.0 - x * x, -0.5); }
+FN double m_atan_slope(double x) { return 1.0 / (1.0 + x * x); }
+
+/* An integer power as the engine's `powi` takes it: by squares, the reciprocal last. */
+FN double m_powi(double a, int b) {
+    const int recip = b < 0;
+    unsigned int n = recip ? 0u - (unsigned int)b : (unsigned int)b;
+    double r = 1.0;
+    for (;;) {
+        if (n & 1u) r *= a;
+        n /= 2u;
+        if (n == 0u) break;
+        a *= a;
+    }
+    return recip ? 1.0 / r : r;
+}
+/* `mantra-model`'s special_functions: ln_gamma and polygamma, for a positive argument. */
+FN_CALLED double m_lanczos(double x) {
+    const double xm1 = x - 1.0;
+    double a = 0.9999999999998099, t;
+    a += 676.5203681218851 / (xm1 + 1.0);
+    a += -1259.1392167224028 / (xm1 + 2.0);
+    a += 771.3234287776531 / (xm1 + 3.0);
+    a += -176.6150291621406 / (xm1 + 4.0);
+    a += 12.507343278686905 / (xm1 + 5.0);
+    a += -0.13857109526572012 / (xm1 + 6.0);
+    a += 9.984369578019572e-6 / (xm1 + 7.0);
+    a += 1.505632735149312e-7 / (xm1 + 8.0);
+    t = xm1 + 7.0 + 0.5;
+    return 0.5 * m_ln(2.0 * 3.141592653589793) + (xm1 + 0.5) * m_ln(t) - t + m_ln(a);
+}
+FN double m_ln_gamma(double x) {
+    if (x > 0.0 && x < 1.0 / 256.0) return m_lanczos(1.0 + x) - m_ln(x);
+    return m_lanczos(x);
+}
+FN double m_factorial(int n) {
+    double f = 1.0;
+    int i;
+    for (i = 1; i <= n; i++) f *= (double)i;
+    return f;
+}
+FN double m_bernoulli(int k) {
+    switch (k) {
+    case 0: return 1.0 / 6.0;
+    case 1: return -1.0 / 30.0;
+    case 2: return 1.0 / 42.0;
+    case 3: return -1.0 / 30.0;
+    case 4: return 5.0 / 66.0;
+    case 5: return -691.0 / 2730.0;
+    case 6: return 7.0 / 6.0;
+    default: return -3617.0 / 510.0;
+    }
+}
+FN_CALLED double m_polygamma(int n, double x) {
+    const double fact_n = m_factorial(n);
+    const double sign_shift = n % 2 == 0 ? -1.0 : 1.0;
+    double correction = 0.0, series;
+    int k;
+    while (x < 20.0) {
+        correction += sign_shift * fact_n / m_powi(x, n + 1);
+        x += 1.0;
+    }
+    if (n == 0) {
+        series = m_ln(x) - 1.0 / (2.0 * x);
+        for (k = 0; k < 8; k++) {
+            const int order = 2 * k + 2;
+            series -= m_bernoulli(k) / ((double)order * m_powi(x, order));
+        }
+    } else {
+        const double sign = (n - 1) % 2 == 0 ? 1.0 : -1.0;
+        series = sign * (m_factorial(n - 1) / m_powi(x, n) + fact_n / (2.0 * m_powi(x, n + 1)));
+        for (k = 0; k < 8; k++) {
+            const int order = 2 * k + 2;
+            series += sign * m_bernoulli(k) / m_factorial(order) * m_factorial(order + n - 1) * m_powi(x, -(order + n));
+        }
+    }
+    return series + correction;
+}
+/* lgamma_outer, digamma_outer and the trigamma rule: no value at or below zero. */
+FN double m_lgamma_rule(double x) { return x <= 0.0 ? m_no_value() : m_ln_gamma(x); }
+FN double m_polygamma_rule(int n, double x) { return x <= 0.0 ? m_no_value() : m_polygamma(n, x); }
 FN double m_sqrt_slope(double x) { return x < 0.0 ? m_no_value() : 0.5 * m_pow(x, -0.5); }
 FN double m_log1p_rule(double x) { return x <= -1.0 ? m_no_value() : m_log1p(x); }
 FN double m_log1p_slope(double x) { return x <= -1.0 ? m_no_value() : 1.0 / (1.0 + x); }

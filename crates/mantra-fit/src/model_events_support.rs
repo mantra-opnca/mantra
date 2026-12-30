@@ -9,7 +9,6 @@
 //! the likelihood's values and gave the others the reason they cannot. The table's matches are
 //! exhaustive, so what is added later is placed here with its evidence before it compiles.
 
-use mantra_engine::LatentStructure;
 use mantra_model::quadrature::ApproximationKind;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
@@ -26,7 +25,6 @@ use crate::{FitConfig, OptimizerKind, PopulationObjective};
 pub fn check_model_events_fit(
     optimizer: OptimizerKind,
     plan: &ExecutableModelPlan,
-    structure: LatentStructure,
     config: &FitConfig,
 ) -> Result<()> {
     if plan.model_events.is_empty() {
@@ -37,25 +35,17 @@ pub fn check_model_events_fit(
     // refused trial named in the trace, and a start in one is the fit's error (issue #326). Every
     // latent structure's fitter runs a derivative scope that carries generated events
     // (`validation/model_events/structured`).
-    // On an occasion- or group-level plan the verified optimizers are `rtr` and the line searches
-    // each structure's fitter lists, each fitted to `rtr`'s objective in
+    // On an occasion- or group-level plan the verified optimizers are `rtr`, `bfgs` and `lbfgs`,
+    // and `rbfgs` on a group or group-chain plan, each fitted to `rtr`'s objective in
     // `validation/model_events/structured`. On group plans they were refused until issue #331
     // scaled the quasi-Newton first step: from the unscaled negative gradient (245 chart units at
     // that study's start), a halved trial 31 units out was solved rather than refused and did not
-    // return in 7 minutes. `natural-gradient`, which the occasion fitter lists, creeps there with
-    // events: about 0.3 nats per 60 iterations, 4.1 nats above `rtr`'s objective after 600 on the
-    // study's occasion plan (and 12.5 after 300 on its period plan). A population search scores
+    // return in 7 minutes. The other line searches step the same objective and are slow, with
+    // events as without (`natural-gradient`: 4.1 nats above `rtr`'s objective after 600 iterations
+    // on the study's occasion plan): they run and end on their budgets, not converged (issue
+    // #494). A population search scores
     // candidates by that same objective and reads no derivative, and the stages that run an
     // occasion plan in its single-level form check the form, events included, subject by subject.
-    if structure == LatentStructure::Occasion && optimizer == OptimizerKind::NaturalGradient {
-        return Err(MantraError::Unsupported(
-            "the `natural-gradient` optimizer on an occasion-level plan makes no useful progress \
-             with model-triggered events: about 0.3 nats per 60 iterations, 4.1 nats above `rtr`'s \
-             objective after 600 (validation/model_events/structured); fit such a plan with `rtr`, \
-             `bfgs` or `lbfgs` (docs/model-events.md)"
-                .into(),
-        ));
-    }
     match optimizer {
         OptimizerKind::Rtr
         | OptimizerKind::Bfgs
@@ -167,6 +157,7 @@ pub fn check_model_events_fit_on(
     if plan.model_events.is_empty() {
         return Ok(());
     }
-    let structure = mantra_engine::latent_structure(plan, entry_point)?;
-    check_model_events_fit(optimizer, plan, structure, config)
+    // A structure no fitter runs is refused by its own name before anything else.
+    mantra_engine::latent_structure(plan, entry_point)?;
+    check_model_events_fit(optimizer, plan, config)
 }

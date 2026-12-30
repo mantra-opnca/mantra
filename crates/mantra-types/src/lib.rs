@@ -9,6 +9,7 @@ mod c_runtime_math;
 pub mod equilibration;
 pub mod math;
 pub mod quantile;
+pub mod steady_state;
 pub mod unit_definitions;
 pub mod units;
 

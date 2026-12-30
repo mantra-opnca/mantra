@@ -282,6 +282,10 @@ fn a_summary_that_does_not_read_is_refused_by_its_kind_and_listed_invalid() {
             "Kaplan-Meier VPC summary: ",
         ),
         (
+            "mantra.event-process-vpc-summary/v1alpha1",
+            "event-process VPC summary: ",
+        ),
+        (
             "mantra.derived-metric-vpc-summary/v1alpha1",
             "derived-metric VPC summary: ",
         ),

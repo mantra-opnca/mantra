@@ -1,6 +1,109 @@
-# Laplace fits on a GPU: is it worth building? (#480)
+# Laplace fits on a GPU (#480)
 
-**The processor times are measured on both machines. The card times are predicted from measured launch times: no Laplace fit has run on a card.**
+**Built, as a choice (2026-12-29).** The first decision the same day was not to build it: against the agreed rule (at least 2x at 3,000
+subjects on an A100) a whole `lbfgs` or `bfgs` fit was predicted at 0.87 to 0.96x. The owner then set the rule aside for this issue: a run
+is given the card where the card gives the processor's bytes, faster or not. So `fit --device cuda` takes a `LaplaceContinuous` fit under
+`--ode-gradient contracted_adjoint`: its mode searches (`evaluate_populations_together`) and its contracted gradient passes
+(`contracted_adjoint::batch::effects`, the device's `effects.rs` and `effects_drive.h`), resets included. A fit by the forward gradient is
+refused by name. What is in `docs/execution-contract.md`, "On a CUDA device", is the contract; this page keeps the measurements.
+
+## Whole fits as built (2026-12-29)
+
+`mantra fit --optimizer lbfgs|bfgs --ode-gradient contracted_adjoint --max-iterations 5 --no-uncertainty`, `tsit45_jet` at every order,
+the myelosuppression model with its 24 subjects repeated, on the PC (RTX 4070 SUPER against 20 threads of an i9-10850K, Linux in WSL 2,
+NVRTC 12.9, commit `2f4926ac1`). One run each, whole process, seconds. The two results of every pair are the same bytes
+(`data/laplace-fits-4070.jsonl`).
+
+| Subjects | lbfgs, threads | lbfgs, card | Gain | bfgs, threads | bfgs, card | Gain |
+|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 11.1 | 38.5 | 0.29 | 11.2 | 38.5 | 0.29 |
+| 1,000 | 37.1 | 54.6 | 0.68 | 39.6 | 55.6 | 0.71 |
+| 3,000 | 121.3 | 100.1 | 1.21 | 121.4 | 100.9 | 1.20 |
+| 9,000 | 364.4 | 254.6 | 1.43 | not run | not run | |
+
+- The card passes the threads near 2,500 subjects on this machine, and at 9,000 it is 1.4 times as fast. The prediction below gave 1.8 to
+  2.2 at 3,000 on this card; the fit as built gave 1.2.
+- At up to 3,000 subjects the card's time is mostly a floor of about 30 s that does not depend on the size: at 1,000 subjects 22.1 s in
+  2,135 derivative launches and 4.3 s in 2,310 scored launches, with 5.6 s on the host before the solves and 1.3 s after
+  (`MANTRA_BATCH_SPLIT`). Five iterations are many rounds of a search, each a chain of launches that wait for each other.
+- At 9,000 the host's share shows: 41.4 s before the solves, 49.6 s in them and 6.6 s after, of 255 s.
+- No A100 run of the whole fit was made. Its passes took as long as this card's (below) and its server's processor is about twice as fast,
+  so the whole fit is expected behind the threads there at these sizes.
+
+The sections below are the measurements of the passes and the earlier prediction, kept as they were written.
+
+## The prototype's passes on a card (2026-12-29)
+
+The timing program `effects` of the prototype branch ran on the PC (RTX 4070 SUPER against 20 threads of an i9-10850K, Linux in WSL 2,
+NVRTC 12.9), on the myelosuppression model with its 24 subjects repeated to 300, 1,000 and 3,000. Every pass and every search gave the
+processor's bits (`different: 0` in each row; the bit test `host_effects` passes on that machine too). Least of three warm runs, seconds,
+processor / card:
+
+| Pass | 300 subjects | Gain | 1,000 | Gain | 3,000 | Gain |
+|---|---:|---:|---:|---:|---:|---:|
+| Value solve of every subject | 0.020 / 0.029 | 0.68 | 0.061 / 0.035 | 1.77 | 0.189 / 0.048 | 3.93 |
+| Second-order solve over the random effects | 0.064 / 0.155 | 0.41 | 0.196 / 0.212 | 0.92 | 0.623 / 0.390 | 1.60 |
+| Gradient pass (contracted adjoint, the prototype) | 0.149 / 0.341 | 0.44 | 0.488 / 0.348 | 1.40 | 1.445 / 0.392 | 3.69 |
+| Whole search from the last modes ("near") | 0.341 / 1.043 | 0.33 | 1.112 / 1.328 | 0.84 | 3.772 / 2.155 | 1.75 |
+| Whole search from zero ("cold") | 0.622 / 4.426 | 0.14 | 2.110 / 4.999 | 0.42 | 7.266 / 6.382 | 1.14 |
+
+- **The gradient pass is the best part and the smallest.** It is 12 launches forward and 22 back, about 0.34 s whatever the size, so it
+  passes the processor near 700 subjects. The gradients are about a fifth of an `lbfgs` fit's time on the processor.
+- **The search is most of a fit, and it gains least.** A search is rounds that wait for each other: 11 solves of every subject from the
+  last modes, 51 from zero, each about 13 launches. Its wide launches slow with the subjects on this card (0.155 s a solve at 300, 0.390 s at
+  3,000), which the earlier prediction took as its worst case and the card exceeded.
+- **Whole fits, from these passes.** A fit by `lbfgs` or `bfgs` is evaluations (a near search each) and gradients (a pass each). On the
+  processor those two account for 81 to 91% of the measured fit at every size, so the same count is taken for the card, with the rest of
+  the processor's fit counted in full (worst) or not at all (best):
+
+  | Optimizer | 4070 at 300 | 1,000 | 3,000 | A100 at 300 | 1,000 | 3,000 |
+  |---|---:|---:|---:|---:|---:|---:|
+  | lbfgs | 0.39-0.42x | 0.95-1.15x | 1.78-2.24x | 0.19-0.26x | 0.58-0.85x | 1.48-2.33x |
+  | bfgs | 0.39-0.42x | 0.96-1.17x | 1.85-2.24x | 0.20-0.27x | 0.58-0.85x | 1.49-2.26x |
+  | rbfgs | 0.58-0.88x | 0.98-2.40x | 1.28-4.73x | 0.36-0.59x | 0.78-1.95x | 1.22-5.32x |
+
+  The 4070 columns rest on measured passes. The A100 columns here did not, when this was written (the next section measures them): its passes are the 4070's launches at the A100's measured launch
+  times, against the server's own processor (measured to 1,000 subjects, scaled beyond). For `rbfgs` the two passes are only 40% of the
+  processor's fit (the rest is its metric), so its range says little.
+- **Against the agreed rule** (at least 2x at 3,000 subjects on an A100): `lbfgs` and `bfgs` come to 1.5 to 2.3x, so the rule is met only
+  in the better half of the range, and below about 1,000 subjects the processor wins on both cards. `rtr` and the conventional region
+  need the Hessian pass, which is not written and was not timed; their rows below stay predictions.
+- Rows: `data/effects-4070.jsonl`. `data/predict6.py` prints the tables above and writes `data/predict6.json`.
+
+## The same passes on an A100 (2026-12-29)
+
+One rented A100-SXM4-80GB (driver 595.112, NVRTC 12.8, a pod of 13 threads of an EPYC 7742) ran the same program on the same case. Every
+row gave the processor's bits there too. Least of three warm runs, seconds, the pod's 13 threads / card:
+
+| Pass | 300 subjects | Gain | 1,000 | Gain | 3,000 | Gain |
+|---|---:|---:|---:|---:|---:|---:|
+| Value solve of every subject | 0.024 / 0.018 | 1.37 | 0.074 / 0.025 | 2.96 | 0.221 / 0.048 | 4.62 |
+| Second-order solve over the random effects | 0.065 / 0.140 | 0.47 | 0.205 / 0.206 | 1.00 | 0.638 / 0.388 | 1.64 |
+| Gradient pass | 0.158 / 0.257 | 0.61 | 0.511 / 0.293 | 1.75 | 1.546 / 0.421 | 3.67 |
+| Whole search from the last modes | 0.386 / 0.820 | 0.47 | 1.240 / 1.211 | 1.02 | 3.769 / 2.235 | 1.69 |
+| Whole search from zero | 0.740 / 3.030 | 0.24 | 2.387 / 4.005 | 0.60 | 7.200 / 5.971 | 1.21 |
+
+- **The larger card is no faster at 3,000 subjects.** Its gradient pass takes 0.421 s against the 4070's 0.392 s, its near search 2.235 s
+  against 2.155 s. The time is the chain of launches that wait for each other (12 forward and 22 back a pass, about 13 a solve of a
+  search), not the card's throughput, so a card with more of it changes nothing at these sizes. The earlier inference assumed the A100's
+  launches would be 0.6 to 0.9 of the 4070's; measured, they are level.
+- **Whole fits on the A100, from its measured passes**, against the server whose fits were measured (27 threads of an EPYC 7763; scaled
+  from 1,000 subjects at 3,000), and, last column, the passes alone against the pod's own 13 threads:
+
+  | Optimizer | 300 | 1,000 | 3,000 | 3,000, passes against the pod's 13 threads |
+  |---|---:|---:|---:|---:|
+  | lbfgs | 0.24x | 0.52-0.57x | 0.87-0.96x | 1.93x |
+  | bfgs | 0.24-0.25x | 0.52-0.57x | 0.87-0.95x | 1.99x |
+  | rbfgs | 0.42-0.56x | 0.73-1.32x | 0.98-2.23x | 1.99x |
+
+- **Against the rule: not met.** At 3,000 subjects the A100 is level with its server's processor, and does not reach 2x even against
+  half of that processor. The gradient pass alone would pay (3.7x), but it is a fifth of a fit: the mode search is most of it and gains
+  1.7x at best. So the gradient pass is not built into `fit`, and the Hessian pass for `rtr` is not written. What would change this is a
+  search of fewer, wider launches (many subjects' Newton rounds in one launch), which is a different design from the prototype's.
+- Rows: `data/effects-a100.jsonl`; `data/predict6.py` prints both tables.
+
+## The earlier prediction (2026-12-27)
+
 
 **Answer.** Not for populations of a few hundred subjects: at 300 the processor wins or ties for every optimizer. For a few thousand it probably pays.
 Against its own server's processor, an A100 should reach twice the speed somewhere between about 1,350 and 4,150 subjects for `rtr` and the

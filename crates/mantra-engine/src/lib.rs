@@ -73,6 +73,7 @@ pub(crate) mod model_events_detect;
 pub mod moved_pass;
 pub mod objective_decomposition;
 pub mod observation_law;
+pub mod observation_moments;
 pub mod observed_lag;
 pub mod occasion_diagnostics;
 pub mod occasion_execution;
@@ -108,13 +109,14 @@ pub mod simulation_draws;
 pub mod sobol;
 pub mod spatial_refinement;
 mod staged_absorption;
+mod steady_state;
 pub mod step_trace;
 pub mod structural_marginalization;
 pub mod summary_statistics;
 pub mod support_likelihood;
 pub mod telemetry;
 pub mod time_grid;
-mod time_to_event;
+pub mod time_to_event;
 mod transit_absorption;
 mod tsit45_jet;
 pub mod unit_boundary;
@@ -442,7 +444,7 @@ pub(crate) fn require_scorable_record(
         // A time_to_event record sits at its event or censoring time (issue #387).
         if let ResidualError::Custom(custom) = residual {
             if custom.family == mantra_model::LikelihoodFamily::TimeToEvent {
-                time_to_event::check_record(prediction)?;
+                time_to_event::check_record(prediction, custom.interval_censored_nll.is_some())?;
             }
         }
         // Issue #312: a record at zero residual variance has no density to score; refused by name
@@ -2066,7 +2068,13 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         };
         let individual = covariate_model.individual_values_with_group(eta, group)?;
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model.with_covariates(&covariate_values.numeric)?
@@ -2540,7 +2548,13 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         let recompute =
             |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
@@ -2965,7 +2979,13 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         let values = model.michaelis_menten_values_with_group(eta, group)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
@@ -3087,7 +3107,13 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         let values = model.zero_order_elimination_values_with_group(eta, group)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
@@ -3209,7 +3235,13 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
     ) -> Result<Vec<Prediction>> {
         let values = model.transit_absorption_values_with_group(eta, group)?;
         let initial = initial_state::InitialState::evaluate(model, subject, |time| {
-            model.initial_state_with_group_value(eta, group, time)
+            steady_state::with_seeds(
+                model,
+                time,
+                0,
+                || model.seeds_with_group_value(eta, group),
+                |time| model.initial_state_with_group_value(eta, group, time),
+            )
         })?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
@@ -4912,19 +4944,18 @@ fn simulate_subject_forward<T: DualNumber>(
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                ref steady_state,
             } => {
                 for index in
                     initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
-                    let amount = initial_state::amount_or_zero(
-                        initial.at_reset(record.time, assignment.as_deref()),
-                        index,
-                        dimension,
-                    );
-                    match index {
-                        0 => state.central = amount,
-                        _ => state.gut = amount,
-                    }
+                    let amount =
+                        initial_state::amount_or_zero(initial.at_record(record), index, dimension);
+                    let held = match index {
+                        0 => &mut state.central,
+                        _ => &mut state.gut,
+                    };
+                    *held = steady_state::after_reset(steady_state.as_deref(), held, amount);
                 }
             }
             EventKind::BolusDose { .. }
@@ -5708,8 +5739,8 @@ pub fn observation_nll_at_eta(
         return sde_kalman::observation_nll(model, subject, eta);
     }
     // Where a back end solved and scored this item (issue #480), its number is this one's.
-    if let Some(scored) = ode_batch::score(model, eta) {
-        return Ok(scored);
+    if let Some(scored) = ode_batch::score(model, subject, eta) {
+        return scored;
     }
     // `simulate_subject_predictions` (not the public `simulate_subject`) — a residual-effect
     // binding only ever perturbs a downstream residual *scale*, never the mean prediction computed
@@ -11461,8 +11492,43 @@ pub fn evaluate_populations_together(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<Vec<Result<PopulationEvaluation>>> {
+    let points: Vec<_> = points
+        .iter()
+        .map(|&(plan, cache)| (plan, cache, None))
+        .collect();
+    populations_together(&points, population, policy)
+}
+
+/// [`evaluate_population_with_predicted_seed`] of a plan with no mixture, bit for bit, by
+/// [`evaluate_populations_together`]'s passes: one point, its searches seeded as that function
+/// seeds them (the predictor's seed at `target_theta`, else the last mode, else none).
+pub fn evaluate_population_together_with_predicted_seed(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+) -> Result<PopulationEvaluation> {
+    let points = [(model, cache, target_theta)];
+    let mut found = populations_together(&points, population, policy)?;
+    found.pop().expect("one evaluation a point")
+}
+
+/// A point of [`populations_together`]: a plan, the modes its searches start from and the
+/// fixed coordinates the cache's predictor is asked at.
+type TogetherPoint<'a> = (
+    &'a ExecutableModelPlan,
+    Option<&'a SubjectModeCache>,
+    Option<&'a [f64]>,
+);
+
+fn populations_together(
+    points: &[TogetherPoint<'_>],
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<Result<PopulationEvaluation>>> {
     policy.generic_ode_solver.tolerances.validate()?;
-    let Some((first, _)) = points.first() else {
+    let Some((first, _, _)) = points.first() else {
         return Ok(Vec::new());
     };
     check_populations_together(first, policy)?;
@@ -11473,25 +11539,23 @@ pub fn evaluate_populations_together(
         for turn in points.chunks(per_turn) {
             let items: Vec<_> = turn
                 .iter()
-                .flat_map(|(plan, cache)| {
+                .flat_map(|(plan, cache, theta)| {
                     ordered.iter().map(move |subject| mode_search::Item {
                         plan,
                         subject,
-                        seed: cache
-                            .and_then(|cache| cache.seed_for(&subject.subject))
-                            .map(<[f64]>::to_vec),
+                        seed: resolve_mode_seed(*cache, *theta, &subject.subject),
                     })
                 })
                 .collect();
             let mut outcomes = mode_search::evaluate_subjects_together(&items, policy)?.into_iter();
-            for (plan, cache) in turn {
+            for (plan, cache, theta) in turn {
                 let own: SubjectOutcomes = outcomes.by_ref().take(ordered.len()).collect();
                 let evaluation = evaluate_population_with_predicted_seed_inner(
                     plan,
                     population,
                     policy,
                     *cache,
-                    None,
+                    *theta,
                     None,
                     Some(own),
                 );
@@ -11533,6 +11597,21 @@ fn evaluate_population_with_predicted_seed_inner(
     Ok(evaluation)
 }
 
+/// Where a subject's mode search starts: the cache's predicted mode at `target_theta`, else its
+/// last mode, else nowhere given.
+fn resolve_mode_seed(
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+    subject: &SubjectId,
+) -> Option<Vec<f64>> {
+    if let Some(theta) = target_theta {
+        if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject, theta)) {
+            return Some(seed);
+        }
+    }
+    cache.and_then(|c| c.seed_for(subject)).map(<[f64]>::to_vec)
+}
+
 /// The population evaluation of [`evaluate_population_with_predicted_seed_inner`] before its
 /// decomposition is attached. `evaluated` holds the subjects' outcomes in canonical order where
 /// they were evaluated already ([`evaluate_populations_together`]).
@@ -11549,16 +11628,7 @@ fn evaluate_population_terms(
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_non_subject_residual_effect_bindings(model, "evaluate_population_with_predicted_seed")?;
-    let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
-        if let Some(theta) = target_theta {
-            if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject_id, theta)) {
-                return Some(seed);
-            }
-        }
-        cache
-            .and_then(|c| c.seed_for(subject_id))
-            .map(<[f64]>::to_vec)
-    };
+    let resolve_seed = |subject_id: &SubjectId| resolve_mode_seed(cache, target_theta, subject_id);
 
     let ordered_subjects = in_canonical_order(population);
     let total_subjects = ordered_subjects.len();
@@ -13120,7 +13190,11 @@ mod tests {
                 level: Default::default(),
                 same: Vec::new(),
                 covariance_cholesky: None,
-                structure: None,
+                structure: Some(mantra_model::CovarianceStructure::BlockDiagonal {
+                    blocks: ["ETA_V", "ETA_CL_OCC1", "ETA_CL_OCC2", "ETA_CL_OCC3"]
+                        .map(|id| vec![SemanticId(id.into())])
+                        .to_vec(),
+                }),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -15028,6 +15102,7 @@ mod tests {
                         EventKind::Reset {
                             compartments: Vec::new(),
                             assignment: None,
+                            steady_state: None,
                         },
                     ),
                     (3.0, None, oral(40.0)),
@@ -17032,6 +17107,7 @@ mod tests {
         }
         let population = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 7,
             replicates: 1,

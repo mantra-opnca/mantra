@@ -37,6 +37,75 @@
       ],
       "type": "string"
     },
+    "BindingRowClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "dose",
+            "observation"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "state_start",
+          "description": "The subject's state start (issue #303): the row's TIME is where its state begins.",
+          "type": "string"
+        },
+        {
+          "const": "reset",
+          "description": "A reset of every compartment at the row's TIME (NONMEM's `EVID = 3`, issue #495), to what\nthe profile's `resets.to` says the source meant. The row carries no dose field and no\nvalue; its order is the row's order cell, else `event_priorities.reset`.",
+          "type": "string"
+        },
+        {
+          "const": "reset_then_dose",
+          "description": "A reset and then a dose from one row (NONMEM's `EVID = 4`, issue #495): two records that\nkeep the row's lineage, the reset at the row's order (or `event_priorities.reset`, one of\nwhich the row needs) and the dose at the next order, so reset-then-dose is the state. The\ndose part is read exactly as a `dose` row, `ADDL` repeats included (they are doses only).",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "A row that is no event of its own (NONMEM's `EVID = 2`, issue #495): its series, covariate\nand measurement cells are read as any row's are, and nothing else is bound. It carries no\ndose field and no value.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConventionExpansion": {
+      "additionalProperties": false,
+      "description": "The declarations a named set stands for, as the binding report shows them.",
+      "properties": {
+        "event_codes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/BindingRowClass"
+          },
+          "type": "object"
+        },
+        "missing_tokens": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rate_codes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelInfusionQuantity"
+          },
+          "type": "object"
+        },
+        "resets": {
+          "$ref": "#/$defs/ResetDeclaration"
+        },
+        "set": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "set",
+        "event_codes",
+        "missing_tokens",
+        "rate_codes",
+        "resets"
+      ],
+      "type": "object"
+    },
     "Conversion": {
       "additionalProperties": false,
       "description": "The factor between two units and the declared constants behind it.",
@@ -349,6 +418,49 @@
         }
       ]
     },
+    "ModelInfusionQuantity": {
+      "description": "What a code of the `RATE` column says the model gives of an infusion.",
+      "oneOf": [
+        {
+          "const": "model_rate",
+          "description": "The infusion's rate (NONMEM's `RATE = -1`).",
+          "type": "string"
+        },
+        {
+          "const": "model_duration",
+          "description": "Its duration (`RATE = -2`).",
+          "type": "string"
+        }
+      ]
+    },
+    "ResetDeclaration": {
+      "additionalProperties": false,
+      "description": "What a reset lowered from another tool's data went to (issue #495, decision 2 of\n`docs/reset-steady-state-conventions.md`). NONMEM's `EVID = 3` sets every amount to zero;\nrxode2's, and MANTRA's own `reset`, set every compartment to its declared initial amount. The\ntwo agree only where the model declares no initial amount, so the difference is stated, never\nhidden: a binding writes the meaning its source had, and a reader that meets a model refuses\n`zero` against a model with a declared initial amount by name, because the model has no such\nreset. A bound reset after a dose the model delays by a lag is refused too: whether that dose\nhad arrived is the model's to say, and no source read says what its reset did with it.",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/ResetTarget"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
+    },
+    "ResetTarget": {
+      "description": "Where a bound reset sets every compartment (issue #495).",
+      "oneOf": [
+        {
+          "const": "declared_initial",
+          "description": "To its declared initial amount, evaluated at the reset time; zero where none is declared.\nWhat MANTRA's `reset` does, and rxode2's reading.",
+          "type": "string"
+        },
+        {
+          "const": "zero",
+          "description": "To zero, NONMEM's reading. The same state as `declared_initial` only for a model that\ndeclares no initial amount; refused by name against one that does.",
+          "type": "string"
+        }
+      ]
+    },
     "SeriesLoweringEntry": {
       "additionalProperties": false,
       "description": "One series event emitted by binding, with the source rows whose unchanged values it covers.",
@@ -445,6 +557,17 @@
       "minimum": 0,
       "type": "integer"
     },
+    "conventions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConventionExpansion"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The declarations the profile's convention set stood for (issue #495)."
+    },
     "conversions": {
       "items": {
         "$ref": "#/$defs/ConversionSummary"
@@ -476,6 +599,15 @@
         "$ref": "#/$defs/BindingLineage"
       },
       "type": "array"
+    },
+    "missing_tokens_read": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Cells read as blank by a declared missing token, by column (issue #495).",
+      "type": "object"
     },
     "profile_hash": {
       "type": "string"

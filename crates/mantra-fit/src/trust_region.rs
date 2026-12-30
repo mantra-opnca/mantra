@@ -123,6 +123,25 @@ pub(crate) fn plan_chart_geometry(
         structure,
         base: plan,
     };
+    let Some(order) = plan_chart_order(&chart, point)? else {
+        return Err(MantraError::Unsupported(format!(
+            "trust_region_step = conventional: this fit steps {} coordinates that are not the \
+             plan's {} chart coordinates (issue #413)",
+            point.len(),
+            chart.coordinates()?.len()
+        )));
+    };
+    Ok(crate::resolve_geometry(&chart, plan, request)?.reordered(&order))
+}
+
+/// Where each coordinate of `chart` sits in a problem's `point`: `order[p]` is the problem's index
+/// of the chart's coordinate `p`. `None` where the point is not the chart's coordinates, bit for
+/// bit, under the joint coordinates' own permutation.
+fn plan_chart_order(
+    chart: &crate::global_search::structured::StructuredChart<'_>,
+    point: &[f64],
+) -> Result<Option<Vec<usize>>> {
+    use crate::global_search::SearchChart;
     let theta = chart.coordinates()?;
     let n = point.len();
     let same = |order: &[usize]| {
@@ -133,34 +152,43 @@ pub(crate) fn plan_chart_geometry(
                 .enumerate()
                 .all(|(position, &index)| theta[position].to_bits() == point[index].to_bits())
     };
-    // `order[p]` is the problem's index of the chart's coordinate `p`.
     let identity: Vec<usize> = (0..n).collect();
-    let order = if same(&identity) {
-        identity
-    } else {
-        let joint = crate::read_coordinates(plan)?;
-        let order = if joint.to_vec().len() == n {
-            let indices: Vec<f64> = (0..n).map(|index| index as f64).collect();
-            joint
-                .with_vec(&indices)
-                .to_theta_order_vec()
-                .into_iter()
-                .map(|index| index as usize)
-                .collect::<Vec<_>>()
-        } else {
-            Vec::new()
-        };
-        if !same(&order) {
-            return Err(MantraError::Unsupported(format!(
-                "trust_region_step = conventional: this fit steps {} coordinates that are not \
-                 the plan's {} chart coordinates (issue #413)",
-                n,
-                theta.len()
-            )));
-        }
-        order
+    if same(&identity) {
+        return Ok(Some(identity));
+    }
+    let joint = crate::read_coordinates(chart.base)?;
+    if joint.to_vec().len() != n {
+        return Ok(None);
+    }
+    let indices: Vec<f64> = (0..n).map(|index| index as f64).collect();
+    let order: Vec<usize> = joint
+        .with_vec(&indices)
+        .to_theta_order_vec()
+        .into_iter()
+        .map(|index| index as usize)
+        .collect();
+    Ok(same(&order).then_some(order))
+}
+
+/// What `structure`'s chart of `plan` calls coordinate `index` of a problem's `point`, or its
+/// place where the point is not that chart's coordinates.
+pub(crate) fn plan_coordinate_name(
+    structure: mantra_engine::LatentStructure,
+    plan: &ExecutableModelPlan,
+    point: &[f64],
+    index: usize,
+) -> String {
+    use crate::global_search::SearchChart;
+    let chart = crate::global_search::structured::StructuredChart {
+        structure,
+        base: plan,
     };
-    Ok(crate::resolve_geometry(&chart, plan, request)?.reordered(&order))
+    let named = || {
+        let order = plan_chart_order(&chart, point).ok()??;
+        let place = order.iter().position(|&at| at == index)?;
+        chart.parameter_names().ok()?.get(place).cloned()
+    };
+    named().unwrap_or_else(|| format!("chart coordinate {index}"))
 }
 
 /// The gradient's Riemannian direction and the norm the stop tests: the metric norm, or under a
@@ -1041,15 +1069,9 @@ impl<S: LatentClosure> TrustRegionProblem for LatentClosureProblem<'_, S> {
         &self,
         request: &crate::ConventionalTrustRegion,
     ) -> Result<crate::StepGeometry> {
-        use mantra_engine::LatentStructure as L;
-        let structure = match self.structure.block_kind() {
-            crate::BlockKind::Group => L::Group,
-            crate::BlockKind::GroupChainUnit => L::GroupChain,
-            crate::BlockKind::GroupWithOccasions => L::GroupOccasion,
-            crate::BlockKind::Subject
-            | crate::BlockKind::SubjectMixtureClass
-            | crate::BlockKind::SubjectWithOccasions
-            | crate::BlockKind::SubjectSegmentation => {
+        let structure = match self.latent_structure() {
+            Some(structure) => structure,
+            None => {
                 return Err(MantraError::Unsupported(
                     "trust_region_step = conventional: a latent closure over subjects has no \
                      group chart to box (issue #413)"
@@ -1233,6 +1255,28 @@ impl<S: LatentClosure> crate::structured_line_search::StructuredLineSearchProble
     fn chart_units(&self) -> Result<Vec<ChartUnit>> {
         self.structure.chart_units(&self.model)
     }
+    fn coordinate_name(&self, index: usize) -> String {
+        match self.latent_structure() {
+            Some(structure) => plan_coordinate_name(structure, &self.model, &self.point, index),
+            None => format!("chart coordinate {index}"),
+        }
+    }
+}
+
+impl<S: LatentClosure> LatentClosureProblem<'_, S> {
+    /// The structure whose plan chart this problem steps; `None` for a closure over subjects.
+    fn latent_structure(&self) -> Option<mantra_engine::LatentStructure> {
+        use mantra_engine::LatentStructure as L;
+        match self.structure.block_kind() {
+            crate::BlockKind::Group => Some(L::Group),
+            crate::BlockKind::GroupChainUnit => Some(L::GroupChain),
+            crate::BlockKind::GroupWithOccasions => Some(L::GroupOccasion),
+            crate::BlockKind::Subject
+            | crate::BlockKind::SubjectMixtureClass
+            | crate::BlockKind::SubjectWithOccasions
+            | crate::BlockKind::SubjectSegmentation => None,
+        }
+    }
 }
 
 /// What the tests of [`TrustRegionProblem::commit`] read from a fitter's problem beyond the trait.
@@ -1303,6 +1347,27 @@ pub(crate) mod refresh_fault {
 
     pub(crate) fn armed() -> bool {
         ARMED.with(|armed| armed.get().is_some())
+    }
+
+    thread_local! {
+        /// Whether the next closing evaluation of a single-level run fails.
+        static CLOSING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Fails the next closing evaluation on this thread, once.
+    pub(crate) fn arm_closing() {
+        CLOSING.with(|armed| armed.set(true));
+    }
+
+    pub(crate) fn closing_armed() -> bool {
+        CLOSING.with(Cell::get)
+    }
+
+    pub(crate) fn check_closing() -> Result<()> {
+        if CLOSING.with(|armed| armed.replace(false)) {
+            return Err(MantraError::Numerical("injected closing fault".into()));
+        }
+        Ok(())
     }
 
     pub(crate) fn check(stage: Stage) -> Result<()> {

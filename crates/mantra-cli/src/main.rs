@@ -1,6 +1,36 @@
 use mantra_cli::outcome::{recorded, CommandOutcome, InvocationVariables};
 
+/// Issue #480: on Linux with glibc, keep freed memory instead of returning it to the system after
+/// every large release. A simulation's host work around its solves was returning its buffers and
+/// faulting them in again: with these two limits the device's arm of the largest recorded
+/// simulation took 8.6 s where it took 13.0 s, with the same output bytes and no more peak memory
+/// where that was read (`docs/accelerator-followup/README.md`). It changes when memory goes back
+/// to the system and no number. A caller who sets glibc's own variables keeps them.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn keep_freed_memory() {
+    let set_by_caller = [
+        "MALLOC_TRIM_THRESHOLD_",
+        "MALLOC_TOP_PAD_",
+        "MALLOC_MMAP_THRESHOLD_",
+        "GLIBC_TUNABLES",
+    ]
+    .iter()
+    .any(|name| std::env::var_os(name).is_some());
+    if set_by_caller {
+        return;
+    }
+    // SAFETY: mallopt takes two integers and is called before any other thread exists.
+    unsafe {
+        libc::mallopt(libc::M_TRIM_THRESHOLD, libc::c_int::MAX);
+        libc::mallopt(libc::M_TOP_PAD, 1 << 30);
+    }
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn keep_freed_memory() {}
+
 fn main() -> anyhow::Result<()> {
+    keep_freed_memory();
     // First, while the process has one thread: the two variables a caller sets for this
     // invocation alone (#463, #464).
     let variables = InvocationVariables::take();
@@ -21,9 +51,17 @@ fn main() -> anyhow::Result<()> {
         });
     #[cfg(feature = "device-cuda")]
     mantra_cli::device::set_cuda(|| match mantra_kernel_cuda::device::Device::open() {
-        Ok(device) => Ok(std::sync::Arc::new(
-            mantra_kernel_cuda::device::DeviceOdeSolver::new(device),
-        )),
+        Ok(device) => {
+            use std::sync::Arc;
+            // One device for the solves and for a closed form's whole terms (issue #480).
+            let values =
+                mantra_kernel_cuda::value_device::DeviceValues::new(Arc::new(device.shared()));
+            let solver = mantra_kernel_cuda::device::DeviceOdeSolver::new(device);
+            Ok(mantra_api::engine::ode_batch::Installed::with_values(
+                Arc::new(solver),
+                Arc::new(values),
+            ))
+        }
         Err(why) => Err(why.to_string()),
     });
     let (outcome, ended) = recorded(&mantra_cli::Terminal, declared, |frontend| {

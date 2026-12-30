@@ -1957,3 +1957,123 @@ fn a_reset_class_needs_its_meaning_and_what_only_an_observation_carries_is_refus
         "{refused:?}"
     );
 }
+
+/// The single cohort whose dose rows are the 12-hourly regimen at steady state (issue #495).
+fn at_steady_state() -> Case {
+    let mut case = Case::load("single")
+        .column("II", ".")
+        .unask("", "inactive_columns")
+        .ask(
+            "/dosing/steady_state",
+            json!({
+                "column": "SS",
+                "interval": "II",
+                "codes": {"1": "replace", "2": "add"}
+            }),
+        );
+    let (evid, ss, ii) = (case.place("EVID"), case.place("SS"), case.place("II"));
+    for row in case.rows.iter_mut().filter(|row| row[evid] == "1") {
+        row[ss] = "1".into();
+        row[ii] = "12".into();
+    }
+    case
+}
+
+/// A steady-state dose row imports as the periodic state of its regimen and then its own dose. An
+/// import that kept the dose alone, gave the state another interval or counted the row twice
+/// fails here.
+#[test]
+fn a_steady_state_dose_row_imports_as_its_regimens_state_and_its_dose() {
+    use mantra_types::steady_state::SteadyStateMode;
+    let case = at_steady_state();
+    let outcome = case.import();
+    let document = outcome
+        .document
+        .clone()
+        .unwrap_or_else(|| panic!("{:#?}", outcome.report.refusals));
+    let own: Vec<&EventRecord> = document
+        .records
+        .iter()
+        .filter(|record| record.source_row == 1)
+        .collect();
+    let [state, dose] = own.as_slice() else {
+        panic!("a state and a dose: {own:#?}");
+    };
+    let EventKind::Reset {
+        compartments,
+        steady_state: Some(regimen),
+        ..
+    } = &state.event
+    else {
+        panic!("{state:?}");
+    };
+    assert!(compartments.is_empty());
+    assert_eq!(regimen.mode, SteadyStateMode::Replace);
+    assert_eq!(
+        (regimen.amount, regimen.interval),
+        (Some(100.0), Some(12.0))
+    );
+    assert_eq!(regimen.administration, DoseAdministration::Extravascular);
+    assert_eq!(regimen.history, None);
+    assert!(matches!(
+        dose.event,
+        EventKind::Dose {
+            amount: Some(100.0),
+            ..
+        }
+    ));
+    assert_eq!((state.time, dose.time), (0.0, 0.0));
+    assert!(state.order < dose.order, "{own:#?}");
+    // The row is one dose row with two records, and the profile it resolved to replays them.
+    let audit = &outcome.report.rows[1];
+    assert_eq!(audit.state, Some(ResolvedState::Dose));
+    assert_eq!(audit.canonical_indices.len(), 2);
+    let resolved = outcome.report.resolved.as_ref().unwrap();
+    assert!(resolved.profile.steady_state.is_some());
+
+    // Everything but the states is what the cohort's own import gives.
+    let without = Case::load("single").bound();
+    let rest: Vec<EventKind> = document
+        .records
+        .iter()
+        .filter(|record| !matches!(record.event, EventKind::Reset { .. }))
+        .map(|record| record.event.clone())
+        .collect();
+    let expected: Vec<EventKind> = without.records.iter().map(|r| r.event.clone()).collect();
+    assert_eq!(rest, expected);
+}
+
+/// What the source says of a steady state and the request does not map is refused, on its row.
+#[test]
+fn a_steady_state_code_the_request_does_not_read_is_refused() {
+    let case = at_steady_state();
+    // A code outside the map, and a regimen with no interval.
+    for (column, value, says) in [
+        ("SS", "3", "`steady_state.codes` does not map it"),
+        ("II", ".", "needs a positive II"),
+    ] {
+        let outcome = case.clone().cell(1, column, value).import();
+        assert!(outcome.document.is_none(), "{column} = {value}");
+        let said = format!("{:?}", outcome.report.refusals);
+        assert!(said.contains(says), "{column} = {value}: {said}");
+    }
+    // On an observation row the code has no dose to belong to.
+    let misplaced = case.clone().cell(2, "SS", "1").import();
+    assert!(misplaced.document.is_none());
+    // One row has one interval, whichever of its two readers names it.
+    let two = case
+        .column("II2", ".")
+        .ask(
+            "/dosing/additional",
+            json!({"count": "ADDL", "interval": "II2"}),
+        )
+        .column("ADDL", ".")
+        .import();
+    let said = &two.report.refusals[0];
+    assert_eq!(said.rule, AdppkRule::RequestInvalid);
+    assert!(
+        said.message.contains("one dosing interval"),
+        "{}",
+        said.message
+    );
+}

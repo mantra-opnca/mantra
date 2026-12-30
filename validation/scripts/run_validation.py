@@ -10,15 +10,17 @@ that bracket the run (the build, the gate) alone and in order.
 
     run_validation.py [ROOT] [--jobs N] [--serial] [--recipe validation-serial]
     run_validation.py [ROOT] --plan FOOTPRINT.json    rewrite validation/dag.json from an audit
+    run_validation.py [ROOT] --update-plan [--new LINE LAYERS]   follow a line added, removed or moved
     run_validation.py [ROOT] --check-plan             fail when the recipe and the plan disagree
 
 The plan, `validation/dag.json`, is made from a serial audit that records which files each line wrote
 (`time_recipe.py --footprint`). Files are matched by layer (`validation/<dir>`, or one file under
 `fixtures/`): a line depends on the latest earlier line that wrote a layer it names or writes, and on every
 earlier line that named a layer it writes. A line that wrote nothing and names nothing (a `verify_*` of what
-the line before it made) depends on the line before it. The plan is committed, so a reader sees what runs
-beside what, and `--check-plan` (in `just check`) fails when the recipe gained, lost or changed a line,
-until the plan is made again. `--serial` runs the recipe in its own order (the same evidence: the
+the line before it made) depends on the line before it. The plan is committed with the layers each line
+wrote, so a reader sees what runs beside what, and `--check-plan` (in `just check`) fails when the recipe
+gained, lost, changed or moved a line, or when a line does not wait, directly or through others, for one
+that rule says it must follow (issue #499). Never edit an index by hand: `--update-plan` works all out again. `--serial` runs the recipe in its own order (the same evidence: the
 gate holds both to the committed reports).
 
 A study never calls cargo (issue #374): a package selection other than the prologue's is its own
@@ -111,19 +113,6 @@ def hidden_layers(root, dumped, line):
     return {layer for layer in layers if layer.startswith("validation/") and layer not in CODE_LAYERS}
 
 
-def unordered_hidden_reads(root, dumped, plan):
-    """(line, layer, writer) for each hidden read whose latest earlier line naming the layer is not one
-    the line waits for: what `--check-plan` refuses."""
-    nodes = plan["nodes"]
-    out = []
-    for index, node in enumerate(nodes):
-        for layer in sorted(hidden_layers(root, dumped, node["command"]) - layers_of(node["command"])):
-            earlier = [j for j in range(index) if layer in layers_of(nodes[j]["command"])]
-            if earlier and earlier[-1] not in node["after"]:
-                out.append((node["command"], layer, nodes[earlier[-1]]["command"]))
-    return out
-
-
 # A cargo build, run or test in a study's command line or a script's argument list.
 CARGO_LINE = re.compile(r"\bcargo\s+(?:\+\S+\s+)?(?:-\S+\s+)*(?:build|run|test)\b")
 CARGO_LIST = re.compile(r"[\"']cargo[\"']\s*,\s*[\"'](?:build|run|test)[\"']")
@@ -179,35 +168,88 @@ def split(lines):
     return lines[:start], lines[start:end], lines[end:]
 
 
+def ordered(entries, hidden=lambda line: set()):
+    """The nodes of `entries` (each a command, its seconds and the layers it `writes`, in the recipe's
+    order) with what each waits for. The one rule the plan is made, updated and checked by."""
+    last_writer = {}  # layer -> index of the latest line that wrote it
+    readers = {}  # layer -> indices that named it since it was last written
+    nodes = []
+    for index, entry in enumerate(entries):
+        line, wrote = entry["command"], set(entry["writes"])
+        mentioned = layers_of(line) | hidden(line)
+        touched = wrote | mentioned
+        deps = set()
+        for layer in touched:
+            if layer in last_writer:
+                deps.add(last_writer[layer])  # read after write, write after write
+        for layer in wrote:
+            deps.update(readers.get(layer, ()))  # write after read
+        if not touched and index:
+            deps.add(index - 1)  # a verify of what the line before it made
+        deps.discard(index)
+        for layer in mentioned - wrote:
+            readers.setdefault(layer, set()).add(index)
+        for layer in wrote:
+            last_writer[layer] = index
+            readers[layer] = set()
+        nodes.append({"command": line, "seconds": entry["seconds"], "writes": sorted(wrote), "after": sorted(deps)})
+    return nodes
+
+
 def build_plan(lines, footprint, hidden=lambda line: set()):
     """The dependency graph of the middle lines, from a serial audit's writes and, for a `just X`
     line, the layers it reads without naming them (`hidden_layers`)."""
     prologue, middle, epilogue = split(lines)
     rows = {row["command"]: row for row in footprint["lines"]}
-    wrote = {line: written_layers(rows.get(line, {}).get("writes", [])) for line in middle}
-    seconds = {line: rows.get(line, {}).get("seconds", 0.0) for line in middle}
-    last_writer = {}  # layer -> index of the latest line that wrote it
-    readers = {}  # layer -> indices that named it since it was last written
-    nodes = []
-    for index, line in enumerate(middle):
-        mentioned = layers_of(line) | hidden(line)
-        touched = wrote[line] | mentioned
-        deps = set()
-        for layer in touched:
-            if layer in last_writer:
-                deps.add(last_writer[layer])  # read after write, write after write
-        for layer in wrote[line]:
-            deps.update(readers.get(layer, ()))  # write after read
-        if not touched and index:
-            deps.add(index - 1)  # a verify of what the line before it made
-        deps.discard(index)
-        for layer in mentioned - wrote[line]:
-            readers.setdefault(layer, set()).add(index)
-        for layer in wrote[line]:
-            last_writer[layer] = index
-            readers[layer] = set()
-        nodes.append({"command": line, "seconds": round(seconds[line], 1), "after": sorted(deps)})
-    return {"prologue": prologue, "nodes": nodes, "epilogue": epilogue}
+    missing = [line for line in middle if line not in rows]
+    if missing:
+        raise SystemExit("the audit did not run these lines, so what they write is not known:\n  " + "\n  ".join(missing))
+    entries = [{"command": line, "seconds": round(rows[line].get("seconds", 0.0), 1),
+                "writes": written_layers(rows[line].get("writes", []))} for line in middle]
+    return {"prologue": prologue, "nodes": ordered(entries, hidden), "epilogue": epilogue}
+
+
+def update_plan(plan, lines, wrote, hidden=lambda line: set()):
+    """The plan after the recipe gained, lost or moved lines: every index is worked out again, none
+    by hand. `wrote` gives the layers each new line writes, by the line; a new line without them is
+    refused, since a dependency on it could not be known."""
+    prologue, middle, epilogue = split(lines)
+    known = {node["command"]: node for node in plan["nodes"]}
+    entries = []
+    for line in middle:
+        if line in wrote:
+            seconds = known.get(line, {}).get("seconds", 0.0)
+            entries.append({"command": line, "seconds": seconds, "writes": wrote[line]})
+        elif "writes" in known.get(line, {}):
+            entries.append(known[line])
+        else:
+            raise SystemExit(f"what `{line}` writes is not known: give it as --new LINE LAYER[,LAYER]")
+    unused = sorted(set(wrote) - set(middle))
+    if unused:
+        raise SystemExit("not a line of the recipe; add it there first:\n  " + "\n  ".join(unused))
+    return {"prologue": prologue, "nodes": ordered(entries, hidden), "epilogue": epilogue}
+
+
+def order_faults(plan, hidden=lambda line: set()):
+    """Why the plan could run a line before one it must follow (issue #499): a node with no record of
+    what it writes, a wait for a later node, or a needed earlier node it does not wait for, directly
+    or through others."""
+    nodes = plan["nodes"]
+    unrecorded = [node["command"] for node in nodes if "writes" not in node]
+    if unrecorded:
+        return [f"{len(unrecorded)} node(s) do not record what they write, so their order cannot be checked "
+                f"(the first: `{unrecorded[0]}`)"]
+    out, before = [], []  # before[i]: every node that is done when node i starts
+    for index, (node, needed) in enumerate(zip(nodes, ordered(nodes, hidden))):
+        late = [j for j in node["after"] if not 0 <= j < index]
+        if late:
+            out.append(f"`{node['command']}` waits for node(s) {late}, which are not before it")
+        reached = set()
+        for j in set(node["after"]) - set(late):
+            reached |= before[j] | {j}
+        before.append(reached)
+        out += [f"`{node['command']}` does not wait for `{nodes[j]['command']}`" for j in needed["after"] if j not in reached]
+    return out
 
 
 def critical_path(nodes):
@@ -224,7 +266,7 @@ def critical_path(nodes):
 
 def plan_matches(plan, lines):
     flat = plan["prologue"] + [node["command"] for node in plan["nodes"]] + plan["epilogue"]
-    return flat == lines or sorted(flat) == sorted(lines)
+    return flat == lines
 
 
 def environment(dumped, jobs):
@@ -320,15 +362,28 @@ def main():
     parser.add_argument("--serial", action="store_true")
     parser.add_argument("--plan", metavar="FOOTPRINT", help="rewrite the plan from a time_recipe.py --footprint report")
     parser.add_argument("--check-plan", action="store_true")
+    parser.add_argument("--update-plan", action="store_true",
+                        help="follow the recipe after a line was added, removed or moved there; every index is worked out again")
+    parser.add_argument("--new", nargs=2, action="append", default=[], metavar=("LINE", "LAYERS"),
+                        help="with --update-plan: a new line and the layers it writes, comma-separated (`-` for none)")
     parser.add_argument("--keep-going", action="store_true",
                         help="run every study a failure does not block, then the epilogue and the gate; fail at the end")
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
     dumped = dump(root)
     lines = lines_of(dumped, arguments.recipe)
+    hidden = lambda line: hidden_layers(root, dumped, line)  # noqa: E731
+    if arguments.new and not arguments.update_plan:
+        parser.error("--new goes with --update-plan")
+    if arguments.update_plan:
+        wrote = {line: set() if layers == "-" else set(layers.split(",")) for line, layers in arguments.new}
+        plan = update_plan(json.loads((root / PLAN).read_text()), lines, wrote, hidden)
+        (root / PLAN).write_bytes((json.dumps(plan, indent=1) + "\n").encode())
+        print(f"{PLAN}: {len(plan['nodes'])} commands")
+        return
     if arguments.plan:
         footprint = json.loads(Path(arguments.plan).read_text())
-        plan = build_plan(lines, footprint, lambda line: hidden_layers(root, dumped, line))
+        plan = build_plan(lines, footprint, hidden)
         (root / PLAN).write_bytes((json.dumps(plan, indent=1) + "\n").encode())
         nodes = plan["nodes"]
         path = max(critical_path(nodes), default=0.0)
@@ -338,12 +393,12 @@ def main():
         return
     plan = json.loads((root / PLAN).read_text())
     if not plan_matches(plan, lines):
-        sys.exit(f"{PLAN} does not match `{arguments.recipe}`: make it again (time_recipe.py --footprint, then --plan)"
+        sys.exit(f"{PLAN} does not match `{arguments.recipe}`, line for line: follow it with --update-plan, or make it "
+                 "again (time_recipe.py --footprint, then --plan)"
                  + ("" if arguments.check_plan else ", or run with --serial"))
-    unordered = unordered_hidden_reads(root, dumped, plan)
-    if unordered:
-        sys.exit("\n".join(f"{PLAN}: `{line}` reads {layer} (its recipe or example names it) but does not wait for `{writer}`"
-                           for line, layer, writer in unordered))
+    faults = order_faults(plan, hidden)
+    if faults and not arguments.serial:
+        sys.exit("\n".join(f"{PLAN}: {fault}" for fault in faults))
     cargo = raw_cargo(root, dumped, [node["command"] for node in plan["nodes"]])
     if cargo:
         sys.exit("\n".join(f"run_validation: {where} calls cargo; run it through validation/scripts/release.py "

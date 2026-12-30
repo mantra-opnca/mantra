@@ -18,13 +18,20 @@ mod encoder;
 mod encoder_tape;
 pub mod family;
 mod fit;
+pub mod global_field;
 pub mod objective;
 mod posterior_search;
+pub mod read;
 mod result;
 
-pub use encoder::{AmortizedEncoder, EncoderScales, EncoderShape};
+pub use encoder::{
+    AmortizedEncoder, EncoderBinding, EncoderScales, EncoderShape, ENCODER_BINDING_SCHEMA,
+};
 pub use family::PosteriorFamily;
 pub use fit::fit_variational;
+pub use read::{
+    ForecastReport, ForecastRequest, FrozenRead, ReadVerification, ReadVerificationReport,
+};
 pub use result::{
     AmortizationGap, SubjectPosterior, VariationalFitResult, VariationalIteration, VariationalStop,
 };
@@ -189,6 +196,36 @@ pub enum ObservationInput {
     /// The value less the typical prediction, over the root mean square of the endpoint's
     /// differences: defined where the prediction is zero.
     TypicalDifference,
+    /// `(y - mu) / sqrt(R_jj)` (issue #488): the record's residual at the typical prediction over
+    /// the standard deviation of its own law there, from the one observation-moment reader the
+    /// weighted residuals use. A log-normal record is read on the log scale. A record whose law
+    /// gives no variance, a censored record and a zero variance are refused by subject and row;
+    /// no working weight stands in. Its scale is one, fixed, and not read from the training set.
+    TypicalStandardized,
+    /// The record's residuals whitened by the first-order marginal law of its subject (issue #488):
+    /// `L r = y - mu` with `L L^T = J Omega J^T + R`, `J` the latent Jacobian at zero, in record
+    /// order, through the one linearized-covariance builder. Defined for the built-in Gaussian
+    /// families; a custom likelihood, a censored record and a law with no Cholesky factor are
+    /// refused by name. Its scale is one, fixed. Never called a conditional weighted residual.
+    PopulationWhitened,
+}
+
+impl ObservationInput {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Raw => "raw",
+            Self::TypicalRatio => "typical_ratio",
+            Self::TypicalDifference => "typical_difference",
+            Self::TypicalStandardized => "typical_standardized",
+            Self::PopulationWhitened => "population_whitened",
+        }
+    }
+
+    /// Whether the input is a residual on a unit scale of its own, so that no scale is read from
+    /// the training subjects.
+    pub fn is_standardized(self) -> bool {
+        matches!(self, Self::TypicalStandardized | Self::PopulationWhitened)
+    }
 }
 
 /// The amortized schedule (issue #55): one encoder reads each subject's records and gives its
@@ -224,6 +261,18 @@ pub struct Amortization {
     /// An encoder to start from. With no iterations it is only read: new subjects' posteriors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<AmortizedEncoder>,
+    /// The frozen read (issue #488): `start`'s encoder pass alone over the subjects, no bound
+    /// evaluated, no posterior searched and no parameter moved. The result holds each subject's
+    /// posterior mean and covariance and no objective. Needs `start` and `iterations: 0`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only: bool,
+    /// What a frozen read is checked against, each arm named and costed (issue #488).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<read::ReadVerification>,
+    /// A frozen read's forecast (issue #488): each subject's posterior from its records up to a
+    /// declared time, pushed through the fitted factor and the shared simulator to its later ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast: Option<read::ForecastRequest>,
 }
 
 impl Amortization {
@@ -293,6 +342,35 @@ impl Amortization {
                  has not; declare the posterior optimizer `lbfgs`",
                 rules.family.name()
             ));
+        }
+        if self.read_only {
+            if self.start.is_none() {
+                return refuse("read_only reads a declared `start` encoder, and none is".into());
+            }
+            if rules.iterations > 0 {
+                return refuse(format!(
+                    "read_only moves nothing, so `iterations` must be 0, not {}",
+                    rules.iterations
+                ));
+            }
+            if self.gap_steps > 0 {
+                return refuse(
+                    "read_only evaluates no bound; a refinement from the encoder's posteriors is \
+                     `verification.refinement_steps`, not `gap_steps`"
+                        .into(),
+                );
+            }
+            if let Some(verification) = &self.verification {
+                verification.validate(rules)?;
+            }
+            if let Some(forecast) = &self.forecast {
+                forecast.validate()?;
+            }
+        } else if self.verification.is_some() || self.forecast.is_some() {
+            return refuse(
+                "`verification` and `forecast` are a frozen read's; declare `read_only: true`"
+                    .into(),
+            );
         }
         Ok(())
     }
@@ -463,16 +541,16 @@ impl VariationalPolicy {
         if let Some(amortization) = &self.amortization {
             amortization.validate(self)?;
         }
-        let read_only = self
-            .amortization
-            .as_ref()
-            .is_some_and(|a| a.start.is_some());
-        if (self.iterations == 0 && !read_only) || self.evaluation_draws < 2 {
+        let read_only = self.amortization.as_ref().is_some_and(|a| a.read_only);
+        if self.iterations == 0 && !read_only {
             return refuse(
-                "variational.iterations must be at least one and variational.evaluation_draws at \
-                 least two"
+                "variational.iterations must be at least one; a declared encoder is read without \
+                 moving anything under `amortization.read_only: true` (issue #488)"
                     .into(),
             );
+        }
+        if self.evaluation_draws < 2 {
+            return refuse("variational.evaluation_draws must be at least two".into());
         }
         Ok(())
     }

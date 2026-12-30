@@ -863,6 +863,11 @@
           "const": "population_prior",
           "description": "A declared population prior's negative log density (issue #202).",
           "type": "string"
+        },
+        {
+          "const": "survival_to_entry",
+          "description": "Under the `origin_population` entry law, the log of every subject's marginal probability of\nsurviving to entry, which the objective is divided by (issue #401).",
+          "type": "string"
         }
       ]
     },

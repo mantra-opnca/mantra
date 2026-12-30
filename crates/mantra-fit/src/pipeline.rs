@@ -631,13 +631,8 @@ fn run_stages(
     request.validate_for(structure)?;
     // A plan with `model_events` rules: every stage is checked before any runs (issue #326).
     for stage in &request.stages {
-        crate::model_events_support::check_model_events_fit(
-            stage.optimizer,
-            &plan,
-            structure,
-            &stage.config,
-        )
-        .map_err(|error| MantraError::Unsupported(format!("stage `{}`: {error}", stage.id)))?;
+        crate::model_events_support::check_model_events_fit(stage.optimizer, &plan, &stage.config)
+            .map_err(|error| MantraError::Unsupported(format!("stage `{}`: {error}", stage.id)))?;
     }
     let started = std::time::Instant::now();
     let mut stages: Vec<PipelineStage> = Vec::with_capacity(request.stages.len());

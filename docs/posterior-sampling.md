@@ -58,6 +58,21 @@ Metropolis-within-Gibbs takes no gradient, so it offers none. On the calibration
 save about 7% of a gradient (`validation/first_order_cost/`), since that posterior's six-record
 kernel is a small part of a gradient.
 
+With `--ode-gradient checkpointed_adjoint` (issue #480) a NUTS gradient of a plan with random
+effects takes each subject's observation term and gradient by one forward solve and one backward
+sweep (`mantra_information::subject_gradient`, the route the variational stage reads), where the
+default takes forward sensitivities. It is declared, never chosen: the two agree to the solver's
+tolerance and not to the bit, so the draws are another run's, and the result's `execution` names
+the route. On the myelosuppression example (24 subjects, 4 chains, 40 warm-up and 20 retained
+draws) the two runs counted the same divergences, failed transitions and subject passes and their
+R-hat values agreed to three digits. Its cost does not grow with the number of parameters, so it
+is for a network's weights: on a 125-weight network it took a seventeenth of the forward route's
+time at 8 subjects and a ninth at 64 (20 threads, `docs/accelerator-followup/README.md`), and with
+ten coordinates 1.3 to 2.4 times the forward route's. It needs a `generic_ode` plan the checkpointed adjoint covers
+(`docs/execution-contract.md`, "The checkpointed adjoint gradient"), and is what `--device cuda`
+takes for `nuts`: there the first-order method is `tsit45_jet` or `vern7_jet`, the chains' subjects
+go to the device together, and the draws are the bytes of the same route on the threads.
+
 ## The request
 
 `PosteriorSamplingPolicy`. Every field has a default, so a request names only what it changes.
@@ -255,18 +270,45 @@ fit. See `docs/bayesian-covariate-search.md`.
 model's calibration. Its law is `DeterministicMechanisticPosterior`, never the population posterior of
 this page ([`qsp.md`](qsp.md), "The posterior of a calibration").
 
+`mantra fit --optimizer nuts` or `metropolis-gibbs` on a package that declares no random effect
+(issue #494) samples the posterior of its population coordinates under `FixedEffectsLikelihood` and the
+prior. It is `BayesianJointContinuous` with nothing joined to the population, and the result's boundary
+diagnostics say so. `retain_latent` is refused, because there is nothing to retain.
+`the_samplers_give_the_exact_posterior_of_the_population_coordinates`
+(`tests/fixed_effects_model.rs`) holds both to a quadrature.
+
+## Occasion effects (issue #494)
+
+A plan with occasion effects is sampled in its single-level form, the one the EM stages use
+(`expectation_maximization/occasion_replicas.rs`): an effect per occasion in the subject block, the
+occasions' copies sharing one covariance.
+- The population coordinates, the prior, `model` and every summary are the package's own: the free
+  coordinates of the two forms are the same numbers in the same order, which is checked at the start.
+- Retained effects are named by occasion (`KAPPA_CL__occasion_2`), and a subject's absent occasions are
+  drawn from their prior. The result's `single_level_form` says so.
+- `simulate --posterior-sample` simulates new subjects from such a sample. It refuses the `sampled`
+  subjects, whose effects are named in the other form.
+- `metropolis-gibbs` walks a covariance with more than one occasion copy; it has no conjugate draw for one.
+
+Plans with period effects, a held occasion covariance, or a dose whose parameters outlive its
+occasion have no such form and are refused by name.
+`the_samplers_give_the_exact_posterior_in_the_packages_own_coordinates` (`tests/occasion_em_stages.rs`)
+holds both samplers to a quadrature of the exact posterior.
+
 ## What it refuses
 
 By name:
 - a run without a population prior;
 - a prior that leaves a coordinate without a density, or that a sampler cannot write on its chart
   (a chart-measure `flat` on an Omega diagonal);
-- occasion- and group-level plans, mixtures, FREM and held-zero effects: the target's state is each
-  subject's effects under one Omega. Occasion effects declared as `iov_lumped` are such effects and
+- group-level plans, mixtures and FREM: the target's state is each
+  subject's effects under one Omega. An effect held at zero is not part of the state (issue #494): it is
+  taken out of the model, and is zero in every retained draw. Occasion effects declared as `iov_lumped` are such effects and
   are sampled (`tests/occasion_em_stages.rs` holds the target to an RK4 solution);
 - a free `omega` cell read by an expression (issue #97): the target's Omega steps take the records to
   depend on Omega through the effects alone;
-- process noise, and a censored record whose likelihood defines no probability for it;
+- process noise whose drift, diffusion or read-out has no exact Kalman law
+  ([`differential-sde.md`](differential-sde.md)), and a censored record whose likelihood defines no probability for it;
 - Omega relations, fixed effects on the two-to-one square chart;
 - the other sampler's settings;
 - uncertainty requests, and a population objective other than `bayesian-joint-continuous`.

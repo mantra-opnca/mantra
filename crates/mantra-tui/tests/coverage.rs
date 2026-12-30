@@ -216,6 +216,7 @@ fn every_record_kind() -> Vec<EventRecord> {
             EventKind::Reset {
                 compartments: vec![],
                 assignment: None,
+                steady_state: None,
             },
         ),
         record(
@@ -224,6 +225,7 @@ fn every_record_kind() -> Vec<EventRecord> {
             EventKind::Reset {
                 compartments: vec!["central".into()],
                 assignment: None,
+                steady_state: None,
             },
         ),
         record(

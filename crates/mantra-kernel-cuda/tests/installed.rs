@@ -38,8 +38,17 @@ fn package(
     subjects: usize,
 ) -> (ExecutableModelPlan, SegmentedPopulation) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    package_of(&std::fs::read(root.join(model)).unwrap(), events, subjects)
+}
+
+fn package_of(
+    model: &[u8],
+    events: &Path,
+    subjects: usize,
+) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let read = |file: &Path| std::fs::read(root.join(file)).unwrap();
-    let plan = load_model_package(&read(model))
+    let plan = load_model_package(model)
         .unwrap()
         .package
         .compile()
@@ -163,6 +172,74 @@ fn a_simulation_is_the_same_bytes() {
     }
 }
 
+/// A right-hand side that reads `asin`, `atan`, `lgamma`, `digamma` and `trigamma` of its state
+/// (issue #480: they had no device form and such a model was refused). Fails for a back end that
+/// refuses one of them, and for a wrong coefficient of `atan`; `tests/host_bits.rs` is what holds
+/// each port to the last bit.
+#[test]
+fn a_right_hand_side_of_the_inverse_and_gamma_functions_is_the_same_bytes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let directory = Path::new("examples/models/indirect-response-type-1");
+    let mut model: Value =
+        serde_json::from_slice(&std::fs::read(root.join(directory).join("model.json")).unwrap())
+            .unwrap();
+    let derivative = &mut model["scientific_model"]["components"][0]["derivatives"][0];
+    // The drug's concentration over its IC50: it has no unit and is not negative, so `x / (1 + x)`
+    // is inside `asin`'s domain and `1 + x` inside the gamma functions'.
+    let amount = json!({"op": "state", "id": "A"});
+    let volume = json!({"op": "fixed", "id": "V"});
+    let x = json!({
+        "op": "divide",
+        "numerator": {"op": "divide", "numerator": amount, "denominator": volume},
+        "denominator": {"op": "individual", "id": "IC50_i"},
+    });
+    let above = json!({"op": "add", "args": [{"op": "constant", "value": 1.0}, x]});
+    let terms: Vec<Value> = [
+        (
+            "asin",
+            json!({"op": "divide", "numerator": x, "denominator": above}),
+        ),
+        ("atan", x.clone()),
+        ("lgamma", above.clone()),
+        ("digamma", above.clone()),
+        ("trigamma", above.clone()),
+    ]
+    .into_iter()
+    .map(|(op, arg)| json!({"op": op, "arg": arg}))
+    .collect();
+    // A small part of the elimination, so the term has the derivative's unit.
+    let rate = json!({
+        "op": "divide",
+        "numerator": {"op": "individual", "id": "CL_i"},
+        "denominator": volume,
+    });
+    *derivative = json!({
+        "op": "subtract",
+        "left": derivative.clone(),
+        "right": {"op": "multiply", "args": [
+            {"op": "constant", "value": 0.001},
+            rate,
+            amount,
+            {"op": "add", "args": terms},
+        ]},
+    });
+    let (plan, population) = package_of(
+        &serde_json::to_vec(&model).unwrap(),
+        &directory.join("events.json"),
+        4,
+    );
+    let config = SimulationConfig {
+        replicates: 3,
+        generic_ode_solver: policy().generic_ode_solver,
+        ..Default::default()
+    };
+    let report = held("simulate-functions", || {
+        let report = simulate_population_stochastic(&plan, &population, &config, &policy(), "hash");
+        serde_json::to_value(report.unwrap()).unwrap()
+    });
+    assert_eq!(report.engine, Default::default(), "{report:?}");
+}
+
 /// A network in the right-hand side reads a covariate that steps at 12 h, between the records:
 /// the solves after it run under the new value. Fails for a step that is missed, late or entered
 /// by a lane at its start, and for a back end that is left out of it.
@@ -249,6 +326,105 @@ fn a_support_distribution_is_the_same_bytes() {
         "npag",
         fit("tolerance-moderator", OptimizerKind::Npag, config),
     );
+}
+
+/// A Laplace fit by an optimizer that reads the contracted adjoint (issue #480): every trial's
+/// mode searches a pass at a time and every gradient's contracted passes in one batch, at the
+/// back end, give the fit the threads give; `rbfgs`' metric and `rtr`'s metric and Hessian are
+/// the threads' either way. Fails for a search seeded otherwise, a pass with other directions, or a gradient
+/// assembled from another subject's pass.
+#[test]
+fn a_laplace_fit_by_the_contracted_adjoint_is_the_same_bytes() {
+    let laplace = |method: GenericOdeSolverMethod| {
+        let mut policy = policy();
+        policy.generic_ode_solver.higher_order = method;
+        policy.generic_ode_solver.second_order = method;
+        policy.generic_ode_solver.first_order = method;
+        policy.execution.ode_gradient = mantra_types::OdeGradientRealization::ContractedAdjoint;
+        policy
+    };
+    for (name, optimizer, method) in [
+        (
+            "laplace-lbfgs",
+            OptimizerKind::Lbfgs,
+            GenericOdeSolverMethod::Tsit45Jet,
+        ),
+        (
+            "laplace-bfgs",
+            OptimizerKind::Bfgs,
+            GenericOdeSolverMethod::Vern7Jet,
+        ),
+        (
+            "laplace-rbfgs",
+            OptimizerKind::Rbfgs,
+            GenericOdeSolverMethod::Tsit45Jet,
+        ),
+        (
+            "laplace-rtr",
+            OptimizerKind::Rtr,
+            GenericOdeSolverMethod::Tsit45Jet,
+        ),
+    ] {
+        let (plan, population) = example("friberg-myelosuppression", 6);
+        let config = FitConfig {
+            max_iterations: 3,
+            ..Default::default()
+        };
+        let policy = laplace(method);
+        let report = held(name, || {
+            let fit =
+                mantra_fit::fit_with_optimizer(optimizer, &plan, &population, &policy, &config);
+            serde_json::to_value(fit.unwrap()).unwrap()
+        });
+        assert!(report.engine.is_empty(), "{name}: {report:?}");
+    }
+}
+
+/// The optimizers that read the forward gradient, which has no batched form: at a back end
+/// their mode searches are its passes and their derivatives the threads' (issue #480). Fails for
+/// a search the back end seeds or stops otherwise.
+#[test]
+fn a_laplace_fit_by_the_forward_gradient_searches_its_modes_at_the_back_end() {
+    for (name, optimizer) in [
+        ("laplace-natural-gradient", OptimizerKind::NaturalGradient),
+        ("laplace-fisher", OptimizerKind::Fisher),
+        ("laplace-euclidean", OptimizerKind::Euclidean),
+        ("laplace-rtr-forward", OptimizerKind::Rtr),
+        ("laplace-rbfgs-forward", OptimizerKind::Rbfgs),
+    ] {
+        let (plan, population) = example("friberg-myelosuppression", 6);
+        let config = FitConfig {
+            max_iterations: 3,
+            ..Default::default()
+        };
+        let mut policy = policy();
+        policy.generic_ode_solver.higher_order = GenericOdeSolverMethod::Tsit45Jet;
+        policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+        policy.generic_ode_solver.first_order = GenericOdeSolverMethod::Tsit45Jet;
+        held(name, || {
+            let fit =
+                mantra_fit::fit_with_optimizer(optimizer, &plan, &population, &policy, &config);
+            serde_json::to_value(fit.unwrap()).unwrap()
+        });
+    }
+}
+
+/// Without the declared contracted adjoint a Laplace fit at a back end, by an optimizer that
+/// reads it, is refused by name before it begins.
+#[test]
+fn a_laplace_fit_by_the_forward_gradient_is_refused_by_name() {
+    let (plan, population) = example("friberg-myelosuppression", 2);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let config = FitConfig::default();
+    for optimizer in [OptimizerKind::Lbfgs, OptimizerKind::Bfgs] {
+        let fit =
+            || mantra_fit::fit_with_optimizer(optimizer, &plan, &population, &policy(), &config);
+        let refused = installed.run(fit).unwrap_err().to_string();
+        assert!(
+            refused.contains("--ode-gradient contracted_adjoint"),
+            "{optimizer:?}: {refused}"
+        );
+    }
 }
 
 fn binding_package() -> mantra_model::ModelPackage {
@@ -400,6 +576,31 @@ fn a_plan_with_no_batched_form_is_refused_by_name() {
         refused.contains("host C does not run this model"),
         "{refused}"
     );
+}
+
+/// A simulation with occasion-level effects makes no batch, so with a back end installed it is
+/// refused by name; it used to run on the threads and end as if the back end had been used.
+#[test]
+fn an_occasion_simulation_is_refused_by_name() {
+    let (plan, population) = example("iov-occasions", 2);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let config = SimulationConfig::default();
+    let run = || {
+        mantra_engine::simulate_population_occasion_aware_stochastic_with_replicate_models(
+            std::slice::from_ref(&plan),
+            &population,
+            &config,
+            &policy(),
+            "hash",
+        )
+    };
+    let refused = installed.run(run).unwrap_err().to_string();
+    assert!(
+        refused.contains("host C does not run this model") && refused.contains("occasion-level"),
+        "{refused}"
+    );
+    // With none installed it runs as it did.
+    run().unwrap();
 }
 
 /// Candidates past the hold-out are screened or simulated, each in its place.

@@ -6,12 +6,30 @@
 //! nothing is merged or dropped silently, and a subject left out says why.
 
 use crate::request::{
-    CausalErRequest, IntervalGrid, MediatorRead, FEATURE_EXPOSURE, FEATURE_EXPOSURE_LAG1,
-    FEATURE_INTERVAL, FEATURE_INTERVAL_LENGTH, FEATURE_INTERVAL_START, LAG1_SUFFIX,
+    CausalErRequest, CompetingEventsDeclaration, IntervalGrid, MediatorRead, WithinIntervalOrder,
+    FEATURE_EXPOSURE, FEATURE_EXPOSURE_LAG1, FEATURE_INTERVAL, FEATURE_INTERVAL_LENGTH,
+    FEATURE_INTERVAL_START, LAG1_SUFFIX,
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::covariates::{resolve_subject_covariates, resolve_subject_series_covariate};
 use std::collections::BTreeMap;
+
+/// What ended an interval: nothing, the primary event, or the declared competing event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntervalEvent {
+    None,
+    Primary,
+    Competing,
+}
+
+impl IntervalEvent {
+    pub fn is_primary(self) -> bool {
+        self == Self::Primary
+    }
+    pub fn is_competing(self) -> bool {
+        self == Self::Competing
+    }
+}
 
 /// One followed interval of one subject.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,11 +38,13 @@ pub struct IntervalRow {
     pub interval: usize,
     pub start: f64,
     pub end: f64,
-    pub event: bool,
+    pub event: IntervalEvent,
     /// The interval exposure, or why it could not be computed (filled by `exposure`).
     pub exposure: Result<f64, String>,
     /// Per declared mediator, its value in this interval (`None`: missing).
     pub mediators: Vec<Option<f64>>,
+    /// The row's inverse-probability-of-censoring weight (one without informative censoring).
+    pub weight: f64,
 }
 
 /// A subject's followed intervals: every interval up to its event, or to the end of its follow-up.
@@ -35,7 +55,10 @@ pub struct SubjectHistory {
     pub index: usize,
     pub baseline: BTreeMap<String, f64>,
     pub rows: Vec<IntervalRow>,
+    /// The 1-based interval of the primary event.
     pub event_interval: Option<usize>,
+    /// The 1-based interval of the competing event (issue #338).
+    pub competing_interval: Option<usize>,
     /// Follow-up ended before the horizon without an event.
     pub censored: bool,
 }
@@ -54,6 +77,8 @@ pub struct Table {
     pub mediators: Vec<String>,
     pub subjects: Vec<SubjectHistory>,
     pub excluded: Vec<Excluded>,
+    /// Whether a competing event is declared.
+    pub competing: bool,
 }
 
 fn series_points(subject: &SubjectEvents, series: &str) -> Vec<(f64, f64)> {
@@ -79,6 +104,15 @@ pub fn build(
 ) -> Table {
     let factorization = &request.factorization;
     let outcome = &request.estimand.outcome;
+    let competing = match &request.identification.competing_events {
+        CompetingEventsDeclaration::NoneDefined => None,
+        CompetingEventsDeclaration::CauseSpecific {
+            series,
+            event_value,
+            order,
+            ..
+        } => Some((series.as_str(), *event_value, *order)),
+    };
     let n = grid.intervals();
     let mut subjects = Vec::new();
     let mut excluded = Vec::new();
@@ -118,6 +152,26 @@ pub fn build(
                 }
             }
         }
+        let mut competing_interval = None;
+        if let Some((series, value, order)) = competing {
+            for (t, v) in series_points(subject, series) {
+                if let Some(k) = interval_of(t) {
+                    if v == value {
+                        competing_interval =
+                            Some(competing_interval.map_or(k, |e: usize| e.min(k)));
+                    }
+                }
+            }
+            // Within one interval the declared order decides which event ended follow-up.
+            if let (Some(p), Some(c)) = (event_interval, competing_interval) {
+                match order {
+                    _ if c < p => event_interval = None,
+                    _ if p < c => competing_interval = None,
+                    WithinIntervalOrder::CompetingFirst => event_interval = None,
+                    WithinIntervalOrder::PrimaryFirst => competing_interval = None,
+                }
+            }
+        }
         let Some(last) = followed else {
             excluded.push(Excluded {
                 subject: id,
@@ -131,7 +185,12 @@ pub fn build(
             });
             continue;
         };
-        let through = event_interval.unwrap_or(last);
+        let ended = match (event_interval, competing_interval) {
+            (Some(p), _) => Some(p),
+            (None, Some(c)) => Some(c),
+            (None, None) => None,
+        };
+        let through = ended.unwrap_or(last);
         let mediator_points: Vec<Vec<(f64, f64)>> = factorization
             .mediators
             .iter()
@@ -142,7 +201,13 @@ pub fn build(
                 interval: k + 1,
                 start: grid.start(k),
                 end: grid.end(k),
-                event: event_interval == Some(k),
+                event: if event_interval == Some(k) {
+                    IntervalEvent::Primary
+                } else if competing_interval == Some(k) {
+                    IntervalEvent::Competing
+                } else {
+                    IntervalEvent::None
+                },
                 exposure: Err("not computed".into()),
                 mediators: factorization
                     .mediators
@@ -150,6 +215,7 @@ pub fn build(
                     .zip(&mediator_points)
                     .map(|(m, points)| mediator_value(points, m.read, grid.start(k)))
                     .collect(),
+                weight: 1.0,
             })
             .collect();
         subjects.push(SubjectHistory {
@@ -158,7 +224,8 @@ pub fn build(
             baseline,
             rows,
             event_interval: event_interval.map(|k| k + 1),
-            censored: event_interval.is_none() && last + 1 < n,
+            competing_interval: competing_interval.map(|k| k + 1),
+            censored: ended.is_none() && last + 1 < n,
         });
     }
     Table {
@@ -170,6 +237,7 @@ pub fn build(
             .collect(),
         subjects,
         excluded,
+        competing: competing.is_some(),
     }
 }
 

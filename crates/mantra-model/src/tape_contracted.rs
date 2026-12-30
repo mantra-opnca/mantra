@@ -222,7 +222,7 @@ impl<const K: usize> SweepScalar for Tangent<K> {
 
 /// A scalar the walk carries: its value and what it holds of its derivatives in the random
 /// effects, each entry a [`SweepScalar`].
-pub trait SmoothJet: Copy {
+pub trait SmoothJet: Clone {
     type Scalar: SweepScalar;
     fn zero() -> Self;
     fn constant(value: Self::Scalar) -> Self;
@@ -529,6 +529,448 @@ fn pull_binary<const C: usize, T: SweepScalar>(
                 + f.d3[u + 2] * square(1, 1));
         ContractedJet(back)
     })
+}
+
+/// A jet that holds a value, gradient and Hessian over the random effects: what the forward solve
+/// carries ([`EtaJet`], or [`WideEta`] at a width no copy of the pass is compiled for).
+pub trait SecondOrderJet: SmoothJet {
+    /// The coordinate `index` itself, at `value`.
+    fn coordinate(value: Self::Scalar, index: usize) -> Self;
+    fn gradient(&self) -> &[Self::Scalar];
+    /// Calls `visit(a, b, entry)` for the Hessian's entries `a <= b`.
+    fn for_each_second(&self, visit: impl FnMut(usize, usize, Self::Scalar));
+}
+
+impl<const Q: usize, const S: usize, T: SweepScalar> SecondOrderJet for EtaJet<Q, S, T> {
+    fn coordinate(value: T, index: usize) -> Self {
+        Self::coordinate(value, index)
+    }
+    fn gradient(&self) -> &[T] {
+        self.gradient()
+    }
+    fn for_each_second(&self, visit: impl FnMut(usize, usize, T)) {
+        self.for_each_second(visit)
+    }
+}
+
+/// A contracted jet, which is also the shape of a cotangent: what the backward sweep carries
+/// ([`ContractedJet`], or [`WideContracted`]).
+pub trait Cotangent: SmoothJet {
+    /// `[v, l, d_1, ..]`, or the value alone.
+    fn entries(&self) -> &[Self::Scalar];
+    fn entries_mut(&mut self) -> &mut [Self::Scalar];
+    fn is_zero(&self) -> bool {
+        self.entries().iter().all(|entry| entry.is_zero())
+    }
+    /// The cotangent of one factor where its product with `other` has the cotangent `out`.
+    fn pull_factor(other: &Self, out: &Self) -> Self;
+    /// The cotangent of `self` where `phi(self)` has the cotangent `out`.
+    fn pull_unary(&self, outer: &[Self::Scalar; 4], out: &Self) -> Self;
+    /// The cotangents of both arguments of `f` where its value has the cotangent `out`.
+    fn pull_binary(arguments: [&Self; 2], f: &BinaryJet<Self::Scalar>, out: &Self) -> [Self; 2];
+}
+
+impl<const C: usize, T: SweepScalar> Cotangent for ContractedJet<C, T> {
+    fn entries(&self) -> &[T] {
+        &self.0
+    }
+    fn entries_mut(&mut self) -> &mut [T] {
+        &mut self.0
+    }
+    #[inline]
+    fn is_zero(&self) -> bool {
+        self.is_zero()
+    }
+    #[inline]
+    fn pull_factor(other: &Self, out: &Self) -> Self {
+        Self::pull_factor(other, out)
+    }
+    #[inline]
+    fn pull_unary(&self, outer: &[T; 4], out: &Self) -> Self {
+        self.pull_unary(outer, out)
+    }
+    #[inline]
+    fn pull_binary(arguments: [&Self; 2], f: &BinaryJet<T>, out: &Self) -> [Self; 2] {
+        pull_binary(arguments, f, out)
+    }
+}
+
+/// How many random effects a pass carries, and the jets it carries them in. [`Compiled`] is a copy
+/// of the pass for one width, its jets arrays on the stack; [`AnyWidth`] is one copy for every
+/// width, its jets on the heap (issue #502). Both run the same operations in the same order, so
+/// a width gives the same bits under either.
+pub trait SweepWidth {
+    type Eta<T: SweepScalar>: SecondOrderJet<Scalar = T>;
+    type Contracted<T: SweepScalar>: Cotangent<Scalar = T>;
+    fn random_effects() -> usize;
+    /// Entries of [`Self::Eta`] and of [`Self::Contracted`].
+    fn eta_entries() -> usize;
+    fn contracted_entries() -> usize;
+}
+
+/// The pass compiled for `Q` random effects: `S = 1 + Q + Q (Q + 1) / 2` and `C = Q + 2`, or
+/// `C = 1` with no random effect, the gradient alone.
+pub struct Compiled<const Q: usize, const S: usize, const C: usize>;
+
+impl<const Q: usize, const S: usize, const C: usize> SweepWidth for Compiled<Q, S, C> {
+    type Eta<T: SweepScalar> = EtaJet<Q, S, T>;
+    type Contracted<T: SweepScalar> = ContractedJet<C, T>;
+    fn random_effects() -> usize {
+        const { assert!(C == Q + CONTRACTED_DIRECTIONS || (Q == 0 && C == 1)) };
+        Q
+    }
+    fn eta_entries() -> usize {
+        S
+    }
+    fn contracted_entries() -> usize {
+        C
+    }
+}
+
+thread_local! {
+    /// The random effects of the [`AnyWidth`] pass this thread is running.
+    static WIDTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The pass at a width known when it runs. A pass runs on one thread from start to end, and
+/// declares its width there with [`AnyWidth::enter`] before it makes a jet.
+pub struct AnyWidth;
+
+/// Restores the width that was in force when it was made.
+pub struct WidthInForce(usize);
+
+impl AnyWidth {
+    pub fn enter(random_effects: usize) -> WidthInForce {
+        WidthInForce(WIDTH.replace(random_effects))
+    }
+}
+
+impl Drop for WidthInForce {
+    fn drop(&mut self) {
+        WIDTH.set(self.0);
+    }
+}
+
+impl SweepWidth for AnyWidth {
+    type Eta<T: SweepScalar> = WideEta<T>;
+    type Contracted<T: SweepScalar> = WideContracted<T>;
+    fn random_effects() -> usize {
+        WIDTH.get()
+    }
+    fn eta_entries() -> usize {
+        let q = WIDTH.get();
+        1 + q + q * (q + 1) / 2
+    }
+    fn contracted_entries() -> usize {
+        WIDTH.get() + CONTRACTED_DIRECTIONS
+    }
+}
+
+/// [`EtaJet`] at the width in force: the same entries in the same order, on the heap.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WideEta<T = f64> {
+    q: usize,
+    entries: Box<[T]>,
+}
+
+impl<T: SweepScalar> WideEta<T> {
+    /// The jet whose entries are `entries`, [`EtaJet`]'s in its order, at the width in force.
+    pub fn of_entries(entries: &[T]) -> Self {
+        assert_eq!(entries.len(), AnyWidth::eta_entries());
+        Self {
+            q: WIDTH.get(),
+            entries: entries.into(),
+        }
+    }
+
+    pub fn entries(&self) -> &[T] {
+        &self.entries
+    }
+
+    fn like(&self) -> Self {
+        Self {
+            q: self.q,
+            entries: vec![T::constant(0.0); self.entries.len()].into_boxed_slice(),
+        }
+    }
+}
+
+impl<T: SweepScalar> SmoothJet for WideEta<T> {
+    type Scalar = T;
+
+    fn zero() -> Self {
+        Self {
+            q: WIDTH.get(),
+            entries: vec![T::constant(0.0); AnyWidth::eta_entries()].into_boxed_slice(),
+        }
+    }
+
+    fn constant(value: T) -> Self {
+        let mut jet = Self::zero();
+        jet.entries[0] = value;
+        jet
+    }
+
+    fn value(&self) -> T {
+        self.entries[0]
+    }
+
+    #[inline]
+    fn add_scaled(&mut self, factor: f64, other: &Self) {
+        for (a, b) in self.entries.iter_mut().zip(other.entries.iter()) {
+            *a += b.times(factor);
+        }
+    }
+
+    #[inline]
+    fn add_product(&mut self, factor: T, other: &Self) {
+        for (a, b) in self.entries.iter_mut().zip(other.entries.iter()) {
+            *a += factor * *b;
+        }
+    }
+
+    #[inline]
+    fn multiply(&self, other: &Self) -> Self {
+        let (x, y, q) = (&self.entries, &other.entries, self.q);
+        let mut jet = self.like();
+        let out = &mut jet.entries;
+        for i in 0..x.len() {
+            out[i] = x[0] * y[i] + y[0] * x[i];
+        }
+        out[0] = x[0] * y[0];
+        let mut at = 1 + q;
+        for a in 1..=q {
+            for b in a..=q {
+                out[at] += x[a] * y[b] + x[b] * y[a];
+                at += 1;
+            }
+        }
+        jet
+    }
+
+    #[inline]
+    fn unary(&self, outer: &[T; 4]) -> Self {
+        let (x, q) = (&self.entries, self.q);
+        let mut jet = self.like();
+        let out = &mut jet.entries;
+        for i in 0..x.len() {
+            out[i] = outer[1] * x[i];
+        }
+        out[0] = outer[0];
+        let mut at = 1 + q;
+        for a in 1..=q {
+            for b in a..=q {
+                out[at] += outer[2] * x[a] * x[b];
+                at += 1;
+            }
+        }
+        jet
+    }
+
+    fn binary(&self, other: &Self, f: &BinaryJet<T>) -> Self {
+        let (x, y, q) = (&self.entries, &other.entries, self.q);
+        let mut jet = self.like();
+        let out = &mut jet.entries;
+        for i in 0..x.len() {
+            out[i] = f.d1[0] * x[i] + f.d1[1] * y[i];
+        }
+        out[0] = f.value;
+        let mut at = 1 + q;
+        for a in 1..=q {
+            for b in a..=q {
+                out[at] += f.d2[0][0] * x[a] * x[b]
+                    + f.d2[0][1] * (x[a] * y[b] + x[b] * y[a])
+                    + f.d2[1][1] * y[a] * y[b];
+                at += 1;
+            }
+        }
+        jet
+    }
+}
+
+impl<T: SweepScalar> SecondOrderJet for WideEta<T> {
+    fn coordinate(value: T, index: usize) -> Self {
+        let mut jet = Self::constant(value);
+        jet.entries[1 + index] = T::constant(1.0);
+        jet
+    }
+
+    fn gradient(&self) -> &[T] {
+        &self.entries[1..=self.q]
+    }
+
+    fn for_each_second(&self, mut visit: impl FnMut(usize, usize, T)) {
+        let mut at = 1 + self.q;
+        for a in 0..self.q {
+            for b in a..self.q {
+                visit(a, b, self.entries[at]);
+                at += 1;
+            }
+        }
+    }
+}
+
+/// [`ContractedJet`] at the width in force: the same entries in the same order, on the heap.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WideContracted<T = f64>(Box<[T]>);
+
+#[inline]
+fn wide_directions<T: SweepScalar>(a: &[T], b: &[T]) -> T {
+    let mut sum = T::constant(0.0);
+    for j in CONTRACTED_DIRECTIONS..a.len() {
+        sum += a[j] * b[j];
+    }
+    sum
+}
+
+impl<T: SweepScalar> WideContracted<T> {
+    fn like(&self) -> Self {
+        Self(vec![T::constant(0.0); self.0.len()].into_boxed_slice())
+    }
+}
+
+impl<T: SweepScalar> WideContracted<T> {
+    /// The jet whose entries are `entries`, [`ContractedJet`]'s in its order.
+    pub fn of_entries(entries: &[T]) -> Self {
+        Self(entries.into())
+    }
+}
+
+impl<T: SweepScalar> SmoothJet for WideContracted<T> {
+    type Scalar = T;
+
+    fn zero() -> Self {
+        Self(vec![T::constant(0.0); AnyWidth::contracted_entries()].into_boxed_slice())
+    }
+
+    fn constant(value: T) -> Self {
+        let mut jet = Self::zero();
+        jet.0[0] = value;
+        jet
+    }
+
+    fn value(&self) -> T {
+        self.0[0]
+    }
+
+    #[inline]
+    fn add_scaled(&mut self, factor: f64, other: &Self) {
+        for (a, b) in self.0.iter_mut().zip(other.0.iter()) {
+            *a += b.times(factor);
+        }
+    }
+
+    #[inline]
+    fn add_product(&mut self, factor: T, other: &Self) {
+        for (a, b) in self.0.iter_mut().zip(other.0.iter()) {
+            *a += factor * *b;
+        }
+    }
+
+    #[inline]
+    fn multiply(&self, other: &Self) -> Self {
+        let (x, y) = (&self.0, &other.0);
+        let mut jet = self.like();
+        let out = &mut jet.0;
+        for i in 0..x.len() {
+            out[i] = x[0] * y[i] + y[0] * x[i];
+        }
+        out[0] = x[0] * y[0];
+        out[CONTRACTED_SECOND] += wide_directions(x, y).times(2.0);
+        jet
+    }
+
+    #[inline]
+    fn unary(&self, outer: &[T; 4]) -> Self {
+        let x = &self.0;
+        let mut jet = self.like();
+        let out = &mut jet.0;
+        for i in 0..x.len() {
+            out[i] = outer[1] * x[i];
+        }
+        out[0] = outer[0];
+        out[CONTRACTED_SECOND] += outer[2] * wide_directions(x, x);
+        jet
+    }
+
+    fn binary(&self, other: &Self, f: &BinaryJet<T>) -> Self {
+        let (x, y) = (&self.0, &other.0);
+        let mut jet = self.like();
+        let out = &mut jet.0;
+        for i in 0..x.len() {
+            out[i] = f.d1[0] * x[i] + f.d1[1] * y[i];
+        }
+        out[0] = f.value;
+        out[CONTRACTED_SECOND] += f.d2[0][0] * wide_directions(x, x)
+            + f.d2[0][1].times(2.0) * wide_directions(x, y)
+            + f.d2[1][1] * wide_directions(y, y);
+        jet
+    }
+}
+
+impl<T: SweepScalar> Cotangent for WideContracted<T> {
+    fn entries(&self) -> &[T] {
+        &self.0
+    }
+
+    fn entries_mut(&mut self) -> &mut [T] {
+        &mut self.0
+    }
+
+    #[inline]
+    fn pull_factor(other: &Self, out: &Self) -> Self {
+        let (y, o) = (&other.0, &out.0);
+        let mut jet = out.like();
+        let back = &mut jet.0;
+        for i in 0..o.len() {
+            back[i] = y[0] * o[i];
+        }
+        back[0] += wide_directions(y, o) + y[1] * o[1];
+        for j in CONTRACTED_DIRECTIONS..o.len() {
+            back[j] += o[1].times(2.0) * y[j];
+        }
+        jet
+    }
+
+    #[inline]
+    fn pull_unary(&self, outer: &[T; 4], out: &Self) -> Self {
+        let (x, o) = (&self.0, &out.0);
+        let mut jet = out.like();
+        let back = &mut jet.0;
+        for i in 0..o.len() {
+            back[i] = outer[1] * o[i];
+        }
+        back[0] += outer[2] * (wide_directions(x, o) + o[1] * x[1])
+            + outer[3] * o[1] * wide_directions(x, x);
+        for j in CONTRACTED_DIRECTIONS..o.len() {
+            back[j] += outer[2].times(2.0) * o[1] * x[j];
+        }
+        jet
+    }
+
+    fn pull_binary(arguments: [&Self; 2], f: &BinaryJet<T>, out: &Self) -> [Self; 2] {
+        let o = &out.0;
+        let x = arguments.map(|jet| &jet.0);
+        let square = |m: usize, n: usize| wide_directions(x[m], x[n]);
+        std::array::from_fn(|u| {
+            let mut jet = out.like();
+            let back = &mut jet.0;
+            for i in 0..o.len() {
+                back[i] = f.d1[u] * o[i];
+            }
+            for (m, argument) in x.iter().enumerate() {
+                back[0] += f.d2[u][m] * (wide_directions(argument, o) + o[1] * argument[1]);
+                for j in CONTRACTED_DIRECTIONS..o.len() {
+                    back[j] += o[1].times(2.0) * f.d2[u][m] * argument[j];
+                }
+            }
+            back[0] += o[1]
+                * (f.d3[u] * square(0, 0)
+                    + f.d3[u + 1].times(2.0) * square(0, 1)
+                    + f.d3[u + 2] * square(1, 1));
+            jet
+        })
+    }
 }
 
 /// A function of one slot.
@@ -1021,7 +1463,7 @@ impl ContractedTape {
                     sum
                 }
                 Operation::Subtract(a, b) => {
-                    let mut out = *get(a);
+                    let mut out = get(a).clone();
                     out.add_scaled(-1.0, get(b));
                     out
                 }
@@ -1062,7 +1504,7 @@ impl ContractedTape {
         slots.resize(self.operations.len(), J::zero());
         self.walk(0..self.first_stage, slots, |operation| match operation {
             Operation::Fixed(index) => J::constant(fixed[*index]),
-            Operation::Random(index) => random[*index],
+            Operation::Random(index) => random[*index].clone(),
             _ => J::zero(),
         })
     }
@@ -1073,26 +1515,26 @@ impl ContractedTape {
             self.first_stage..self.operations.len(),
             slots,
             |operation| match operation {
-                Operation::State(index) => state[*index],
+                Operation::State(index) => state[*index].clone(),
                 _ => J::zero(),
             },
         )
     }
 
     pub fn output<J: SmoothJet>(&self, index: usize, slots: &[J]) -> J {
-        slots[self.outputs[index] as usize]
+        slots[self.outputs[index] as usize].clone()
     }
 
-    fn pull<const C: usize, T: SweepScalar>(
+    fn pull<J: Cotangent>(
         &self,
         range: std::ops::Range<usize>,
-        slots: &[ContractedJet<C, T>],
-        back: &mut [ContractedJet<C, T>],
-        mut leaf: impl FnMut(&Operation, &ContractedJet<C, T>),
+        slots: &[J],
+        back: &mut [J],
+        mut leaf: impl FnMut(&Operation, &J),
     ) -> Result<()> {
         let get = |at: &Slot| &slots[*at as usize];
         for slot in range.rev() {
-            let out = back[slot];
+            let out = back[slot].clone();
             if out.is_zero() {
                 continue;
             }
@@ -1107,8 +1549,7 @@ impl ContractedTape {
                     }
                     for (factor, moving) in &self.pairs[pairs.clone()] {
                         let weight = get(factor).value();
-                        back[*factor as usize]
-                            .add_scaled(1.0, &ContractedJet::pull_factor(get(moving), &out));
+                        back[*factor as usize].add_scaled(1.0, &J::pull_factor(get(moving), &out));
                         back[*moving as usize].add_product(weight, &out);
                     }
                 }
@@ -1119,16 +1560,12 @@ impl ContractedTape {
                 Operation::Negate(a) => back[*a as usize].add_scaled(-1.0, &out),
                 Operation::Scale(factor, a) => {
                     let weight = get(factor).value();
-                    back[*factor as usize]
-                        .add_scaled(1.0, &ContractedJet::pull_factor(get(a), &out));
+                    back[*factor as usize].add_scaled(1.0, &J::pull_factor(get(a), &out));
                     back[*a as usize].add_product(weight, &out);
                 }
                 Operation::Multiply(a, b) => {
                     let (x, y) = (get(a), get(b));
-                    let (to_a, to_b) = (
-                        ContractedJet::pull_factor(y, &out),
-                        ContractedJet::pull_factor(x, &out),
-                    );
+                    let (to_a, to_b) = (J::pull_factor(y, &out), J::pull_factor(x, &out));
                     back[*a as usize].add_scaled(1.0, &to_a);
                     back[*b as usize].add_scaled(1.0, &to_b);
                 }
@@ -1140,7 +1577,7 @@ impl ContractedTape {
                 Operation::Binary(op, a, b) => {
                     let (x, y) = (get(a), get(b));
                     let f = binary_at(op, [x.value(), y.value()])?;
-                    let [to_a, to_b] = pull_binary([x, y], &f, &out);
+                    let [to_a, to_b] = J::pull_binary([x, y], &f, &out);
                     back[*a as usize].add_scaled(1.0, &to_a);
                     back[*b as usize].add_scaled(1.0, &to_b);
                 }
@@ -1150,22 +1587,22 @@ impl ContractedTape {
     }
 
     /// Clears the cotangents of a segment.
-    pub fn begin_pull<const C: usize, T: SweepScalar>(&self, back: &mut Vec<ContractedJet<C, T>>) {
+    pub fn begin_pull<J: Cotangent>(&self, back: &mut Vec<J>) {
         back.clear();
-        back.resize(self.operations.len(), ContractedJet::zero());
+        back.resize(self.operations.len(), J::zero());
     }
 
     /// Sweeps one stage back from the outputs' cotangents: adds the state leaves' cotangents to
     /// `state`, and leaves what reaches the segment's own operations in `back` until
     /// [`Self::end_pull`]. `slots` holds the stage's walk.
-    pub fn pull_stage<const C: usize, T: SweepScalar>(
+    pub fn pull_stage<J: Cotangent>(
         &self,
-        slots: &[ContractedJet<C, T>],
-        outputs: &[ContractedJet<C, T>],
-        back: &mut [ContractedJet<C, T>],
-        state: &mut [ContractedJet<C, T>],
+        slots: &[J],
+        outputs: &[J],
+        back: &mut [J],
+        state: &mut [J],
     ) -> Result<()> {
-        back[self.first_stage..].fill(ContractedJet::zero());
+        back[self.first_stage..].fill(J::zero());
         for (&slot, cotangent) in self.outputs.iter().zip(outputs) {
             back[slot as usize].add_scaled(1.0, cotangent);
         }
@@ -1183,12 +1620,12 @@ impl ContractedTape {
 
     /// Sweeps the segment's own operations back once, adding the fixed and random leaves'
     /// cotangents to `fixed` and `random`.
-    pub fn end_pull<const C: usize, T: SweepScalar>(
+    pub fn end_pull<J: Cotangent>(
         &self,
-        slots: &[ContractedJet<C, T>],
-        back: &mut [ContractedJet<C, T>],
-        fixed: &mut [ContractedJet<C, T>],
-        random: &mut [ContractedJet<C, T>],
+        slots: &[J],
+        back: &mut [J],
+        fixed: &mut [J],
+        random: &mut [J],
     ) -> Result<()> {
         self.pull(
             0..self.first_stage,

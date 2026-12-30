@@ -106,7 +106,8 @@ pub struct ObservationLaw<'a> {
     record_values: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
-fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
+/// Whether a family's outcomes are discrete, where the tag alone says so.
+pub fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
     Some(match family {
         LikelihoodFamily::Poisson
         | LikelihoodFamily::NegativeBinomial

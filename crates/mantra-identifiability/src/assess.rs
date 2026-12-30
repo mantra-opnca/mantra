@@ -470,7 +470,11 @@ fn assess_point(
                 ));
             }
         }
-        let censored = point.record_counts.get("censored").copied().unwrap_or(0);
+        let mut censored = point.record_counts.get("censored").copied().unwrap_or(0);
+        if matches!(request.operator, OperatorSpec::EventTimeExpectedInformation) {
+            // An event time's censoring is in its expectation, never an exact observation.
+            censored -= event_time_censorings(&plan, population);
+        }
         if censored > 0 {
             match request.censoring {
                 CensoringTreatment::Reject => incomplete.push(format!(
@@ -610,6 +614,9 @@ fn evaluate_operator(
     match operator {
         OperatorSpec::EtaZeroExpectedFim => {
             dispatch(InformationKind::IndividualExpectedFimAtEtaZero)
+        }
+        OperatorSpec::EventTimeExpectedInformation => {
+            dispatch(InformationKind::EventTimeExpectedInformationAtEtaZero)
         }
         OperatorSpec::LatentZeroExpectedFim => {
             dispatch(InformationKind::FixedEffectExpectedFimAtLatentZero)
@@ -894,10 +901,26 @@ fn record_counts(population: &SegmentedPopulation) -> BTreeMap<String, usize> {
     counts
 }
 
+/// The records [`record_counts`] counts as censored that belong to a `time_to_event` endpoint.
+fn event_time_censorings(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> usize {
+    population
+        .subjects
+        .iter()
+        .flat_map(|subject| &subject.events)
+        .filter(|record| {
+            classify_record_state(&record.event).0 == "censored"
+                && plan
+                    .endpoint_index(record.endpoint.as_ref())
+                    .is_ok_and(|index| plan.endpoints[index].time_to_event.is_some())
+        })
+        .count()
+}
+
 fn additive_records(kind: InformationKind) -> bool {
     matches!(
         kind,
         InformationKind::IndividualExpectedFimAtEtaZero
+            | InformationKind::EventTimeExpectedInformationAtEtaZero
             | InformationKind::FixedEffectExpectedFimAtLatentZero
             | InformationKind::ConditionalGaussNewton
             | InformationKind::FixedEffectConditionalGaussNewtonLatentModes
@@ -1184,6 +1207,9 @@ fn placeholder_declaration(
 ) -> OperatorDeclaration {
     let kind = match &request.operator {
         OperatorSpec::EtaZeroExpectedFim => InformationKind::IndividualExpectedFimAtEtaZero,
+        OperatorSpec::EventTimeExpectedInformation => {
+            InformationKind::EventTimeExpectedInformationAtEtaZero
+        }
         OperatorSpec::LatentZeroExpectedFim => InformationKind::FixedEffectExpectedFimAtLatentZero,
         OperatorSpec::MonteCarloExpectedFim { .. } => InformationKind::MonteCarloExpectedFim,
         OperatorSpec::LaplaceExpectedScoreInformation { .. } => {

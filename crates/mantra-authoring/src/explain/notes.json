@@ -1090,7 +1090,7 @@
    }
   },
   "time_to_event": {
-   "definition": "hazard h(t) = pred along the solve, H(t) its integral from the state start: an event at t scores H(t) - ln h(t), a right-censored record H(t)",
+   "definition": "hazard h(t) = pred along the solve, H(t) its integral from the state start: an event at t scores H(t) - ln h(t), a right-censored record H(t); `entry` and `risk_gaps` accumulate H inside the subject's risk windows alone, `process` allows repeated events on a total or gap clock, `assessments` scores an event known between two visits, `causes` competing terminal events by cause",
    "example": {
     "base": "empty",
     "operations": [

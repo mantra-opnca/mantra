@@ -516,6 +516,22 @@ fn administration_key(administration: DoseAdministration) -> String {
     }
 }
 
+/// Where the occasion the record at `trigger` opens begins: at the record itself, or at the
+/// steady-state reset right before it at its time. That reset is the history of the dose that
+/// follows it, one row of a dataset, so its implied doses take that dose's occasion (issue #495).
+fn opens_at(subject: &SubjectEvents, trigger: usize) -> usize {
+    let events = &subject.events;
+    let its_history = |before: &usize| {
+        matches!(events[trigger].event, EventKind::Dose { .. })
+            && events[*before].time == events[trigger].time
+            && crate::steady_state::regimen_of(&events[*before]).is_some()
+    };
+    trigger
+        .checked_sub(1)
+        .filter(its_history)
+        .unwrap_or(trigger)
+}
+
 /// Resolves one subject's occasion schedule.
 pub fn build_subject_schedule(
     rule: &OccasionRule,
@@ -613,7 +629,11 @@ pub fn build_subject_schedule(
     // boundary carries no state action or likelihood term, so it joins the first occasion without
     // invoking the policy (a covariate value was once counted, which refused a `reject` model whose
     // covariate records were ordered before the first dose; found under issue #300).
-    let first_trigger = triggers.first().map(|(index, _)| *index);
+    let opens: Vec<usize> = triggers
+        .iter()
+        .map(|(index, _)| opens_at(subject, *index))
+        .collect();
+    let first_trigger = opens.first().copied();
     // A state start (issue #303) is neither: it says where the state begins. Nor is an output
     // trace's probe (issue #327): it reads the state where it stands and is never a record, so a
     // probe before the first dose joins the first occasion instead of opening one of its own (it
@@ -723,7 +743,7 @@ pub fn build_subject_schedule(
     let mut current: Option<usize> = if own_pre_boundary { Some(0) } else { None };
     let trigger_offset = usize::from(own_pre_boundary);
     for index in 0..subject.events.len() {
-        if next_trigger < triggers.len() && triggers[next_trigger].0 == index {
+        if opens.get(next_trigger) == Some(&index) {
             current = Some(next_trigger + trigger_offset);
             next_trigger += 1;
         }
@@ -1150,6 +1170,70 @@ pub(crate) struct OccasionFeed<'a, T: mantra_model::DualNumber> {
     #[allow(dead_code)]
     period_by_source_row: Option<BTreeMap<usize, usize>>,
     subject: SubjectId,
+    /// The group in force: the last popped step's, the first record's before that. An event a
+    /// rule generates is applied in it (issue #332).
+    current: usize,
+}
+
+/// The dose context of each `iov_lumped` group and the group each chain root is in (issue #332).
+pub(crate) struct LumpedContexts<'c, T: mantra_model::DualNumber> {
+    by_group: Vec<&'c crate::dose_events::DoseContext<T>>,
+    roots: crate::ode::RootPairs,
+}
+
+impl<'c, T: mantra_model::DualNumber> LumpedContexts<'c, T> {
+    /// `stream` and `schedule` as [`OccasionFeed::for_lumped`] takes them.
+    pub fn new(
+        stream: &crate::prepared::ExecutionStream<'_>,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+        contexts: &'c DoseContexts<T>,
+    ) -> Result<Self> {
+        let groups: BTreeMap<usize, usize> = subject
+            .events
+            .iter()
+            .zip(schedule.record_group.iter())
+            .map(|(record, &group)| (record.source_row, group))
+            .collect();
+        let steps = stream
+            .order()
+            .iter()
+            .map(|&index| {
+                let record = &stream.events[index as usize];
+                let group = groups.get(&record.source_row).copied().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "subject {}: execution record at source row {} has no occasion schedule \
+                         entry",
+                        subject.subject.0, record.source_row
+                    ))
+                })?;
+                Ok((record.time, record.source_row, (group, 0)))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let by_group = (0..schedule.group_count())
+            .map(|group| {
+                contexts.of(group, 0).ok_or_else(|| {
+                    MantraError::Unsupported(
+                        "this iov_lumped execution path does not carry the events a model's \
+                         rules generate (issue #332)"
+                            .into(),
+                    )
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Self {
+            by_group,
+            roots: crate::ode::RootPairs::of_steps(&steps),
+        })
+    }
+
+    /// The context in force at `root`.
+    pub fn at(
+        &self,
+        root: crate::model_events::ChainRoot,
+    ) -> &'c crate::dose_events::DoseContext<T> {
+        self.by_group[self.roots.pair(root).0]
+    }
 }
 
 impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
@@ -1161,8 +1245,8 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         subject: &SubjectEvents,
         schedule: &SubjectOccasionSchedule,
     ) -> Result<Self> {
-        // Compilation runs no rule natively beside the effects this loop switches; one that got
-        // here would lose its events.
+        // Compilation runs no rule natively beside an occasion or period block; one that got here
+        // would lose its events. A lumped plan's come through `for_lumped`.
         if crate::dose_events::runs_rules_natively(model) {
             return Err(MantraError::Unsupported(
                 "the occasion-aware loop of a closed-form kernel does not carry the events a \
@@ -1170,6 +1254,34 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
                     .into(),
             ));
         }
+        Self::build(model, stream, subject, schedule)
+    }
+
+    /// The feed of an `iov_lumped` plan, with what its rules generate queued (issue #332): a chain
+    /// reads the effects of the group its root is in, and each event is applied in the group in
+    /// force where it falls, which it does not change.
+    pub fn for_lumped(
+        model: &'a mantra_model::ExecutableModelPlan,
+        stream: &'a crate::prepared::ExecutionStream<'_>,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+        contexts: &DoseContexts<T>,
+    ) -> Result<Self> {
+        let mut feed = Self::build(model, stream, subject, schedule)?;
+        if crate::dose_events::runs_rules_natively(model) {
+            let lumped = LumpedContexts::new(stream, subject, schedule, contexts)?;
+            feed.scheduler
+                .queue_generated_events(&|root| lumped.at(root))?;
+        }
+        Ok(feed)
+    }
+
+    fn build(
+        model: &'a mantra_model::ExecutableModelPlan,
+        stream: &'a crate::prepared::ExecutionStream<'_>,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+    ) -> Result<Self> {
         if subject.events.len() != schedule.record_group.len() {
             return Err(MantraError::Validation(format!(
                 "subject {}: schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",
@@ -1184,12 +1296,16 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
             .zip(schedule.record_group.iter())
             .map(|(record, &group)| (record.source_row, group))
             .collect();
-        Ok(Self {
+        let mut feed = Self {
             scheduler: crate::dose_events::EventScheduler::for_groups(model, stream),
             group_by_source_row,
             period_by_source_row: None,
             subject: subject.subject.clone(),
-        })
+            current: 0,
+        };
+        // Before anything is queued the next step is the first record.
+        feed.current = feed.first_group()?;
+        Ok(feed)
     }
 
     /// Attaches a period schedule to an already-built feed (issue #81 Stage 2a phase 3b), so
@@ -1225,6 +1341,9 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
     }
 
     fn group_of(&self, source_row: usize) -> Result<usize> {
+        if source_row == crate::dose_events::GENERATED_SOURCE_ROW {
+            return Ok(self.current);
+        }
         self.group_by_source_row
             .get(&source_row)
             .copied()
@@ -1292,6 +1411,7 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
             return Ok(None);
         };
         let group = self.group_of(step.source_row)?;
+        self.current = group;
         Ok(Some((step, group)))
     }
 
@@ -1360,7 +1480,17 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
                 dose_context,
             )?)),
             Some(drive) => {
-                let mut feed = OccasionFeed::new(model, events, subject, drive.schedule)?;
+                let mut feed = if model.iov_lumped.is_empty() {
+                    OccasionFeed::new(model, events, subject, drive.schedule)?
+                } else {
+                    OccasionFeed::for_lumped(
+                        model,
+                        events,
+                        subject,
+                        drive.schedule,
+                        &drive.contexts,
+                    )?
+                };
                 if let Some(period_schedule) = drive.period_schedule {
                     feed = feed.with_period_schedule(subject, period_schedule)?;
                 }

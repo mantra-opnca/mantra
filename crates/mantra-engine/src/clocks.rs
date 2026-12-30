@@ -68,6 +68,9 @@ enum Source {
     Nominal,
     /// A regimen's occurrences, `(start, period)` in time order.
     Regimen(Vec<(f64, f64)>),
+    /// The spans `[start, end)` a time_to_event endpoint's subject is in one of its risk windows
+    /// (issue #401): defined inside them and nowhere else.
+    Windows(Vec<(f64, f64)>),
     /// The subject's declared calendar, if it declares one.
     Calendar {
         calendar: Option<Calendar>,
@@ -144,6 +147,13 @@ impl Source {
                 let &(start, period) = cycles.iter().rev().find(|(start, _)| *start <= time)?;
                 Some(start + ((time - start) / period).floor() * period)
             }
+            Self::Windows(spans) => {
+                let time = at.time();
+                spans
+                    .iter()
+                    .find(|(start, end)| *start <= time && time < *end)
+                    .map(|(start, _)| *start)
+            }
             Self::Calendar {
                 calendar,
                 projection,
@@ -183,6 +193,11 @@ impl Source {
             Self::Anchors { instants, .. } => {
                 instants.iter().copied().filter(|&t| inside(t)).collect()
             }
+            Self::Windows(spans) => spans
+                .iter()
+                .flat_map(|&(start, end)| [start, end])
+                .filter(|&t| inside(t))
+                .collect(),
             Self::Calendar {
                 calendar,
                 projection,
@@ -443,6 +458,7 @@ impl SubjectClocks {
             time,
             slots: self.at_instant(time),
             assignment: None,
+            steady_state: None,
             equilibrate: None,
         }
     }
@@ -616,6 +632,9 @@ fn source(
             TimeAnchor::PreviousObservation { endpoint } => Source::PreviousObservation {
                 endpoint: endpoint.clone(),
             },
+            TimeAnchor::AtRisk { endpoint, window } => Source::Windows(
+                crate::time_to_event::risk_windows(plan, subject, endpoint, *window)?,
+            ),
             anchor => Source::Anchors {
                 direction: *direction,
                 select: clock.select,
@@ -822,6 +841,7 @@ declare (issue #303)",
                 let EventKind::Reset {
                     compartments: reset,
                     assignment,
+                    ..
                 } = &record.event
                 else {
                     continue;
@@ -929,7 +949,12 @@ declare (issue #303)",
                 ));
             }
         }
-        TimeAnchor::PreviousRecord | TimeAnchor::PreviousObservation { .. } => {}
+        TimeAnchor::Event { endpoint } => instants.extend(crate::time_to_event::event_instants(
+            plan, subject, endpoint, selection,
+        )?),
+        TimeAnchor::PreviousRecord
+        | TimeAnchor::PreviousObservation { .. }
+        | TimeAnchor::AtRisk { .. } => {}
     }
     // A selection by position counts anchors in canonical order; an infusion's end can fall
     // after a later record, so the instants are sorted only for the time-ordered selections.

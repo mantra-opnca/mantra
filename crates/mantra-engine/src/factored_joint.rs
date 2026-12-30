@@ -108,6 +108,12 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
         .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
     {
         "an endpoint is behind a hidden chain, whose term is not a sum over records"
+    } else if model
+        .endpoints
+        .iter()
+        .any(|endpoint| !endpoint.state_reads.is_empty())
+    {
+        "a likelihood reads the state"
     } else {
         return None;
     };
@@ -167,6 +173,7 @@ pub(crate) fn factors(
         return Err(refused(&reason));
     }
     crate::initial_state::refuse_equilibrated_start(subject, "the factored joint pass")?;
+    crate::steady_state::refuse(subject, "the factored joint pass")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_count();
     let q = eta.len();

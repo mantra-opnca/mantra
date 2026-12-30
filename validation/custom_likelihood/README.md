@@ -106,8 +106,8 @@ Finite differences of a Poisson record (`poisson`, lambda = 3.5, y = 4) against 
 ![Accuracy & Performance](assets/custom-likelihood-accuracy-performance.png)
 
 <!-- performance:start -->
-- **Record Throughput**: scalar NLL evaluates at **12.2 million evaluations/second** (82.0 ns/eval). Second-order AD evaluates at **1.9 million evals/second** (527.1 ns/eval). Fourth-order AD (all of $d_1$..$d_4$) evaluates at **1.02 million evals/second** (0.981 µs/eval). A five-point finite-difference record derivative costs 431.9 ns/eval.
-- **Subject Conditional-Mode Solve**: exact AD computes the conditional-mode gradient and Hessian in **7.10 µs/eval**, running **12.20x faster** than central finite differences (86.59 µs/eval) while delivering exact, noise-free derivatives.
+- **Record Throughput**: scalar NLL evaluates at **11.9 million evaluations/second** (84.3 ns/eval). Second-order AD evaluates at **1.9 million evals/second** (524.0 ns/eval). Fourth-order AD (all of $d_1$..$d_4$) evaluates at **1.02 million evals/second** (0.984 µs/eval). A five-point finite-difference record derivative costs 395.2 ns/eval.
+- **Subject Conditional-Mode Solve**: exact AD computes the conditional-mode gradient and Hessian in **7.21 µs/eval**, running **5.56x faster** than central finite differences (40.13 µs/eval) while delivering exact, noise-free derivatives.
 <!-- performance:end -->
 
 ---

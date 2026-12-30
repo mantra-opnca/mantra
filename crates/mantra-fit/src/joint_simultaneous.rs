@@ -2459,7 +2459,8 @@ pub fn fit_joint_simultaneous_experimental(
             .as_ref()
             .is_some_and(|(resolved, _)| resolved.covers_omega_properly(omega_dimension));
         let evaluated = population.subjects.len();
-        if evaluated == 0 || (evaluated < omega_dimension && !held_by_prior) {
+        let declared = config.fit.allow_fewer_subjects_than_omega_coordinates;
+        if evaluated == 0 || (evaluated < omega_dimension && !held_by_prior && !declared) {
             return Err(MantraError::Numerical(format!(
                 "only {evaluated} subjects successfully evaluated, but Omega estimation requires \
                  at least {omega_dimension} subjects; failed: {}",
@@ -5016,6 +5017,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,
             replicates: 20,
@@ -5175,6 +5177,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,
             replicates: 500,
@@ -5370,6 +5373,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,
             replicates: 500,
@@ -5555,6 +5559,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,
             replicates: 500,

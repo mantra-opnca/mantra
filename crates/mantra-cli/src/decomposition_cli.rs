@@ -421,10 +421,7 @@ fn load_document(path: &Path, bytes: &[u8]) -> Result<Loaded> {
     }
     if value.get("iterations").is_some() {
         let result = fit::AnyFitResult::from_json(bytes).map_err(anyhow::Error::msg)?;
-        let name = match &result {
-            fit::AnyFitResult::SingleLevel(r) => r.population_evaluation.objective_name.clone(),
-            _ => mantra_api::model::LAPLACE_CONTINUOUS_NAME.to_string(),
-        };
+        let name = result.objective_name();
         return Ok(from_fit_path(
             summary(path, InputKind::FitResult, &name),
             result.objective_decomposition(),

@@ -1893,6 +1893,64 @@ fn add_iov_lumped_adds_tied_occasion_etas_that_compile_to_a_lumped_plan() {
     );
 }
 
+/// The pairs of `block`'s effects whose covariance a fit of the package estimates.
+fn free_covariances(bytes: &[u8]) -> Vec<(String, String)> {
+    let plan = mantra_model::load_model_package(bytes)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let free = plan.omega_free_indices();
+    let name = |i: usize| plan.eta_ids[free[i]].0.clone();
+    plan.omega_free_coordinate_entries()
+        .into_iter()
+        .filter(|(i, j)| i != j)
+        .map(|(i, j)| (name(i.min(j)), name(i.max(j))))
+        .collect()
+}
+
+/// Issue #506: with the block dense, the first occasion's eta covaried with the subject effects and
+/// the tied later ones could not. Checking the later ones alone would have passed.
+#[test]
+fn no_occasion_eta_of_add_iov_lumped_covaries_with_anything() {
+    let lumped = |id: &str, individual: &str, block: &str| TransformOperation::AddIovLumped {
+        id: id.into(),
+        individual_parameter: individual.into(),
+        block: block.into(),
+        rule: per_dose_rule(),
+        max_groups: 3,
+        variance: 0.03,
+    };
+    let before = free_covariances(&oral());
+    assert_eq!(before.len(), 3, "the subject block is dense: {before:?}");
+    let structured = TransformOperation::SetBlockStructure {
+        block: "IIV".into(),
+        structure: Some(
+            serde_json::from_value(json!({
+                "kind": "block_diagonal", "blocks": [["ETA_CL", "ETA_V", "ETA_KA"]]
+            }))
+            .unwrap(),
+        ),
+    };
+    // On a dense block, on one that declares a structure, for two parameters, and in a block the
+    // operation makes: the subject effects keep what they had and nothing is added.
+    let dense = edit(&oral(), &[lumped("CL_IOV", "CL_i", "IIV")]);
+    let declared = edit(&oral(), &[structured, lumped("CL_IOV", "CL_i", "IIV")]);
+    let two = [
+        lumped("CL_IOV", "CL_i", "IIV"),
+        lumped("V_IOV", "V_i", "IIV"),
+    ];
+    assert_eq!(free_covariances(&dense.bytes), before);
+    assert!(dense.bytes == declared.bytes, "one structure either way");
+    assert_eq!(free_covariances(&edit(&oral(), &two).bytes), before);
+    let apart = edit(&oral(), &[lumped("CL_IOV", "CL_i", "IOV")]);
+    let doc: Value = serde_json::from_slice(&apart.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["random_effects"][1]["structure"]["blocks"],
+        json!([["CL_IOV_OCC1"], ["CL_IOV_OCC2"], ["CL_IOV_OCC3"]])
+    );
+}
+
 #[test]
 fn add_occasion_effect_declares_an_occasion_block_that_compiles() {
     let out = edit(

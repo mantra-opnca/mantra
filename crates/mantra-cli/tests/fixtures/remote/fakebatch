@@ -21,6 +21,7 @@ case "$action" in
     dir="$root/queue/$id"
     mkdir -p "$dir"
     echo "$name" > "$dir/name"
+    echo "$*" > "$dir/asked"
     echo PENDING > "$dir/state"
     (
       while [ -f "$root/faults/queue" ] && [ ! -f "$dir/cancelled" ]; do sleep 0.1; done

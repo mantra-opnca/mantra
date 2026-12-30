@@ -498,6 +498,9 @@ fn information_kind_label(kind: InformationKind) -> String {
     }
     let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
+        InformationKind::EventTimeExpectedInformationAtEtaZero => {
+            "event_time_expected_information_at_eta_zero"
+        }
         InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
         InformationKind::PopulationExpectedCurvatureNllObservedHessian => {
             "population_expected_curvature_nll_observed_hessian"
@@ -770,6 +773,7 @@ pub fn objective_approximation(kind: InformationKind) -> MarginalApproximation {
         }
         // Every other kind's probes and baseline score the Laplace objective.
         InformationKind::IndividualExpectedFimAtEtaZero
+        | InformationKind::EventTimeExpectedInformationAtEtaZero
         | InformationKind::ConditionalGaussNewton
         | InformationKind::PopulationObservedHessian
         | InformationKind::SubjectScoreOuterProduct
@@ -793,6 +797,7 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
     use InformationKind::*;
     match kind {
         IndividualExpectedFimAtEtaZero
+        | EventTimeExpectedInformationAtEtaZero
         | ConditionalGaussNewton
         | PopulationObservedHessian
         | SubjectScoreOuterProduct
@@ -2209,6 +2214,7 @@ mod tests {
         use mantra_model::GridFactor;
         use InformationKind::*;
         for kind in [
+            EventTimeExpectedInformationAtEtaZero,
             IndividualExpectedFimAtEtaZero,
             ConditionalGaussNewton,
             PopulationExpectedCurvatureNllObservedHessian,

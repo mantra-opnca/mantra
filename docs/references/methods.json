@@ -704,7 +704,7 @@
         }
       ],
       "doc": "docs/variational.md",
-      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. With fresh draws an Adam step is by default also evaluated on its own draws before the next set; checking it on the next set alone is a declared option. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous. With `amortization` declared, one attention encoder gives every subject's posterior from its records and the target is named AmortizedGaussianVariationalBound. The population law is the package's own (its Omega and covariate models), the encoder has no dropout, its activation is smooth, the posterior is written by the declared family with no added ridge, the pretraining descends the likelihood at the prior mean where the article uses an L1 norm, and a warm-up holds every variance.",
+      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. With fresh draws an Adam step is by default also evaluated on its own draws before the next set; checking it on the next set alone is a declared option. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous. With `amortization` declared, one attention encoder gives every subject's posterior from its records and the target is named AmortizedGaussianVariationalBound. The population law is the package's own (its Omega and covariate models), the encoder has no dropout, its activation is smooth, the posterior is written by the declared family with no added ridge, the pretraining descends the likelihood at the prior mean where the article uses an L1 norm, and a warm-up holds every variance. An encoder may instead read each record standardized by the residual law at the typical prediction, or whitened by the first-order marginal law; a trained encoder can be read frozen, with a refinement and an importance evaluation as declared checks and a forecast from the records up to a declared time.",
       "credits": [
         {
           "key": "kucukelbir2016",
@@ -745,6 +745,14 @@
           "locator": "sections 2.2.3 and 2.2.4",
           "quote": "This reduces systematic input-driven structure in the encoder input",
           "status": "verified"
+        },
+        {
+          "key": "goyal2026",
+          "role": "pharmacometric_introduction",
+          "claim": "Parallax, amortized inference for population models by an encoder trained once and read on new subjects; issue #488's frozen read, verification and encoder inputs were scoped from it. MANTRA does not rebuild its network, training curriculum or posterior flow.",
+          "locator": "pending",
+          "status": "pending",
+          "pending_reason": "the publisher's page answered 403 to an automated read on 2026-12-27; the text was not read"
         }
       ]
     },
@@ -3446,6 +3454,57 @@
       ]
     },
     {
+      "method": "event-process-vpc",
+      "name": "mantra.event-process-vpc-summary/v1alpha1",
+      "title": "Event-process VPC",
+      "surfaces": [
+        {
+          "command": "vpc",
+          "request_field": "schema_version",
+          "value": "mantra.event-process-vpc-request/v1alpha1"
+        },
+        {
+          "command": "plot vpc"
+        }
+      ],
+      "doc": "docs/vpc.md",
+      "variant": "The endpoint's declared event process decides the estimate, formed for the observed histories and for each replicate alike with risk sets that start at each subject's entry and leave out its gaps: Kaplan-Meier for one event, Aalen-Johansen by cause for competing ones, the mean cumulative count for a recurrent one, and Turnbull's estimate for an event known to an assessment interval. Turnbull's is computed by the self-consistency iteration on the innermost intervals and reported as bounds inside them; no event time is imputed, and truncation with grouping, which the paper also covers, is refused.",
+      "credits": [
+        {
+          "key": "turnbull1976",
+          "role": "origin",
+          "claim": "Estimated a distribution function from grouped, censored or truncated data by a self-consistency algorithm that converges monotonically to a maximum likelihood estimate.",
+          "locator": "abstract (publisher's, through Crossref)",
+          "quote": "Using the idea of self-consistency, a simple algorithm is constructed and shown to converge monotonically to yield a maximum likelihood estimate of F.",
+          "status": "verified"
+        },
+        {
+          "key": "lawless1995",
+          "role": "origin",
+          "claim": "The mean cumulative function of recurrent events: at each event time, the events over the number of units under observation, summed.",
+          "locator": "(not read)",
+          "status": "pending",
+          "pending_reason": "paywalled: Taylor & Francis; need PDF"
+        },
+        {
+          "key": "aalen1978",
+          "role": "origin",
+          "claim": "The Aalen-Johansen estimator, whose competing-risks case is the cumulative incidence by cause.",
+          "locator": "(not read)",
+          "status": "pending",
+          "pending_reason": "paywalled: JSTOR; need PDF"
+        },
+        {
+          "key": "kaplan1958",
+          "role": "origin",
+          "claim": "The product-limit estimator of a survival function from right-censored observations.",
+          "locator": "Section 2 (not read)",
+          "status": "pending",
+          "pending_reason": "paywalled: Taylor & Francis (JASA); need PDF"
+        }
+      ]
+    },
+    {
       "method": "cumulative-incidence",
       "name": "mantra.derived-metric-vpc-summary/v1alpha1",
       "title": "Cumulative incidence (Kaplan-Meier, Aalen-Johansen)",
@@ -4330,10 +4389,15 @@
       "surfaces": [
         {
           "command": "causal-er"
+        },
+        {
+          "command": "causal-er",
+          "request_field": "estimator.kind",
+          "value": "parametric_g_formula"
         }
       ],
       "doc": "docs/causal-er.md",
-      "variant": "Braniff's ACERC by the discrete-time parametric g-formula: interval exposure is the time-weighted average of a fitted popPK model's prediction at each subject's conditional mode, a first-order Markov mediator transition and a Bernoulli-logit hazard are fitted by maximum likelihood outside the model package, and Monte Carlo over mediator histories accumulates cumulative risk analytically (events are never sampled) with common random numbers across levels. Only constant static interventions and administrative censoring; identified only under declared, unverified assumptions.",
+      "variant": "Braniff's ACERC by the discrete-time parametric g-formula: interval exposure is the time-weighted average of a fitted popPK model's prediction at each subject's conditional mode, a first-order Markov mediator transition and a Bernoulli-logit hazard are fitted by maximum likelihood outside the model package, and Monte Carlo over mediator histories accumulates cumulative risk analytically (events are never sampled) with common random numbers across levels. Constant static levels or declared dynamic regimes on a mediator (issue #338: an exposure rule, or a dose rule run through the fitted plan), administrative or modelled informative censoring with a tipping-point range, and an optional cause-specific competing event with a declared within-interval order and estimand; identified only under declared, unverified assumptions.",
       "credits": [
         {
           "key": "robins1986",
@@ -5921,6 +5985,190 @@
           "pending_reason": "SIAM journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
         }
       ]
+    },
+    {
+      "method": "pbpk-compile",
+      "name": "mantra pbpk compile",
+      "title": "Physiologically based pharmacokinetic model compilation",
+      "surfaces": [
+        {
+          "command": "pbpk compile"
+        }
+      ],
+      "doc": "docs/pbpk.md",
+      "variant": "Issue #342 (`mantra-pbpk`'s `compile.rs`, `partition.rs`): a declared system, model and compounds compiled into one ordinary `generic_ode` package with every flow, clearance and sink a signed reaction. The liver is the well-stirred model: elimination `CLint fu_p / BP` on the liver's blood concentration, so hepatic blood clearance is `Q fu_b CLint / (Q + fu_b CLint)`. Oral absorption is a single depot or the compartmental absorption and transit model (stomach, N transit segments at one rate, absorption from each). Tissue-to-plasma partitions are supplied or predicted by a named published method: Poulin and Theil's tissue-composition equation, or Rodgers and Rowland's for moderate-to-strong bases (2005) and for acids, weak bases, neutrals and zwitterions (2006); the method's inputs and the properties it did not read are in the construct map. No house method and no blend.",
+      "credits": [
+        {
+          "key": "pang1977",
+          "role": "origin",
+          "claim": "To check against the text: the well-stirred (venous equilibration) model of hepatic clearance, `CL_H = Q fu CLint / (Q + fu CLint)`, which the compiled liver reproduces at steady state.",
+          "status": "pending",
+          "pending_reason": "Springer (J Pharmacokinet Biopharm); the text was not read"
+        },
+        {
+          "key": "yu1999",
+          "role": "origin",
+          "claim": "To check against the text: the compartmental absorption and transit (CAT) model, with seven transit compartments and one transit rate constant, whose fraction absorbed in closed form the compiled oral model reproduces.",
+          "status": "pending",
+          "pending_reason": "Elsevier (Int J Pharm); the text was not read"
+        },
+        {
+          "key": "poulin2002",
+          "role": "variant_implemented",
+          "claim": "To check against the text: tissue-to-plasma partition coefficients from tissue composition (neutral lipids, phospholipids, water) and the compound's lipophilicity and plasma unbound fraction.",
+          "status": "pending",
+          "pending_reason": "Wiley (J Pharm Sci); the text was not read"
+        },
+        {
+          "key": "rodgers2005",
+          "role": "variant_implemented",
+          "claim": "To check against the text: unbound tissue-to-plasma water partition coefficients of moderate-to-strong bases from tissue composition, ionization and acidic phospholipid binding.",
+          "status": "pending",
+          "pending_reason": "Wiley (J Pharm Sci); the text was not read"
+        },
+        {
+          "key": "rodgers2006",
+          "role": "variant_implemented",
+          "claim": "To check against the text: the extension to acids, very weak bases, neutrals and zwitterions, with albumin or lipoprotein binding in place of acidic phospholipids.",
+          "status": "pending",
+          "pending_reason": "Wiley (J Pharm Sci); the text was not read"
+        }
+      ]
+    },
+    {
+      "method": "longitudinal-tmle",
+      "name": "LongitudinalTmle",
+      "title": "Longitudinal targeted minimum loss estimation of a regular regime",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "estimator.kind",
+          "value": "longitudinal_tmle"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/doubly_robust.rs`): the iterated conditional expectations of a binned or shifted (modified treatment policy) exposure regime, one quasi-binomial logistic regression per interval from the horizon back, each fluctuated on the logit scale by one weighted intercept found by Newton's method with the clever weight the product of normal-density ratios (held at a declared floor) and inverse marginal uncensored proportions; the influence curve gives a Wald interval beside the subject bootstrap. The exposure density is a declared normal family on the history and the regressions are declared parametric models, never a Super Learner; a constant level of a continuous exposure is refused as irregular. Never called a g-formula estimate.",
+      "credits": [
+        {
+          "key": "vanderlaan2006",
+          "role": "origin",
+          "claim": "To check against the text: introduced targeted maximum likelihood estimation, the fluctuation of an initial estimator along a clever covariate so that the efficient influence curve equation is solved.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (De Gruyter); the text has not been read"
+        },
+        {
+          "key": "vanderlaan2012",
+          "role": "variant_implemented",
+          "claim": "To check against the text: the longitudinal TMLE of multiple time point interventions by iterated conditional expectations, each fluctuated with an inverse-probability clever covariate.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (De Gruyter); the text has not been read"
+        },
+        {
+          "key": "diaz2023",
+          "role": "variant_implemented",
+          "claim": "To check against the text: defined longitudinal modified treatment policies (a -> d(a, h)) for continuous exposures and their doubly robust estimators through density ratios g(d^-1(a) | h) / g(a | h); MANTRA's shift regime is the additive policy a -> a + delta.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Taylor & Francis); the arXiv version is to be read"
+        }
+      ]
+    },
+    {
+      "method": "longitudinal-aipw",
+      "name": "LongitudinalAipw",
+      "title": "Longitudinal augmented inverse-probability weighting of a regular regime",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "estimator.kind",
+          "value": "longitudinal_aipw"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/doubly_robust.rs`): the same iterated conditional expectations and clever weights as `longitudinal-tmle`, with the weighted residuals added to the plug-in instead of a targeting step; the same declared parametric nuisance models, floor, cross-fitting and influence-curve interval. Never called a g-formula or a TMLE estimate.",
+      "credits": [
+        {
+          "key": "bang2005",
+          "role": "origin",
+          "claim": "To check against the text: the doubly robust (augmented inverse-probability weighted) estimator of a longitudinal treatment effect by sequential regression with inverse-probability weighted residuals, consistent when either the outcome regressions or the treatment model is correct.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Wiley); the text has not been read"
+        },
+        {
+          "key": "diaz2023",
+          "role": "variant_implemented",
+          "claim": "To check against the text: the sequentially doubly robust estimator of a longitudinal modified treatment policy through density ratios; MANTRA's shift regime is the additive policy.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Taylor & Francis); the arXiv version is to be read"
+        }
+      ]
+    },
+    {
+      "method": "competing-cause-specific",
+      "name": "CompetingEventsDeclaration::CauseSpecific",
+      "title": "Competing events by cause-specific discrete-time hazards",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "identification.competing_events.treatment",
+          "value": "cause_specific"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/gcomp.rs`): a second declared series with its own Bernoulli-logit hazard, a declared order of the two events within an interval (which decides the rows each hazard is fit to), and a declared estimand: the total effect (the primary event's cumulative incidence with the competing event in force, accumulated per interval from the survival of both causes) or the controlled direct effect (the competing hazard set to zero). Survival is what neither cause has taken, never 1 - risk.",
+      "credits": [
+        {
+          "key": "young2020",
+          "role": "origin",
+          "claim": "To check against the text: defined the total effect and the controlled direct effect of a treatment on a failure-time outcome with competing events as distinct causal estimands with distinct identification conditions, the total effect identified through cause-specific hazards.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Wiley); the PMC version is to be read"
+        }
+      ]
+    },
+    {
+      "method": "censoring-ipcw",
+      "name": "CensoringDeclaration::InformativeModelled",
+      "title": "Stabilized inverse-probability-of-censoring weights with a dropout tipping point",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "identification.censoring.treatment",
+          "value": "informative_modelled"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/censoring.rs`): a declared logistic dropout model on the hazard's features gives each at-risk row's probability of being the subject's last; stabilized weights prod (1 - pbar_j) / (1 - p_j) enter every nuisance fit as row weights, and the report states that their estimation error is not in the sandwich covariances. The tipping point shifts the log-odds of dropout for a row whose next interval holds the event by each declared delta (a selection model) and reruns the analysis: a range, never a point claim. MANTRA's own combination of the two.",
+      "credits": [
+        {
+          "key": "robins2000",
+          "role": "origin",
+          "claim": "To check against the text: inverse-probability-of-censoring weighting, with stabilized weights, as the correction for dependent censoring in marginal structural models.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Wolters Kluwer); the text has not been read"
+        }
+      ]
+    },
+    {
+      "method": "joint-model-gformula",
+      "name": "JointModelGFormula",
+      "title": "The g-formula by simulation from a fitted joint PK-biomarker-event model",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "joint_model",
+          "value": "declared"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/joint.rs`), MANTRA's own route: PK, biomarker and time-to-event are endpoints of one package fitted by an existing named population objective; the fitted estimates are written by id into a declared intervention package whose biomarker and hazard read an exposure covariate, and per subject and draw the random effects are drawn from the fitted covariance on keyed streams, the hazard integrated along the solve over each grid interval. No discrete-time nuisance model is fit and no conditional mode is plugged in. Identified under declared continuous-time assumptions, including a non-informative visit process.",
+      "credits": []
     }
   ],
   "exclusions": [
@@ -6217,6 +6465,10 @@
       "reason": "typed model-editing operations on a package"
     },
     {
+      "command": "model expand",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
       "command": "model apply",
       "reason": "typed model-editing operations on a package"
     },
@@ -6334,6 +6586,10 @@
     },
     {
       "command": "model add-occasion-effect",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
+      "command": "model add-iov-lumped",
       "reason": "typed model-editing operations on a package"
     },
     {
@@ -6669,6 +6925,26 @@
       "flag": "--term",
       "value": "linear",
       "reason": "a linear covariate term; no published method"
+    },
+    {
+      "command": "pbpk audit",
+      "reason": "flow, volume, unit, reaction and mass-balance checks of a compiled PBPK package; MANTRA's own bookkeeping"
+    },
+    {
+      "command": "pbpk trial",
+      "reason": "simulates a protocol's arms; the exposure metrics are the engine's derived metrics and the ratios are paired per subject"
+    },
+    {
+      "command": "pbpk population",
+      "reason": "`mantra qsp cohort`'s draw and screen on the compiled package, credited there"
+    },
+    {
+      "command": "pbpk calibrate",
+      "reason": "`mantra qsp fit`'s objectives on the compiled package, credited there"
+    },
+    {
+      "command": "pbpk credibility",
+      "reason": "evaluates a declared plan's activities; a report, not a method"
     }
   ]
 }

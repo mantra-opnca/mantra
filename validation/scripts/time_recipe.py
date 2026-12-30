@@ -8,6 +8,11 @@ shell from the repository root (with the justfile's exported variables), and wri
 `target/recipe-timing/<recipe>.log`. A failing line stops the run unless `--keep-going`; `--from N`
 resumes at line N (1-based, counting command lines only) and `--only REGEX` times the matching lines.
 
+Studies are run as `run_validation.py` runs them: stamped with the tree the run started from, and,
+once a line of this run has written the prologue's manifest, on its ready-built programs
+(`release.py`). Without the second, every study line builds its own programs through cargo. A
+manifest from an earlier run is not trusted; to resume on one, export `MANTRA_VALIDATION_PREBUILT`.
+
 `--footprint` also records, for every line, the files under `validation/` and `fixtures/` it
 created or rewrote (by modification time), in `target/recipe-timing/<recipe>.json`: what a parallel
 runner needs to know to keep two lines that touch the same layer in order
@@ -25,6 +30,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_provenance  # noqa: E402
+import release  # noqa: E402
 
 
 def recipe_lines(dump, name):
@@ -53,6 +62,19 @@ def exported(dump):
             if isinstance(value, str):
                 environment[name] = value
     return environment
+
+
+def use_prebuilt(root, environment, since_ns):
+    """Name the prologue's manifest in `environment` once this run has written it."""
+    if release.PREBUILT in environment:
+        return
+    manifest = Path(root) / release.MANIFEST
+    try:
+        written = manifest.stat().st_mtime_ns
+    except OSError:
+        return
+    if written >= since_ns:
+        environment[release.PREBUILT] = str(manifest)
 
 
 WATCHED = ("validation", "fixtures")
@@ -98,6 +120,9 @@ def main():
     # Found on PATH, as just finds it: Windows' own search tries System32 first, where `bash` is WSL's.
     command[0] = shutil.which(command[0]) or command[0]
     environment = {**os.environ, **exported(dump)}
+    # Issue #321: every study is stamped with the tree the run started from, asked of git once here.
+    environment.setdefault(evidence_provenance.PIN_VARIABLE, evidence_provenance.pin(root))
+    since = time.time_ns()
     lines = recipe_lines(dump, arguments.recipe)
     pattern = re.compile(arguments.only) if arguments.only else None
     out = root / "target" / "recipe-timing"
@@ -115,6 +140,7 @@ def main():
             begin = time.monotonic()
             status = subprocess.run([*command, line], cwd=root, env=environment, stdout=log, stderr=log).returncode
             seconds = time.monotonic() - begin
+            use_prebuilt(root, environment, since)
             row = {"line": number, "command": line, "seconds": round(seconds, 3), "status": status}
             if before is not None:
                 after = snapshot(root)

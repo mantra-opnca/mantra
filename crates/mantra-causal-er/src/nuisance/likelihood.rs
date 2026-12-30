@@ -74,6 +74,36 @@ impl Family {
                 fisher_weight: None,
                 mean: None,
             }),
+            // Issue #338: the quasi-binomial logit regresses a probability in [0, 1] (an iterated
+            // outcome regression's response is itself a fitted probability). Its quasi-likelihood
+            // is the Bernoulli log-likelihood's expression written for a fractional response,
+            // `softplus(eta) - y eta`, whose score is `(expit(eta) - y) d eta` and whose
+            // information weight is `expit(eta) (1 - expit(eta))`; the distribution library's
+            // Bernoulli law is not reused because its support condition refuses a non-integer `y`.
+            NuisanceFamily::QuasiBinomialLogit => {
+                let eta = || Box::new(Expression::Prediction);
+                let expit = || Expression::Expit { arg: eta() };
+                Ok(Self {
+                    family: family.clone(),
+                    nll: Expression::Subtract {
+                        left: Box::new(Expression::Softplus { arg: eta() }),
+                        right: Box::new(Expression::Multiply {
+                            args: vec![Expression::Observation, Expression::Prediction],
+                        }),
+                    },
+                    variance: None,
+                    fisher_weight: Some(Expression::Multiply {
+                        args: vec![
+                            expit(),
+                            Expression::Subtract {
+                                left: Box::new(Expression::Constant { value: 1.0 }),
+                                right: Box::new(expit()),
+                            },
+                        ],
+                    }),
+                    mean: Some(expit()),
+                })
+            }
         }
     }
 

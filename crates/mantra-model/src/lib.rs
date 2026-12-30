@@ -29,6 +29,7 @@ pub mod frem_ordinal;
 pub mod frem_trajectory;
 pub mod gauss_hermite;
 pub mod held;
+pub mod held_zero_form;
 mod higher_order_dual;
 mod higher_order_fixed;
 pub mod lanes;
@@ -78,6 +79,7 @@ pub mod special {
     pub use crate::special_functions::{erf, ln_gamma, ln_ndtr, regularized_incomplete_beta};
 }
 mod tensor;
+pub mod time_to_event;
 mod unit_check;
 mod unit_conversions;
 pub use routes::{
@@ -130,8 +132,9 @@ pub use higher_order_dual::{
 pub use higher_order_fixed::HigherOrderFixed;
 pub use network_fusion::{FusedPattern, NetworkFusion};
 pub use tape_contracted::{
-    ContractedJet, ContractedTape, EtaJet, SmoothJet, SweepFunction, SweepOp, SweepProgram,
-    SweepScalar, Tangent, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+    AnyWidth, Compiled, ContractedJet, ContractedTape, Cotangent, EtaJet, SecondOrderJet,
+    SmoothJet, SweepFunction, SweepOp, SweepProgram, SweepScalar, SweepWidth, Tangent,
+    WideContracted, WideEta, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
 };
 pub use tape_loops::TapeWalk;
 pub use tensor::{
@@ -3086,14 +3089,37 @@ pub enum ObservationLikelihood {
     /// (an observation whose value is its time) by `H(t) - ln h(t)`, a right-censored record (its
     /// `uloq` its time) by `H(t)`. Simulation draws the event time by inverting `H` along the
     /// subject's solve and censors it at the end of follow-up: a censored record's own time, or
-    /// the subject's value of the covariate `end_of_follow_up` names. One such record per subject;
-    /// left truncation and repeated events are not expressed.
+    /// the subject's value of the covariate `end_of_follow_up` names. The optional fields declare
+    /// the process (issue #401, `docs/model-ir.md` "Event processes"): when the subject is at
+    /// risk, whether events recur, how they are assessed and which causes compete. One that
+    /// declares none is one event or censoring per subject, at risk from the state start.
     TimeToEvent {
         /// The covariate holding each subject's administrative end of follow-up, in the events'
         /// time unit: where a simulated event time is censored when the template record is an
         /// event. A censored template record is its own end of follow-up.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         end_of_follow_up: Option<SemanticId>,
+        /// The marker series whose one occurrence per subject starts risk (delayed entry). The
+        /// analysis then declares whose law the subjects follow: those who entered, or the
+        /// population they came from.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        entry: Option<String>,
+        /// Marker series that suspend and resume risk.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        risk_gaps: Option<time_to_event::RiskGaps>,
+        /// One event (the default) or a recurrent process, with its clock.
+        #[serde(
+            default,
+            skip_serializing_if = "time_to_event::EventProcess::is_single"
+        )]
+        process: time_to_event::EventProcess,
+        /// The marker series of the assessments an event is observed at: a record may then be
+        /// left- or interval-censored between them, and a simulated event is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        assessments: Option<String>,
+        /// Competing terminal causes; the prediction is then their total hazard.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        causes: Option<time_to_event::CompetingCauses>,
     },
     /// Convenience binary likelihood: Bernoulli logit with probability equal to expit(prediction).
     BernoulliLogit,
@@ -6245,19 +6271,7 @@ pub struct CompiledEndpoint {
     pub state_reads: Vec<usize>,
     /// For a `time_to_event` endpoint (issue #387): the compiled cumulative-hazard state and the
     /// end-of-follow-up covariate. `None` for every other endpoint.
-    pub time_to_event: Option<CompiledTimeToEvent>,
-}
-
-/// A compiled `time_to_event` endpoint (issue #387). The endpoint's prediction is the hazard;
-/// `cumulative_state` is the compartment compilation added, `H(t) = ∫ h` from the state start.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CompiledTimeToEvent {
-    /// The compiled compartment's name (`__time_to_event::<endpoint>`).
-    pub cumulative_state: SemanticId,
-    /// Its index in the `generic_ode` component's state.
-    pub cumulative_index: usize,
-    /// The covariate naming each subject's end of follow-up, if declared.
-    pub end_of_follow_up: Option<SemanticId>,
+    pub time_to_event: Option<time_to_event::CompiledTimeToEvent>,
 }
 
 /// The prefix of the compartment compilation adds for a `time_to_event` endpoint (issue #387).
@@ -8427,46 +8441,58 @@ was supplied to resolve it against",
     /// endpoint and the reason. Every expected-information consumer calls this first so an
     /// unsupported likelihood is an explicit rejection, never a silent default weight.
     pub fn require_expected_information(&self, context: &str) -> Result<()> {
-        for endpoint in &self.endpoints {
-            if endpoint.residual.expected_information_support()
-                == ExpectedInformationSupport::MonteCarloScore
-            {
-                let reason = if endpoint.state_reads.is_empty() {
-                    format!(
-                        "a {} is not a sum of independent records",
-                        self.endpoint_residual_family_name(&endpoint.id)
-                    )
-                } else {
-                    "its likelihood reads the state at the record (issue #197), so its \
+        (0..self.endpoints.len())
+            .try_for_each(|index| self.require_endpoint_expected_information(index, context))
+    }
+
+    /// [`Self::require_expected_information`] of endpoint `index` alone, for a reader that has
+    /// another route for some endpoints (an event time's, issue #57).
+    pub fn require_endpoint_expected_information(&self, index: usize, context: &str) -> Result<()> {
+        let endpoint = &self.endpoints[index];
+        if endpoint.residual.expected_information_support()
+            == ExpectedInformationSupport::MonteCarloScore
+        {
+            let reason = if endpoint.state_reads.is_empty() {
+                format!(
+                    "a {} is not a sum of independent records",
+                    self.endpoint_residual_family_name(&endpoint.id)
+                )
+            } else {
+                "its likelihood reads the state at the record (issue #197), so its \
 information is not a weight in the prediction"
-                        .to_string()
-                };
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs a per-record expected-information weight, which endpoint {} \
+                    .to_string()
+            };
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs a per-record expected-information weight, which endpoint {} \
 does not have: {reason}, and its expected information is a Monte Carlo score outer product (the \
-`monte_carlo_expected_fim` information kind)",
-                    endpoint.id.0,
-                )));
-            }
-            if endpoint.residual.expected_information_support()
-                == ExpectedInformationSupport::ExactSubjectLaw
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs a per-record expected-information weight, which endpoint {} \
+`monte_carlo_expected_fim` information kind){}",
+                endpoint.id.0,
+                if endpoint.time_to_event.is_some() {
+                    " or, given the random effects, an integral over the event's time (the \
+`event_time_expected_information_at_eta_zero` kind, issue #57)"
+                } else {
+                    ""
+                },
+            )));
+        }
+        if endpoint.residual.expected_information_support()
+            == ExpectedInformationSupport::ExactSubjectLaw
+        {
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs a per-record expected-information weight, which endpoint {} \
 does not have: its records are scored together by the subject-level Kalman innovation law (issue \
 #22), whose exact expected information is the law's own (`sde_kalman::expected_information`)",
-                    endpoint.id.0,
-                )));
-            }
-            if let ExpectedInformationSupport::Unsupported(reason) =
-                endpoint.residual.expected_information_support()
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs closed-form expected information, which endpoint {} does not \
+                endpoint.id.0,
+            )));
+        }
+        if let ExpectedInformationSupport::Unsupported(reason) =
+            endpoint.residual.expected_information_support()
+        {
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs closed-form expected information, which endpoint {} does not \
 have: {reason}. Use an observed-curvature or Monte Carlo path instead",
-                    endpoint.id.0
-                )));
-            }
+                endpoint.id.0
+            )));
         }
         Ok(())
     }
@@ -11080,7 +11106,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_value(eta, kappa)?;
@@ -11119,7 +11146,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         period: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_and_period_value(eta, kappa, period)?;
@@ -11160,7 +11188,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) =
@@ -11201,7 +11230,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_group_value(eta, group)?;
@@ -11242,7 +11272,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_second_order(eta, kappa)?;
@@ -11278,7 +11309,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         period: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_and_period_second_order(eta, kappa, period)?;
@@ -11317,7 +11349,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) =
@@ -11356,7 +11389,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.joint_seeds_with_kappa_second_order(eta, kappa)?;
@@ -11392,7 +11426,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         period: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) =
@@ -11434,7 +11469,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         group: &[f64],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self
@@ -11479,7 +11515,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_masked_value(eta, masked_indices)?;
@@ -11513,7 +11550,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_masked_second_order(eta, masked_indices)?;
@@ -11546,7 +11584,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.joint_seeds_masked_first_order(eta, masked_indices)?;
@@ -11580,7 +11619,8 @@ changes within the subject, so the instant would move with it (issue #303)",
         masked_indices: &[usize],
         time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
-        if self.initial_state.is_empty() {
+        let time = time.into();
+        if self.initial_state.is_empty() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.joint_seeds_masked_second_order(eta, masked_indices)?;
@@ -13542,6 +13582,13 @@ feed-forward affine block"
         at: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<T>>> {
         let mut at = at.into();
+        if at.steady_state.is_some() {
+            return Err(MantraError::Unsupported(
+                "this evaluator does not compute the periodic state of a steady-state reset \
+                 (issue #495)"
+                    .into(),
+            ));
+        }
         // Issue #22: every solve starts here, so its algebraic roots start afresh.
         algebraic::begin_solve(self);
         if self.algebraic().is_some() && at.equilibrate.is_some() {
@@ -21609,6 +21656,12 @@ masking to the active one; pick one IOV representation"
                     .into(),
             ));
         }
+        refuse_covariance_across_occasions(
+            &iov_lumped,
+            block,
+            omega_structure.as_deref(),
+            &omega_replicas,
+        )?;
         // `desugar_random_effect_transforms` (called by the outer `compile()` wrapper before this
         // body runs) already validated every declaration semantically; this only registers each
         // declaration's own id in the model-wide uniqueness check every other compiled construct
@@ -23647,87 +23700,6 @@ for n",
         Ok(model)
     }
 
-    /// Expands every `time_to_event` endpoint (issue #387): the endpoint's prediction is the
-    /// hazard, so its expression (the output port's, or the observed state) becomes the
-    /// derivative of a compartment appended to the `generic_ode` component, starting at zero, and
-    /// the likelihood a `custom` one reading that state at the record: `H - ln h` for an event,
-    /// `H` for a right-censored record. No left- or interval-censored branch is declared, so such
-    /// a record is refused where it is scored. A no-op clone when there are none.
-    fn desugar_time_to_event_likelihoods(&self) -> Result<ScientificModel> {
-        if !self.endpoints.iter().any(|endpoint| {
-            matches!(
-                endpoint.likelihood,
-                ObservationLikelihood::TimeToEvent { .. }
-            )
-        }) {
-            return Ok(self.clone());
-        }
-        let mut model = self.clone();
-        let outputs: BTreeMap<SemanticId, Expression> = self
-            .interface
-            .iter()
-            .flat_map(|interface| &interface.outputs)
-            .map(|port| (port.id.clone(), port.expression.clone()))
-            .collect();
-        let [StructuralComponent::GenericOde {
-            compartments,
-            derivatives,
-            ..
-        }] = model.components.as_mut_slice()
-        else {
-            return Err(MantraError::Unsupported(
-                "a time_to_event endpoint integrates its hazard as a state of the model's one generic_ode component (issue #387); this model has none"
-                    .into(),
-            ));
-        };
-        for endpoint in &mut model.endpoints {
-            let ObservationLikelihood::TimeToEvent { .. } = &endpoint.likelihood else {
-                continue;
-            };
-            let hazard = match &endpoint.prediction {
-                PredictionSource::Output { id } => outputs.get(id).cloned().ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "time_to_event endpoint {} reads output {}, which the model does not declare",
-                        endpoint.id.0, id.0
-                    ))
-                })?,
-                PredictionSource::Compartment { id } => Expression::State { id: id.clone() },
-                PredictionSource::CentralConcentration => {
-                    return Err(MantraError::Unsupported(format!(
-                        "time_to_event endpoint {}: its prediction is its hazard, which must be an output port or a state of the generic_ode (issue #387), not central_concentration",
-                        endpoint.id.0
-                    )));
-                }
-            };
-            let state = SemanticId(format!("{TIME_TO_EVENT_STATE_PREFIX}{}", endpoint.id.0));
-            if compartments.contains(&state) {
-                return Err(MantraError::Validation(format!(
-                    "compartment {} is reserved for time_to_event endpoint {}'s cumulative hazard",
-                    state.0, endpoint.id.0
-                )));
-            }
-            compartments.push(state.clone());
-            derivatives.push(hazard);
-            let cumulative = Expression::State { id: state };
-            endpoint.likelihood = ObservationLikelihood::Custom {
-                support: Default::default(),
-                parameters: Vec::new(),
-                observed_nll: Expression::Subtract {
-                    left: Box::new(cumulative.clone()),
-                    right: Box::new(Expression::Log {
-                        arg: Box::new(Expression::Prediction),
-                    }),
-                },
-                censored_nll: None,
-                right_censored_nll: Some(Box::new(cumulative)),
-                interval_censored_nll: None,
-                fisher_weight: None,
-                expected_observation: None,
-            };
-        }
-        Ok(model)
-    }
-
     /// Compiles `hidden_markov_chains` (issue #386) against the compiled endpoints: each chain's
     /// tables and own residual coordinates (from `offset`, after every endpoint's), its members in
     /// declared endpoint order with their emissions in the chain's state order, and its
@@ -24155,49 +24127,6 @@ metric, as one that reads the state does, and declares no fisher_weight",
             initial_state.insert(state, InitialValueSource::Individual { id });
         }
         Ok(model)
-    }
-
-    /// Marks every compiled endpoint whose authored likelihood is `time_to_event` (issue #387),
-    /// resolved against the restored model as the aggregate marking is: the family tag and the
-    /// compiled cumulative state, which simulation and the predictive checks dispatch on.
-    fn mark_time_to_event_endpoints(&self, plan: &mut ExecutableModelPlan) -> Result<()> {
-        for (index, endpoint) in self.endpoints.iter().enumerate() {
-            let ObservationLikelihood::TimeToEvent { end_of_follow_up } = &endpoint.likelihood
-            else {
-                continue;
-            };
-            let state = SemanticId(format!("{TIME_TO_EVENT_STATE_PREFIX}{}", endpoint.id.0));
-            let CompiledComponent::GenericOde(ode) = &plan.kernel else {
-                return Err(MantraError::Validation(format!(
-                    "time_to_event endpoint {} did not compile to a generic_ode",
-                    endpoint.id.0
-                )));
-            };
-            let cumulative_index = ode
-                .compartments
-                .iter()
-                .position(|id| *id == state)
-                .ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "time_to_event endpoint {} has no compiled cumulative-hazard state",
-                        endpoint.id.0
-                    ))
-                })?;
-            let compiled = &mut plan.endpoints[index];
-            let ResidualError::Custom(custom) = &mut compiled.residual else {
-                return Err(MantraError::Validation(format!(
-                    "time_to_event endpoint {} did not compile to a custom likelihood",
-                    endpoint.id.0
-                )));
-            };
-            custom.family = LikelihoodFamily::TimeToEvent;
-            compiled.time_to_event = Some(CompiledTimeToEvent {
-                cumulative_state: state,
-                cumulative_index,
-                end_of_follow_up: end_of_follow_up.clone(),
-            });
-        }
-        Ok(())
     }
 
     /// Validates and expands `bounded_variability` declarations (issue #109) into ordinary
@@ -28583,6 +28512,14 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
     fn walk(value: &serde_json::Value, out: &mut Vec<Unit>) {
         match value {
             serde_json::Value::Object(map) => {
+                // A risk window's own clock (issue #401) is a flag, read in no unit.
+                if map
+                    .get("anchor")
+                    .and_then(|anchor| anchor.get("kind"))
+                    .is_some_and(|kind| kind == "at_risk")
+                {
+                    return;
+                }
                 if matches!(
                     map.get("op").and_then(serde_json::Value::as_str),
                     Some(
@@ -31062,6 +30999,97 @@ to group eta {}, which is a `same` source — either tie every group eta via `sa
         }
     }
     Ok(compiled)
+}
+
+/// Refuses a lumped model whose estimated covariances do not treat the occasions alike (issue
+/// #506). An occasion eta may covary with the etas of its own occasion on other parameters and with
+/// nothing else; and since a `same` replica covaries only within its own sub-block, a covariance of
+/// two tied occasion etas has to be inside their tie, or the first occasion alone would have it.
+fn refuse_covariance_across_occasions(
+    lumped: &[CompiledIovLumped],
+    block: &RandomEffectBlock,
+    structure: Option<&[usize]>,
+    replicas: &[CompiledCovarianceReplica],
+) -> Result<()> {
+    if lumped.is_empty() {
+        return Ok(());
+    }
+    let dimension = block.effects.len();
+    let mut occasion_of = vec![None; dimension];
+    for declaration in lumped {
+        for (occasion, &index) in declaration.eta_indices.iter().enumerate() {
+            occasion_of[index] = Some(occasion);
+        }
+    }
+    let replica_place = |index: usize| {
+        replicas.iter().enumerate().find_map(|(group, replica)| {
+            let offset = replica.replica_indices.iter().position(|&r| r == index)?;
+            Some((group, offset))
+        })
+    };
+    let same_group =
+        |i: usize, j: usize| structure.is_none_or(|group_of| group_of[i] == group_of[j]);
+    // A replica's cell is its source's within the replica's sub-block and zero outside it.
+    let may_covary = |i: usize, j: usize| match (replica_place(i), replica_place(j)) {
+        (None, None) => same_group(i, j),
+        (Some((a, p)), Some((b, q))) if a == b => {
+            let source = &replicas[a].source_indices;
+            same_group(source[p], source[q])
+        }
+        _ => false,
+    };
+    let source_group = |index: usize| {
+        replicas
+            .iter()
+            .find(|replica| replica.source_indices.contains(&index))
+            .map(|replica| &replica.source_indices)
+    };
+    for i in 0..dimension {
+        for j in 0..i {
+            if (occasion_of[i].is_none() && occasion_of[j].is_none()) || !may_covary(i, j) {
+                continue;
+            }
+            let (a, b) = (&block.effects[j].0, &block.effects[i].0);
+            let why = if occasion_of[i] != occasion_of[j] {
+                "an occasion eta may covary only with the etas of its own occasion"
+            } else if source_group(i) != source_group(j) {
+                "their `same` ties are separate, so no later occasion could have that covariance; \
+tie them as one sub-block or put them in different groups"
+            } else {
+                continue;
+            };
+            return Err(MantraError::Validation(format!(
+                "iov_lumped: the covariance of {a} and {b} in random-effect block {} would be \
+estimated, and {why}. Declare the block's `structure` with {a} and {b} in different groups, for \
+example {}",
+                block.id.0,
+                structure_apart(block, structure, &occasion_of)
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The block-diagonal structure that keeps `block`'s subject effects as they are grouped now and
+/// gives each occasion eta a group of its own, as the JSON a package declares.
+fn structure_apart(
+    block: &RandomEffectBlock,
+    structure: Option<&[usize]>,
+    occasion_of: &[Option<usize>],
+) -> String {
+    let mut subject: BTreeMap<usize, Vec<SemanticId>> = BTreeMap::new();
+    let mut occasions = Vec::new();
+    for (index, id) in block.effects.iter().enumerate() {
+        if occasion_of[index].is_some() {
+            occasions.push(vec![id.clone()]);
+        } else {
+            let group = structure.map_or(0, |group_of| group_of[index]);
+            subject.entry(group).or_default().push(id.clone());
+        }
+    }
+    let blocks = subject.into_values().chain(occasions).collect();
+    serde_json::to_string(&CovarianceStructure::BlockDiagonal { blocks })
+        .expect("a structure of ids is JSON")
 }
 
 /// Validates and compiles a `RandomEffectBlock`'s `same` declarations into index-space
@@ -39848,7 +39876,113 @@ got {a1}"
     ) -> ScientificModel {
         let mut model = model_with_covariance_replication(same);
         model.iov_lumped = iov_lumped;
+        model.random_effects[0].structure = Some(grouped(&[
+            &["ETA_V"],
+            &["ETA_CL_OCC1"],
+            &["ETA_CL_OCC2"],
+            &["ETA_CL_OCC3"],
+        ]));
         model
+    }
+
+    fn grouped(blocks: &[&[&str]]) -> CovarianceStructure {
+        CovarianceStructure::BlockDiagonal {
+            blocks: blocks
+                .iter()
+                .map(|group| group.iter().map(|id| SemanticId((*id).into())).collect())
+                .collect(),
+        }
+    }
+
+    /// Issue #506: only the first of three tied occasion etas has free covariances in a dense
+    /// block, so a check of the replicas alone would pass this model.
+    #[test]
+    fn iov_lumped_refuses_an_occasion_eta_that_may_covary_outside_its_occasion() {
+        for same in [valid_replication(), Vec::new()] {
+            let mut model = model_with_iov_lumped(valid_iov_lumped(), same);
+            model.random_effects[0].structure = None;
+            let error = model.compile().unwrap_err().to_string();
+            assert!(
+                error.contains("covariance of ETA_V and ETA_CL_OCC1 in random-effect block OMEGA"),
+                "{error}"
+            );
+            // The structure it names is one that compiles.
+            let json = &error[error.find('{').unwrap()..=error.rfind('}').unwrap()];
+            model.random_effects[0].structure = Some(serde_json::from_str(json).unwrap());
+            let plan = model.compile().unwrap();
+            assert!(plan
+                .omega_free_coordinate_entries()
+                .iter()
+                .all(|(i, j)| i == j));
+        }
+        // Untied occasions may not covary with each other either.
+        let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+        model.random_effects[0].structure = Some(grouped(&[
+            &["ETA_V"],
+            &["ETA_CL_OCC1", "ETA_CL_OCC2"],
+            &["ETA_CL_OCC3"],
+        ]));
+        let error = model.compile().unwrap_err().to_string();
+        assert!(
+            error.contains("ETA_CL_OCC1 and ETA_CL_OCC2") && error.contains("its own occasion"),
+            "{error}"
+        );
+    }
+
+    /// Etas of one occasion on two parameters may covary, in every occasion or in none.
+    #[test]
+    fn iov_lumped_lets_the_etas_of_one_occasion_covary_only_inside_one_tie() {
+        let ids = |names: &[&str]| -> Vec<SemanticId> {
+            names.iter().map(|id| SemanticId((*id).into())).collect()
+        };
+        let model = |same: Vec<CovarianceReplicationGroup>| {
+            let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+            let block = &mut model.random_effects[0];
+            block.effects = ids(&["CL_1", "V_1", "CL_2", "V_2"]);
+            block.covariance = (0..4)
+                .map(|i| (0..4).map(|j| if i == j { 0.04 } else { 0.0 }).collect())
+                .collect();
+            block.same = same;
+            block.structure = Some(grouped(&[&["CL_1", "V_1"], &["CL_2", "V_2"]]));
+            let mut volume = model.iov_lumped[0].clone();
+            volume.id = SemanticId("V_IOV".into());
+            volume.parameter = SemanticId("V_i".into());
+            volume.group_etas = ids(&["V_1", "V_2"]);
+            model.iov_lumped[0].group_etas = ids(&["CL_1", "CL_2"]);
+            model.iov_lumped.push(volume);
+            for declaration in &mut model.iov_lumped {
+                declaration.max_groups = 2;
+            }
+            let read = |id: &str| Expression::RandomEffect {
+                id: SemanticId(id.into()),
+            };
+            for (parameter, etas) in model
+                .individual_parameters
+                .iter_mut()
+                .zip([["CL_1", "CL_2"], ["V_1", "V_2"]])
+            {
+                parameter.expression = Expression::Exp {
+                    arg: Box::new(Expression::Add {
+                        args: etas.iter().map(|id| read(id)).collect(),
+                    }),
+                };
+            }
+            model
+        };
+        let tie = |source: &[&str], replica: &[&str]| CovarianceReplicationGroup {
+            source: ids(source),
+            replicas: vec![ids(replica)],
+        };
+        let joint = model(vec![tie(&["CL_1", "V_1"], &["CL_2", "V_2"])]);
+        assert_eq!(joint.compile().unwrap().omega_coordinate_dimension(), 3);
+        let untied = model(Vec::new());
+        assert_eq!(untied.compile().unwrap().omega_coordinate_dimension(), 6);
+        let apart = model(vec![tie(&["CL_1"], &["CL_2"]), tie(&["V_1"], &["V_2"])]);
+        let error = apart.compile().unwrap_err().to_string();
+        assert!(
+            error.contains("CL_1 and V_1") && error.contains("ties are separate"),
+            "{error}"
+        );
     }
 
     #[test]

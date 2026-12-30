@@ -53,6 +53,16 @@ fn function(function: HostFunction, x: &str) -> Result<String, EmitRefusal> {
         (OuterRule::Sqrt, 1) => format!("m_sqrt_slope({x})"),
         (OuterRule::Abs, 0) => format!("m_abs({x})"),
         (OuterRule::Abs, 1) => format!("m_sign({x})"),
+        (OuterRule::Asin, 0) => format!("m_asin_rule({x})"),
+        (OuterRule::Asin, 1) => format!("m_asin_slope({x})"),
+        (OuterRule::Atan, 0) => format!("m_atan({x})"),
+        (OuterRule::Atan, 1) => format!("m_atan_slope({x})"),
+        (OuterRule::Lgamma, 0) => format!("m_lgamma_rule({x})"),
+        (OuterRule::Lgamma, 1) | (OuterRule::Digamma, 0) => format!("m_polygamma_rule(0,{x})"),
+        (OuterRule::Digamma, 1) | (OuterRule::Special(SpecialUnary::Trigamma), 0) => {
+            format!("m_polygamma_rule(1,{x})")
+        }
+        (OuterRule::Special(SpecialUnary::Trigamma), 1) => format!("m_polygamma_rule(2,{x})"),
         (OuterRule::Special(SpecialUnary::Log1p), 0) => format!("m_log1p_rule({x})"),
         (OuterRule::Special(SpecialUnary::Log1p), 1) => format!("m_log1p_slope({x})"),
         (OuterRule::Special(SpecialUnary::Erf), 0) => format!("m_erf({x})"),
@@ -72,11 +82,16 @@ fn function(function: HostFunction, x: &str) -> Result<String, EmitRefusal> {
 }
 
 /// The rule's domain, as its sequence in `mantra-model` refuses it. A NaN is inside every one.
-fn defined(test: HostTest, rule: OuterRule, x: &str) -> Result<String, EmitRefusal> {
-    Ok(match rule {
+fn defined(rule: OuterRule, x: &str) -> String {
+    match rule {
         OuterRule::Sqrt => format!("!({x}<0.0)"),
+        OuterRule::Asin => format!("!(m_abs({x})>1.0)"),
+        OuterRule::Lgamma | OuterRule::Digamma | OuterRule::Special(SpecialUnary::Trigamma) => {
+            format!("!({x}<=0.0)")
+        }
         OuterRule::Special(SpecialUnary::Log1p) => format!("!({x}<=-1.0)"),
         OuterRule::Abs
+        | OuterRule::Atan
         | OuterRule::Special(
             SpecialUnary::Expm1
             | SpecialUnary::Erf
@@ -85,8 +100,7 @@ fn defined(test: HostTest, rule: OuterRule, x: &str) -> Result<String, EmitRefus
             | SpecialUnary::Softplus
             | SpecialUnary::Expit,
         ) => "1".into(),
-        _ => return Err(EmitRefusal::Test(test)),
-    })
+    }
 }
 
 /// `program` as `FN int name(const double *in, int in_stride, double *out, int out_stride)`:
@@ -147,7 +161,7 @@ pub(crate) fn body(
             }
             ScalarOp::Host { function: f, arg } => function(f, &v(arg))?,
             ScalarOp::HostTest { test, arg } => match test {
-                HostTest::Defined(rule) => defined(test, rule, &v(arg))?,
+                HostTest::Defined(rule) => defined(rule, &v(arg)),
                 HostTest::EvenBinaryScaleIsOne => format!("m_even_scale_is_one(v{arg})"),
                 HostTest::BelowMargin => format!("m_below_margin(v{arg})"),
             },

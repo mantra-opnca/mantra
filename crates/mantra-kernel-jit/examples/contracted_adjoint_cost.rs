@@ -18,6 +18,11 @@
 //! The observations are the model's own predictions at `draws[subject].eta` plus
 //! `draws[subject].residual` times the residual standard deviation `--sigma`. A run of one route
 //! gives that route's peak resident set; `--walked` installs no compiled programs.
+//!
+//! Issue #502 (`validation/contracted_adjoint_width/protocol.json`): `--stack-kib N` runs one
+//! subject's contracted pass on a thread of that stack and prints that it ended, and
+//! `--observations` prints the observations a run scores, by subject. `--integrator` keeps a linear
+//! right-hand side on the stepper.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -335,6 +340,11 @@ fn main() -> Fallible<()> {
     }) {
         policy.generic_ode_solver.second_order = serde_json::from_value(json!(method))?;
     }
+    // A linear right-hand side is otherwise executed by the matrix exponential, which no adjoint
+    // route here covers (issue #502's conventional model).
+    if args.iter().any(|a| a == "--integrator") {
+        policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
+    }
     let tolerances = &mut policy.generic_ode_solver.tolerances;
     tolerances.rtol = number(&args, "--rtol", tolerances.rtol)?;
     tolerances.atol = number(&args, "--atol", tolerances.atol)?;
@@ -371,6 +381,62 @@ fn main() -> Fallible<()> {
             .transpose()?,
         capped: memory_limit.is_some(),
     };
+    // Issue #502: the observations this run scores, by subject, for a whole fit of the same data.
+    if args.iter().any(|a| a == "--observations") {
+        let observations: serde_json::Map<String, Value> = study
+            .population
+            .subjects
+            .iter()
+            .map(|subject| {
+                let values: Vec<f64> = subject
+                    .events
+                    .iter()
+                    .filter_map(|record| match &record.event {
+                        EventKind::Observation { value } => Some(*value),
+                        _ => None,
+                    })
+                    .collect();
+                (subject.subject.0.clone(), json!(values))
+            })
+            .collect();
+        println!("{}", json!({"observations": observations}));
+        return Ok(());
+    }
+    // Issue #502: whether one subject's contracted pass ends on a thread of this stack. Where it
+    // does not, the process dies of the overflow, which is the answer.
+    if let Some(kib) = argument(&args, "--stack-kib") {
+        let kib: usize = kib.parse()?;
+        let (_, method) = routes[0].split_once(':').ok_or("a route is KIND:METHOD")?;
+        let mut solver = study.policy.generic_ode_solver;
+        solver.higher_order = serde_json::from_value(json!(method))?;
+        let subject = study.population.subjects[0].clone();
+        let plan = mantra_engine::covariates::bind_subject_covariates(&study.plan, &subject)?
+            .unwrap_or_else(|| study.plan.clone());
+        let ended = std::thread::Builder::new()
+            .stack_size(kib << 10)
+            .spawn(move || -> Result<usize, String> {
+                let q = plan.eta_ids.len();
+                let pass = mantra_engine::contracted_adjoint::ContractedAdjoint::new(&plan, solver)
+                    .map_err(|e| e.to_string())?;
+                let mut identity = |_: &[Vec<f64>]| {
+                    Ok((0..q)
+                        .map(|i| (0..q).map(|j| f64::from(i == j)).collect())
+                        .collect())
+                };
+                let found = pass
+                    .pass(&plan, &subject, &vec![0.0; q], solver, &mut identity)
+                    .map_err(|e| e.to_string())?;
+                Ok(found.direct.len())
+            })?
+            .join()
+            .map_err(|_| "the pass panicked")??;
+        println!(
+            "{}",
+            json!({"stack_kib": kib, "ended": true, "coordinates": ended,
+                "random_effects": study.plan.eta_ids.len()})
+        );
+        return Ok(());
+    }
     let single = args.iter().any(|a| a == "--single");
     let evaluation =
         mantra_engine::evaluate_population(&study.plan, &study.population, &study.policy)?;

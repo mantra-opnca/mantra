@@ -5,7 +5,8 @@
 //! transport: commands run here, or through an argument vector such as `ssh` that runs one shell
 //! command there), where jobs are staged, which `mantra` runs them and how the site's manager
 //! is driven (command templates and a status table, or no manager at all), with optional Lua
-//! hooks for what a template cannot say. Nothing scientific is here: a remote job is the job
+//! hooks for what a template cannot say, or the whole profile written in Lua (`lua_profile`),
+//! which may also give each job its queue, resources and script lines. Nothing scientific is here: a remote job is the job
 //! contract's directory, staged at the site and run there by `mantra supervise-job`, and every
 //! record the supervisor writes is mirrored back. No secret is ever a field of a profile;
 //! authentication is the transport's own.
@@ -14,11 +15,12 @@
 
 pub mod hooks;
 pub mod lifecycle;
+pub mod lua_profile;
 pub mod profile;
 pub mod template;
 pub mod transport;
 
-pub use hooks::{HookError, Hooks, HOOKS_API_VERSION};
+pub use hooks::{HookError, Hooks, JobFacts, HOOKS_API_VERSION, LUA_PROFILE_API_VERSION};
 pub use lifecycle::{
     cancel, check, reconcile, retrieve, submit, sync, Check, CheckOutcome, Retrieved, SiteCheck,
     SyncReport, SITE_CHECK_SCHEMA,

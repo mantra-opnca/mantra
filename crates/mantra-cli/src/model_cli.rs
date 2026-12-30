@@ -113,7 +113,7 @@ const ID_CLASSES: [&str; 10] = [
 ];
 
 /// An occasion rule as flags (issue #396), each in the grammar's own words; `mantra model
-/// set-level` and `add-occasion-effect` read it, and `show` prints a level in this form.
+/// set-level`, `add-occasion-effect` and `add-iov-lumped` read it, and `show` prints a level in this form.
 #[derive(Debug, Args)]
 pub struct RuleFlags {
     /// What opens an occasion: `dose`, `dose:every_nth=N`, `dose:administration_change`,
@@ -134,6 +134,16 @@ pub struct RuleFlags {
 }
 
 impl RuleFlags {
+    fn parse(&self) -> Result<mantra_api::model::OccasionRule> {
+        authoring::spec_text::parse_rule(
+            self.trigger.as_deref(),
+            self.sharing.as_deref(),
+            self.before_first_boundary.as_deref(),
+            self.missing_value.as_deref(),
+        )
+        .map_err(|e| anyhow!("{e}"))
+    }
+
     fn spec(&self, level: String, process: Option<String>) -> authoring::spec_text::LevelSpec {
         authoring::spec_text::LevelSpec {
             level,
@@ -241,6 +251,24 @@ pub enum ModelCommand {
     Kinds,
     /// Lists the templates `new --template` starts from.
     Templates,
+    /// Expands a model source (`mantra.model-source/v1alpha1`: a base package and calls of Lua
+    /// modules, each file named with its SHA-256) into an ordinary model package (issue #19,
+    /// `docs/model-macros.md`). A module returns the typed operations `apply` takes, so it can
+    /// write nothing the grammar lacks; the package holds no script, and its semantic hash is
+    /// that of the same model written by hand. Prints the expansion report: every call's
+    /// arguments, operations and the declarations it added, changed and removed. Refused, with
+    /// nothing written: a changed file, a call that touches a declaration it does not list, an
+    /// id outside its namespace, a script past its limits, and a result that does not compile.
+    Expand {
+        /// The model source; the files it names are beside it.
+        source: PathBuf,
+        /// Where the expanded package is written.
+        #[arg(long)]
+        output: PathBuf,
+        /// Also write the report (`mantra.model-expansion/v1alpha1`) here.
+        #[arg(long)]
+        report: Option<PathBuf>,
+    },
     /// Applies typed operations (`mantra project transform`'s vocabulary), each `--op` a JSON
     /// object, a JSON list of them, or `@FILE` holding either.
     Apply {
@@ -809,6 +837,26 @@ pub enum ModelCommand {
         #[command(flatten)]
         rule: RuleFlags,
     },
+    /// Adds lumped inter-occasion variability (issue #183) to the individual parameter INDIVIDUAL:
+    /// one subject-level effect per occasion, `ID_OCC1` to `ID_OCC<N>` for `--max-groups N`, in the
+    /// subject-level `--block`, all with the one `--variance` and none covarying with any other
+    /// effect. Each record reads its own occasion's effect alone. Use it where the occasions are few
+    /// and known; `add-occasion-effect` has no such limit.
+    AddIovLumped {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        individual: String,
+        #[arg(long)]
+        block: String,
+        #[arg(long)]
+        variance: f64,
+        /// The most occasions any subject has; a subject with more is refused when data are bound.
+        #[arg(long)]
+        max_groups: usize,
+        #[command(flatten)]
+        rule: RuleFlags,
+    },
     /// Removes an endpoint; a residual parameter no likelihood reads afterwards goes with it.
     RemoveEndpoint {
         #[command(flatten)]
@@ -912,6 +960,7 @@ impl ModelCommand {
             Self::Review { .. } => "model-review",
             Self::Kinds => "model-kinds",
             Self::Templates => "model-templates",
+            Self::Expand { .. } => "model-expand",
             Self::Apply { .. } => "model-apply",
             Self::Patch { .. } => "model-patch",
             Self::AddParameter { .. } => "model-add-parameter",
@@ -958,6 +1007,7 @@ impl ModelCommand {
             Self::SetImputation { .. } => "model-set-imputation",
             Self::SetLevel { .. } => "model-set-level",
             Self::AddOccasionEffect { .. } => "model-add-occasion-effect",
+            Self::AddIovLumped { .. } => "model-add-iov-lumped",
         }
     }
 }
@@ -973,6 +1023,8 @@ pub fn result_kind(command: &str) -> &'static str {
         "model show" => "text",
         "model check" | "model status" | "model explain" | "model review" | "model kinds"
         | "model templates" => "report",
+        // Writes the package `--output` names and prints the expansion report (issue #19).
+        "model expand" => "file",
         // `plot render` writes the image it is given with `--output` and prints its rendering
         // record (issue #87): `--output` is not the report's destination.
         // `project export-figure` does the same with a recorded figure.
@@ -2086,6 +2138,11 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             print(ctx, &json!({ "templates": templates }))?;
             Ok(Exit::Success)
         }
+        ModelCommand::Expand {
+            source,
+            output,
+            report,
+        } => super::macro_cli::expand(ctx, &source, &output, report.as_deref()),
         ModelCommand::Apply { target, operations } => {
             let operations = parse_operations(&operations)?;
             edit(ctx, &target, operations)
@@ -2979,13 +3036,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             variance,
             rule,
         } => {
-            let rule = authoring::spec_text::parse_rule(
-                rule.trigger.as_deref(),
-                rule.sharing.as_deref(),
-                rule.before_first_boundary.as_deref(),
-                rule.missing_value.as_deref(),
-            )
-            .map_err(|e| anyhow!("{e}"))?;
+            let rule = rule.parse()?;
             edit(
                 ctx,
                 &target,
@@ -2994,6 +3045,29 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     block,
                     individual_parameter: individual,
                     rule,
+                    variance,
+                }],
+            )
+        }
+        ModelCommand::AddIovLumped {
+            target,
+            id,
+            individual,
+            block,
+            variance,
+            max_groups,
+            rule,
+        } => {
+            let rule = rule.parse()?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddIovLumped {
+                    id,
+                    individual_parameter: individual,
+                    block,
+                    rule,
+                    max_groups,
                     variance,
                 }],
             )

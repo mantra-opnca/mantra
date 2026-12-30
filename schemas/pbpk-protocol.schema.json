@@ -1,0 +1,318 @@
+{
+  "$defs": {
+    "Arm": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "perpetrator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerpetratorRegimen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A perpetrator dosed alongside: its own compiled model is simulated under these regimens,\nand its unbound liver concentration is written as the interaction covariate's series."
+        },
+        "regimens": {
+          "description": "The model compound's regimens.",
+          "items": {
+            "$ref": "#/$defs/Regimen"
+          },
+          "type": "array"
+        },
+        "sampling": {
+          "description": "What is sampled and when (each observation an endpoint of the compiled model).",
+          "items": {
+            "$ref": "#/$defs/Sampling"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "regimens",
+        "sampling"
+      ],
+      "type": "object"
+    },
+    "ContextOfUse": {
+      "additionalProperties": false,
+      "description": "What the protocol is for. It is provenance: it records a question and the outputs meant to\nanswer it, never an assertion of model credibility or a regulatory qualification.",
+      "properties": {
+        "decision": {
+          "description": "The decision the answer informs, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "intended_outputs": {
+          "description": "The outputs meant to answer it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question": {
+          "description": "The question the protocol serves.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "intended_outputs"
+      ],
+      "type": "object"
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "ExposureKind": {
+      "oneOf": [
+        {
+          "const": "auc",
+          "description": "The integral of the residual-free trajectory over the window.",
+          "type": "string"
+        },
+        {
+          "const": "cmax",
+          "description": "Its maximum over the window.",
+          "type": "string"
+        },
+        {
+          "const": "tmax",
+          "description": "The time of that maximum.",
+          "type": "string"
+        },
+        {
+          "const": "value_at_end",
+          "description": "Its value at the window's end (a cumulative amount excreted, a trough).",
+          "type": "string"
+        }
+      ]
+    },
+    "ExposureMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ExposureKind"
+        },
+        "observation": {
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/Window"
+        }
+      },
+      "required": [
+        "id",
+        "observation",
+        "kind",
+        "window"
+      ],
+      "type": "object"
+    },
+    "ExposureRatio": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "description": "The arm in the numerator.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "metric": {
+          "type": "string"
+        },
+        "reference": {
+          "description": "The arm in the denominator.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "metric",
+        "arm",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "PerpetratorRegimen": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "description": "The perpetrator compound's id.",
+          "type": "string"
+        },
+        "regimens": {
+          "items": {
+            "$ref": "#/$defs/Regimen"
+          },
+          "type": "array"
+        },
+        "series_step": {
+          "description": "The time step of the perpetrator's concentration series handed to the victim: the\ncovariate is a step series held forward from each point, so the step is a declared\nresolution of the interaction (halve it to check a ratio's sensitivity); a trial reports it.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "compound",
+        "regimens",
+        "series_step"
+      ],
+      "type": "object"
+    },
+    "Regimen": {
+      "additionalProperties": false,
+      "properties": {
+        "administration": {
+          "$ref": "#/$defs/DoseAdministration"
+        },
+        "amount": {
+          "description": "The dose amount in the model's amount unit.",
+          "format": "double",
+          "type": "number"
+        },
+        "doses": {
+          "description": "How many doses; `interval` is required for more than one.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duration": {
+          "description": "A finite-duration dose's length in the model's time unit (an infusion).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "interval": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start": {
+          "description": "The first dose's time.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "administration",
+        "amount",
+        "start",
+        "doses"
+      ],
+      "type": "object"
+    },
+    "Sampling": {
+      "additionalProperties": false,
+      "properties": {
+        "observation": {
+          "type": "string"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "observation",
+        "times"
+      ],
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-protocol/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/Arm"
+      },
+      "type": "array"
+    },
+    "context_of_use": {
+      "$ref": "#/$defs/ContextOfUse"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "exposure_metrics": {
+      "description": "Exposure metrics of an observation over a window, computed per subject and arm.",
+      "items": {
+        "$ref": "#/$defs/ExposureMetric"
+      },
+      "type": "array"
+    },
+    "exposure_ratios": {
+      "description": "Paired ratios of a metric between two arms, per subject: the trial's estimands.",
+      "items": {
+        "$ref": "#/$defs/ExposureRatio"
+      },
+      "type": "array"
+    },
+    "id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-protocol/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "context_of_use",
+    "arms"
+  ],
+  "title": "MANTRA PBPK protocol (virtual trial)",
+  "type": "object"
+}

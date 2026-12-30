@@ -64,6 +64,8 @@ check:
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
     python3 validation/scripts/test_release.py
+    python3 validation/scripts/test_run_validation.py
+    python3 validation/scripts/test_time_recipe.py
     python3 validation/scripts/test_coverage_ratchet.py
     python3 validation/scripts/test_coverage_run.py
     python3 validation/scripts/coverage_ratchet.py . --check-crates
@@ -2087,6 +2089,45 @@ causal-er-gformula:
     cargo build --release -p mantra-cli
     python3 validation/scripts/causal_er_gformula_r.py .
 
+# Issue #338: the follow-ups of the causal exposure-response study (dynamic regimes, a competing event,
+# informative censoring with its tipping point, the doubly robust estimators and the continuous-time joint
+# route) against interventional truth, each with its independent oracle and a wrong implementation; writes
+# validation/causal_er/followups/README.md. About an hour.
+causal-er-followups:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_followups_evidence.py . --mode full
+    python3 validation/scripts/causal_er_followups_summary.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_causal_er_followups.py . --mode full
+    python3 validation/scripts/render_causal_er_followups.py . --mode full
+    python3 validation/scripts/verify_causal_er_followups.py . --mode full
+
+# Issue #338, the reduced run: two replicates per arm and one per joint design; writes only the smoke-marked
+# files and validation/causal_er/followups/README.smoke.md. A few minutes; needs the release binary.
+causal-er-followups-smoke:
+    python3 validation/scripts/release.py build -p mantra-cli
+    python3 validation/scripts/causal_er_followups_evidence.py . --mode smoke
+    python3 validation/scripts/causal_er_followups_summary.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_causal_er_followups.py . --mode smoke
+    python3 validation/scripts/render_causal_er_followups.py . --mode smoke
+    python3 validation/scripts/verify_causal_er_followups.py . --mode smoke
+
+# Issue #338: MANTRA's LongitudinalTmle and LongitudinalAipw against the R package lmtp (lmtp_tmle and
+# lmtp_sdr, SL.glm learners) on the same person-interval rows under the same shift, 20 trials; needs R with
+# lmtp, SuperLearner, origami and nnls. Writes followups/reports/lmtp_comparison.json.
+causal-er-lmtp:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_lmtp_r.py .
+
+# Issue #338: coverage of the doubly robust estimators' influence-curve and bootstrap intervals; the pilot
+# and standard budgets, about 25 minutes and 1.5 hours. Writes followups/reports/coverage_<arm>.json.
+causal-er-followups-coverage-pilot:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_followups_coverage.py . --arm pilot
+
+causal-er-followups-coverage-standard:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_followups_coverage.py . --arm standard
+
 # Issue #281, the every-commit slice: three replicates per scenario and one per extra fixture; writes
 # only the smoke-marked files and validation/causal_er/README.smoke.md. About 15 s.
 # MIE bioequivalence (issue #237), the every-commit slice: the crossover analogue's fit, its geometric and
@@ -2687,6 +2728,12 @@ validation-serial:
     python3 validation/scripts/vpc_discrete_evidence.py .
     python3 validation/scripts/vpc_derived_evidence.py .
     python3 validation/scripts/vpc_latent_evidence.py .
+    # Issue #401: the event processes of a time_to_event endpoint, one fit an arm.
+    python3 validation/scripts/tte_process_evidence.py . --mode smoke
+    python3 validation/scripts/render_tte_processes.py . --mode smoke
+    # Issue #57: the information operators against enumerated laws, two data sets in three cells.
+    python3 validation/scripts/discrete_geometry_evidence.py . --mode smoke
+    python3 validation/scripts/render_discrete_geometry.py . --mode smoke
     python3 validation/scripts/nca_check_evidence.py .
     python3 validation/scripts/plotsets_evidence.py .
     python3 validation/scripts/model_map_evidence.py .
@@ -2922,6 +2969,14 @@ qsp-dynamics:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_dynamics.py .
 
+# The PBPK compiler and virtual trials against an independent NumPy/SciPy reference written from
+# the same documents (issue #342, validation/pbpk/README.md): the IV, oral and DDI demos, the
+# well-stirred closed form, the mass ledger, dose linearity, the permeability limit, the zero dose,
+# the partition methods by hand, IVIVE and thread invariance; a few minutes, on demand.
+pbpk-evidence:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/pbpk_evidence.py .
+
 # The posterior and the Pareto archive of a QSP calibration (issue #450): simulation-based calibration
 # with a control that must fail, one sample against a grid quadrature under both gradients, and an
 # archive against a scipy front (validation/qsp_posterior/README.md); on demand.
@@ -3027,6 +3082,22 @@ surface-browser:
     uv run --group browser playwright install --only-shell chromium
     uv run --group browser python3 validation/scripts/surfaces_browser.py .
     python3 validation/scripts/render_surfaces.py .
+
+# Event processes (issue #401, validation/tte_processes/README.md): 60 data sets for each of six arms
+# fitted and compared with a SciPy reference, every wrong implementation beside it, the simulator
+# against the exact laws, and the predictive checks against R's `survival`. Needs R with survival
+# and jsonlite; about half an hour, on demand.
+tte-processes:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/tte_process_evidence.py . --mode full
+    python3 validation/scripts/render_tte_processes.py .
+
+# Information for discrete, count and event-time data (issue #57, validation/discrete_geometry/README.md):
+# every operator against the exact information of twelve enumerated designs, 200 data sets each; on demand.
+discrete-geometry:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/discrete_geometry_evidence.py . --mode full
+    python3 validation/scripts/render_discrete_geometry.py .
 
 # The R comparison of the VPC (issue #87, validation/vpc/README.md): binned checks against R's
 # `vpc` and binless quantile regression against `quantreg::rqss`. Needs R with both; on demand.
@@ -3856,6 +3927,26 @@ contracted-adjoint:
     python3 validation/scripts/contracted_adjoint_evidence.py
     python3 validation/scripts/render_contracted_adjoint.py .
 
+# Issue #502: the contracted adjoint at 7, 8, 12 and 16 random effects, as
+# validation/contracted_adjoint_width/protocol.json declares it: agreement with the same stepper's forward
+# route, time, memory and stack by width and network size, whole fits on eight subjects, and the widths
+# compiled before against the earlier build's bytes. Reads the two build records of
+# validation/scripts/contracted_adjoint_width_build.sh from target/. About two hours; `--preview` is a
+# reduced look into target/.
+contracted-adjoint-width:
+    cargo build --profile heavy -p mantra-kernel-jit --example contracted_adjoint_cost
+    cargo build --profile heavy -p mantra-cli
+    python3 validation/scripts/contracted_adjoint_width_evidence.py
+    python3 validation/scripts/render_contracted_adjoint_width.py .
+
+# Issue #502: the study's three whole fits again, by themselves (about 20 minutes), into
+# reports/contracted_adjoint_width_fits.json. The study's 8-effect fit was lost to a closing evaluation; a
+# fit now ends at the point before such a step. Run on a clean tree (`just on-demand contracted-adjoint-width-fits`).
+contracted-adjoint-width-fits:
+    cargo build --profile heavy -p mantra-cli
+    python3 validation/scripts/contracted_adjoint_width_evidence.py --fits
+    python3 validation/scripts/render_contracted_adjoint_width.py .
+
 # Issue #455: the observed Laplace Hessian by the contracted adjoint against the exact existing routes and
 # differences, as validation/contracted_curvature/protocol.json declares it. Each existing route's process ends
 # itself at 8 GiB. Run on a clean tree (`just on-demand contracted-curvature`) and commit the report.
@@ -4019,6 +4110,33 @@ neural-frozen-mode *args:
     cargo build --profile heavy -p mantra-fit --example frozen_mode_ablation
     python3 validation/scripts/neural_frozen_mode_evidence.py --mode full {{args}}
     python3 validation/scripts/render_neural_inference.py . --mode full --only frozen-mode
+
+# Issue #488: what an amortized encoder reads, and a frozen read against exact posteriors, a few steps of each fit.
+neural-parallax-smoke *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_parallax_evidence.py --mode smoke {{args}}
+    python3 validation/scripts/render_neural_inference.py . --mode smoke --only parallax
+
+# The same as predeclared_parallax.json declares it.
+neural-parallax *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_parallax_evidence.py --mode full {{args}}
+    python3 validation/scripts/render_neural_inference.py . --mode full --only parallax
+    python3 validation/scripts/verify_neural_parallax.py .
+
+# Issue #337: one uncertain correction of an ODE shared by the population, two data sets a scenario.
+gp-flow-geometry-smoke *args:
+    cargo build --release -p mantra-fit --example gp_flow_geometry
+    python3 validation/scripts/gp_flow_geometry_evidence.py --mode smoke {{args}}
+    python3 validation/scripts/render_gp_flow_geometry.py . --mode smoke
+
+# The same as protocol.json declares it.
+gp-flow-geometry *args:
+    cargo build --release -p mantra-fit --example gp_flow_geometry
+    python3 validation/scripts/gp_flow_geometry_evidence.py --mode full {{args}}
+    python3 validation/scripts/gp_flow_geometry_tail_check.py
+    python3 validation/scripts/render_gp_flow_geometry.py . --mode full
+    python3 validation/scripts/verify_gp_flow_geometry.py .
 
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is

@@ -233,6 +233,31 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         }
     }
 
+    // A model whose rules generate events runs them on the explicit stage chain (issue #332): the
+    // dose history below has no state a generated dose at a moving instant or a reset acts on.
+    // Compilation admits an integer stage count alone (`model_events::lowering_reason`).
+    if crate::dose_events::runs_rules_natively(model) {
+        let stages = crate::staged_absorption::stage_count(model)?;
+        let params = crate::staged_absorption::StagedParams::from_values(
+            &mantra_model::TransitAbsorptionValues {
+                central_clearance,
+                central_volume,
+                peripherals,
+                transit_rate,
+                transit_shape,
+                bioavailability,
+            },
+            stages,
+        );
+        return crate::staged_absorption::simulate_subject_staged_forward(
+            model,
+            subject,
+            dose_context,
+            probes,
+            crate::staged_absorption::StagedDrive::Single { params, initial },
+        );
+    }
+
     // A model that sources a dose quantity from the model, or reads state, resolves each dose at
     // its nominal time (issue #99 Part B); every other model keeps the statically lowered path
     // below, bit for bit.
@@ -356,6 +381,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                steady_state: _,
             } => {
                 // The kernel is a dose-history superposition with no persistent state, so only a
                 // reset of *everything* is exact: it discards the history (unabsorbed transit stages
@@ -377,9 +403,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 historical_doses.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(
-                        initial.at_reset(record.time, assignment.as_deref()),
-                    ),
+                    amounts: declared_baseline(initial.at_record(record)),
                     time: record.time,
                 };
             }
@@ -1526,6 +1550,7 @@ rate with a data amount): its stop time is a data time (issue #259)"
             EventKind::Reset {
                 compartments,
                 assignment,
+                steady_state: _,
             } => {
                 // A dose-history superposition has no persistent state, so only a reset of
                 // *everything* is exact (issue #105).
@@ -1544,9 +1569,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 histories.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(
-                        initial.at_reset(record.time, assignment.as_deref()),
-                    ),
+                    amounts: declared_baseline(initial.at_record(record)),
                     time: record.time,
                 };
                 continue;

@@ -169,6 +169,12 @@ pub struct FitResult {
     /// (`ScientificModel`) never carries a held annotation; only the sidecar request does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<mantra_model::held::HeldParameterRequest>,
+    /// Where random effects are held at zero (issue #494), that the fit ran on the model without
+    /// them: `model`, the evaluation and the diagnostics are in the package's own form, each such
+    /// effect at a zero variance and a zero for every subject. Absent for every other fit, a
+    /// population search's included, which masks the effect in the engine instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
     /// The concrete gradient backend `fit_with_optimizer` ran with after resolving
     /// `LaplaceGradientBackend::Auto` (issue #253); `None` when the optimizer was entered
     /// directly rather than through `fit_with_optimizer`.
@@ -248,6 +254,11 @@ pub struct FitResult {
     /// fit without one, whose result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// The entry law a fit of subjects with a delayed entry was made under (issue #401). Under
+    /// `origin_population` the objective is `survival_selected(<objective>)`, recorded with its two
+    /// parts, and `objective` is that difference. Omitted for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_law: Option<Box<crate::entry_selection::EntryLawRecord>>,
     /// A penalized fit's record (issue #368): the objective it minimized, `lasso(<objective>)`,
     /// with the likelihood and the penalty apart, each group's norm and the proximal
     /// condition's residual. Absent for every other fit.

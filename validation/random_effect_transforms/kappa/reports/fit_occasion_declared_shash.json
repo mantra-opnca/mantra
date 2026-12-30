@@ -503,9 +503,9 @@
     "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode in 34 of 34 metric assemblies, because the latent=0 block was numerically rank-deficient there (a fixed parameter the latent=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter on an eta or a kappa; issues #190/#191)"
   ],
   "counters": {
-    "objective_evaluations": 40,
+    "objective_evaluations": 41,
     "closure_evaluations": 34,
-    "inner_newton_iterations": 29701
+    "inner_newton_iterations": 30956
   },
   "non_converged_subjects": 0,
   "total_subjects": 200,

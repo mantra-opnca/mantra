@@ -247,8 +247,8 @@
    "working_tree_dirty": false
   },
   "validation/commutability/reports/commutability_report.json": {
-   "finished": "2026-11-11T18:22:18Z",
-   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "finished": "2026-12-28T01:24:37Z",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "recipe": "adapter-commutability",
    "working_tree_dirty": false
   },
@@ -876,6 +876,12 @@
    "recipe": "directional-sensitivity-spike",
    "working_tree_dirty": false
   },
+  "validation/discrete_geometry/reports/study.json": {
+   "finished": "2026-12-29T06:02:54Z",
+   "head": "32d0b90f88e8606fb6ee34dd9817240c2604eafb",
+   "recipe": "discrete-geometry",
+   "working_tree_dirty": false
+  },
   "validation/execution/reports/execution_carrier_width.json": {
    "finished": "2026-10-17T13:31:02Z",
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
@@ -1453,62 +1459,62 @@
    "working_tree_dirty": false
   },
   "validation/iov_lumped_eta/reports/fit_iov_lumped.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/fit_occasion.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/uncertainty_comparison_full.json": {
-   "finished": "2026-10-17T15:03:42Z",
-   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "finished": "2026-12-30T06:29:42Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "iov-lumped-uncertainty-comparison",
    "working_tree_dirty": false
   },
   "validation/iov_lumped_eta/reports/uncertainty_comparison_smoke.json": {
-   "finished": "2026-10-17T15:27:13Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T06:26:31Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "iov-lumped-uncertainty-comparison-smoke",
    "working_tree_dirty": false
   },
   "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_full.json": {
-   "finished": "2026-10-17T15:03:42Z",
-   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "finished": "2026-12-30T06:29:42Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "iov-lumped-uncertainty-comparison",
    "working_tree_dirty": false
   },
   "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_smoke.json": {
-   "finished": "2026-10-17T15:27:13Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T06:26:31Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "iov-lumped-uncertainty-comparison-smoke",
    "working_tree_dirty": false
   },
   "validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/uncertainty_iov_lumped_expected_block_product.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_pharmpy/iov_pharmpy_commutability_report.json": {
-   "finished": "2026-11-11T18:22:18Z",
-   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "finished": "2026-12-28T01:24:37Z",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "recipe": "adapter-commutability",
    "working_tree_dirty": false
   },
@@ -2017,68 +2023,68 @@
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/diagnostics_declared_shash.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/diagnostics_declared_tukey_g_h.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/diagnostics_identity.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/fit_lumped_declared_shash.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/fit_occasion_declared_shash.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/fit_occasion_declared_tukey_g_h.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/fit_occasion_identity.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/fitted_declared_shash.model.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/fitted_declared_tukey_g_h.model.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/fitted_identity.model.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
   "validation/random_effect_transforms/kappa/reports/truth_recovery_summary.json": {
-   "finished": "2026-10-29T18:03:30Z",
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "finished": "2026-12-30T06:02:26Z",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "recipe": "validation-kappa-transforms",
    "working_tree_dirty": false
   },
@@ -2182,6 +2188,12 @@
    "finished": "2026-11-13T14:40:36Z",
    "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/tte_processes/reports/processes.json": {
+   "finished": "2026-12-29T04:53:51Z",
+   "head": "f5ce7be96c109619351193dae3a628aaddba5aa0",
+   "recipe": "tte-processes",
    "working_tree_dirty": false
   },
   "validation/tui/reports/terminal_rows.json": {

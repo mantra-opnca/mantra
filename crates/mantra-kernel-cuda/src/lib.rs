@@ -7,6 +7,8 @@
 //! refusal by name. NVIDIA only; no other device is claimed.
 
 pub mod device;
+pub mod effects;
+pub mod effects_device;
 pub mod emit;
 pub mod gradient;
 pub mod gradient_device;

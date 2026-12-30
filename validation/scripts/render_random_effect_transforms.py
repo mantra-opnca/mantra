@@ -365,7 +365,7 @@ def kappa_blocks(layer):
         f"- **Cross-representation.** The `iov_lumped` fit recovers `epsilon = {lumped['parameters']['KAPPA_CL_EPSILON']:.3f}`, "
         f"`delta = {lumped['parameters']['KAPPA_CL_DELTA']:.3f}`\n"
         f"  (truth `{generator['epsilon']:g}`, `{generator['delta']:g}`). The occasion shash fit lies within "
-        f"`{abs(shash['objective'] - lumped['objective']):.2f}` nat of it in objective and within\n"
+        f"`{sci(abs(shash['objective'] - lumped['objective']), 1)}` nat of it in objective and within\n"
         f"  `{abs(shash['median_cl'] / lumped['median_cl'] - 1) * 100:.1f}%` in median CL."
     )
     require(identity["cli_diagnostics_score_p_value"] < 0.05, "the CLI diagnostic no longer rejects the identity fit")
@@ -394,11 +394,24 @@ def kappa_blocks(layer):
         ["---", "---:", "---:", "---:"],
         sd_rows,
     )
-    for arm in (identity, shash, tukey):
+    unqualified = []
+    for name, arm in (("identity", identity), ("shash", shash), ("tukey_g_h", tukey)):
+        stopped = arm["stopped_at_objective_resolution"]
         require(
-            arm["uncertainty"]["status"] == "ok" and arm["uncertainty"]["qualified"],
-            "an arm's uncertainty is no longer the qualified `ok` the page describes (issue #390)",
+            arm["uncertainty"]["status"] == ("warning" if stopped else "ok")
+            and arm["uncertainty"]["qualified"] is not stopped,
+            "an arm's uncertainty status is not the one its stop gives (issues #390, #408)",
         )
+        if stopped:
+            unqualified.append(name)
+    status_prose = (
+        "Every arm reports `status = ok`."
+        if not unqualified else
+        f"An arm that met its gradient tolerance reports `status = ok`; {', '.join(f'`{name}`' for name in unqualified)} "
+        f"reports `warning`,\nbecause its fit ended where a fresh evaluation of its point moved the objective by more than the next\n"
+        f"step was predicted to gain (issue #408), which its one boundary diagnostic states."
+    )
+    for arm in (identity, shash, tukey):
         require(
             arm["uncertainty"]["fixed_block"] == "linearized_marginal_at_conditional_modes",
             "an arm uses another fixed block than the page describes (issue #330)",
@@ -413,7 +426,7 @@ def kappa_blocks(layer):
                  if arm["final_gradient_norm"] < 1e-5]
     open_finding = (
         f"The occasion shash fit converges in {shash['iterations']} iterations (gradient "
-        f"`{sci(shash['final_gradient_norm'], 1)}`), `{num(shash['objective'] - lumped['objective'], 2)}` nat above the "
+        f"`{sci(shash['final_gradient_norm'], 1)}`), within `{sci(abs(shash['objective'] - lumped['objective']), 1)}` nat of the "
         f"`iov_lumped` fit\nof the same model, which converges in {lumped['iterations']}."
     )
     require(trace[-1]["gradient_norm"] == shash["final_gradient_norm"], "the summary's shash gradient is not its fit's")
@@ -432,6 +445,7 @@ def kappa_blocks(layer):
         "findings": findings,
         "uncertainty-sd": sd_table,
         "pi-prose": pi_prose,
+        "status-prose": status_prose,
         "open-finding": open_finding,
         "open-tail": open_tail,
         "plateau": plateau,

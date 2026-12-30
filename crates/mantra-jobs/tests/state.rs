@@ -391,6 +391,8 @@ fn remote(submission: mantra_jobs::SubmissionOutcome) -> mantra_jobs::RemoteReco
         profile_path: "/profiles/site.json".into(),
         profile_sha256: "0".repeat(64),
         hooks_sha256: None,
+        resolved_profile_sha256: None,
+        resources: None,
         adapter: "mantra-sites/0.1.0".into(),
         site: "cluster via `ssh` (slurm)".into(),
         remote_dir: "/stage/fit-20261017-141832-9c3f".into(),

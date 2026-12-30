@@ -19,7 +19,8 @@ refusals, named invariants and past defects that the entry does not state.
 
 A project hook enforces the first, second and fourth rows (`.claude/settings.json`,
 `.claude/hooks/agent_context.py`): an edit under `crates/`, `schemas/` or `fixtures/` is denied
-until the area's file was read in full in this session, and a compaction resets it. The third row
+until the area's file was read in full in this session, and a compaction resets it. So is a shell
+command that writes files and names a path there: an edit made by a script is an edit. The third row
 has no path to key on, so it is yours to keep.
 
 Rules for using them:
@@ -59,7 +60,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
 
 - `LaplaceContinuous`: the production marginal objective.
 - `FixedEffectsLikelihood` (#389, `docs/model-ir.md`): every approximation of a plan with no random
-  effect; single-level only, and every stage with a latent vector refuses it.
+  effect; single-level only; the samplers and the importance evaluation run, other stages refuse it.
 - `AdaptiveGaussHermiteContinuous` (#252, `docs/agq.md`); `LaplaceExpectedCurvatureContinuous`
   (#222, `docs/lower-laplace.md`). Sites route by `MarginalApproximation::kind()` exhaustively.
 - `FirstOrderGaussianContinuous` (#305, `docs/first-order-recovery.md`),
@@ -75,7 +76,9 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   (#304, `docs/importance-em.md`).
 - `GaussianVariationalBound` (#55, #177, research, `docs/variational.md`): variational EM, a Gaussian
   posterior per subject; a bound, never a marginal likelihood, and never ranked against one.
-  With `amortization`, one encoder gives the posteriors: `AmortizedGaussianVariationalBound`.
+  With `amortization`, one encoder gives the posteriors: `AmortizedGaussianVariationalBound`; a frozen read (#488) has no objective.
+- `FiniteFeatureGpOdeELBO` (#337, research, library only, `docs/gp-flow-geometry.md`): one uncertain ODE
+  correction shared by the population; a bound, read by no reader of a fit.
 - `BayesianJointContinuous` (#304, `docs/posterior-sampling.md`): optimizers `nuts` and
   `metropolis-gibbs`, a required population prior, a `PosteriorSample` payload that is never
   converged or authoritative.
@@ -84,14 +87,15 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   bits; `first_order_allocations` holds a sampler gradient's allocation count. So do kernel
   programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
   compiled code (`mantra-kernel-jit`) holds the same bits and runs only in the `mantra` binary.
-  `--device cuda` (#425, #88, `validation/accelerator_g3/`): value-only ODE batches, same bytes, opt-in.
+  `--device cuda` (#425, #88, #480, `validation/accelerator_g3/`): ODE batches, closed forms' items, `nuts` gradients and Laplace fits by the contracted adjoint, same bytes, opt-in.
   The factored joint pass (#434, #476) is what `--joint-pass auto`, the default, takes where it covers
   the plan: same derivative to rounding, named in the result; `direct` keeps the older bytes.
   The explicit jet steppers' flat drive and their lane loop at a subject's points (#437) hold
   bits; `vern7_jet` and `--generic-ode-backend affine_split` (#437, a feed-forward affine block
   in closed form) are declared.
   The contracted adjoint (#455, `--ode-gradient contracted_adjoint`) is declared: the Laplace
-  gradient, and its Hessian by tangents, by one backward sweep per subject, for many weights.
+  gradient, and its Hessian by tangents, by one backward sweep per subject, for many weights;
+  any number of random effects (#502, `validation/contracted_adjoint_width/`), none refused.
 
 Analysis requests and research capabilities:
 
@@ -109,7 +113,6 @@ Analysis requests and research capabilities:
   `just on-demand covariates-bayesian-stan`). Neither route is promoted.
 - **Group LASSO as a catalog optimizer** (#368, `docs/group-lasso.md`): `--optimizer group-lasso`;
   `FitResult::penalized()`, and every marginal-fit reader refuses it (`refuse_penalized`).
-- **Causal exposure-response** (#281, `docs/causal-er.md`, `mantra causal-er`).
 - **Composite item scores** (#422, `docs/composite-scores.md`, `mantra score`): a typed score DAG
   over item endpoints; exact laws, never the plug-in `g(E[s])`; read by metrics, VPCs, decisions.
 - **Model-integrated-evidence bioequivalence** (#237, `docs/mie-bioequivalence.md`, `mantra mie-be`,
@@ -119,6 +122,9 @@ Analysis requests and research capabilities:
 - **Model averaging** (#322, `docs/model-averaging.md`, `mantra average-models`): one target from a
   frozen set of fits, mixed under fixed, AIC-relative or bootstrap-selection weights; never averages
   parameters, intervals or decisions.
+- **Information for discrete, count and event-time data** (#57, `docs/likelihood-library.md`,
+  `validation/discrete_geometry/`): `event_time_expected_information_at_eta_zero`; a conditional operator overstates
+  such data, Laplace fails on rare events (fit by quadrature), and metric curvature adds nothing.
 - **Aggregate contributions** (#207, research, `docs/aggregate-integration.md`, `mantra aggregate`):
   `AggregateMomentGaussianNestedQuadrature`, never a marginal likelihood.
 - **Sparse-library effect proposals** (#227, research, `docs/effect-discovery.md`,
@@ -132,6 +138,8 @@ Analysis requests and research capabilities:
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
+- **Models as text** (#503, `docs/model-text.md`, library only until `mantra dsl` exists): `.mantra` documents to and
+  from an ordinary package, checked with source ranges; an undeclared name is an error, an export is read back or refused.
 - **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
   request expanded into an ordinary binding; states by one table; conformance never evaluated.
 - **Virtual population events** (#470, `docs/virtual-population-events.md`, `mantra generate-events`):
@@ -157,6 +165,9 @@ Analysis requests and research capabilities:
   over the first-order Gaussian law of a new subject's records; no marginal-law geodesic.
 - **Model reduction** (#445, `docs/model-reduction.md`, `mantra reduce trace|limit`): MBAM over a
   QSP protocol's QoIs; a declared limit's child is accepted only on held-out gates.
+- Two capability groups (#281 with #338, and #342 with #496 to #498) and their two crates are indexed
+  only in the long forms: `docs/agent-context/capabilities.md` and `docs/agent-context/repo-map.md`.
+  Read their paragraphs there before touching them.
 
 ## Scientific constraints
 
@@ -192,6 +203,9 @@ Numerical rules that have each cost a defect (issue; evidence under `validation/
 - **Uncertainty** (#106, #297, `uncertainty_failure`): every provider factors its metric with no
   ridge first and reports `metric_spectrum`; only a full-rank metric is qualified. A fit is never
   lost to its uncertainty (#323): the fit is kept with `uncertainty_unavailable`.
+- **Small populations** (#502): a fit with fewer subjects than Omega has free coordinates is refused
+  by name; `--allow-fewer-subjects-than-omega-coordinates` is the declared way on, named in the
+  result's boundary diagnostics, its uncertainty never qualified.
 - **Line search**: `armijo_c1` defaults to `1e-2`; a quasi-Newton state with no pair steps at most
   one chart unit (#331).
 - **Saddle audit** (#286, `docs/saddle-audit.md`): opt-in, byte-identical when off.
@@ -219,9 +233,11 @@ feature below has refusals and derivative contracts that only the long form stat
 - A dose's route is a property of the **event** (#259); acceptance is decided in the compiled
   `RouteTable`, and an undeclared route or shape is an error, never a coercion. Complex
   administration: #171.
+- Steady state (#495, `docs/model-ir.md` "Steady-state resets"): a regimen on the **reset**, never a
+  field on a dose; `nonmem-codes/v1` is a named set of source codes, never a default.
 - Likelihoods: built-in continuous and censored kinds, the `distribution` library (#82,
   `docs/likelihood-library.md`), `mixed_likelihood`, `observed_lag_likelihood`,
-  `hidden_markov_likelihood` (and chains shared by several endpoints, #386), `time_to_event` (#387, a hazard along the solve), `transform_both_sides`, `sample_size_scaled` and aggregate records
+  `hidden_markov_likelihood` (and chains shared by several endpoints, #386), `time_to_event` (#387, a hazard along the solve; #401, delayed entry under a declared `--entry-law`, recurrence, assessments, causes), `transform_both_sides`, `sample_size_scaled` and aggregate records
   (#188, #206, `validation/mbma`), declared per-record values (`record_value`, #329), and typed
   `custom` expressions with an optional declared `support` (#415). Each carries a typed
   `LikelihoodFamily` and declares its `ExpectedInformationSupport`. No arbitrary callbacks.
@@ -234,7 +250,9 @@ feature below has refusals and derivative contracts that only the long form stat
   state-dependent dosing (#197) and feed-forward networks: covariate effects and neural ODEs (#56, #103, `docs/neural-networks.md`).
 - Beyond the ODE (#22, `docs/differential-equation-classes.md`): index-one `algebraic` variables, `delayed`
   states, `process_noise` (exact Kalman law, `--sde-step`), 1D `spatial_fields`; none combine.
-- Lua model-structure macros (#19) and arbitrary user code are unsupported. Do not add partial
+- Lua model-structure macros (#19, `docs/model-macros.md`, `mantra model expand`): modules return typed
+  operations and the result is an ordinary package; `--model-source` keeps them in a bundle.
+- Arbitrary user code in a package is unsupported. Do not add partial
   shortcuts: implement the full capability and derivative contract or keep the rejection.
 
 ## Repo map
@@ -248,6 +266,7 @@ crates/
   mantra-exec              the execution layer (#17): the only crate that depends on rayon
   mantra-model             v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-authoring         the typed model-editing operations (#59), status, explain, review
+  mantra-model-text        `.mantra` documents to and from a package, diagnostics with ranges, formatter (#503)
   mantra-data              canonical event/data types, replication and bootstrap indices
   mantra-engine            kernels, likelihood, mode searches, simulation, diagnostics, derived metrics
   mantra-kernel-jit        optional: recorded kernel programs compiled by Cranelift (#425, research); fenced out of mantra-api and R
@@ -263,7 +282,9 @@ crates/
   mantra-fit               optimizers, the one fit for every latent structure, uncertainty, samplers
   mantra-interop           rebinding and atomic, hash-verified run bundles
   mantra-jobs              the job contract and directory operations (#189, #289)
-  mantra-sites             remote execution profiles and lifecycle (docs/remote-execution.md)
+  mantra-lua               the one Lua sandbox (#19, #189); reached only by mantra-sites, mantra-macros and the CLI
+  mantra-sites             remote execution profiles (JSON or Lua) and lifecycle (docs/remote-execution.md)
+  mantra-macros            model macros (#19): a source document and Lua modules expanded to an ordinary package
   mantra-project           modeling projects: store, comparisons, decisions, figures, gc (#274)
   mantra-plot-spec         mantra.plot-spec/v1alpha2 and themes (#87); no model or renderer dependency
   mantra-plot              figure builders from typed artifacts (#87, #361, #363, #380), grouping (#441)
@@ -271,7 +292,6 @@ crates/
   mantra-plot-render       SVG, PNG and HTML rendering, 3-D scenes
   mantra-tuning            tuning sweeps (#176)
   mantra-screening         model screening (#50), covariate score screen (#85), covariate search (#318, #365)
-  mantra-causal-er         causal exposure-response by the parametric g-formula (#281)
   mantra-postre            likelihood-surface covariate identification, draw bank (#318, docs/postre.md)
   mantra-evidence          model-integrated-evidence bioequivalence (#237)
   mantra-averaging         model averaging over a frozen set of fitted models (#322)
@@ -340,10 +360,10 @@ cargo run -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.js
 - `just check` runs the code-harmonization census (#339, `docs/code-harmonization-g3.md`). It fails
   on an unallowlisted wildcard arm over a catalog enum, an objective name written as a literal
   outside its owning constant, a schema identifier held by two constants, a crate missing from the
-  repo map above, and a script optimizer list the catalog does not accept.
+  repo map above and its long form, and a script optimizer list the catalog does not accept.
 - A new on-demand recipe needs a class in `validation/on_demand.json`.
-- A node added to `validation/dag.json` by hand shifts every later node's `after` index at or past
-  its position by one; five commits forgot, and a study ran before the one that cleans its folder.
+- Never edit `validation/dag.json` by hand (#499). After adding, removing or moving a line of
+  `validation-serial`, run `run_validation.py . --update-plan`, with `--new LINE LAYERS` for a new one.
 - If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
   (`find target/debug -type f | wc -l`; healthy is ~10k files) and `cargo clean --profile dev`.
 

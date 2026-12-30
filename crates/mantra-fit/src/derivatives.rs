@@ -79,6 +79,16 @@ pub(crate) fn evaluate_cached_closure(
     Ok((gradient, hessian))
 }
 
+/// Runs `closure` with `CLOSURE_CACHE` empty and puts back what it held. The cache is keyed by the
+/// point and not by the population, so a closure of another population at a fit's own point (issue
+/// #401's survival to entry) must neither read it nor leave anything in it.
+pub(crate) fn outside_closure_cache<T>(closure: impl FnOnce() -> T) -> T {
+    let held = CLOSURE_CACHE.with(|c| c.borrow_mut().take());
+    let result = closure();
+    CLOSURE_CACHE.with(|c| *c.borrow_mut() = held);
+    result
+}
+
 /// The closure `CLOSURE_CACHE` holds at `flat` under `approximation`, if it holds that point.
 pub(crate) fn cached_closure(
     flat: &[f64],

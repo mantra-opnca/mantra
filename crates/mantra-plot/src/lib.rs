@@ -14,6 +14,7 @@ pub mod covariate_search;
 pub mod decision;
 pub mod diagnostics;
 pub mod distribution;
+pub mod event_process;
 pub mod fit;
 pub mod forest;
 pub mod grouping;

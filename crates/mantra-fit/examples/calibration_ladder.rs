@@ -464,6 +464,7 @@ fn run_tier(
 
     let run_id = format!("calibration-ladder-tier{}", tier.index);
     let sim_config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
         replicates,

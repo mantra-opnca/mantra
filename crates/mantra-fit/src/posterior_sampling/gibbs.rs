@@ -565,7 +565,7 @@ fn read_populations<R: Send>(
             .collect();
         let items: Vec<usize> = (0..lanes.len()).collect();
         let solver = target.policy().generic_ode_solver;
-        ode_batch::batched(Axis::Point, &solver, &of_lanes, &items, |item| {
+        ode_batch::batched_terms(Axis::Point, &solver, &of_lanes, &items, |item| {
             let ((at, i), plan) = lanes[item];
             work(at, i, plan)
         })?
@@ -850,6 +850,9 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         adapting: bool,
     ) -> Result<()> {
         let whitening = subject_whitening(plan)?;
+        if whitening.dimension() == 0 {
+            return Ok(());
+        }
         let settings = self.settings.sweep(adapting);
         let solver = self.target.policy().generic_ode_solver;
         let run = self.run.clone();
@@ -1676,7 +1679,9 @@ fn run_chains_in_step(
                 })
             }));
         }
-        sweep_together(&mut lanes, &settings.sweep(adapting), solver)?;
+        if lanes.iter().any(|lane| lane.whitening.dimension() > 0) {
+            sweep_together(&mut lanes, &settings.sweep(adapting), solver)?;
+        }
         // The other blocks, in step as well.
         let mut of_chain = bound_plans.chunks(subjects.len().max(1));
         let mut sampled = Vec::with_capacity(plans.len());

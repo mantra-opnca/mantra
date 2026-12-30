@@ -4,6 +4,8 @@
   "runs": [
     {
       "profile": "slurm (pattern and table)",
+      "resources": null,
+      "slurm_says": null,
       "site_check": "usable",
       "capabilities": [
         "submit",
@@ -17,8 +19,7 @@
       "manager_job_id": "1",
       "submission": "acknowledged",
       "observations": [
-        "ended:the exit record was retrieved",
-        "queued:PENDING"
+        "absent:"
       ],
       "state": "completed",
       "files_retrieved": 8,
@@ -27,6 +28,8 @@
     },
     {
       "profile": "slurm (Lua hooks)",
+      "resources": null,
+      "slurm_says": null,
       "site_check": "usable",
       "capabilities": [
         "submit",
@@ -40,7 +43,8 @@
       "manager_job_id": "2",
       "submission": "acknowledged",
       "observations": [
-        "absent:"
+        "ended:the exit record was retrieved",
+        "queued:PD"
       ],
       "state": "completed",
       "files_retrieved": 8,
@@ -49,6 +53,8 @@
     },
     {
       "profile": "no manager (direct)",
+      "resources": null,
+      "slurm_says": null,
       "site_check": "usable",
       "capabilities": [
         "submit",
@@ -62,6 +68,40 @@
       "submission": "acknowledged",
       "observations": [
         "ended:the exit record was retrieved"
+      ],
+      "state": "completed",
+      "files_retrieved": 8,
+      "identical_to_the_direct_run_at_the_site": true,
+      "max_relative_difference_to_this_machine": 0.0
+    },
+    {
+      "profile": "slurm (one Lua file)",
+      "resources": {
+        "queue": "batch",
+        "cpus": 1,
+        "time_limit_minutes": 60
+      },
+      "slurm_says": [
+        "TimeLimit=01:00:00",
+        "Partition=batch",
+        "CPUs/Task=1",
+        "Comment=fit"
+      ],
+      "site_check": "usable",
+      "capabilities": [
+        "submit",
+        "status",
+        "cancel_running",
+        "logs",
+        "retrieve",
+        "cancel_queued",
+        "find"
+      ],
+      "manager_job_id": "3",
+      "submission": "acknowledged",
+      "observations": [
+        "ended:the exit record was retrieved",
+        "running:R"
       ],
       "state": "completed",
       "files_retrieved": 8,
@@ -88,18 +128,22 @@
     {
       "fault": "a running Slurm job cancelled",
       "outcome": "job cancelled (states seen: cancelled); exit record cancelled: True",
-      "said": ""
+      "said": "the exit record was retrieved"
     }
   ],
-  "build_seconds": 426.0,
+  "engine": {
+    "platform": "linux/x86_64",
+    "on": "another machine"
+  },
+  "build_seconds": 11.0,
   "image": "mantra-slurm-site",
   "site_log_tail": [
-    "Received disconnect from 192.168.65.1 port 27598:11: disconnected by user",
-    "Disconnected from user mantra 192.168.65.1 port 27598",
-    "Accepted publickey for mantra from 192.168.65.1 port 50117 ssh2: ED25519 SHA256:EAsbMi+LsELFAXQgwMtyaTD1TdpOUwejqxvoLJI8ohY",
-    "Received disconnect from 192.168.65.1 port 50117:11: disconnected by user",
-    "Disconnected from user mantra 192.168.65.1 port 50117"
+    "Received disconnect from 172.17.0.1 port 43516:11: disconnected by user",
+    "Disconnected from user mantra 172.17.0.1 port 43516",
+    "Accepted publickey for mantra from 172.17.0.1 port 43530 ssh2: ED25519 SHA256:NWcqnkcz/0esQtfYmGNoWMgLXXiiQbnDPOzOVoFRU7M",
+    "Received disconnect from 172.17.0.1 port 43530:11: disconnected by user",
+    "Disconnected from user mantra 172.17.0.1 port 43530"
   ],
-  "head": "ddb7d12067856ae45db495650e95484e29db04fc",
+  "head": "32d0b90f88e8606fb6ee34dd9817240c2604eafb",
   "working_tree_dirty": false
 }

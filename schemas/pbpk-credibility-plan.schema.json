@@ -1,0 +1,305 @@
+{
+  "$defs": {
+    "ContextOfUse": {
+      "additionalProperties": false,
+      "description": "What the protocol is for. It is provenance: it records a question and the outputs meant to\nanswer it, never an assertion of model credibility or a regulatory qualification.",
+      "properties": {
+        "decision": {
+          "description": "The decision the answer informs, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "intended_outputs": {
+          "description": "The outputs meant to answer it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question": {
+          "description": "The question the protocol serves.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "intended_outputs"
+      ],
+      "type": "object"
+    },
+    "ModelRisk": {
+      "additionalProperties": false,
+      "properties": {
+        "consequence": {
+          "$ref": "#/$defs/RiskLevel",
+          "description": "What a wrong decision costs."
+        },
+        "influence": {
+          "$ref": "#/$defs/RiskLevel",
+          "description": "How much the model's answer influences the decision."
+        }
+      },
+      "required": [
+        "influence",
+        "consequence"
+      ],
+      "type": "object"
+    },
+    "ObservedPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "value"
+      ],
+      "type": "object"
+    },
+    "RiskLevel": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "type": "string"
+    },
+    "ValidationActivity": {
+      "oneOf": [
+        {
+          "description": "The typical subject's exposure metric in an arm lies within `fold` of an observed value.",
+          "properties": {
+            "arm": {
+              "type": "string"
+            },
+            "fold": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "exposure_within_fold",
+              "type": "string"
+            },
+            "metric": {
+              "type": "string"
+            },
+            "observed": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "arm",
+            "metric",
+            "observed",
+            "fold"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "At least `fraction_required` of the observed concentrations lie within `fold` of the\ntypical subject's prediction at their times.",
+          "properties": {
+            "arm": {
+              "type": "string"
+            },
+            "fold": {
+              "format": "double",
+              "type": "number"
+            },
+            "fraction_required": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "concentrations_within_fold",
+              "type": "string"
+            },
+            "observation": {
+              "type": "string"
+            },
+            "observed": {
+              "items": {
+                "$ref": "#/$defs/ObservedPoint"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "arm",
+            "observation",
+            "observed",
+            "fold",
+            "fraction_required"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "VerificationActivity": {
+      "oneOf": [
+        {
+          "description": "The mass ledger of every compound stays within `tolerance` of the dose along each arm of\nthe protocol, read from the states on a grid of `step`.",
+          "properties": {
+            "kind": {
+              "const": "mass_conservation",
+              "type": "string"
+            },
+            "step": {
+              "format": "double",
+              "type": "number"
+            },
+            "tolerance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "tolerance",
+            "step"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The system's organ flows sum to the cardiac output within the system's tolerance.",
+          "properties": {
+            "kind": {
+              "const": "flow_balance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Every unit of the compiled plan is verified.",
+          "properties": {
+            "kind": {
+              "const": "unit_audit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The plan carries the compiler's proof that the derivatives are the reactions' `N v`.",
+          "properties": {
+            "kind": {
+              "const": "reaction_proof",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The trial's bytes are the same at each of the listed thread counts.",
+          "properties": {
+            "kind": {
+              "const": "reproducibility",
+              "type": "string"
+            },
+            "threads": {
+              "items": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "threads"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-credibility-plan/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "applicability": {
+      "description": "Where the model's evidence applies, in the plan's own words.",
+      "type": "string"
+    },
+    "context_of_use": {
+      "$ref": "#/$defs/ContextOfUse"
+    },
+    "id": {
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "model_risk": {
+      "$ref": "#/$defs/ModelRisk"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-credibility-plan/v1alpha1"
+    },
+    "validation": {
+      "items": {
+        "$ref": "#/$defs/ValidationActivity"
+      },
+      "type": "array"
+    },
+    "verification": {
+      "items": {
+        "$ref": "#/$defs/VerificationActivity"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "context_of_use",
+    "model_risk",
+    "verification",
+    "applicability"
+  ],
+  "title": "MANTRA PBPK credibility plan",
+  "type": "object"
+}

@@ -78,6 +78,9 @@ correction, which belong to the unit.
   of the Laplace correction.
 - **Expected curvature** (`docs/lower-laplace.md`): an `expected_curvature_correction`,
   `1/2 ln|H_E| - q/2 ln 2 pi`, in place of the observed one.
+- **A delayed entry under the origin law** (issue #401, `survival_selected(<objective>)`): a
+  `survival_to_entry (population)` term, the sum over subjects of the log marginal probability of
+  surviving to entry, which the objective is divided by. It belongs to no endpoint.
 - **Population mixtures**: for every class `k`, `L_i = L_ik + m_k` with
   `m_k = -ln w_k + ln P(k | y_i)` exactly (`mixture_marginalization_nll` on each class). Each class
   carries its own decomposition; the subject's is its MAP class's terms plus that class's

@@ -1150,6 +1150,14 @@ pub fn estimate_sir_uncertainty(
     }
     let (source_model_hash, fitted_model_hash, model) =
         compile_fitted_plan(package, fit, population)?;
+    // Issue #494: an effect held at zero has no coordinate to sample.
+    let (model, held_zero) = crate::held_zero_form::without_held_at_zero(model)?;
+    let population = &*crate::entry_selection::population_read_by(
+        fit,
+        &model,
+        population,
+        "estimate_sir_uncertainty",
+    )?;
     let (kind, operator, block_decouple_source) = match request.proposal_source {
         SirProposalSource::FittedBlockCovariance => (
             ExperimentalMetricKind::ObservedLaplaceHessian,
@@ -1206,12 +1214,16 @@ pub fn estimate_sir_uncertainty(
         fitted_model_hash,
         policy,
         starts: (request.mode_search_start == SirModeSearchStart::FittedModes).then(|| {
-            crate::fitted_modes::FittedModes::of(&fit.population_evaluation, &population.subjects)
+            let modes = &fit.population_evaluation;
+            let modes = crate::held_zero_form::modes_without(held_zero.as_ref(), modes);
+            crate::fitted_modes::FittedModes::of(&modes, &population.subjects)
         }),
     };
     let mut report = run_sir(&target, &metric, effective_ridge, spectrum, policy, request)?;
     // Its resample's coordinates are the held plan's, as the report's of the same fit (#421).
     report.uncertainty.held = fit.held.clone();
+    let named = held_zero.as_ref().map(crate::held_zero_form::finding);
+    report.uncertainty.diagnostics.extend(named);
     Ok(report)
 }
 

@@ -32,6 +32,7 @@ pub use predictive::{
     PosteriorPredictiveSource, PredictiveSubjects, ReplicateDraw,
     POSTERIOR_PREDICTIVE_REPORT_SCHEMA,
 };
+pub(crate) use result::{draws_ndjson, sha256_hex};
 pub use result::{
     ChainReport, DrawsArtifactRecord, DrawsHeader, NaturalSummary, PosteriorDraw,
     PosteriorSampleResult, PosteriorSummary, Qualification, SampleCounts, SamplingPriorRecord,

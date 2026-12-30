@@ -12,7 +12,7 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -418,8 +418,7 @@ fn identities(
                 ));
             }
             HeldTarget::RandomEffectGroup { block, effects } => {
-                let effects: Vec<&str> = effects.iter().map(|e| e.0.as_str()).collect();
-                held_blocks.push((block.0.clone(), effects.join(",")));
+                held_blocks.push((block.0.clone(), effects.clone()));
             }
         }
     }
@@ -434,19 +433,21 @@ fn identities(
     }
     for block in &model.random_effects {
         let name = format!("omega({})", block.id.0);
-        let held_here: Vec<&(String, String)> = held_blocks
+        let held_here: Vec<&Vec<SemanticId>> = held_blocks
             .iter()
             .filter(|(b, _)| *b == block.id.0)
+            .map(|(_, effects)| effects)
             .collect();
         for (_, effects) in held_cells.iter().filter(|(b, _)| *b == block.id.0) {
             held_out.push(format!("omega({}: cov {effects})", block.id.0));
         }
-        if held_here.is_empty() {
+        // A block is moved while one of its effects is not held (issue #494).
+        if (block.effects.iter()).any(|e| !held_here.iter().any(|held| held.contains(e))) {
             active.push(name);
-        } else {
-            for (_, effects) in held_here {
-                held_out.push(format!("omega({}: {effects})", block.id.0));
-            }
+        }
+        for effects in held_here {
+            let effects: Vec<&str> = effects.iter().map(|e| e.0.as_str()).collect();
+            held_out.push(format!("omega({}: {})", block.id.0, effects.join(",")));
         }
     }
     (active, held_out)
@@ -1032,7 +1033,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
             }
         }
         StagePayload::SupportDistribution(fit) => {
-            let (active, held) = identities(&fit.model, None);
+            let (active, held) = identities(&fit.model, fit.held.as_ref());
             StageHeader {
                 stage_id: stage_id.into(),
                 objective_name: fit.objective_name.clone(),
@@ -1217,17 +1218,32 @@ pub fn fit_stage_with(
     settings: &LatentStructureSettings,
 ) -> Result<StageResult> {
     crate::dispatch::refuse_ode_gradient_unless_read(optimizer, initial, policy, config)?;
-    let started = std::time::Instant::now();
-    // Issue #389: every stage but the marginal fit has a latent vector to linearize, sample,
-    // weight or support; a plan with no random effect has none, and one objective.
+    // Issue #401: a marginal fit applies its entry law itself and records it; any other stage
+    // reads the subjects the declared law marks, and one that divides by a survival to entry is
+    // refused, since no stage carries that term.
     if !matches!(
         optimizer.spec().objective,
         ObjectiveSupport::MarginalIntegral
     ) {
+        if let Some(under) = crate::entry_selection::apply(optimizer, initial, population, config)?
+        {
+            return fit_stage_with(
+                stage_id,
+                optimizer,
+                initial,
+                &under.scored,
+                policy,
+                &under.config,
+                settings,
+            );
+        }
+    }
+    let started = std::time::Instant::now();
+    if let Some(why) = no_meaning_without_random_effects(optimizer.spec().objective) {
         mantra_engine::reject_fixed_effects_model(
             initial,
             &format!(
-                "the {} stage (every marginal optimizer fits a fixed-effects model)",
+                "the {} stage ({why}; `rtr` or any other marginal optimizer fits this model)",
                 optimizer.name()
             ),
         )?;
@@ -1290,6 +1306,32 @@ pub fn fit_stage_with(
         payload,
         started.elapsed().as_secs_f64(),
     ))
+}
+
+/// Why a stage of this objective has no meaning on a plan with no random effect (issues #389,
+/// #494), or `None` where it runs on one: a marginal fit minimizes the records' likelihood, the
+/// importance evaluation is that likelihood itself, and a posterior sampler samples the population
+/// coordinates alone.
+fn no_meaning_without_random_effects(objective: ObjectiveSupport) -> Option<&'static str> {
+    match objective {
+        ObjectiveSupport::MarginalIntegral
+        | ObjectiveSupport::ImportanceSamplingContinuous
+        | ObjectiveSupport::BayesianJointContinuous => None,
+        ObjectiveSupport::FirstOrderGaussian => {
+            Some("its law is the Gaussian one of the records linearized in the random effects")
+        }
+        ObjectiveSupport::IterativeTwoStageGaussian
+        | ObjectiveSupport::StochasticApproximationEm
+        | ObjectiveSupport::ImportanceSamplingEm => {
+            Some("its E-step averages over the random effects, which are its missing data")
+        }
+        ObjectiveSupport::GaussianVariationalBound => {
+            Some("its bound is a Gaussian posterior of each subject's random effects")
+        }
+        ObjectiveSupport::DiscreteMixingContinuous => {
+            Some("what it estimates is the distribution of the random effects")
+        }
+    }
 }
 
 #[cfg(test)]

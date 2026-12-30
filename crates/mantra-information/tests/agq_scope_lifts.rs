@@ -17,7 +17,6 @@ use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_cached,
 };
 use mantra_manifolds::CovarianceChart;
-use mantra_manifolds::SpdPoint;
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation,
     RuntimePolicy, UnidentifiableEtaPolicy,
@@ -60,12 +59,11 @@ fn fixture_in(root: &str, model: &str, events: &str) -> (ExecutableModelPlan, Se
 }
 
 /// `theta = [fixed_log; residual_log; omega_log_cholesky]` -> a perturbed plan. The covariance
-/// dimension is the *free* covariance (an `iov_lumped` model's `same` ties collapse five etas to a
-/// 3 x 3 chart), scattered back through `expand_omega_like`, not the eta dimension.
+/// coordinates are the *free* covariance's (an `iov_lumped` model's `same` ties collapse five etas
+/// to a 3 x 3 chart, and its declared structure to that chart's free cells).
 fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let p = base.fixed_parameter_ids.len();
     let r = base.residual_parameter_count();
-    let q = base.omega_free_dimension();
     let (fixed, rest) = theta.split_at(p);
     let (residual, omega) = rest.split_at(r);
     let plan = base
@@ -73,11 +71,7 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         .unwrap()
         .with_residual_log_coordinates(residual)
         .unwrap();
-    let free = SpdPoint::from_coordinates(q, omega)
-        .unwrap()
-        .matrix()
-        .clone();
-    plan.with_omega(&base.expand_omega_like(&free)).unwrap()
+    plan.with_free_omega_coordinates(omega).unwrap()
 }
 
 fn theta_of(base: &ExecutableModelPlan) -> Vec<f64> {

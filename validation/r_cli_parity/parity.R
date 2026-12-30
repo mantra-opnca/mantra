@@ -33,6 +33,7 @@ parity_cases <- function() {
   parity <- "validation/r_cli_parity/fixtures"
   qsp <- "examples/models/qsp-ligand-receptor-signal"
   qspfx <- "validation/r_cli_parity/fixtures/qsp"
+  pbpk <- "fixtures/pbpk"
   binding <- "fixtures/reactions/binding.model.json"
   reduction <- "validation/model_reduction/fixtures"
   store <- "validation/project/fixtures/store"
@@ -52,6 +53,8 @@ parity_cases <- function() {
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   reaction_model <- file.path(fx, "reactions", "reversible.model.json")
   sbml_decay <- file.path(fx, "sbml", "decay.sbml.xml")
+  macro_source <- file.path(dirname(dirname(fx)), "validation", "model_macros", "fixtures",
+    "mixed_absorption.source.json")
   # `mantra document` (issue #384): a committed draft copied into a case's own directory, so each
   # side edits its own copy.
   vpc_binless <- "validation/vpc/fixtures/requests/binless_kernel.json"
@@ -627,12 +630,26 @@ parity_cases <- function() {
         "--block", "IOV", "--variance", "0.04", "--trigger", "dose", "--sharing", "independent",
         "--before-first-boundary", "reject", "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-add-iov-lumped", "model add-iov-lumped",
+      function(out) mantra::mantra_model_add_iov_lumped(oral_model, "CL_IOV", "CL_i",
+        block = "IIV", variance = 0.04, max_groups = 3L, trigger = "dose",
+        sharing = "independent", before_first_boundary = "reject",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "add-iov-lumped", oral_model, "CL_IOV", "CL_i",
+        "--block", "IIV", "--variance", "0.04", "--max-groups", "3", "--trigger", "dose",
+        "--sharing", "independent", "--before-first-boundary", "reject",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
     case("model-rename", "model rename",
       function(out) mantra::mantra_model_rename(oral_model, "CL", "CLR", class = "parameter",
         output = file.path(out, "edited.json")),
       function(out) c("model", "rename", oral_model, "--class", "parameter", "CL", "CLR",
         "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-expand", "model expand",
+      function(out) mantra::mantra_model_expand(macro_source, output = file.path(out, "expanded.json")),
+      function(out) c("model", "expand", macro_source, "--output", file.path(out, "expanded.json")),
+      report = "stdout", files = "expanded.json"),
     case("inspect-model", "inspect-model",
       function(out) mantra::mantra_inspect_model(file.path(fx, "mammillary_three_compartment.model.json")),
       function(out) c("inspect-model", file.path(fx, "mammillary_three_compartment.model.json"))),
@@ -1077,6 +1094,49 @@ parity_cases <- function() {
         file.path(qspfx, "sumexp.trace.json"), file.path(qspfx, "sumexp.limit.json"),
         "--child", file.path(out, "child.json"), "--threads", "1"),
       files = "child.json"),
+    # Issue #342 (`fixtures/pbpk/`): the PBPK compiler, audit, trial, population, calibration and
+    # credibility leaves on the IV demo and the DDI demo; the population ledger and the certificate
+    # are compared as files.
+    case("pbpk-compile", "pbpk compile",
+      function(out) mantra::mantra_pbpk_compile(file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        compound = file.path(pbpk, "demo_iv.compound.json"), certificate = file.path(out, "certificate.json")),
+      function(out) c("pbpk", "compile", file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        "--compound", file.path(pbpk, "demo_iv.compound.json"), "--certificate", file.path(out, "certificate.json")),
+      files = "certificate.json"),
+    case("pbpk-audit", "pbpk audit",
+      function(out) mantra::mantra_pbpk_audit(file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        compound = file.path(pbpk, "demo_iv.compound.json"), protocol = file.path(pbpk, "demo_iv.protocol.json"), threads = 1),
+      function(out) c("pbpk", "audit", file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        "--compound", file.path(pbpk, "demo_iv.compound.json"), "--protocol", file.path(pbpk, "demo_iv.protocol.json"), "--threads", "1")),
+    case("pbpk-trial", "pbpk trial",
+      function(out) mantra::mantra_pbpk_trial(file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_ddi.model.json"),
+        file.path(pbpk, "demo_ddi.protocol.json"),
+        compound = c(file.path(pbpk, "demo_oral.compound.json"), file.path(pbpk, "demo_inhibitor.compound.json")), threads = 1),
+      function(out) c("pbpk", "trial", file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_ddi.model.json"),
+        file.path(pbpk, "demo_ddi.protocol.json"),
+        "--compound", file.path(pbpk, "demo_oral.compound.json"), "--compound", file.path(pbpk, "demo_inhibitor.compound.json"), "--threads", "1")),
+    case("pbpk-population", "pbpk population",
+      function(out) mantra::mantra_pbpk_population(file.path(pbpk, "adult_whole_body.system.json"), file.path(pbpk, "demo_oral.model.json"),
+        file.path(pbpk, "demo_oral.protocol.json"), file.path(pbpk, "demo.population.json"),
+        compound = file.path(pbpk, "demo_oral.compound.json"), ledger = file.path(out, "ledger.ndjson"), threads = 1),
+      function(out) c("pbpk", "population", file.path(pbpk, "adult_whole_body.system.json"), file.path(pbpk, "demo_oral.model.json"),
+        file.path(pbpk, "demo_oral.protocol.json"), file.path(pbpk, "demo.population.json"),
+        "--compound", file.path(pbpk, "demo_oral.compound.json"), "--ledger", file.path(out, "ledger.ndjson"), "--threads", "1"),
+      files = "ledger.ndjson"),
+    case("pbpk-calibrate", "pbpk calibrate",
+      function(out) mantra::mantra_pbpk_calibrate(file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        file.path(pbpk, "demo_iv.protocol.json"), file.path(pbpk, "demo_iv.measurements.json"), file.path(pbpk, "demo.analysis-request.json"),
+        compound = file.path(pbpk, "demo_iv.compound.json"), threads = 1),
+      function(out) c("pbpk", "calibrate", file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        file.path(pbpk, "demo_iv.protocol.json"), file.path(pbpk, "demo_iv.measurements.json"), file.path(pbpk, "demo.analysis-request.json"),
+        "--compound", file.path(pbpk, "demo_iv.compound.json"), "--threads", "1")),
+    case("pbpk-credibility", "pbpk credibility",
+      function(out) mantra::mantra_pbpk_credibility(file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        file.path(pbpk, "demo_iv.protocol.json"), file.path(pbpk, "demo.credibility-plan.json"),
+        compound = file.path(pbpk, "demo_iv.compound.json"), threads = 1),
+      function(out) c("pbpk", "credibility", file.path(pbpk, "adult_reduced.system.json"), file.path(pbpk, "demo_iv.model.json"),
+        file.path(pbpk, "demo_iv.protocol.json"), file.path(pbpk, "demo.credibility-plan.json"),
+        "--compound", file.path(pbpk, "demo_iv.compound.json"), "--threads", "1")),
     # Issue #22, PDE slice 1: the mesh refinement check of the slice's committed tissue field.
     case("spatial-refinement", "spatial-refinement",
       function(out) mantra::mantra_spatial_refinement("validation/differential_classes/slices/pde/tissue.model.json",

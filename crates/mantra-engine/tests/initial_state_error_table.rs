@@ -315,6 +315,7 @@ fn scenario_events(kernel: Kernel) -> Vec<EventRecord> {
         EventKind::Reset {
             compartments: vec![],
             assignment: None,
+            steady_state: None,
         },
     );
     events.push(observe(0.5));
@@ -338,6 +339,7 @@ fn scenario_events(kernel: Kernel) -> Vec<EventRecord> {
             EventKind::Reset {
                 compartments: vec![kernel.names().1.to_string()],
                 assignment: None,
+                steady_state: None,
             },
         ));
     }
@@ -801,6 +803,7 @@ fn reset(row: usize, time: f64, compartments: &[&str]) -> EventRecord {
         EventKind::Reset {
             compartments: compartments.iter().map(|name| name.to_string()).collect(),
             assignment: None,
+            steady_state: None,
         },
     )
 }

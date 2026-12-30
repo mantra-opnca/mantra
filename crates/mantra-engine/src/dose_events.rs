@@ -357,7 +357,7 @@ pub(crate) fn events_for_execution<'a>(
             if mantra_data::is_lowered_where(subject, |_| false) {
                 return Ok(None);
             }
-            Ok(Some(mantra_data::nominal_events_for_execution(subject)))
+            mantra_data::nominal_events_for_execution(subject).map(Some)
         })
     } else {
         lowered_events(subject)
@@ -534,6 +534,44 @@ pub(crate) mod reference_schedule {
     }
 }
 
+/// The source row of a step a model event rule generated: it has no record (issue #332).
+pub(crate) const GENERATED_SOURCE_ROW: usize = usize::MAX;
+
+/// The events the rules of a closed-form `model` generate for the canonical records `source`, and
+/// the fixed slots they were resolved at. `context_at` as
+/// [`EventScheduler::queue_generated_events`] takes it.
+pub(crate) fn generated_schedule<'c, T: DualNumber + 'c>(
+    model: &ExecutableModelPlan,
+    source: &SubjectEvents,
+    context_at: &dyn Fn(crate::model_events::ChainRoot) -> &'c DoseContext<T>,
+) -> Result<(
+    crate::model_events::GeneratedSchedule<T>,
+    BTreeMap<SemanticId, T>,
+)> {
+    // The fixed slots are the subject's: no context differs in them.
+    let context = context_at(crate::model_events::ChainRoot::Start);
+    let mut fixed = context.fixed.clone();
+    // A rule reads a series covariate at its value where the state starts, as the generic_ode
+    // loops give it.
+    let series = DoseSeries {
+        breakpoints: crate::covariates::merged_series_breakpoints(model, source)?,
+        scoped: Default::default(),
+    };
+    for (id, value) in series.values_at(source.state_start()) {
+        fixed.insert(id, T::constant(value, context.dimension));
+    }
+    let schedule = crate::model_events::resolve_schedule_by_root(
+        model,
+        source,
+        &fixed,
+        &|root| context_at(root).plan.as_ref().unwrap_or(model),
+        &|root| context_at(root).random.clone(),
+        // Read by the decision solves alone, which no such rule needs.
+        mantra_model::GenericOdeSolverPolicy::default(),
+    )?;
+    Ok((schedule, fixed))
+}
+
 /// The model event register slots in force at each supplied dose record, by source row (issue
 /// #326).
 pub(crate) type RegisterRows = std::rc::Rc<BTreeMap<usize, Vec<(SemanticId, f64)>>>;
@@ -619,7 +657,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         }
         let mut scheduler = Self::build(model, events, context);
         if runs_rules_natively(model) {
-            scheduler.queue_generated_events()?;
+            let context = context.ok_or_else(|| {
+                MantraError::Unsupported(
+                    "this execution path does not carry the events a model's rules generate \
+                     (issue #332)"
+                        .into(),
+                )
+            })?;
+            scheduler.queue_generated_events(&|_| context)?;
         }
         Ok(scheduler)
     }
@@ -628,14 +673,17 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// function of the parameters and the records alone (compilation lowers every rule that reads
     /// the trajectory), so it is whole before the loop starts; it refuses a tie with a supplied
     /// record, so the only ties here are between generated events, which keep its total order.
-    fn queue_generated_events(&mut self) -> Result<()> {
-        let context = self.context.ok_or_else(|| {
-            MantraError::Unsupported(
-                "this execution path does not carry the events a model's rules generate \
-                 (issue #332)"
-                    .into(),
-            )
-        })?;
+    ///
+    /// `context_at` gives the seeded effects in force where a chain is rooted, and, for the
+    /// baseline a reset returns to, at the instant of the reset: one context for a subject with
+    /// one set of parameters, its occasion group's for an `iov_lumped` one.
+    pub(crate) fn queue_generated_events<'c>(
+        &mut self,
+        context_at: &dyn Fn(crate::model_events::ChainRoot) -> &'c DoseContext<T>,
+    ) -> Result<()>
+    where
+        T: 'c,
+    {
         if self.model.decision_seeds.is_some() {
             return Err(MantraError::Unsupported(
                 "decision sensitivities do not carry the events a model's rules generate \
@@ -643,27 +691,8 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                     .into(),
             ));
         }
-        let plan = context.plan.as_ref().unwrap_or(self.model);
-        let start = self.source.state_start();
-        let mut fixed = context.fixed.clone();
-        // A rule reads a series covariate at its value where the state starts, as the
-        // generic_ode loops give it.
-        let series = DoseSeries {
-            breakpoints: crate::covariates::merged_series_breakpoints(self.model, self.source)?,
-            scoped: Default::default(),
-        };
-        for (id, value) in series.values_at(start) {
-            fixed.insert(id, T::constant(value, context.dimension));
-        }
-        let schedule = crate::model_events::resolve_schedule(
-            plan,
-            self.source,
-            &fixed,
-            &context.random,
-            // Read by the decision solves alone, which no such rule needs.
-            mantra_model::GenericOdeSolverPolicy::default(),
-        )?;
-        let clocks = crate::clocks::SubjectClocks::for_initial_state(plan, self.source)?;
+        let (schedule, fixed) = generated_schedule(self.model, self.source, context_at)?;
+        let clocks = crate::clocks::SubjectClocks::for_initial_state(self.model, self.source)?;
         for event in schedule.events {
             use crate::model_events::{GeneratedEffect, GeneratedStatus};
             match event.status {
@@ -690,6 +719,11 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                         },
                     },
                     GeneratedEffect::Reset { indices } => {
+                        // As a supplied reset, it returns to the baseline of the effects in
+                        // force where it acts, whichever effects timed it.
+                        let context =
+                            context_at(crate::model_events::ChainRoot::Time(event.time.value()));
+                        let plan = context.plan.as_ref().unwrap_or(self.model);
                         let declared = plan.initial_state_forward(
                             &fixed,
                             &context.random,
@@ -731,7 +765,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             self.heap.push(Reverse(Entry {
                 time,
                 order: i64::MAX,
-                source_row: usize::MAX,
+                source_row: GENERATED_SOURCE_ROW,
                 rank: 1,
                 sequence,
                 slot: Slot::Action(action),
@@ -821,7 +855,46 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         self.extra_ids = ids.into_iter().collect();
     }
 
+    /// Ends what earlier doses left queued where record `index` is a steady-state reset that
+    /// replaces the state (issue #495, decision 8): an infusion under way stops there, just before
+    /// the reset, and a dose still on its way never arrives. What the event states itself was
+    /// ended when the stream was formed (`mantra_data::cancelling_reset`); this is the dose whose
+    /// lag, rate or duration is the model's.
+    fn end_what_is_queued_at(&mut self, index: usize) {
+        use mantra_types::steady_state::SteadyStateMode;
+        let events = self.events;
+        let record = &events.events[index];
+        if !crate::steady_state::regimen_of(record)
+            .is_some_and(|regimen| regimen.mode == SteadyStateMode::Replace)
+        {
+            return;
+        }
+        let queued = std::mem::take(&mut self.heap).into_vec();
+        let is_stop =
+            |entry: &Entry<'_, T>| matches!(entry.slot, Slot::Action(Action::InfusionStop { .. }));
+        // `resolve_in` queues a dose's stop, then its start where that is later than the record.
+        let to_start: std::collections::BTreeSet<usize> = queued
+            .iter()
+            .filter(|Reverse(entry)| !is_stop(entry))
+            .map(|Reverse(entry)| entry.sequence)
+            .collect();
+        for Reverse(entry) in queued {
+            if is_stop(&entry) && !to_start.contains(&(entry.sequence + 1)) {
+                self.heap.push(Reverse(Entry {
+                    time: EventTime::fixed(record.time),
+                    order: i64::MIN,
+                    ..entry
+                }));
+            }
+        }
+    }
+
     pub fn pop(&mut self) -> Option<Step<'a, T>> {
+        if !self.heap.is_empty() {
+            if let Some(index) = self.next_is_record() {
+                self.end_what_is_queued_at(index);
+            }
+        }
         let entry = match self.next_is_record() {
             Some(index) => {
                 self.taken += 1;
@@ -1282,7 +1355,7 @@ a quantity has exactly one source and there is no override precedence",
     Ok(())
 }
 
-fn check_slot<T: DualNumber>(name: &str, value: &T) -> Result<()> {
+pub(crate) fn check_slot<T: DualNumber>(name: &str, value: &T) -> Result<()> {
     let admissible = match name {
         "lag" | "bioavailability" => value.value().is_finite() && value.value() >= 0.0,
         _ => value.value().is_finite() && value.value() > 0.0,

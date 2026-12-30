@@ -57,6 +57,7 @@ fn records(table: &[(&str, [Option<f64>; 3])]) -> Vec<CheckRecord> {
 
 fn draw(replicate: usize, r: &CheckRecord, value: f64) -> SimulatedRecord {
     SimulatedRecord {
+        cause: None,
         replicate,
         subject: SubjectId(r.subject.clone()),
         time: r.time,
@@ -82,6 +83,7 @@ fn simulation(records: &[CheckRecord], values: &[Vec<f64>]) -> SimulationReport 
         model_hash: "sha256:hand-built".into(),
         provenance: mantra_engine::simulate::SimulationProvenance {
             process_noise: None,
+            event_processes: None,
             rng_algorithm: "none".into(),
             seed: 1,
             replicates: values.len(),

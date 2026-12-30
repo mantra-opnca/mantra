@@ -19,7 +19,7 @@ before any stage runs (`PipelineRequest::validate_for`):
 | stage | single-level | occasion-level | group, group-chain, group- and occasion-level |
 |---|---|---|---|
 | marginal (`rtr`) | the catalogued optimizer | `rtr[occasion; ...]` | the structure's `rtr[...]` fitter |
-| marginal (any other optimizer) | yes | refused | refused |
+| marginal (a line search or a population search) | yes | yes; some are slow there and say when they have not converged (`validation/structured_optimizers`) | the same |
 | `FirstOrderGaussianContinuous` / `full-fisher-rao-trust-region` | yes | yes: every kappa linearized at zero (`docs/first-order-recovery.md`) | refused: the law couples a group's subjects |
 | `FirstOrderConditionalGaussianContinuous`, `PriorMomentGaussianContinuous` | yes | refused | refused |
 | `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |

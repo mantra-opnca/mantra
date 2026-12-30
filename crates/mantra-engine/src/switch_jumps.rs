@@ -271,6 +271,10 @@ pub(crate) struct Jumps<T> {
     pending_pair: Option<(usize, usize)>,
     /// Whether the solve keeps the state's values alone ([`Self::keep_values`]).
     values_only: bool,
+    /// An occasion-aware loop: a generated reset returns to the baseline of the (occasion, period)
+    /// pair in force where the solve applies it, as a supplied one does (issue #105), and not to
+    /// that of the pair the subject starts in.
+    resets_in_force: bool,
 }
 
 impl<T: DualNumber> Jumps<T> {
@@ -338,6 +342,7 @@ impl<T: DualNumber> Jumps<T> {
             frame: Frame(None),
             pending_pair: None,
             values_only: false,
+            resets_in_force: false,
         };
         let dimension = fixed
             .values()
@@ -469,6 +474,7 @@ impl<T: DualNumber> Jumps<T> {
             frame: Frame(None),
             pending_pair: None,
             values_only: false,
+            resets_in_force: true,
         };
         if let Some(schedule) = schedule {
             jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
@@ -699,8 +705,30 @@ impl<T: DualNumber> Jumps<T> {
         }
     }
 
-    /// The jump of a generated event in the window in force.
-    fn framed_jump(&self, event: &GeneratedStop<T>) -> Result<GeneratedJump<T>> {
+    /// The jump of a generated event in the window in force, `fixed` and `random` being the
+    /// effects the loop holds there.
+    fn framed_jump(
+        &self,
+        event: &GeneratedStop<T>,
+        model: &ExecutableModelPlan,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        dimension: usize,
+    ) -> Result<GeneratedJump<T>> {
+        if let (true, GeneratedJump::Reset { to }) = (self.resets_in_force, &event.jump) {
+            // Those effects are in the window already: nothing to move.
+            let initial = model.initial_state_forward(fixed, random, dimension, event.value)?;
+            return Ok(GeneratedJump::Reset {
+                to: to
+                    .iter()
+                    .map(|(index, _)| {
+                        let amount =
+                            crate::initial_state::amount_or_zero(&initial, *index, dimension);
+                        (*index, amount)
+                    })
+                    .collect(),
+            });
+        }
         if self.frame.0.is_none() {
             return Ok(event.jump.clone());
         }
@@ -984,6 +1012,37 @@ together with model events or a moving switch (issue #451)",
             amount,
             pair: self.pending_pair,
         });
+        Ok(())
+    }
+
+    /// Refuses a steady-state reset at `time` that would have to cancel a dose the solve holds as
+    /// a moving instant (issue #495).
+    pub(crate) fn refuse_pending_at(
+        &self,
+        regimen: Option<&mantra_types::steady_state::SteadyStateRegimen>,
+        time: f64,
+    ) -> Result<()> {
+        use mantra_types::steady_state::SteadyStateMode;
+        if !regimen.is_some_and(|regimen| regimen.mode == SteadyStateMode::Replace) {
+            return Ok(());
+        }
+        let pending = self.doses.iter().any(|dose| dose.time.value() > time)
+            || self
+                .spreads
+                .iter()
+                .any(|spread| spread.corner(2).value() > time)
+            || self
+                .infusions
+                .iter()
+                .any(|infusion| infusion.end.value() > time);
+        if pending {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the steady-state reset at {time} would cancel an earlier dose whose \
+lag, rate or duration the model supplies and which is still running or on its way there; a \
+generic_ode integrated numerically does not cancel one (issue #495)",
+                self.subject
+            )));
+        }
         Ok(())
     }
 
@@ -1350,7 +1409,7 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                     // crossing already reached. A truncated scope moves it, and its jump, into
                     // the window in force.
                     let time = self.framed(event.root, &self.event_time(index)?)?;
-                    let jump = self.framed_jump(event)?;
+                    let jump = self.framed_jump(event, model, sides.fixed, random, dimension)?;
                     // An event at a moving switch's instant crossed with that switch.
                     let after = std::cell::RefCell::new(None);
                     if let GeneratedJump::StateDose { index, value } = &event.jump {

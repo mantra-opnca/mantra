@@ -60,7 +60,8 @@ is kept up to date.
 
 A job at another site (`docs/remote-execution.md`) has two more files, `remote.json` (its
 submission to the site's manager) and `remote-status.jsonl` (each observation, the manager's raw
-words beside their normalized state). Until its `exit.json` is mirrored back its state is what the
+words beside their normalized state), and one submitted under a profile written in Lua also has
+`execution-profile.json` (what the profile resolved to) and `run.sh` (what was submitted). Until its `exit.json` is mirrored back its state is what the
 site says: a refused submission is `failed`, an uncertain one `unknown`; `queued` is `submitted`
 and `running` is `running` (`cancelling` with a request); a manager that says the job ended
 without its exit record, a job it no longer knows, an unreachable site and an unmapped word are

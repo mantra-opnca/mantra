@@ -1,10 +1,11 @@
 # Optimizers on occasion- and group-level plans (issue #314)
 
 Since issue #185 one `mantra fit` fits every latent structure, each by its structure's fitter. Issue
-#314 asked which optimizers besides `rtr` may step those fitters. The rule is the issue's acceptance:
-an optimizer is listed for a structure (`OptimizerSpec::latent_structures`, `mantra optimizers`)
-exactly where it reaches `rtr`'s optimum on that structure's acceptance cohort, and is refused by
-name, with the measured reason, everywhere else.
+#314 asked which optimizers besides `rtr` may step those fitters, and at first listed only those that
+reached `rtr`'s optimum. Issue #494 changed the rule: being slow is no reason to refuse. Every
+optimizer here runs on every structure (`OptimizerSpec::latent_structures`, `mantra optimizers`), and
+this study shows which of them reach `rtr`'s optimum in the budget. What it holds them to is that none
+claims convergence at a worse point.
 
 <!-- stamp:start -->
 Computed at `f1dfe50ac8` (clean tree), 14 threads, a budget of 600 iterations, objective agreement 0.0001 nats.
@@ -34,12 +35,11 @@ Computed at `f1dfe50ac8` (clean tree), 14 threads, a budget of 600 iterations, o
 
 The cohorts are the synthetic cohorts the structured fitters' recovery tests use
 (`crates/mantra-fit/tests/support/structured_cohorts.rs`), every variance well inside its cone, and
-every fit starts from the same point away from the truth in every block. An optimizer the catalog
-does not list runs through `mantra_fit::any_fit::research_fit_any`, which `mantra fit` never reaches.
+every fit starts from the same point away from the truth in every block.
 `crates/mantra-fit/tests/structured_optimizers.rs` and `tests/global_search_structured.rs` hold the
-listed pairs to the same rule on every commit.
+pairs that reach the optimum to it on every commit, and the others to never claiming a worse point.
 
-## The catalog
+## Who reaches the optimum
 
 <!-- catalog:start -->
 | optimizer | `occasion` | `group` | `group_occasion` | `group_chain` |
@@ -57,23 +57,31 @@ listed pairs to the same rule on every commit.
 
 ![objective gap to rtr by optimizer and structure](assets/structured-optimizers.svg)
 
-The dashed line is the objective agreement; a hatched bar is an optimizer the catalog refuses on that
-structure, and a bar at 10 is a fit that failed outright.
+The dashed line is the objective agreement; a hatched bar is a fit that stopped short of `rtr`'s
+optimum.
 
-## Why an optimizer is refused
+## The weak ones
 
-- **`euclidean`**: steepest descent, with a unit step that the line search only shortens, has not
-  converged after the budget on any structure. On the single-level basic fixture it needs 278
-  iterations where `rtr` needs 7, so this is the algorithm, not the structure.
-- **`fisher`, `natural-gradient` on the group levels**: their unit-length expected-information steps
-  creep along the variance directions and have not converged after the budget. Single-level
-  `fisher` and `natural-gradient` on the basic fixture do not meet their convergence test in 600
-  iterations either.
-- **`fisher`, `rbfgs` where an occasion variance is fitted**: from the acceptance start their
-  expected-information steps carry the occasion variance Pi to zero, where the gradient in its log
-  chart vanishes, and they stop there, converged, at a worse point than `rtr`'s interior optimum.
-  `natural-gradient`, whose covariance steps read the model Hessian's diagonal instead, does reach
-  the optimum on the occasion cohort.
+An optimizer that is slow on a structure runs there and says that it has not converged (issue #494).
+
+- **`euclidean`** is steepest descent, with a unit step that the line search only shortens. On the
+  single-level basic fixture it needs 278 iterations where `rtr` needs 7, so its cost here is the
+  algorithm's, not the structure's.
+- **`fisher`, and `natural-gradient` on the group levels**, take unit-length expected-information
+  steps that creep along the variance directions. On the single-level basic fixture they do not meet
+  their convergence test in 600 iterations either.
+- **`fisher` and `rbfgs` where an occasion variance is fitted** can carry the variance Pi to zero.
+  The gradient in its log chart vanishes there, so the convergence test passes at a point worse than
+  the interior optimum. Before issue #494 three of these fits claimed convergence there.
+
+A fit no longer accepts such a point on its gradient alone
+(`crates/mantra-fit/src/collapsed_variance.rs`). Where a line search converges with a logged variance
+or residual scale at least three chart units below its start, the exact objective is evaluated with
+that coordinate raised, to the start and one, two, three and five units below it. Where one of those
+is resolvably lower, the fit moves there and goes on with the budget it has left, at most three
+times. If the collapse comes back after that, the fit is not converged and names the coordinate. A
+variance whose best value is zero stays there, converged. A fit with no such coordinate is unchanged
+to the bit, and `rtr` is never asked.
 
 <!-- collapse:start -->
 Converged at a worse point: `fisher` on `occasion` (+0.94 nats, `IOV_CL[0]` 13 chart units from rtr's); `rbfgs` on `occasion` (+0.94 nats, `IOV_CL[0]` 128 chart units from rtr's); `rbfgs` on `group_occasion` (+0.98 nats, `IOV_CL[0]` 32 chart units from rtr's).

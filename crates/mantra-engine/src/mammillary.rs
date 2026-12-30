@@ -2878,6 +2878,56 @@ fn resolve_history_entry<T: DualNumber>(
     Ok(dose)
 }
 
+/// The history entry of a dose a model event rule gives an absorption submodel at `arrival`
+/// (issue #332): `amount` holds the rule's own bioavailability, every other quantity is the
+/// submodel's (`mantra_model::model_events::compile` refuses one a record would have to give), and
+/// an instant that moves enters through the lag, as a decision's dose time does.
+fn generated_history_entry<T: DualNumber>(
+    absorption: &AbsorptionModel,
+    shared: &[T],
+    amount: T,
+    arrival: &crate::dose_events::EventTime<T>,
+) -> Result<ResolvedDose<T>> {
+    let dimension = amount.dimension();
+    let event = EventValues {
+        amount: Some(amount),
+        rate: None,
+        duration: None,
+        lag: None,
+        // The transit submodel takes one, or has its own and refuses another.
+        bioavailability: match absorption {
+            AbsorptionModel::Transit { .. } => None,
+            _ => Some(T::constant(1.0, dimension)),
+        },
+    };
+    let mut evaluate = |id: &mantra_model::SemanticId| -> Result<T> {
+        Err(MantraError::Unsupported(format!(
+            "a generated dose of an absorption submodel reads {} at its instant (issue #332)",
+            id.0
+        )))
+    };
+    let mut cursor = SourceCursor {
+        individual: shared,
+        index: 0,
+        dimension,
+        event_scoped: &std::collections::BTreeSet::new(),
+        evaluate: &mut evaluate,
+        recorded_row: None,
+    };
+    let mut dose = resolve_dose(
+        absorption,
+        &mut cursor,
+        &event,
+        arrival.value,
+        &mantra_model::DoseValueSources::default(),
+    )?;
+    if let Some(moved) = &arrival.dual {
+        dose.model
+            .shift_lags(&moved.subtract(&T::constant(moved.value(), dimension)));
+    }
+    Ok(dose)
+}
+
 /// Recomputes `(central_clearance, central_volume, peripherals, depots, absorption_values)` at a
 /// series-covariate breakpoint (issue #60, Stage 2) — the `mammillary_linear` sibling of
 /// `crate::RecomputeClearanceVolume`, in the flat-vector-plus-`unpack` shape
@@ -2932,6 +2982,45 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 
 /// `(bolus targets, zero-order targets)`: each eligible depot with its fraction of the dose.
 type DepotTargets<T> = (Vec<(usize, T)>, Vec<(usize, T)>);
+
+/// Each depot's first-order rate, for a depot whose dose enters at once or at a constant rate
+/// (issue #495); one that releases its share over a window is refused by name.
+pub(crate) fn depot_rate_constants<T: DualNumber>(depots: &[DepotSpec<T>]) -> Result<Vec<T>> {
+    depots
+        .iter()
+        .map(|depot| {
+            if depot.release.is_some() {
+                return Err(MantraError::Unsupported(
+                    "a steady-state reset is not computed for a depot with a release window \
+                     (issue #495): write the model as a generic_ode"
+                        .into(),
+                ));
+            }
+            Ok(depot.rate_constant.clone())
+        })
+        .collect()
+}
+
+/// The share of an extravascular dose each depot takes, instantaneous or `finite` (issue #495).
+/// A share the model reads from the state at each dose is refused by name.
+pub(crate) fn depot_shares<T: DualNumber>(
+    depots: &[DepotSpec<T>],
+    finite: bool,
+    dimension: usize,
+) -> Result<Vec<(usize, T)>> {
+    if depots
+        .iter()
+        .any(|depot| depot.event_scoped_fraction.is_some())
+    {
+        return Err(MantraError::Unsupported(
+            "a steady-state reset is refused where a depot's dose fraction is read at each dose \
+             (issue #495)"
+                .into(),
+        ));
+    }
+    let (instantaneous, constant_rate) = depot_targets(depots, dimension);
+    Ok(if finite { constant_rate } else { instantaneous })
+}
 
 /// The depots an instantaneous extravascular dose enters and the depots a constant-rate one
 /// does, each as `(depot index, fraction of the event's amount or rate)`.
@@ -3328,6 +3417,16 @@ differentiate in the instant",
                     crate::dose_events::Action::Bolus { amount } => {
                         state.compartments[0] = state.compartments[0].add(&amount);
                     }
+                    // Only a model event rule gives an absorption history a dose that is no record
+                    // (issue #332).
+                    crate::dose_events::Action::Extravascular { amount, .. } if history_stream => {
+                        dose_histories.push(generated_history_entry(
+                            absorption.expect("a history has a submodel"),
+                            &absorption_values,
+                            amount,
+                            &step.time,
+                        )?);
+                    }
                     crate::dose_events::Action::Extravascular { amount, extras } => {
                         deliver_extravascular(
                             kernel,
@@ -3389,10 +3488,27 @@ differentiate in the instant",
                             }
                         }
                     },
-                    // Compilation runs no rule beside an absorption history or a depot release
-                    // (`model_events::lowering_reason`), so a reset here is of amounts alone.
+                    // A reset during a release window is refused as a supplied one is (issue
+                    // #171). Beside an absorption history it is of every compartment
+                    // (`model_events::compile`), and the doses in flight go with them.
                     crate::dose_events::Action::Reset { to } => {
+                        if let Some(edge) = releases.first() {
+                            return Err(MantraError::Validation(format!(
+                                "a generated reset at time {} falls during depot_{}'s release \
+window, which has no declared reset semantics (issues #171, #332)",
+                                step.time.value,
+                                edge.depot + 1
+                            )));
+                        }
                         let disposition = state.compartments.len();
+                        if absorption.is_some() {
+                            if to.len() != disposition + state.depot_amounts.len() {
+                                return Err(crate::dose_events::generated_reset_refused(
+                                    "absorption history's partial",
+                                ));
+                            }
+                            dose_histories.clear();
+                        }
                         for (index, amount) in to {
                             if index < disposition {
                                 state.compartments[index] = amount;
@@ -3506,6 +3622,7 @@ differentiate in the instant",
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                ref steady_state,
             } => {
                 // A release window is an input in flight (issue #171): a reset during it has no
                 // declared meaning (does it stop the window, or empty the depot it feeds?).
@@ -3521,15 +3638,16 @@ no declared reset semantics (issue #171)",
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
                     let amount = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time, assignment.as_deref()),
+                        initial.at_record(record),
                         index,
                         dimension,
                     );
-                    if index < size {
-                        state.compartments[index] = amount;
+                    let held = if index < size {
+                        &mut state.compartments[index]
                     } else {
-                        state.depot_amounts[index - size] = amount;
-                    }
+                        &mut state.depot_amounts[index - size]
+                    };
+                    *held = crate::steady_state::after_reset(steady_state.as_deref(), held, amount);
                 }
                 // Absorption-model dose histories are that model's state and are not addressable
                 // compartments: a reset of *every* compartment (no names) discards the history of

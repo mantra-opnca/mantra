@@ -473,13 +473,38 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                     EventKind::Reset {
                         compartments,
                         assignment,
+                        steady_state,
                     } => {
-                        let baseline = model.initial_state_with_kappa_and_period_and_group_value(
-                            eta,
+                        let (kappa, period) = (
                             group_kappa(active_group),
                             group_period_kappa(active_period_group),
-                            group_vector,
-                            record.time,
+                        );
+                        let baseline = crate::steady_state::with_seeds(
+                            model,
+                            crate::steady_state::at_record(
+                                model,
+                                subject,
+                                record,
+                                record.time.into(),
+                            )?,
+                            0,
+                            || {
+                                model.seeds_with_kappa_and_period_and_group_value(
+                                    eta,
+                                    kappa,
+                                    period,
+                                    group_vector,
+                                )
+                            },
+                            |time| {
+                                model.initial_state_with_kappa_and_period_and_group_value(
+                                    eta,
+                                    kappa,
+                                    period,
+                                    group_vector,
+                                    time,
+                                )
+                            },
                         )?;
                         for index in initial_state::reset_indices(
                             model,
@@ -487,10 +512,15 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                             assignment.as_deref(),
                         )? {
                             let amount = initial_state::amount_or_zero(&baseline, index, 0);
-                            match index {
-                                0 => state.central = amount,
-                                _ => state.gut = amount,
-                            }
+                            let held = match index {
+                                0 => &mut state.central,
+                                _ => &mut state.gut,
+                            };
+                            *held = crate::steady_state::after_reset(
+                                steady_state.as_deref(),
+                                held,
+                                amount,
+                            );
                         }
                     }
                     EventKind::BolusDose { .. }
@@ -1370,17 +1400,31 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
         // phase 3b never needs a separate period-blind code path here.
         let baseline_seed = |group: usize,
                              period_group: usize,
-                             time: f64|
+                             time: mantra_model::clocks::ClockInstant|
          -> Result<Vec<Option<SecondOrderDual>>> {
             if fixed_dim > 0 {
-                let local = model
-                    .joint_initial_state_with_kappa_and_period_and_group_second_order(
-                        eta,
-                        group_kappa(group),
-                        group_period_kappa(period_group),
-                        group_vector,
-                        time,
-                    )?;
+                let local = crate::steady_state::with_seeds(
+                    model,
+                    time,
+                    fixed_dim + q + r + s + group_dim,
+                    || {
+                        model.joint_seeds_with_kappa_and_period_and_group_second_order(
+                            eta,
+                            group_kappa(group),
+                            group_period_kappa(period_group),
+                            group_vector,
+                        )
+                    },
+                    |time| {
+                        model.joint_initial_state_with_kappa_and_period_and_group_second_order(
+                            eta,
+                            group_kappa(group),
+                            group_period_kappa(period_group),
+                            group_vector,
+                            time,
+                        )
+                    },
+                )?;
                 let slot_map = period_slot_map_with_group(
                     group,
                     period_group,
@@ -1397,12 +1441,27 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     .map(|amount| amount.map(|dual| dual.embed(&slot_map, width)))
                     .collect());
             }
-            let local = model.initial_state_with_kappa_and_period_and_group_second_order(
-                eta,
-                group_kappa(group),
-                group_period_kappa(period_group),
-                group_vector,
+            let local = crate::steady_state::with_seeds(
+                model,
                 time,
+                q + r + s + group_dim,
+                || {
+                    model.seeds_with_kappa_and_period_and_group_second_order(
+                        eta,
+                        group_kappa(group),
+                        group_period_kappa(period_group),
+                        group_vector,
+                    )
+                },
+                |time| {
+                    model.initial_state_with_kappa_and_period_and_group_second_order(
+                        eta,
+                        group_kappa(group),
+                        group_period_kappa(period_group),
+                        group_vector,
+                        time,
+                    )
+                },
             )?;
             let slot_map =
                 period_slot_map_with_group(group, period_group, 0, q, r, k, s, m, group_dim);
@@ -1411,7 +1470,10 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
                 .collect())
         };
-        let baseline = |group: usize, period_group: usize, time: f64| -> Result<Vec<Option<C>>> {
+        let baseline = |group: usize,
+                        period_group: usize,
+                        time: mantra_model::clocks::ClockInstant|
+         -> Result<Vec<Option<C>>> {
             Ok(lower_initial(baseline_seed(group, period_group, time)?))
         };
         let mut covariates = CovariateTrack::new(model, subject)?;
@@ -1535,7 +1597,11 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
         let mut active_period_group = feed.first_period_group()?;
         let mut rates =
             crate::OneCompartmentRates::new(seed(active_group, active_period_group, &covariates)?);
-        let initial = baseline(active_group, active_period_group, subject.state_start())?;
+        let initial = baseline(
+            active_group,
+            active_period_group,
+            subject.state_start().into(),
+        )?;
         let mut state = State {
             gut: initial_state::amount_or_zero(&initial, 1, width),
             central: initial_state::amount_or_zero(&initial, 0, width),
@@ -1750,16 +1816,21 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 EventKind::Reset {
                     compartments,
                     assignment,
+                    steady_state,
                 } => {
-                    let reset_baseline = baseline(active_group, active_period_group, record.time)?;
+                    let instant =
+                        crate::steady_state::at_record(model, subject, record, record.time.into())?;
+                    let reset_baseline = baseline(active_group, active_period_group, instant)?;
                     for index in
                         initial_state::reset_indices(model, compartments, assignment.as_deref())?
                     {
                         let amount = initial_state::amount_or_zero(&reset_baseline, index, width);
-                        match index {
-                            0 => state.central = amount,
-                            _ => state.gut = amount,
-                        }
+                        let held = match index {
+                            0 => &mut state.central,
+                            _ => &mut state.gut,
+                        };
+                        *held =
+                            crate::steady_state::after_reset(steady_state.as_deref(), held, amount);
                     }
                 }
                 EventKind::BolusDose { .. }
@@ -3166,8 +3237,10 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
             // group's individual parameters and embedded through the same slot map. Adding it to
             // a `zero()` at the global grading normalizes a literal's dense constant to the
             // subject's own grading and order.
-            let baseline = |group: usize, time: f64| -> Result<Vec<Option<HigherOrderDual>>> {
-                if model.initial_state.is_empty() {
+            let baseline = |group: usize,
+                            time: mantra_model::clocks::ClockInstant|
+             -> Result<Vec<Option<HigherOrderDual>>> {
+                if model.initial_state.is_empty() && time.steady_state.is_none() {
                     return Ok(Vec::new());
                 }
                 let seeding = JointJetSeeding {
@@ -3182,7 +3255,8 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                     &seeding,
                     group_direction.as_deref(),
                 )?;
-                let local = model.initial_state_forward(
+                let local = crate::steady_state::linear_baseline(
+                    model,
                     &fixed,
                     &random,
                     p + q + r + usize::from(has_direction),
@@ -3233,7 +3307,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
             let mut feed = OccasionFeed::<HigherOrderDual>::new(model, &stream, subject, schedule)?;
             let mut active_group = feed.first_group()?;
             let mut rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);
-            let initial = baseline(active_group, subject.state_start())?;
+            let initial = baseline(active_group, subject.state_start().into())?;
             let amount_at = |initial: &[Option<HigherOrderDual>], index: usize| {
                 initial
                     .get(index)
@@ -3305,18 +3379,30 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                     EventKind::Reset {
                         compartments,
                         assignment,
+                        steady_state,
                     } => {
-                        let reset_baseline = baseline(active_group, record.time)?;
+                        let instant = crate::steady_state::at_record(
+                            model,
+                            subject,
+                            record,
+                            record.time.into(),
+                        )?;
+                        let reset_baseline = baseline(active_group, instant)?;
                         for index in initial_state::reset_indices(
                             model,
                             compartments,
                             assignment.as_deref(),
                         )? {
                             let amount = amount_at(&reset_baseline, index);
-                            match index {
-                                0 => state.central = amount,
-                                _ => state.gut = amount,
-                            }
+                            let held = match index {
+                                0 => &mut state.central,
+                                _ => &mut state.gut,
+                            };
+                            *held = crate::steady_state::after_reset(
+                                steady_state.as_deref(),
+                                held,
+                                amount,
+                            );
                         }
                     }
                     EventKind::BolusDose { .. }
@@ -4755,6 +4841,14 @@ mod tests {
     /// moves with that occasion's effect, and the pass is refused by name.
     #[test]
     fn a_truncated_window_carries_a_generated_event_rooted_in_an_earlier_occasion() {
+        for reset in [false, true] {
+            a_truncated_window_carries_an_event(reset);
+        }
+    }
+
+    /// The generated event is a dose, or a reset to a starting amount that reads the occasion
+    /// effect: the second occasion's, where it falls (issues #105, #332).
+    fn a_truncated_window_carries_an_event(reset: bool) {
         let mut model: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../validation/model_events/fixtures/rescue.model.json"
         ))
@@ -4780,6 +4874,19 @@ mod tests {
                         "unit": {"symbol": "h"},
                         "action": {"kind": "dose", "administration": "iv",
                                    "amount": {"source": "literal", "value": 5.0}}}]}]);
+        if reset {
+            science["individual_parameters"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"id": "A0_i", "unit": {"symbol": "mg"},
+                    "expression": {"op": "multiply", "args": [
+                        {"op": "constant", "value": 5.0},
+                        {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA"}}]}}));
+            science["components"][0]["initial_state"] =
+                serde_json::json!({"A": {"source": "individual", "id": "A0_i"}});
+            science["model_events"][0]["events"][0]["action"] =
+                serde_json::json!({"kind": "reset", "compartments": "all"});
+        }
         let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
             .unwrap()
             .package
@@ -4835,6 +4942,18 @@ mod tests {
         })
         .unwrap();
         let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0);
+        if reset {
+            // `5 exp(kappa_2)` at `30 exp(eta_T + kappa_1)`, then the decay.
+            use mantra_types::math::exp;
+            let (rate, at) = (0.3 * exp(latent[0]), 30.0 * exp(latent[1] + latent[2]));
+            for record in &full.records {
+                let time = record.prediction.time;
+                if time > at {
+                    let want = 5.0 * exp(latent[3]) * exp(-rate * (time - at));
+                    assert!(close(record.dual.value, want), "{time}");
+                }
+            }
+        }
         let mut moved = false;
         for (full_record, record) in full.records.iter().zip(&windowed.records) {
             let slots = record.global_slots(q, r, 0, k);
@@ -7324,6 +7443,7 @@ mod tests {
                 EventKind::Reset {
                     compartments: Vec::new(),
                     assignment: None,
+                    steady_state: None,
                 },
             )
         };
@@ -7461,6 +7581,7 @@ mod tests {
                 EventKind::Reset {
                     compartments: Vec::new(),
                     assignment: None,
+                    steady_state: None,
                 },
             )
         };
@@ -8561,6 +8682,7 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                     EventKind::Reset {
                         compartments: Vec::new(),
                         assignment: None,
+                        steady_state: None,
                     },
                 ),
                 dose(3, 8.0),

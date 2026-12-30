@@ -1435,6 +1435,14 @@ pub fn estimate_parameter_uncertainty(
     )?;
     let (source_model_hash, fitted_model_hash, model, held_weights) =
         compile_fitted_plan_for_uncertainty(package, fit, population, request.network_weights)?;
+    // Issue #494: an effect held at zero has no coordinate, so the estimated parameters and their
+    // information are those of the model without it.
+    let (model, held_zero) = crate::held_zero_form::without_held_at_zero(model)?;
+    // Issue #401: the subjects under the fit's entry law, and the survival to entry its objective
+    // divides by where it has one.
+    let entered = crate::entry_selection::populations_of(fit, &model, population)?;
+    let population = entered.as_ref().map_or(population, |under| &under.scored);
+    let survival_to_entry = entered.as_ref().and_then(|under| under.normalizer.as_ref());
     // Issue #476: under `auto` the report takes the pass its fit named, where the plan it reads
     // is covered.
     let policy = &crate::joint_pass::for_a_report(policy, fit, &model, population);
@@ -1474,7 +1482,11 @@ pub fn estimate_parameter_uncertainty(
                     request.finite_difference_step,
                     ridge,
                 )
-                .map(|field| field.with_limits(limits.as_ref()))
+                .and_then(|field| {
+                    field
+                        .with_limits(limits.as_ref())
+                        .with_survival_to_entry(survival_to_entry)
+                })
             },
             |_| {},
         ) {
@@ -1634,6 +1646,7 @@ pub fn estimate_parameter_uncertainty(
         block_evaluations.as_ref(),
     );
     diagnostics.extend(censored);
+    diagnostics.extend(held_zero.as_ref().map(crate::held_zero_form::finding));
     if let Some(condition) = &conditional_on_network_weights {
         diagnostics.push(Diagnostic {
             code: "conditional_on_network_weights".into(),
@@ -2007,6 +2020,7 @@ mod tests {
         let population_evaluation =
             mantra_engine::evaluate_population(&model, &population, &policy).unwrap();
         let fit = FitResult {
+            held_zero_form: None,
             diagnostics_unavailable: None,
             marginal_approximation: None,
             lanes: None,
@@ -2035,6 +2049,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            entry_law: None,
             group_lasso: None,
             objective_decomposition: None,
             process_noise_confounding: None,
@@ -2142,6 +2157,7 @@ mod tests {
         let population_evaluation =
             mantra_engine::evaluate_population(&held_model, &population, &policy).unwrap();
         let fit = FitResult {
+            held_zero_form: None,
             diagnostics_unavailable: None,
             marginal_approximation: None,
             lanes: None,
@@ -2170,6 +2186,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            entry_law: None,
             group_lasso: None,
             objective_decomposition: None,
             process_noise_confounding: None,

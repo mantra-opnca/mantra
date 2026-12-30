@@ -1435,6 +1435,10 @@ fn decide(
 /// observation's place: a clock anchored on a previous record or observation, or a processed value.
 fn lean_subject(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectEvents {
     let reads_records = !plan.processed.is_empty()
+        // A declared event process: its risk windows and its own clock read its records (#401).
+        || plan.endpoints.iter().any(|endpoint| {
+            endpoint.time_to_event.as_ref().is_some_and(|process| process.reads_records())
+        })
         || serde_json::to_string(&plan.model).is_ok_and(|text| {
             text.contains("\"previous_observation\"") || text.contains("\"previous_record\"")
         });

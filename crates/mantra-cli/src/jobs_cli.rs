@@ -58,8 +58,8 @@ pub enum JobCommand {
         #[arg(long, conflicts_with = "wait")]
         dry_run: bool,
         /// Run the job at the site this execution profile describes
-        /// (`mantra.execution-profile/v1alpha1`, `docs/remote-execution.md`): its inputs are
-        /// staged there and its site's manager runs it under the same supervisor. Returns when
+        /// (`mantra.execution-profile/v1alpha1`, or a `.lua` file that gives one and may choose
+        /// the job's queue and resources; `docs/remote-execution.md`): its inputs are staged there and its site's manager runs it under the same supervisor. Returns when
         /// the manager has answered; `job sync` brings its records back and `job retrieve` its
         /// result.
         #[arg(long, conflicts_with = "wait")]
@@ -229,7 +229,8 @@ pub enum SiteCommand {
     /// Prints `mantra.site-check/v1alpha1`; the exit status is a failure unless every check
     /// passed.
     Check {
-        /// The execution profile (`mantra.execution-profile/v1alpha1`).
+        /// The execution profile: a `mantra.execution-profile/v1alpha1` document, or a `.lua`
+        /// file that gives one, whose resolved settings the report then prints.
         profile: PathBuf,
     },
 }

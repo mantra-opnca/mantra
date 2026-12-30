@@ -1,0 +1,335 @@
+{
+  "$defs": {
+    "FluidComposition": {
+      "additionalProperties": false,
+      "properties": {
+        "neutral_lipids": {
+          "format": "double",
+          "type": "number"
+        },
+        "neutral_phospholipids": {
+          "format": "double",
+          "type": "number"
+        },
+        "water": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "water",
+        "neutral_lipids",
+        "neutral_phospholipids"
+      ],
+      "type": "object"
+    },
+    "Organ": {
+      "additionalProperties": false,
+      "properties": {
+        "blood_flow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The organ's blood flow (e.g. `L/h`). For the liver it is the hepatic arterial flow: the\nportal flow is the gut's and spleen's. Not declared for the blood pools and the lung,\nwhose flow is the cardiac output."
+        },
+        "composition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TissueComposition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tissue's composition, read by the partition predictors."
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/OrganKind"
+        },
+        "vascular_fraction": {
+          "description": "The vascular fraction of the volume, in (0, 1), required for a permeability-limited\n(two-space) tissue model.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "volume": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The organ's volume (e.g. `L`): the whole tissue, blood in the vascular space included."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "volume"
+      ],
+      "type": "object"
+    },
+    "OrganKind": {
+      "description": "Where an organ sits in the circulation.",
+      "oneOf": [
+        {
+          "enum": [
+            "arterial_blood",
+            "venous_blood"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "lung",
+          "description": "Receives the whole venous return and feeds the arterial pool.",
+          "type": "string"
+        },
+        {
+          "const": "liver",
+          "description": "Receives its arterial flow and the portal outflow of the gut and spleen; the hepatic\nelimination site.",
+          "type": "string"
+        },
+        {
+          "const": "kidney",
+          "description": "The renal elimination site.",
+          "type": "string"
+        },
+        {
+          "const": "gut",
+          "description": "Drains into the liver (portal); the absorption site.",
+          "type": "string"
+        },
+        {
+          "const": "spleen",
+          "description": "Drains into the liver (portal).",
+          "type": "string"
+        },
+        {
+          "const": "adipose",
+          "description": "A perfused tissue that drains into the venous pool; the Poulin-Theil predictor reads\n`log D` for it.",
+          "type": "string"
+        },
+        {
+          "const": "tissue",
+          "description": "Any other perfused tissue that drains into the venous pool.",
+          "type": "string"
+        }
+      ]
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "description": "A UCUM unit code (`L`, `L/h`, `mg`, `g/mol`, `1/h`, `mg/L`, `uL/min/mg`).",
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "TissueComposition": {
+      "additionalProperties": false,
+      "description": "A tissue's composition for the partition predictors (fractions of the tissue volume unless\nstated).",
+      "properties": {
+        "acidic_phospholipids": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Acidic phospholipids as a concentration in the tissue (e.g. `mg/g`; Rodgers-Rowland,\nbases)."
+        },
+        "albumin_ratio": {
+          "description": "The tissue-to-plasma albumin ratio (Rodgers-Rowland, acids and neutrals).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "extracellular_water": {
+          "description": "Extracellular water (Rodgers-Rowland).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "intracellular_water": {
+          "description": "Intracellular water (Rodgers-Rowland).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lipoprotein_ratio": {
+          "description": "The tissue-to-plasma lipoprotein ratio (Rodgers-Rowland, neutrals and weak bases).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "neutral_lipids": {
+          "format": "double",
+          "type": "number"
+        },
+        "neutral_phospholipids": {
+          "format": "double",
+          "type": "number"
+        },
+        "water": {
+          "description": "Total water (Poulin-Theil).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "water",
+        "neutral_lipids",
+        "neutral_phospholipids"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-system/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "blood_cells": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TissueComposition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The blood cells' composition, read by the Rodgers-Rowland predictor for bases."
+    },
+    "body_weight": {
+      "$ref": "#/$defs/Quantity",
+      "description": "The body weight the organ volumes and flows belong to (a mass, e.g. `kg`)."
+    },
+    "cardiac_output": {
+      "$ref": "#/$defs/Quantity",
+      "description": "The cardiac output as blood flow (e.g. `L/h`): the lung's flow, and what the organ flows\nmust sum to."
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "glomerular_filtration_rate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Quantity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The glomerular filtration rate (e.g. `L/h`), required by a compound that declares renal\nfiltration."
+    },
+    "hematocrit": {
+      "description": "The hematocrit, a fraction in (0, 1); read by the Rodgers-Rowland predictor.",
+      "format": "double",
+      "type": "number"
+    },
+    "hepatocellularity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Quantity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Hepatocytes per gram of liver, as a count in millions per gram (`10*6/g`), required to\nscale a hepatocyte assay."
+    },
+    "id": {
+      "type": "string"
+    },
+    "liver_mass": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Quantity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The liver's mass (e.g. `g`), required by in-vitro to in-vivo scaling of a hepatic\nclearance."
+    },
+    "microsomal_protein_per_gram_liver": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Quantity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Microsomal protein per gram of liver (e.g. `mg/g`), required to scale a microsomal assay."
+    },
+    "organs": {
+      "description": "The organs and blood pools. Exactly one `arterial_blood`, one `venous_blood` and one\n`lung`; at least one other organ.",
+      "items": {
+        "$ref": "#/$defs/Organ"
+      },
+      "type": "array"
+    },
+    "plasma": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FluidComposition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The plasma's composition, read by the partition predictors."
+    },
+    "provenance": {
+      "description": "Where the numbers come from: a citation, a database and its version, or a statement that\nthey are illustrative. Required and non-blank; a system is never a reference human by\ndefault.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-system/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "provenance",
+    "body_weight",
+    "cardiac_output",
+    "hematocrit",
+    "organs"
+  ],
+  "title": "MANTRA PBPK system (physiology)",
+  "type": "object"
+}

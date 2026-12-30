@@ -103,9 +103,40 @@ pub enum TimeAnchor {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         endpoint: Option<SemanticId>,
     },
+    /// The observed events of a recurrent `time_to_event` endpoint (issue #401), read only by
+    /// that endpoint's own hazard and only from the left (`side: before`). Under `last` the
+    /// process's origin counts as an anchor too (the state start, or the declared event before a
+    /// delayed entry), so the clock is the current gap; `first` and `{index: n}` count events
+    /// alone, so `has_time_anchor` of the `n`-th says whether `n` events have happened.
+    Event { endpoint: SemanticId },
+    /// While a `time_to_event` endpoint's subject is in one of its risk windows (issue #401):
+    /// compilation's own, refused in an authored model.
+    #[schemars(skip)]
+    AtRisk {
+        endpoint: SemanticId,
+        window: RiskWindow,
+    },
+}
+
+/// Which of an endpoint's risk windows an `at_risk` anchor marks (issue #401).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RiskWindow {
+    /// At risk and known to be event-free: up to the record, or to the last event-free
+    /// assessment of a left- or interval-censored event.
+    Survived,
+    /// At risk between the two assessments an event fell between.
+    Assessed,
 }
 
 impl TimeAnchor {
+    /// True for an anchor compilation writes and no author does.
+    pub fn is_internal(&self) -> bool {
+        matches!(self, Self::AtRisk { .. })
+    }
+
     /// True for an anchor that has a value only at a record.
     pub fn records_only(&self) -> bool {
         matches!(
@@ -126,6 +157,8 @@ impl TimeAnchor {
             Self::PeriodStart => "period_start",
             Self::PreviousRecord => "previous_record",
             Self::PreviousObservation { .. } => "previous_observation",
+            Self::Event { .. } => "event",
+            Self::AtRisk { .. } => "at_risk",
         }
     }
 
@@ -518,9 +551,35 @@ impl ClockLeaf {
         }
     }
 
+    /// Whether `guards` hold a risk window of the endpoint whose events this clock reads (issue
+    /// #401): a gap's origin is at or before entry, so inside the window the clock has a value.
+    fn has_value_at_risk(&self, guards: &BTreeSet<SemanticId>) -> bool {
+        let Self::Anchored { clock, .. } = self else {
+            return false;
+        };
+        let TimeAnchor::Event { endpoint } = &clock.anchor else {
+            return false;
+        };
+        clock.select == AnchorSelect::Named(AnchorSelectName::Last)
+            && [RiskWindow::Survived, RiskWindow::Assessed]
+                .into_iter()
+                .any(|window| {
+                    let gate = crate::time_to_event::at_risk_clock(endpoint, window);
+                    ClockLeaf::of(&gate).is_some_and(|leaf| guards.contains(&leaf.defined_id()))
+                })
+    }
+
+    /// True for a clock compilation writes and no author does (issue #401).
+    pub fn is_internal(&self) -> bool {
+        matches!(self, Self::Anchored { clock, .. } if clock.anchor.is_internal())
+    }
+
     /// The clock as authored, for messages.
     pub fn describe(&self) -> String {
         match self {
+            Self::Anchored { clock, .. } if clock.anchor.is_internal() => {
+                "a time_to_event endpoint's risk window".into()
+            }
             Self::Anchored { direction, clock } => {
                 let spec = serde_json::to_string(clock).unwrap_or_default();
                 format!("{} {spec}", direction.op())
@@ -864,7 +923,7 @@ defined only at a record (issue #303)",
             }
             let id = leaf.defined_id();
             self.read.insert((context, leaf.offset_id()));
-            if leaf.may_be_undefined() && !guards.contains(&id) {
+            if leaf.may_be_undefined() && !guards.contains(&id) && !leaf.has_value_at_risk(guards) {
                 self.unguarded.insert((context, id));
             }
             return Ok(());
@@ -872,7 +931,12 @@ defined only at a record (issue #303)",
         match expression {
             Expression::Phase { .. } => Err(not_a_clock("phase")),
             Expression::HasTimeAnchor { clock } => match ClockLeaf::of(clock) {
-                Some(leaf) if leaf.may_be_undefined() => Ok(()),
+                // Its definedness is a read too (issue #401): dynamics that read nothing else of the
+                // clock still stop where it changes.
+                Some(leaf) if leaf.may_be_undefined() => {
+                    self.read.insert((context, leaf.offset_id()));
+                    Ok(())
+                }
                 Some(_) => Err(MantraError::Validation(
                     "`has_time_anchor` of a phase of the literal `time` is always 1; read the \
 phase directly (issue #303)"
@@ -1083,6 +1147,10 @@ pub struct ClockInstant {
     /// The declared equilibration of the state start this instant is (issue #329, slice 3): the
     /// baseline is then the dynamics' equilibrium from the declared initial state.
     pub equilibrate: Option<mantra_types::equilibration::StartEquilibration>,
+    /// The regimen whose periodic state a reset at this instant sets (issue #495). The state is
+    /// the engine's to compute (`mantra-engine`'s `steady_state.rs`);
+    /// [`crate::ExecutableModelPlan::initial_state_forward`] refuses an instant that carries one.
+    pub steady_state: Option<Box<mantra_types::steady_state::SteadyStateRegimen>>,
 }
 
 impl From<f64> for ClockInstant {
@@ -1091,6 +1159,7 @@ impl From<f64> for ClockInstant {
             time,
             slots: BTreeMap::new(),
             assignment: None,
+            steady_state: None,
             equilibrate: None,
         }
     }
@@ -1103,6 +1172,15 @@ impl ClockInstant {
         equilibrate: Option<&mantra_types::equilibration::StartEquilibration>,
     ) -> Self {
         self.equilibrate = equilibrate.cloned();
+        self
+    }
+
+    /// The same instant as a reset to the periodic state of `regimen`, when one is declared.
+    pub fn with_steady_state(
+        mut self,
+        regimen: Option<&mantra_types::steady_state::SteadyStateRegimen>,
+    ) -> Self {
+        self.steady_state = regimen.cloned().map(Box::new);
         self
     }
 

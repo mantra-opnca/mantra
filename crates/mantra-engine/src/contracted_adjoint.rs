@@ -25,10 +25,11 @@ use std::collections::BTreeMap;
 
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
-    CompiledInitialValue, CompiledOdeComponent, ContractedJet, ContractedTape, DualNumber, EtaJet,
-    ExecutableModelPlan, ForwardValue, GenericOdeBackendChoice, GenericOdeSolverMethod,
-    GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual, LikelihoodFamily, ResidualError,
-    SmoothJet, SweepScalar, Tangent, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+    AnyWidth, Compiled, CompiledInitialValue, CompiledOdeComponent, ContractedJet, ContractedTape,
+    Cotangent, DualNumber, EtaJet, ExecutableModelPlan, ForwardValue, GenericOdeBackendChoice,
+    GenericOdeSolverMethod, GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual,
+    LikelihoodFamily, ResidualError, SecondOrderJet, SmoothJet, SweepScalar, SweepWidth, Tangent,
+    CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -40,8 +41,12 @@ use crate::{ConditionalJoint, Prediction};
 
 pub mod batch;
 
-/// The most random effects the pass is compiled for.
-pub const MAX_RANDOM_EFFECTS: usize = 6;
+/// Whether a copy of the pass is compiled for `q` random effects, its jets on the stack. Every
+/// other width runs the one copy whose jets are sized as it starts (issue #502): the same
+/// operations in the same order, so the same bits where both exist, and no width is refused.
+pub fn compiled_for(q: usize) -> bool {
+    matches!(q, 1..=8 | 12 | 16)
+}
 
 /// Why the pass does not cover `model` under `solver`, or `None` where it does. A subject's own
 /// records can still be refused, by name, when it is solved.
@@ -49,12 +54,6 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
     let q = model.eta_ids.len();
     if q == 0 {
         return Some("the plan has no random effect".into());
-    }
-    if q > MAX_RANDOM_EFFECTS {
-        return Some(format!(
-            "the plan has {q} random effects and the pass is compiled for at most \
-             {MAX_RANDOM_EFFECTS}"
-        ));
     }
     sweep_refusal(model, solver, Sweep::Contracted)
 }
@@ -275,6 +274,8 @@ impl Tapes {
 #[derive(Debug, Clone)]
 pub struct ContractedAdjoint {
     tapes: Tapes,
+    /// Run the copy sized as it starts even at a width with a compiled copy.
+    run_time_width: bool,
 }
 
 /// What the pass did, counted: state equations are scalar differential equations.
@@ -324,7 +325,17 @@ impl ContractedAdjoint {
             return Err(refused(&reason));
         }
         let tapes = Tapes::of(model, Sweep::Contracted).map_err(|reason| refused(&reason))?;
-        Ok(Self { tapes })
+        Ok(Self {
+            tapes,
+            run_time_width: false,
+        })
+    }
+
+    /// The same pass on the copy sized as it starts, whatever the width: what a width with no
+    /// compiled copy runs. It is here so that a test can hold the two copies to the same bits.
+    pub fn at_run_time_width(mut self) -> Self {
+        self.run_time_width = true;
+        self
     }
 
     /// The pass of `subject` at `eta`. `model` is the plan [`Self::new`] took, with the subject's
@@ -385,14 +396,24 @@ impl ContractedAdjoint {
             solver,
             Sweep::Contracted,
         )?;
+        // A width with a copy of the pass compiled for it runs that copy; any other runs the one
+        // copy whose jets are sized as it starts, which gives a compiled width its bits too.
         match solve.eta.len() {
-            1 => solve.run::<1, 3, 3>(directions),
-            2 => solve.run::<2, 6, 4>(directions),
-            3 => solve.run::<3, 10, 5>(directions),
-            4 => solve.run::<4, 15, 6>(directions),
-            5 => solve.run::<5, 21, 7>(directions),
-            6 => solve.run::<6, 28, 8>(directions),
-            q => Err(refused(&format!("{q} random effects"))),
+            q if self.run_time_width || !compiled_for(q) => {
+                let _width = AnyWidth::enter(q);
+                solve.run::<AnyWidth>(directions)
+            }
+            1 => solve.run::<Compiled<1, 3, 3>>(directions),
+            2 => solve.run::<Compiled<2, 6, 4>>(directions),
+            3 => solve.run::<Compiled<3, 10, 5>>(directions),
+            4 => solve.run::<Compiled<4, 15, 6>>(directions),
+            5 => solve.run::<Compiled<5, 21, 7>>(directions),
+            6 => solve.run::<Compiled<6, 28, 8>>(directions),
+            7 => solve.run::<Compiled<7, 36, 9>>(directions),
+            8 => solve.run::<Compiled<8, 45, 10>>(directions),
+            12 => solve.run::<Compiled<12, 91, 14>>(directions),
+            16 => solve.run::<Compiled<16, 153, 18>>(directions),
+            q => unreachable!("{q} random effects have no compiled copy"),
         }
     }
 }
@@ -445,7 +466,7 @@ impl ExplicitAdjoint {
             solver,
             Sweep::Gradient,
         )?;
-        let pass = solve.run::<0, 1, 1>(&mut |_| Ok(Vec::new()))?;
+        let pass = solve.run::<Compiled<0, 1, 1>>(&mut |_| Ok(Vec::new()))?;
         Ok((pass.observation_nll, pass.stop))
     }
 }
@@ -482,19 +503,19 @@ struct Timeline {
 
 /// One accepted step on the jets: the state it starts from and its stage derivatives, by stage
 /// and compartment.
-struct Step<const Q: usize, const S: usize, T> {
+struct Step<W: SweepWidth, T: SweepScalar> {
     start: f64,
     end: f64,
     length: f64,
-    state: Vec<EtaJet<Q, S, T>>,
-    stages: Vec<EtaJet<Q, S, T>>,
+    state: Vec<W::Eta<T>>,
+    stages: Vec<W::Eta<T>>,
 }
 
 /// One record's likelihood through third order in the prediction, and mixed with each of its
 /// endpoint's residual parameters.
-struct ScoredRecord<const Q: usize, const S: usize, T> {
-    state: Vec<EtaJet<Q, S, T>>,
-    prediction: EtaJet<Q, S, T>,
+struct ScoredRecord<W: SweepWidth, T: SweepScalar> {
+    state: Vec<W::Eta<T>>,
+    prediction: W::Eta<T>,
     leaves: usize,
     f1: T,
     f2: T,
@@ -576,13 +597,7 @@ fn combine<J: SmoothJet>(y: &[J], stages: &[J], weights: &[f64], h: f64) -> Vec<
 }
 
 /// The transpose of [`combine`]: the result's cotangent into `y`'s and the stages'.
-fn pull_combine<const C: usize, T: SweepScalar>(
-    out: &[ContractedJet<C, T>],
-    y: &mut [ContractedJet<C, T>],
-    stages: &mut [ContractedJet<C, T>],
-    weights: &[f64],
-    h: f64,
-) {
+fn pull_combine<J: Cotangent>(out: &[J], y: &mut [J], stages: &mut [J], weights: &[f64], h: f64) {
     let n = y.len();
     for (y, out) in y.iter_mut().zip(out) {
         y.add_scaled(1.0, out);
@@ -596,69 +611,80 @@ fn pull_combine<const C: usize, T: SweepScalar>(
     }
 }
 
-fn is_zero<const C: usize, T: SweepScalar>(cotangents: &[ContractedJet<C, T>]) -> bool {
-    cotangents.iter().all(ContractedJet::is_zero)
+fn is_zero<J: Cotangent>(cotangents: &[J]) -> bool {
+    cotangents.iter().all(J::is_zero)
 }
 
 /// The directions' contraction of a second-order jet.
-struct Contraction<const Q: usize, const C: usize, T> {
+struct Contraction<W: SweepWidth, T: SweepScalar> {
     /// `d[a][j]`, and `sum_j d[a][j] d[b][j]`.
-    d: [[T; Q]; Q],
-    square: [[T; Q]; Q],
+    d: Vec<Vec<T>>,
+    square: Vec<Vec<T>>,
+    width: std::marker::PhantomData<W>,
 }
 
-impl<const Q: usize, const C: usize, T: SweepScalar> Contraction<Q, C, T> {
+impl<W: SweepWidth, T: SweepScalar> Contraction<W, T> {
     /// Fewer directions than random effects (a replicated covariance block) leave the rest zero.
     fn of(directions: &[Vec<T>]) -> Result<Self> {
-        if directions.len() != Q || directions.iter().any(|row| row.len() > Q) {
+        let q = W::random_effects();
+        if directions.len() != q || directions.iter().any(|row| row.len() > q) {
             return Err(MantraError::Validation(
                 "the contracted adjoint's directions do not match its random effects".into(),
             ));
         }
-        let mut d = [[T::constant(0.0); Q]; Q];
+        let mut d = vec![vec![T::constant(0.0); q]; q];
         for (row, given) in d.iter_mut().zip(directions) {
             row[..given.len()].copy_from_slice(given);
         }
-        let square = std::array::from_fn(|a| {
-            std::array::from_fn(|b| T::sum((0..Q).map(|j| d[a][j] * d[b][j])))
-        });
-        Ok(Self { d, square })
+        let square = (0..q)
+            .map(|a| {
+                (0..q)
+                    .map(|b| T::sum((0..q).map(|j| d[a][j] * d[b][j])))
+                    .collect()
+            })
+            .collect();
+        Ok(Self {
+            d,
+            square,
+            width: std::marker::PhantomData,
+        })
     }
 
-    fn of_jet<const S: usize>(&self, jet: &EtaJet<Q, S, T>) -> ContractedJet<C, T> {
-        let mut out = ContractedJet::constant(jet.value());
+    fn of_jet(&self, jet: &W::Eta<T>) -> W::Contracted<T> {
+        let mut out = <W::Contracted<T>>::constant(jet.value());
+        let entries = out.entries_mut();
         for (gradient, d) in jet.gradient().iter().zip(&self.d) {
             for (j, d) in d.iter().enumerate() {
-                out.0[CONTRACTED_DIRECTIONS + j] += *gradient * *d;
+                entries[CONTRACTED_DIRECTIONS + j] += *gradient * *d;
             }
         }
         jet.for_each_second(|a, b, entry| {
             let times = if a == b { 1.0 } else { 2.0 };
-            out.0[CONTRACTED_SECOND] += self.square[a][b].times(times) * entry;
+            entries[CONTRACTED_SECOND] += self.square[a][b].times(times) * entry;
         });
         out
     }
 
-    fn of_jets<const S: usize>(&self, jets: &[EtaJet<Q, S, T>]) -> Vec<ContractedJet<C, T>> {
+    fn of_jets(&self, jets: &[W::Eta<T>]) -> Vec<W::Contracted<T>> {
         jets.iter().map(|jet| self.of_jet(jet)).collect()
     }
 }
 
 /// The cotangents of the plan's leaves, by id.
-struct LeafCotangents<const C: usize, T> {
-    fixed: BTreeMap<SemanticId, ContractedJet<C, T>>,
-    random: BTreeMap<SemanticId, ContractedJet<C, T>>,
+struct LeafCotangents<W: SweepWidth, T: SweepScalar> {
+    fixed: BTreeMap<SemanticId, W::Contracted<T>>,
+    random: BTreeMap<SemanticId, W::Contracted<T>>,
 }
 
-impl<const C: usize, T: SweepScalar> LeafCotangents<C, T> {
+impl<W: SweepWidth, T: SweepScalar> LeafCotangents<W, T> {
     fn end(
         &mut self,
         tape: &ContractedTape,
-        slots: &[ContractedJet<C, T>],
-        back: &mut [ContractedJet<C, T>],
+        slots: &[W::Contracted<T>],
+        back: &mut [W::Contracted<T>],
     ) -> Result<()> {
-        let mut fixed = vec![ContractedJet::zero(); tape.fixed_leaves().len()];
-        let mut random = vec![ContractedJet::zero(); tape.random_leaves().len()];
+        let mut fixed = vec![<W::Contracted<T>>::zero(); tape.fixed_leaves().len()];
+        let mut random = vec![<W::Contracted<T>>::zero(); tape.random_leaves().len()];
         tape.end_pull(slots, back, &mut fixed, &mut random)?;
         for (ids, given, into) in [
             (tape.fixed_leaves(), &fixed, &mut self.fixed),
@@ -668,7 +694,7 @@ impl<const C: usize, T: SweepScalar> LeafCotangents<C, T> {
                 match into.get_mut(id) {
                     Some(held) => held.add_scaled(1.0, given),
                     None => {
-                        into.insert(id.clone(), *given);
+                        into.insert(id.clone(), given.clone());
                     }
                 }
             }
@@ -765,20 +791,20 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
 
     /// The transpose of [`Self::amounts`] at one instant: the cotangents `bar` of the states in
     /// `set`, which take their declared values there, into the leaves'.
-    fn pull_amounts<const C: usize>(
+    fn pull_amounts<W: SweepWidth>(
         &self,
         (values, tape): (&[CompiledInitialValue], &ContractedTape),
         set: &[usize],
-        bar: &[ContractedJet<C, T>],
+        bar: &[W::Contracted<T>],
         leaves: &BTreeMap<SemanticId, ForwardValue>,
-        random: &BTreeMap<SemanticId, ContractedJet<C, T>>,
-        leaf: &mut LeafCotangents<C, T>,
+        random: &BTreeMap<SemanticId, W::Contracted<T>>,
+        leaf: &mut LeafCotangents<W, T>,
     ) -> Result<()> {
-        let given: Vec<ContractedJet<C, T>> = values
+        let given: Vec<W::Contracted<T>> = values
             .iter()
             .map(|entry| match set.contains(&entry.index) {
-                true => bar[entry.index],
-                false => ContractedJet::zero(),
+                true => bar[entry.index].clone(),
+                false => <W::Contracted<T>>::zero(),
             })
             .collect();
         let (mut slots, mut back) = (Vec::new(), Vec::new());
@@ -794,6 +820,16 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
     fn timeline(&self, ode: &CompiledOdeComponent) -> Result<Timeline> {
         let (model, subject) = (self.model, self.subject);
         crate::initial_state::refuse_equilibrated_start(
+            subject,
+            match self.sweep {
+                Sweep::Contracted => "the contracted adjoint (`--ode-gradient contracted_adjoint`)",
+                Sweep::Gradient => {
+                    "the checkpointed adjoint on an explicit stepper (`--ode-gradient \
+                     checkpointed_adjoint`)"
+                }
+            },
+        )?;
+        crate::steady_state::refuse(
             subject,
             match self.sweep {
                 Sweep::Contracted => "the contracted adjoint (`--ode-gradient contracted_adjoint`)",
@@ -875,6 +911,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 EventKind::Reset {
                     compartments,
                     assignment,
+                    steady_state: _,
                 } => spans.push(Span::Reset {
                     indices: crate::initial_state::reset_indices(
                         model,
@@ -980,7 +1017,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         slots: &mut [J],
         out: &mut [J],
     ) -> Result<()> {
-        let leaves: Vec<J> = order.iter().map(|&index| state[index]).collect();
+        let leaves: Vec<J> = order.iter().map(|&index| state[index].clone()).collect();
         self.tapes.dynamics.stage(&leaves, slots)?;
         for (index, (out, rate)) in out.iter_mut().zip(rates).enumerate() {
             *out = self.tapes.dynamics.output(index, slots);
@@ -1001,7 +1038,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
     ) -> Result<J> {
         self.begin(tape, leaves, random, slots)?;
         let order = state_order(tape, compartments)?;
-        let state: Vec<J> = order.iter().map(|&index| state[index]).collect();
+        let state: Vec<J> = order.iter().map(|&index| state[index].clone()).collect();
         tape.stage(&state, slots)?;
         Ok(tape.output(0, slots))
     }
@@ -1030,20 +1067,20 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         let random: Vec<J> = tape
             .random_leaves()
             .iter()
-            .map(|id| random.get(id).copied().ok_or_else(|| unbound(id)))
+            .map(|id| random.get(id).cloned().ok_or_else(|| unbound(id)))
             .collect::<Result<_>>()?;
         tape.begin(&fixed, &random, slots)
     }
 
     /// One record's likelihood at its prediction, or `None` where it is not scored.
-    fn score<const Q: usize, const S: usize>(
+    fn score<W: SweepWidth>(
         &self,
         record: &mut Prediction,
-        prediction: EtaJet<Q, S, T>,
-        state: Vec<EtaJet<Q, S, T>>,
+        prediction: W::Eta<T>,
+        state: Vec<W::Eta<T>>,
         leaves: usize,
         sigma: &[T],
-    ) -> Result<Option<(f64, ScoredRecord<Q, S, T>)>> {
+    ) -> Result<Option<(f64, ScoredRecord<W, T>)>> {
         record.prediction = prediction.value().value();
         let endpoint = &self.model.endpoints[record.endpoint];
         let range = endpoint.residual_range.clone();
@@ -1075,11 +1112,12 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
             return Ok(None);
         };
         // A derivative of `F` moves with each of its arguments at the next order's.
+        let predicted = prediction.value();
         let moving = |value: f64, next: &dyn Fn(usize) -> f64| {
             if !T::MOVES {
                 return T::constant(value);
             }
-            let mut through = vec![(next(0), prediction.value())];
+            let mut through = vec![(next(0), predicted)];
             through.extend(
                 range
                     .clone()
@@ -1088,15 +1126,20 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
             );
             T::moving(value, &through)
         };
+        let (f1, f2, f3) = (
+            moving(f.d1[0], &|u| f.d2.get(0, u)),
+            moving(f.d2.get(0, 0), &|u| f.d3[[0, 0, u]]),
+            moving(f.d3[[0, 0, 0]], &|u| f.d4[[0, 0, 0, u]]),
+        );
         Ok(Some((
             f.value,
             ScoredRecord {
                 state,
                 prediction,
                 leaves,
-                f1: moving(f.d1[0], &|u| f.d2.get(0, u)),
-                f2: moving(f.d2.get(0, 0), &|u| f.d3[[0, 0, u]]),
-                f3: moving(f.d3[[0, 0, 0]], &|u| f.d4[[0, 0, 0, u]]),
+                f1,
+                f2,
+                f3,
                 residual: range
                     .clone()
                     .enumerate()
@@ -1113,12 +1156,11 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn run<const Q: usize, const S: usize, const C: usize>(
+    fn run<W: SweepWidth>(
         &self,
         directions: &mut Directions<'_, T>,
     ) -> Result<ContractedAdjointPass<T>> {
-        // The gradient's sweep carries the value's cotangent alone.
-        const { assert!(C == Q + CONTRACTED_DIRECTIONS || (Q == 0 && C == 1)) };
+        let (q, contracted_entries) = (W::random_effects(), W::contracted_entries());
         let model = self.model;
         let ode = ode::generic_ode_kernel(model)?;
         let compartments = &ode.compartments;
@@ -1147,17 +1189,17 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
             .zip(&self.eta_values)
             .map(|(id, &eta)| (id.clone(), ForwardValue::constant(eta, 0)))
             .collect();
-        let random: BTreeMap<SemanticId, EtaJet<Q, S, T>> = model
+        let random: BTreeMap<SemanticId, W::Eta<T>> = model
             .eta_ids
             .iter()
             .zip(&self.eta)
             .enumerate()
             .map(|(index, (id, &eta))| {
                 // The gradient's sweep carries no direction.
-                let jet = if Q == 0 {
-                    EtaJet::constant(eta)
+                let jet = if q == 0 {
+                    <W::Eta<T>>::constant(eta)
                 } else {
-                    EtaJet::coordinate(eta, index)
+                    <W::Eta<T>>::coordinate(eta, index)
                 };
                 (id.clone(), jet)
             })
@@ -1166,7 +1208,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
 
         // Forward: the declared stepper's steps on the random effects' second-order jets.
         let mut observation_nll = 0.0;
-        let mut hessian = vec![vec![T::constant(0.0); Q]; Q];
+        let mut hessian = vec![vec![T::constant(0.0); q]; q];
         // The declared initial and reset amounts. The contracted sweep takes them on its jets and
         // sweeps their expressions back; the gradient's closes on their first derivatives.
         let amount_leaves = self.plan_leaves();
@@ -1179,21 +1221,22 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 let initial =
                     crate::initial_state::first_order(model, self.subject, &self.eta_values)?;
                 let declared = initial.clone().map(|amounts| {
-                    let jet = |amount: ForwardValue| EtaJet::constant(T::constant(amount.value));
+                    let jet =
+                        |amount: ForwardValue| <W::Eta<T>>::constant(T::constant(amount.value));
                     amounts.into_iter().map(|amount| amount.map(jet)).collect()
                 });
                 (initial, declared)
             }
         };
-        let amount = |amounts: &[Option<EtaJet<Q, S, T>>], index: usize| {
-            let declared = amounts.get(index).copied().flatten();
-            declared.unwrap_or_else(|| EtaJet::constant(T::constant(0.0)))
+        let amount = |amounts: &[Option<W::Eta<T>>], index: usize| {
+            let declared = amounts.get(index).cloned().flatten();
+            declared.unwrap_or_else(|| <W::Eta<T>>::constant(T::constant(0.0)))
         };
-        let mut state: Vec<EtaJet<Q, S, T>> = (0..n)
+        let mut state: Vec<W::Eta<T>> = (0..n)
             .map(|index| amount(declared.at_start(), index))
             .collect();
-        let mut steps: Vec<Vec<Step<Q, S, T>>> = Vec::with_capacity(timeline.spans.len());
-        let mut scored: Vec<Option<ScoredRecord<Q, S, T>>> =
+        let mut steps: Vec<Vec<Step<W, T>>> = Vec::with_capacity(timeline.spans.len());
+        let mut scored: Vec<Option<ScoredRecord<W, T>>> =
             timeline.records.iter().map(|_| None).collect();
         let mut slots = Vec::new();
         let mut read_slots = Vec::new();
@@ -1201,7 +1244,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
             let mut taken = Vec::new();
             match span {
                 Span::Bolus { index, amount } => {
-                    state[*index].add_scaled(1.0, &EtaJet::constant(T::constant(*amount)))
+                    state[*index].add_scaled(1.0, &<W::Eta<T>>::constant(T::constant(*amount)))
                 }
                 Span::Reset {
                     indices,
@@ -1275,7 +1318,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                         let record = &mut timeline.records[read];
                         let endpoint = record.endpoint;
                         let prediction = match &self.tapes.readouts[endpoint] {
-                            None => reached[observed_compartment(model, endpoint)?],
+                            None => reached[observed_compartment(model, endpoint)?].clone(),
                             Some(tape) => self.read(
                                 tape,
                                 compartments,
@@ -1286,7 +1329,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                             )?,
                         };
                         let Some((nll, record)) =
-                            self.score(record, prediction, reached, *leaves, &sigma)?
+                            self.score::<W>(record, prediction, reached, *leaves, &sigma)?
                         else {
                             continue;
                         };
@@ -1302,7 +1345,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
             work.accepted_steps += taken.len() as u64;
             steps.push(taken);
         }
-        for a in 1..Q {
+        for a in 1..q {
             let (above, row) = hessian.split_at_mut(a);
             for (b, other) in above.iter().enumerate() {
                 row[0][b] = other[a];
@@ -1318,21 +1361,21 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         }
 
         // Backward: the transpose of those steps on the contracted jets.
-        let contraction = Contraction::<Q, C, T>::of(&directions(&hessian)?)?;
-        let random: BTreeMap<SemanticId, ContractedJet<C, T>> = random
+        let contraction = Contraction::<W, T>::of(&directions(&hessian)?)?;
+        let random: BTreeMap<SemanticId, W::Contracted<T>> = random
             .iter()
             .map(|(id, jet)| (id.clone(), contraction.of_jet(jet)))
             .collect();
-        let mut leaf = LeafCotangents::<C, T> {
+        let mut leaf = LeafCotangents::<W, T> {
             fixed: BTreeMap::new(),
             random: BTreeMap::new(),
         };
-        let mut residual = vec![ContractedJet::<C, T>::zero(); sigma.len()];
-        let mut bar = vec![ContractedJet::<C, T>::zero(); n];
+        let mut residual = vec![<W::Contracted<T>>::zero(); sigma.len()];
+        let mut bar = vec![<W::Contracted<T>>::zero(); n];
         // What the declared amounts add to the gradient's sweep over `[fixed; eta]`.
         let mut from_amounts = vec![T::constant(0.0); fixed_count + model.eta_ids.len()];
         let mut close =
-            |bar: &[ContractedJet<C, T>], amounts: &[Option<ForwardValue>], index: usize| {
+            |bar: &[W::Contracted<T>], amounts: &[Option<ForwardValue>], index: usize| {
                 if let Some(amount) = amounts.get(index).and_then(Option::as_ref) {
                     for (sum, slope) in from_amounts.iter_mut().zip(&amount.derivatives) {
                         *sum += bar[index].value().times(*slope);
@@ -1365,7 +1408,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                         }
                     }
                     for &index in indices {
-                        bar[index] = ContractedJet::zero();
+                        bar[index] = <W::Contracted<T>>::zero();
                     }
                     continue;
                 }
@@ -1378,8 +1421,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 } => (*base, targets, reads, *leaves, rates),
             };
             // Each target's cotangent, from the record read there.
-            let mut arriving: Vec<Option<Vec<ContractedJet<C, T>>>> =
-                Vec::with_capacity(reads.len());
+            let mut arriving: Vec<Option<Vec<W::Contracted<T>>>> = Vec::with_capacity(reads.len());
             for read in reads {
                 let record = read.and_then(|read| Some((read, scored[read].as_ref()?)));
                 arriving.push(match record {
@@ -1400,14 +1442,14 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 self.begin(dynamics, &timeline.leaves[leaves], &random, &mut slots)?;
                 dynamics.begin_pull(&mut back);
                 // What the next step hands back: its first stage is this one's last.
-                let mut handed: Option<Vec<ContractedJet<C, T>>> = None;
+                let mut handed: Option<Vec<W::Contracted<T>>> = None;
                 let mut target = targets.len();
                 for (index, step) in taken.iter().enumerate().rev() {
-                    let mut start_bar = vec![ContractedJet::zero(); n];
-                    let mut stage_bar = vec![ContractedJet::zero(); n * tableau.stages];
+                    let mut start_bar = vec![<W::Contracted<T>>::zero(); n];
+                    let mut stage_bar = vec![<W::Contracted<T>>::zero(); n * tableau.stages];
                     if let Some(handed) = handed.take() {
                         let last = n * (tableau.stages - 1);
-                        stage_bar[last..].copy_from_slice(&handed);
+                        stage_bar[last..].clone_from_slice(&handed);
                     }
                     while target > 0 && targets[target - 1] > step.start {
                         target -= 1;
@@ -1450,13 +1492,13 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                             continue;
                         }
                         let point = combine(&state, &stages, &tableau.a[stage], step.length);
-                        let mut out = vec![ContractedJet::zero(); n];
+                        let mut out = vec![<W::Contracted<T>>::zero(); n];
                         self.walk_dynamics(&point, &order, rates, &mut slots, &mut out)?;
-                        let mut leaves_bar = vec![ContractedJet::zero(); order.len()];
+                        let mut leaves_bar = vec![<W::Contracted<T>>::zero(); order.len()];
                         dynamics.pull_stage(&slots, own, &mut back, &mut leaves_bar)?;
                         work.backward_walks += 1;
-                        work.backward_state_equations += (2 * n * C) as u64;
-                        let mut point_bar = vec![ContractedJet::zero(); n];
+                        work.backward_state_equations += (2 * n * contracted_entries) as u64;
+                        let mut point_bar = vec![<W::Contracted<T>>::zero(); n];
                         for (&index, given) in order.iter().zip(&leaves_bar) {
                             point_bar[index].add_scaled(1.0, given);
                         }
@@ -1517,30 +1559,30 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn forward_step<const Q: usize, const S: usize>(
+    fn forward_step<W: SweepWidth>(
         &self,
         tableau: &ExplicitTableau,
         start: f64,
         end: f64,
-        state: Vec<EtaJet<Q, S, T>>,
-        previous: Option<&Step<Q, S, T>>,
+        state: Vec<W::Eta<T>>,
+        previous: Option<&Step<W, T>>,
         order: &[usize],
         rates: &[f64],
-        slots: &mut [EtaJet<Q, S, T>],
+        slots: &mut [W::Eta<T>],
         work: &mut ContractedWork,
-    ) -> Result<Step<Q, S, T>> {
+    ) -> Result<Step<W, T>> {
         let n = state.len();
         let length = end - start;
         let mut stages = Vec::with_capacity(n * tableau.stages);
         if let Some(previous) = previous.filter(|_| tableau.first_same_as_last) {
             stages.extend_from_slice(&previous.stages[n * (tableau.stages - 1)..]);
         }
-        let mut out = vec![EtaJet::zero(); n];
+        let mut out = vec![<W::Eta<T>>::zero(); n];
         for stage in stages.len() / n..tableau.stages {
             let point = combine(&state, &stages, &tableau.a[stage], length);
             self.walk_dynamics(&point, order, rates, slots, &mut out)?;
             work.forward_walks += 1;
-            work.forward_state_equations += (n * S) as u64;
+            work.forward_state_equations += (n * W::eta_entries()) as u64;
             stages.extend_from_slice(&out);
         }
         Ok(Step {
@@ -1555,40 +1597,42 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
     /// Sweeps one record back from its share of `g + 1/2 sum_j d^2 g[D_j, D_j]`: the state's
     /// cotangent at the record, with the leaves and residual parameters it reads directly added.
     #[allow(clippy::too_many_arguments)]
-    fn pull_record<const Q: usize, const S: usize, const C: usize>(
+    fn pull_record<W: SweepWidth>(
         &self,
         endpoint: usize,
-        record: &ScoredRecord<Q, S, T>,
-        contraction: &Contraction<Q, C, T>,
-        random: &BTreeMap<SemanticId, ContractedJet<C, T>>,
+        record: &ScoredRecord<W, T>,
+        contraction: &Contraction<W, T>,
+        random: &BTreeMap<SemanticId, W::Contracted<T>>,
         leaves: &BTreeMap<SemanticId, ForwardValue>,
         compartments: &[SemanticId],
-        leaf: &mut LeafCotangents<C, T>,
-        residual: &mut [ContractedJet<C, T>],
-    ) -> Result<Vec<ContractedJet<C, T>>> {
-        let x = contraction.of_jet(&record.prediction).0;
+        leaf: &mut LeafCotangents<W, T>,
+        residual: &mut [W::Contracted<T>],
+    ) -> Result<Vec<W::Contracted<T>>> {
+        let contracted = contraction.of_jet(&record.prediction);
+        let x = contracted.entries();
         let along = x.get(CONTRACTED_DIRECTIONS..).unwrap_or_default();
         let square = T::sum(along.iter().map(|d| *d * *d));
         // The cotangent of an argument `u` of the likelihood `F(p, s)`: `F_u` and its
         // derivatives along the prediction `p`.
         let cotangent = |f: [T; 3]| {
-            let mut out = [T::constant(0.0); C];
-            if C <= CONTRACTED_SECOND {
+            let mut jet = <W::Contracted<T>>::zero();
+            let out = jet.entries_mut();
+            if out.len() <= CONTRACTED_SECOND {
                 out[0] = f[0];
-                return ContractedJet(out);
+                return jet;
             }
             out[0] = f[0] + (f[1] * x[CONTRACTED_SECOND] + f[2] * square).times(0.5);
             out[CONTRACTED_SECOND] = f[0].times(0.5);
             for (out, d) in out[CONTRACTED_DIRECTIONS..].iter_mut().zip(along) {
                 *out = f[1] * *d;
             }
-            ContractedJet(out)
+            jet
         };
         for (parameter, f) in &record.residual {
             residual[*parameter].add_scaled(1.0, &cotangent(*f));
         }
         let given = cotangent([record.f1, record.f2, record.f3]);
-        let mut state_bar = vec![ContractedJet::zero(); record.state.len()];
+        let mut state_bar = vec![<W::Contracted<T>>::zero(); record.state.len()];
         match &self.tapes.readouts[endpoint] {
             None => state_bar[observed_compartment(self.model, endpoint)?] = given,
             Some(tape) => {
@@ -1597,7 +1641,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 self.read(tape, compartments, leaves, random, &state, &mut slots)?;
                 tape.begin_pull(&mut back);
                 let order = state_order(tape, compartments)?;
-                let mut bar = vec![ContractedJet::zero(); order.len()];
+                let mut bar = vec![<W::Contracted<T>>::zero(); order.len()];
                 tape.pull_stage(&slots, &[given], &mut back, &mut bar)?;
                 leaf.end(tape, &slots, &mut back)?;
                 for (index, bar) in order.into_iter().zip(&bar) {
@@ -1610,17 +1654,17 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
 
     /// The leaves' cotangents as derivatives in the plan's coordinates, whose `slopes` are
     /// [`chart_slopes`].
-    fn gather<const C: usize>(
+    fn gather<W: SweepWidth>(
         &self,
         observation_nll: f64,
-        leaf: &LeafCotangents<C, T>,
-        residual: &[ContractedJet<C, T>],
+        leaf: &LeafCotangents<W, T>,
+        residual: &[W::Contracted<T>],
         slopes: &[(f64, f64)],
         work: ContractedWork,
     ) -> Result<ContractedAdjointPass<T>> {
         let model = self.model;
         let p = model.fixed_parameter_ids.len();
-        let mut coordinates: Vec<ContractedJet<C, T>> = Vec::new();
+        let mut coordinates: Vec<W::Contracted<T>> = Vec::new();
         let slope = |x: usize| {
             let (first, second) = slopes[x];
             match self.steps.get(x) {
@@ -1628,8 +1672,8 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 None => T::constant(first),
             }
         };
-        let mut push = |given: Option<&ContractedJet<C, T>>, slope: T| {
-            let mut out = ContractedJet::zero();
+        let mut push = |given: Option<&W::Contracted<T>>, slope: T| {
+            let mut out = <W::Contracted<T>>::zero();
             if let Some(given) = given {
                 out.add_product(slope, given);
             }
@@ -1644,26 +1688,27 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         for id in &model.eta_ids {
             push(leaf.random.get(id), T::constant(1.0));
         }
-        if coordinates
-            .iter()
-            .any(|jet| jet.0.iter().any(|entry| !SweepScalar::is_finite(*entry)))
-        {
+        if coordinates.iter().any(|jet| {
+            jet.entries()
+                .iter()
+                .any(|entry| !SweepScalar::is_finite(*entry))
+        }) {
             return Err(self.failure("gave a non-finite derivative"));
         }
         Ok(ContractedAdjointPass {
             observation_nll,
             direct: coordinates
                 .iter()
-                .map(|jet| match jet.0.get(CONTRACTED_SECOND) {
+                .map(|jet| match jet.entries().get(CONTRACTED_SECOND) {
                     Some(half) => half.times(2.0),
-                    None => jet.0[0],
+                    None => jet.entries()[0],
                 })
                 .collect(),
-            stop: coordinates.iter().map(|jet| jet.0[0]).collect(),
+            stop: coordinates.iter().map(|jet| jet.entries()[0]).collect(),
             mixed: coordinates
                 .iter()
                 .map(|jet| {
-                    jet.0
+                    jet.entries()
                         .get(CONTRACTED_DIRECTIONS..)
                         .unwrap_or_default()
                         .to_vec()
@@ -1747,8 +1792,12 @@ mod tests {
                     )
                     .unwrap()
                 };
-                let one = solve().run::<0, 1, 1>(&mut |_| Ok(Vec::new())).unwrap();
-                let two = solve().run::<0, 1, 2>(&mut |_| Ok(Vec::new())).unwrap();
+                let one = solve()
+                    .run::<Compiled<0, 1, 1>>(&mut |_| Ok(Vec::new()))
+                    .unwrap();
+                let two = solve()
+                    .run::<Compiled<0, 1, 2>>(&mut |_| Ok(Vec::new()))
+                    .unwrap();
                 let bits = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
                 assert_eq!(one.observation_nll.to_bits(), two.observation_nll.to_bits());
                 assert_eq!(bits(&one.stop), bits(&two.stop));

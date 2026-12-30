@@ -174,6 +174,23 @@ fn stop_rate<T: JetAlgebra>(stopping: MaskOf<T>, running: &mut T, rate: T::Scala
     exceeds
 }
 
+/// A constant-rate dose into the central compartment on one lane's `running` rate, as every
+/// kernel's own dose applies one: a start adds its rate and a stop is [`stop_rate`]. Returns
+/// whether the scalar loops report an error. What it leaves is the records' numbers alone, so a
+/// caller that keeps no kernel (a whole-item batch's tables, issue #480) keeps the rate with it.
+pub(crate) fn constant_rate<T: JetAlgebra>(kind: RecordKind, running: &mut T, rate: f64) -> bool {
+    let (all, rate) = (MaskOf::<T>::splat(true), T::Scalar::splat(rate));
+    match kind {
+        RecordKind::InfusionStart => {
+            let started = running.add(&T::from_value(rate, running.dimension()));
+            assign_where(all, running, started);
+            false
+        }
+        RecordKind::InfusionStop => stop_rate(all, running, rate).any(),
+        _ => true,
+    }
+}
+
 /// [`stop_rate`] for a stop whose rate carries a derivative (a depot's share of a constant-rate
 /// dose, through its fitted fraction): the running rate loses exactly what the start added, its
 /// derivative included, so another input still running keeps its own (found under issue #171).

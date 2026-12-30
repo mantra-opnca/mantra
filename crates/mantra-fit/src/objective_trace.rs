@@ -212,17 +212,21 @@ impl FitObjectiveDecomposition {
     }
 }
 
-/// A point's decomposition with the population prior's term added at population level, when the
-/// fit has one: the objective the fit minimizes is the likelihood plus the prior.
-pub(crate) fn with_population_prior(
+/// The term a fit's objective adds to the likelihood it evaluates, and its value: a population
+/// prior (issue #202) or the survival to entry (issue #401).
+pub(crate) type AddedTerm = (SharedTermKind, f64);
+
+/// A point's decomposition with the fit's added term at population level, when it has one: the
+/// objective the fit minimizes is the likelihood plus that term.
+pub(crate) fn with_added_term(
     mut population: PopulationObjectiveDecomposition,
-    prior: Option<f64>,
+    added: Option<AddedTerm>,
 ) -> PopulationObjectiveDecomposition {
-    let Some(prior) = prior else {
+    let Some((term, prior)) = added else {
         return population;
     };
     population.shared.push(SharedTerm {
-        term: SharedTermKind::PopulationPrior,
+        term,
         level: TermLevel::Population,
         tier: None,
         carrier: None,
@@ -266,18 +270,18 @@ pub(crate) fn unit_set_digest<'a>(units: impl IntoIterator<Item = &'a str>) -> S
     format!("{hash:016x}:{count}")
 }
 
-/// A point of a single-level evaluation: its population decomposition (with the prior) and, for
-/// the initial and final points, its subjects'.
+/// A point of a single-level evaluation: its population decomposition (with the added term) and,
+/// for the initial and final points, its subjects'.
 pub(crate) fn single_level_point(
     evaluation: &mantra_engine::PopulationEvaluation,
-    prior: Option<f64>,
+    added: Option<AddedTerm>,
     with_units: bool,
 ) -> Option<PointDecomposition> {
     let population = evaluation.objective_decomposition.as_deref()?.clone();
     let mut subjects: Vec<&SubjectId> = evaluation.subjects.iter().map(|s| &s.subject).collect();
     subjects.sort();
     Some(PointDecomposition {
-        population: with_population_prior(population, prior),
+        population: with_added_term(population, added),
         units: if with_units {
             evaluation
                 .subjects
@@ -542,17 +546,21 @@ pub fn transition(
     }
 }
 
-/// The final point of a single-level fit: its closing evaluation, with the population prior's
-/// term where the fit minimized one.
+/// The final point of a single-level fit: its closing evaluation, with the term its objective
+/// added where it had one.
 pub(crate) fn final_point(result: &crate::FitResult) -> Option<PointDecomposition> {
-    single_level_point(
-        &result.population_evaluation,
-        result
-            .population_prior
-            .as_ref()
-            .map(|record| record.components.population_prior),
-        true,
-    )
+    let prior = result.population_prior.as_ref().map(|record| {
+        (
+            SharedTermKind::PopulationPrior,
+            record.components.population_prior,
+        )
+    });
+    let selection = result
+        .entry_law
+        .as_ref()
+        .and_then(|record| record.selection.as_ref())
+        .map(|parts| (SharedTermKind::SurvivalToEntry, -parts.survival_to_entry));
+    single_level_point(&result.population_evaluation, prior.or(selection), true)
 }
 
 /// Closes a single-level fit's path at its result's closing evaluation.
@@ -589,7 +597,10 @@ pub(crate) fn initial_point_of(
     )
     .ok()?;
     let prior = match crate::run_context::RunPopulationPrior::of(config, initial).ok()? {
-        Some(prior) => Some(prior.value_at(initial).ok()?),
+        Some(prior) => Some((
+            SharedTermKind::PopulationPrior,
+            prior.value_at(initial).ok()?,
+        )),
         None => None,
     };
     single_level_point(&evaluation, prior, true)
@@ -616,7 +627,10 @@ pub(crate) fn point_of(
     names.sort_unstable();
     let unit_set = unit_set_digest(names);
     Some(PointDecomposition {
-        population: with_population_prior(population, prior),
+        population: with_added_term(
+            population,
+            prior.map(|value| (SharedTermKind::PopulationPrior, value)),
+        ),
         units: if with_units {
             units
                 .iter()

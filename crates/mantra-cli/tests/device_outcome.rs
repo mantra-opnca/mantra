@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use mantra_api::bundle;
 use mantra_api::engine::ode_batch::{
-    LaneEnd, LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes,
+    Installed, LaneEnd, LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes,
 };
 use mantra_cli::outcome::{recorded, CommandOutcome, OutcomeStatus};
 use mantra_cli::Frontend;
@@ -80,7 +80,7 @@ fn simulate(device: &str, method: &str) -> (CommandOutcome, String, String) {
 
 #[test]
 fn an_outcome_says_what_the_device_did_and_what_the_host_did() {
-    mantra_cli::device::set_cuda(|| Ok(Arc::new(Idle)));
+    mantra_cli::device::set_cuda(|| Ok(Installed::new(Arc::new(Idle))));
     let (off, expected, _) = simulate("off", "tsit45_jet");
     assert_eq!(off.device, None);
     assert!(!serde_json::to_string(&off).unwrap().contains("device"));

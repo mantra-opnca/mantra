@@ -429,7 +429,21 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
     random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
     solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GeneratedSchedule<T>> {
-    resolve_schedule_with(plan, subject, fixed, random_at, None, solver)
+    resolve_schedule_with(plan, subject, fixed, None, random_at, None, solver)
+}
+
+/// [`resolve_schedule_in`] where the individual-parameter definitions too depend on where a
+/// firing's trigger sits: `plan_at(root)` is the transform-masked plan of the root's `iov_lumped`
+/// group (issues #110, #332), which differs from `plan` in those definitions alone.
+pub(crate) fn resolve_schedule_by_root<'p, T: DualNumber>(
+    plan: &'p ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    plan_at: &dyn Fn(ChainRoot) -> &'p ExecutableModelPlan,
+    random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<GeneratedSchedule<T>> {
+    resolve_schedule_with(plan, subject, fixed, Some(plan_at), random_at, None, solver)
 }
 
 /// [`resolve_schedule_in`] for an occasion-level subject (issue #326): its decisions are made on
@@ -442,13 +456,22 @@ pub(crate) fn resolve_occasion_schedule<T: DualNumber>(
     random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
     solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GeneratedSchedule<T>> {
-    resolve_schedule_with(plan, subject, fixed, random_at, Some(occasion), solver)
+    resolve_schedule_with(
+        plan,
+        subject,
+        fixed,
+        None,
+        random_at,
+        Some(occasion),
+        solver,
+    )
 }
 
-fn resolve_schedule_with<T: DualNumber>(
-    plan: &ExecutableModelPlan,
+fn resolve_schedule_with<'p, T: DualNumber>(
+    plan: &'p ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
+    plan_at: Option<&dyn Fn(ChainRoot) -> &'p ExecutableModelPlan>,
     random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
     occasion: Option<&crate::model_events_detect::OccasionSolve>,
     solver: mantra_model::GenericOdeSolverPolicy,
@@ -460,6 +483,8 @@ fn resolve_schedule_with<T: DualNumber>(
             "a model-triggered event's schedule",
         )?;
     }
+    // The definitions a chain's delays and values are evaluated with.
+    let definitions = |root: ChainRoot| plan_at.map_or(plan, |at| at(root));
     let initial_random = random_at(ChainRoot::Start);
     let dimension = fixed
         .values()
@@ -615,8 +640,9 @@ fn resolve_schedule_with<T: DualNumber>(
         let mut mine: Vec<GeneratedEvent<T>> = Vec::new();
         for (firing_index, firing) in firings.iter().enumerate() {
             let random = random_at(firing.root);
+            let own = definitions(firing.root);
             let value_of = |id: &SemanticId| -> Result<T> {
-                plan.evaluate_individual_with_state(id, fixed, &random, &no_state)
+                own.evaluate_individual_with_state(id, fixed, &random, &no_state)
             };
             for spec in &rule.events {
                 let delay = delay_of(rule, spec, &value_of, dimension, subject)?;
@@ -826,15 +852,16 @@ fn resolve_schedule_with<T: DualNumber>(
         let rule = &rules[current.rule];
         let spec = &rule.events[current.ordinal as usize];
         let random = random_at(current.root);
+        let own = definitions(current.root);
         let mut at = fixed.clone();
         for (slot, value) in slots.iter().zip(&registers) {
             at.insert(slot.clone(), T::constant(*value, dimension));
         }
         let value_of = |id: &SemanticId| -> Result<T> {
-            plan.evaluate_individual_with_state(id, &at, &random, &no_state)
+            own.evaluate_individual_with_state(id, &at, &random, &no_state)
         };
         let effect = effect_of(
-            plan, rule, spec, &value_of, &at, &random, dimension, subject, current,
+            own, rule, spec, &value_of, &at, &random, dimension, subject, current,
         )?;
         if let GeneratedEffect::Set { register, value } = &effect {
             if current.status == GeneratedStatus::Applied {
@@ -1431,9 +1458,19 @@ fn landing(plan: &ExecutableModelPlan, shape: mantra_model::DoseShape) -> Result
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::MammillaryLinear(_)
-        | CompiledComponent::TransitAbsorptionLinear(_) => {
+        | CompiledComponent::MammillaryLinear(_) => {
             plan.kernel.route_table().admit(shape)?;
+            if let (CompiledComponent::MammillaryLinear(kernel), true) =
+                (&plan.kernel, shape == DoseShape::ExtravascularInstantaneous)
+            {
+                // The history of an absorption submodel follows the compartments (issue #332).
+                if matches!(
+                    kernel.dosing,
+                    mantra_model::MammillaryDosing::Absorption { .. }
+                ) {
+                    return Ok(plan.kernel.compartment_names().len());
+                }
+            }
             match shape {
                 DoseShape::IvBolus => Ok(0),
                 // The first depot follows the disposition's compartments.
@@ -1446,6 +1483,21 @@ fn landing(plan: &ExecutableModelPlan, shape: mantra_model::DoseShape) -> Result
                 DoseShape::IvInfusion | DoseShape::ExtravascularFinite => Err(
                     crate::dose_route::rejection(&plan.kernel.route_table(), shape),
                 ),
+            }
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            let table = plan.kernel.route_table();
+            table.admit(shape)?;
+            // The first absorption stage follows the disposition's compartments. A declared
+            // intravenous route lands in central, a legacy declaration's bolus in the first
+            // stage (issue #259).
+            let first_stage = plan.kernel.compartment_names().len();
+            match shape {
+                DoseShape::IvBolus if table.origin == mantra_model::RouteOrigin::Declared => Ok(0),
+                DoseShape::IvBolus | DoseShape::ExtravascularInstantaneous => Ok(first_stage),
+                DoseShape::IvInfusion | DoseShape::ExtravascularFinite => {
+                    Err(crate::dose_route::rejection(&table, shape))
+                }
             }
         }
     }
@@ -1870,6 +1922,10 @@ pub fn trace_population(
         let resolved =
             crate::covariates::bind_subject_covariates(plan, subject).and_then(|bound| {
                 let bound_plan = bound.as_ref().unwrap_or(plan);
+                // An `iov_lumped` effect acts in its own occasion group alone (issue #332).
+                if !bound_plan.iov_lumped.is_empty() {
+                    return crate::iov_lumped::generated_schedule(bound_plan, subject, &eta);
+                }
                 let (fixed, mut random) = crate::ode::seed_fixed_and_random(bound_plan, &eta);
                 // An occasion-, period- or group-level effect is at zero (issue #326): the trace
                 // lists the subject-level effects it was given and no other.

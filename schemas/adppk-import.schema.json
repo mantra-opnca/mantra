@@ -521,6 +521,17 @@
         "route": {
           "$ref": "#/$defs/RouteDeclaration",
           "description": "The route of each dose."
+        },
+        "steady_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SteadyStateDoses"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Steady-state dose rows (`SS`, `II`; issue #495). Absent, an `SS` column is one of\n`inactive_columns` and a steady-state code is refused."
         }
       },
       "required": [
@@ -1611,6 +1622,79 @@
             "time"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "SteadyStateCode": {
+      "description": "What a code of the steady-state column says of a dose row.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "An ordinary dose row (NONMEM's `SS = 0`, and what a blank cell is).",
+          "type": "string"
+        },
+        {
+          "const": "replace",
+          "description": "The state becomes the regimen's steady state, and what earlier doses left running or\npending is cancelled (`SS = 1`).",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "The regimen's steady state is added to the state in force (`SS = 2`); linear systems only.",
+          "type": "string"
+        },
+        {
+          "const": "replace_from_current",
+          "description": "`replace`, where the source's tool started its solver from the state in force (`SS = 3`).\nThe starting guess is not a meaning and is not kept; the binding report says so.",
+          "type": "string"
+        }
+      ]
+    },
+    "SteadyStateDoses": {
+      "additionalProperties": false,
+      "description": "How the steady-state column is read, as the generic binding reads one\n([`crate::dataset_codes::SteadyStateBinding`]).",
+      "properties": {
+        "codes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SteadyStateCode"
+          },
+          "description": "Source code to its reading. A code that is not listed is refused on a dose row.",
+          "type": "object"
+        },
+        "column": {
+          "description": "The steady-state code (`SS`).",
+          "type": "string"
+        },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SteadyStateHistory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "See [`crate::dataset_codes::SteadyStateBinding::history`]."
+        },
+        "interval": {
+          "description": "The interval of the regimen (`II`), in the event time's unit; `additional.interval` where\nboth are declared.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "interval",
+        "codes"
+      ],
+      "type": "object"
+    },
+    "SteadyStateHistory": {
+      "description": "What the implied doses met, where something the periodic state reads varies in the subject.",
+      "oneOf": [
+        {
+          "const": "held_at_record",
+          "description": "The values in force at the reset hold for the whole implied history.",
+          "type": "string"
         }
       ]
     },

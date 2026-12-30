@@ -954,6 +954,7 @@ fn a_full_reset_discards_the_history_and_the_next_dose_reads_the_baseline() {
                     event: EventKind::Reset {
                         compartments: Vec::new(),
                         assignment: None,
+                        steady_state: None,
                     },
                     ..record_.clone()
                 });
@@ -1097,6 +1098,7 @@ fn a_stage_name_is_readable_but_not_resettable_or_declarable_as_an_initial_amoun
             EventKind::Reset {
                 compartments: vec!["absorption_zero".into()],
                 assignment: None,
+                steady_state: None,
             },
         ),
         record(2, 2.0, EventKind::Observation { value: 1.0 }),
@@ -1682,6 +1684,7 @@ fn transit_full_reset_discards_the_history_and_a_partial_reset_stays_rejected() 
                 event: EventKind::Reset {
                     compartments: Vec::new(),
                     assignment: None,
+                    steady_state: None,
                 },
                 ..record_.clone()
             });

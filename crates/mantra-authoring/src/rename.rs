@@ -228,6 +228,19 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "endpoints", "likelihood", "end_of_follow_up"] => {
             return Position::Id(IdClass::Covariate)
         }
+        // Its event process (issue #401): the marker series that place risk and assessments, the
+        // recurrence clock's word, and a cause's own name and record value are no model ids; a
+        // cause's hazard is an output port.
+        ["scientific_model", "endpoints", "likelihood", "entry" | "assessments"]
+        | ["scientific_model", "endpoints", "likelihood", "risk_gaps", "suspend" | "resume"]
+        | ["scientific_model", "endpoints", "likelihood", "process", "clock" | "origin"]
+        | ["scientific_model", "endpoints", "likelihood", "causes", "record_value"]
+        | ["scientific_model", "endpoints", "likelihood", "causes", "causes", "id"] => {
+            return Position::Known
+        }
+        ["scientific_model", "endpoints", "likelihood", "causes", "causes", "hazard"] => {
+            return Position::Id(IdClass::Output)
+        }
         // Declared unit definitions (issue #240) name substances: labels, never model ids.
         ["scientific_model", "unit_definitions", ..] => return Position::Known,
         // A shared hidden chain's states are its own names, which its rows and members read.
@@ -366,6 +379,10 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
             ) => Position::Known,
             _ => Position::Unknown,
         };
+    }
+    // The clock anchored on an endpoint's own events (issue #401), wherever a hazard reads it.
+    if parent == "anchor" && last == "endpoint" {
+        return Position::Id(IdClass::Endpoint);
     }
     if parent == "same" && (last == "source" || last == "replicas") {
         return Position::Id(IdClass::RandomEffect);

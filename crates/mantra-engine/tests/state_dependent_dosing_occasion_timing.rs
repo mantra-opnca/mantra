@@ -537,7 +537,10 @@ fn lumped_document(kernel: &str, timing: Timing) -> Value {
         {"id": "IIV",
          "effects": ["ETA_CL", "ETA_T", "ETA_CL_1", "ETA_CL_2", "ETA_CL_3",
                      "ETA_T_1", "ETA_T_2", "ETA_T_3"],
-         "covariance": diagonal(&[0.09, 0.04, 0.03, 0.03, 0.03, 0.05, 0.05, 0.05])}
+         "covariance": diagonal(&[0.09, 0.04, 0.03, 0.03, 0.03, 0.05, 0.05, 0.05]),
+         "structure": {"kind": "block_diagonal", "blocks": [
+             ["ETA_CL", "ETA_T"], ["ETA_CL_1", "ETA_T_1"], ["ETA_CL_2", "ETA_T_2"],
+             ["ETA_CL_3", "ETA_T_3"]]}}
     ]);
     let rule = json!({"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
                       "before_first_boundary": "own_occasion"});

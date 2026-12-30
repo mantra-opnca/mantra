@@ -1,12 +1,14 @@
-//! Issue #314: every optimizer an occasion- or group-level structure lists in
-//! `OptimizerSpec::latent_structures` reaches the `rtr` fitter's optimum on that structure.
+//! Issues #314 and #494: every line-search optimizer steps every occasion- and group-level
+//! structure. The ones [`reaches_rtr`] names reach the `rtr` fitter's optimum there; the others
+//! are slow on that structure, and must say so: they may stop short, and never report convergence
+//! at a worse point.
 //!
 //! Each structure is a synthetic cohort generated under its own model with a plain RNG (the
 //! cohorts the structured fitters' recovery tests use), every variance well inside its cone. Each
 //! fit starts from the same perturbed point, is run through `mantra_fit::fit_any` exactly as
 //! `mantra fit` runs it, and must converge to `rtr`'s objective within `OBJECTIVE_AGREEMENT` and
 //! to its estimates within `CHART_AGREEMENT` in each coordinate's chart (log variance, log
-//! parameter). An optimizer the catalog does not list for a structure must be refused by name.
+//! parameter). `joint-simultaneous` is not built for a structured plan and is refused by name.
 
 #[path = "support/group_chain.rs"]
 mod chain;
@@ -46,13 +48,66 @@ fn stepping_optimizers() -> Vec<OptimizerKind> {
         .collect()
 }
 
+/// Whether `optimizer` reaches `rtr`'s optimum on `structure`'s cohort within the default budget
+/// (`validation/structured_optimizers` measures every pair).
+fn reaches_rtr(optimizer: OptimizerKind, structure: LatentStructure) -> bool {
+    use LatentStructure as S;
+    match optimizer {
+        OptimizerKind::Bfgs | OptimizerKind::Lbfgs => true,
+        OptimizerKind::Rbfgs => matches!(structure, S::Group | S::GroupChain),
+        OptimizerKind::NaturalGradient => structure == S::Occasion,
+        _ => false,
+    }
+}
+
+/// A pair that is slow on its structure, under a budget too short for most: it runs, lowers the
+/// objective, and is converged only at `rtr`'s optimum.
+fn assert_runs_and_never_claims_a_worse_point(case: &Case, optimizer: OptimizerKind, best: f64) {
+    let result = fit_any(
+        optimizer,
+        &case.plan,
+        &case.population,
+        &policy(),
+        &mantra_fit::FitConfig {
+            max_iterations: 40,
+            ..config()
+        },
+        &LatentStructureSettings::default(),
+    )
+    .unwrap_or_else(|error| panic!("{} {optimizer:?}: {error}", case.name));
+    let gap = result.objective() - best;
+    eprintln!(
+        "{} {}: objective gap {gap:+.3e}, {} iterations, converged {}, {:?}",
+        case.name,
+        optimizer.name(),
+        result.iterations().len(),
+        result.converged(),
+        result
+            .boundary_diagnostics()
+            .iter()
+            .filter(|line| line.starts_with("collapsed_variance"))
+            .collect::<Vec<_>>()
+    );
+    assert!(gap >= -OBJECTIVE_AGREEMENT, "{} {optimizer:?}", case.name);
+    assert!(
+        result.objective() < result.iterations()[0].objective,
+        "{} {optimizer:?} did not lower the objective",
+        case.name
+    );
+    assert!(
+        !result.converged() || gap <= OBJECTIVE_AGREEMENT,
+        "{} {optimizer:?} reports convergence {gap:e} nats above rtr's optimum",
+        case.name
+    );
+}
+
 fn assert_reaches_rtrs_optimum(case: &Case) {
     let structure = mantra_engine::latent_structure(&case.plan, "test").unwrap();
     let reference = fit(case, OptimizerKind::Rtr).unwrap();
     assert!(reference.converged(), "{}: rtr did not converge", case.name);
     let reference_estimates = chart_estimates(reference.model());
     for optimizer in stepping_optimizers() {
-        if !optimizer.spec().latent_structures.contains(&structure) {
+        if optimizer == OptimizerKind::JointSimultaneous || optimizer == OptimizerKind::GroupLasso {
             let error = fit(case, optimizer).unwrap_err();
             assert!(
                 matches!(&error, MantraError::Unsupported(m)
@@ -60,6 +115,15 @@ fn assert_reaches_rtrs_optimum(case: &Case) {
                 "{}: {optimizer:?} is not listed and must be refused by name: {error}",
                 case.name
             );
+            continue;
+        }
+        assert!(
+            optimizer.spec().latent_structures.contains(&structure),
+            "{}: {optimizer:?} steps every structure",
+            case.name
+        );
+        if !reaches_rtr(optimizer, structure) {
+            assert_runs_and_never_claims_a_worse_point(case, optimizer, reference.objective());
             continue;
         }
         let result = fit(case, optimizer).unwrap();

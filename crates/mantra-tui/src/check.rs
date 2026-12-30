@@ -5,7 +5,9 @@
 //! profiles with no simulated counterpart) is read from its own fields, every denominator kept.
 
 use mantra_api::plot::{self, Figure, GroupLayout};
-use mantra_api::predictive_check::{categorical, derived, nca, state_occupancy, survival, vpc};
+use mantra_api::predictive_check::{
+    categorical, derived, event_process, nca, state_occupancy, survival, vpc,
+};
 
 /// One check's document: its kind in words, the figures its builder draws, each under the name
 /// `check NAME` shows it by, and what the document says of itself.
@@ -30,6 +32,7 @@ pub fn reads(schema: &str) -> bool {
         categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA,
         state_occupancy::STATE_OCCUPANCY_VPC_SUMMARY_SCHEMA,
         survival::SURVIVAL_VPC_SUMMARY_SCHEMA,
+        event_process::EVENT_PROCESS_VPC_SUMMARY_SCHEMA,
         nca::NCA_SUMMARY_SCHEMA,
     ]
     .contains(&schema)
@@ -95,6 +98,17 @@ pub fn read(schema: &str, value: serde_json::Value) -> Result<CheckDocument, Str
             vec![(
                 "survival".to_string(),
                 Ok(plot::vpc_discrete::survival_figure(&summary, layout)),
+            )],
+            0,
+        )
+    } else if schema == event_process::EVENT_PROCESS_VPC_SUMMARY_SCHEMA {
+        let summary: event_process::EventProcessVpcSummary = serde_json::from_value(value.clone())
+            .map_err(|e| typed("event-process VPC summary", e))?;
+        (
+            "event-process VPC summary",
+            vec![(
+                "events".to_string(),
+                Ok(plot::event_process::event_process_figure(&summary, layout)),
             )],
             0,
         )

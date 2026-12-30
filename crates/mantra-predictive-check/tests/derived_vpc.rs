@@ -103,6 +103,7 @@ fn other(subject: &str, row: usize, endpoint: &str, time: f64, state: S) -> Chec
 /// A drawn value of the record `r` in replicate `rep`.
 fn draw(rep: usize, r: &CheckRecord, value: f64) -> SimulatedRecord {
     SimulatedRecord {
+        cause: None,
         replicate: rep,
         subject: SubjectId(r.subject.clone()),
         time: r.time,
@@ -136,6 +137,7 @@ fn report(replicates: usize, records: Vec<SimulatedRecord>) -> SimulationReport 
         model_hash: "sha256:hand-built".into(),
         provenance: mantra_engine::simulate::SimulationProvenance {
             process_noise: None,
+            event_processes: None,
             rng_algorithm: "none".into(),
             seed: 1,
             replicates,
@@ -635,6 +637,49 @@ fn a_terminal_event_ends_follow_up_competes_and_censors_what_could_no_longer_be_
     assert!(summary.notes[0].contains("simulated on the observed design"));
     assert!(summary.notes[1]
         .contains("(2 observed subjects, 3 simulated subject-replicates had a later visit)"));
+
+    // Follow-up ended by the simulator (`--follow-up-ends-at`, issue #401) is the same check: the
+    // visits it excluded after the event are the ones this check would not have read.
+    let mut ended = simulation.clone();
+    let events: BTreeMap<(usize, String), f64> = simulation
+        .records
+        .iter()
+        .filter(|r| r.endpoint.as_ref().unwrap().0 == "DROP" && r.record_state == S::Observed)
+        .map(|r| {
+            (
+                (r.replicate, r.subject.0.clone()),
+                r.simulated_observation.unwrap(),
+            )
+        })
+        .collect();
+    let mut excluded = 0;
+    for r in &mut ended.records {
+        let end = events.get(&(r.replicate, r.subject.0.clone()));
+        if r.endpoint.as_ref().unwrap().0 == "BIO" && end.is_some_and(|e| r.time > *e) {
+            r.record_state = S::Excluded;
+            r.simulated_observation = None;
+            excluded += 1;
+        }
+    }
+    assert!(excluded > 0);
+    ended.provenance.event_processes = Some(mantra_engine::simulate::EventProcessProvenance {
+        entry_law: None,
+        follow_up_ends_at: Some(SemanticId("DROP".into())),
+    });
+    let none = BTreeMap::new();
+    let same = run(&bio_request(), &records, &population, &none, &ended).unwrap();
+    assert_eq!(
+        serde_json::to_value(&same).unwrap(),
+        serde_json::to_value(&summary).unwrap()
+    );
+    // A request that would read on past that event on the observed side alone is refused.
+    let mut reads_on = bio_request();
+    reads_on.follow_up_ends_at.clear();
+    let error = run(&reads_on, &records, &population, &none, &ended).unwrap_err();
+    assert!(
+        error.contains("ended each subject's follow-up at its event of `DROP`"),
+        "{error}"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------

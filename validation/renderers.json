@@ -188,6 +188,14 @@
   ]
  },
  {
+  "script": "render_contracted_adjoint_width.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/contracted_adjoint_width/reports/contracted_adjoint_width.json"
+  ]
+ },
+ {
   "script": "render_contracted_curvature.py",
   "args": [],
   "write": true,
@@ -234,7 +242,19 @@
   "write": true,
   "needs": [
    "validation/neural_inference/reports/neural_inference_smoke.json",
-   "validation/neural_inference/reports/frozen_mode_smoke.json"
+   "validation/neural_inference/reports/frozen_mode_smoke.json",
+   "validation/neural_inference/reports/parallax_smoke.json",
+   "validation/neural_inference/reports/parallax.json"
+  ]
+ },
+ {
+  "script": "render_gp_flow_geometry.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/gp_flow_geometry/reports/study_smoke.json",
+   "validation/gp_flow_geometry/reports/study.json",
+   "validation/gp_flow_geometry/reports/tail_check.json"
   ]
  },
  {
@@ -1197,6 +1217,28 @@
   ]
  },
  {
+  "script": "render_causal_er_followups.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/causal_er/followups/reports/summary.json"
+  ]
+ },
+ {
+  "script": "render_causal_er_followups.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true,
+  "needs": [
+   "validation/causal_er/followups/reports/summary_smoke.json"
+  ]
+ },
+ {
   "script": "render_mie_bioequivalence.py",
   "args": [
    "--mode",
@@ -1599,6 +1641,14 @@
   ]
  },
  {
+  "script": "pbpk_evidence.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/pbpk/reports/pbpk_evidence.json"
+  ]
+ },
+ {
   "script": "qsp_vpop.py",
   "args": [],
   "write": false,
@@ -1746,6 +1796,44 @@
  {
   "script": "render_saem_time.py",
   "args": [],
+  "write": true
+ },
+ {
+  "script": "render_tte_processes.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/tte_processes/reports/processes.json"
+  ]
+ },
+ {
+  "script": "render_tte_processes.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_discrete_geometry.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/discrete_geometry/reports/study.json"
+  ]
+ },
+ {
+  "script": "render_discrete_geometry.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
   "write": true
  }
 ]

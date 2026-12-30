@@ -11,6 +11,7 @@ use crate::{
     FitResult, JointCoordinates,
 };
 use mantra_data::SegmentedPopulation;
+use mantra_engine::objective_decomposition::SharedTermKind;
 use mantra_engine::{
     evaluate_population_with_predicted_seed, MixtureModeCache, PopulationEvaluation,
     SubjectFailure, SubjectModeCache,
@@ -44,7 +45,8 @@ pub(crate) struct Trial {
     /// The objective the fit minimizes: the likelihood, plus the population prior when the fit
     /// declares one (issue #202).
     pub(crate) objective: f64,
-    /// `-log pi` at `model`; `0` without a prior.
+    /// The term the fit's objective adds to the likelihood at `model`: `-log pi` (issue #202) or
+    /// the survival to entry (issue #401), never both; `0` without either.
     pub(crate) population_prior: f64,
     /// Under a population mixture, each class's modes in `evaluation` where the trial is not the
     /// warm evaluation of the point (issue #400: a two-start merge), which [`FitRunContext::adopt`]
@@ -107,14 +109,22 @@ pub(crate) struct FitRunContext<'a> {
     /// The evaluation of `model`, and its objective (the likelihood plus any population prior).
     pub(crate) evaluation: PopulationEvaluation,
     pub(crate) objective: f64,
-    /// `-log pi` at `model`; `0` without a prior (issue #202).
+    /// The objective's added term at `model` ([`Trial::population_prior`]).
     pub(crate) population_prior: f64,
     /// The fit's declared population prior.
     pub(crate) prior: Option<RunPopulationPrior>,
+    /// The survival to entry an `origin_population` fit divides by (issue #401); never beside a
+    /// prior.
+    pub(crate) selection: Option<crate::entry_selection::RunEntrySelection>,
     trace: Vec<FitIteration>,
     /// Why a line-search fit ended at a point it had accepted, when it did
     /// ([`Self::stop_at_accepted_point`]).
     stopped_at_accepted_point: Option<String>,
+    /// The point before the step [`Self::stop_at_accepted_point`] kept, until the kept point's
+    /// closing evaluation is in ([`Self::lower_modes`]).
+    before_kept_step: Option<PreviousPoint>,
+    /// Why that step was not kept after all: its point's closing evaluation failed too.
+    kept_step_dropped: Option<String>,
     /// The number the current episode's first iteration has in the trace (issue #286): zero for
     /// the first episode, so a fit of one episode numbers its iterations as it always did.
     iteration_offset: usize,
@@ -138,7 +148,9 @@ pub(crate) struct FitRunContext<'a> {
 /// numerical error instead of this explicit one. A proper inverse-Wishart on every Omega
 /// coordinate (issue #202) makes the posterior well-posed whatever the subject count. Every
 /// single-level fit checks it before its first evaluation, and so does a request's preview
-/// (`mantra job submit --dry-run`, issue #189), in the same words.
+/// (`mantra job submit --dry-run`, issue #189), in the same words. A request that declares
+/// [`FitConfig::allow_fewer_subjects_than_omega_coordinates`] (issue #502) is not refused; its
+/// result carries [`fewer_subjects_diagnostic`].
 pub fn validate_population_size(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -149,16 +161,51 @@ pub fn validate_population_size(
     let omega_held_by_prior = prior
         .as_ref()
         .is_some_and(|prior| prior.resolved.covers_omega_properly(omega_dimension));
-    if population.subjects.len() < omega_dimension && !omega_held_by_prior {
+    if population.subjects.len() < omega_dimension
+        && !omega_held_by_prior
+        && !config.allow_fewer_subjects_than_omega_coordinates
+    {
         return Err(MantraError::Validation(format!(
             "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
              population has only {} subjects; population Omega/residual estimation is not \
-             well-posed with fewer subjects than Omega has free parameters",
+             well-posed with fewer subjects than Omega has free parameters (declare \
+             `allow_fewer_subjects_than_omega_coordinates`, \
+             `--allow-fewer-subjects-than-omega-coordinates`, to fit it all the same)",
             initial.eta_dimension(),
             population.subjects.len()
         )));
     }
     Ok(())
+}
+
+/// What a fit that ran under [`FitConfig::allow_fewer_subjects_than_omega_coordinates`] says of
+/// the point it reports (issue #502), or `None` where the population is large enough or a proper
+/// prior holds Omega: the refusal [`validate_population_size`] would have made, as a finding.
+pub(crate) fn fewer_subjects_diagnostic(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: &FitConfig,
+) -> Result<Option<String>> {
+    if !config.allow_fewer_subjects_than_omega_coordinates {
+        return Ok(None);
+    }
+    let undeclared = FitConfig {
+        allow_fewer_subjects_than_omega_coordinates: false,
+        ..config.clone()
+    };
+    Ok(validate_population_size(model, population, &undeclared)
+        .err()
+        .map(|_| {
+            format!(
+                "fewer_subjects_than_omega_coordinates: the fit was declared to run with {} \
+                 subjects and {} free Omega log-Cholesky coordinates (eta dimension {}); the data \
+                 do not determine such a covariance, so the point is where the search stopped and \
+                 its uncertainty is not qualified",
+                population.subjects.len(),
+                model.omega_coordinate_dimension(),
+                model.eta_dimension()
+            )
+        }))
 }
 
 /// Whether a request moves no parameter: the importance-sampling evaluation, and a trained
@@ -241,6 +288,7 @@ impl<'a> FitRunContext<'a> {
 
         let omega_dimension = initial.omega_coordinate_dimension();
         let prior = RunPopulationPrior::of(config, initial)?;
+        let selection = crate::entry_selection::RunEntrySelection::of(config);
         let omega_held_by_prior = prior
             .as_ref()
             .is_some_and(|prior| prior.resolved.covers_omega_properly(omega_dimension));
@@ -256,15 +304,21 @@ impl<'a> FitRunContext<'a> {
             None,
             Some(&mixture_cache),
         )?;
-        let population_prior = match &prior {
-            Some(prior) => prior.value_at(initial)?,
-            None => 0.0,
+        let population_prior = match (&prior, &selection) {
+            (Some(prior), _) => prior.value_at(initial)?,
+            (None, Some(selection)) => selection.value_beside(&evaluation, initial, policy)?,
+            (None, None) => 0.0,
         };
-        let objective = with_prior(evaluation.objective_value()?, &prior, population_prior);
+        let adds_a_term = prior.is_some() || selection.is_some();
+        let objective = with_added(evaluation.objective_value()?, adds_a_term, population_prior);
         record_failures(policy, &evaluation, &mut permanently_excluded);
+        // Issue #502: a declared fit keeps going on any subject that evaluated.
+        let declared_few =
+            config.allow_fewer_subjects_than_omega_coordinates && evaluation.evaluated_subjects > 0;
         if estimates_omega
             && evaluation.evaluated_subjects < omega_dimension
             && !omega_held_by_prior
+            && !declared_few
         {
             return Err(MantraError::Numerical(format!(
                 "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
@@ -275,7 +329,7 @@ impl<'a> FitRunContext<'a> {
         let decompositions = crate::objective_trace::AcceptedDecompositions::new(
             crate::objective_trace::single_level_point(
                 &evaluation,
-                prior.as_ref().map(|_| population_prior),
+                added_term(&prior, &selection, population_prior),
                 true,
             ),
         );
@@ -293,8 +347,11 @@ impl<'a> FitRunContext<'a> {
             objective,
             population_prior,
             prior,
+            selection,
             trace: Vec::new(),
             stopped_at_accepted_point: None,
+            before_kept_step: None,
+            kept_step_dropped: None,
             iteration_offset: 0,
             resumed: false,
             closing: None,
@@ -325,15 +382,25 @@ impl<'a> FitRunContext<'a> {
             &mut self.mixture_cache,
             self.gradient_use,
         )?;
-        self.with_prior_gradient(coordinates, gradient)
+        self.with_added_gradient(&self.model, coordinates, gradient)
     }
 
-    /// `gradient` plus the population prior's gradient at `coordinates`, when there is a prior.
-    pub(crate) fn with_prior_gradient(
+    /// `gradient` plus the gradient of the objective's added term at `coordinates`, a point of
+    /// `model`, when there is one.
+    fn with_added_gradient(
         &self,
+        model: &ExecutableModelPlan,
         coordinates: &JointCoordinates,
         gradient: JointCoordinates,
     ) -> Result<JointCoordinates> {
+        if let Some(selection) = &self.selection {
+            let added = selection.gradient(model, coordinates, self.policy)?;
+            let mut values = gradient.to_vec();
+            for (value, add) in values.iter_mut().zip(added.to_vec()) {
+                *value += add;
+            }
+            return Ok(gradient.with_vec(&values));
+        }
         let Some(prior) = &self.prior else {
             return Ok(gradient);
         };
@@ -368,9 +435,12 @@ impl<'a> FitRunContext<'a> {
             crate::objective_trace::TraceKind::ExpectationMaximization,
             crate::objective_trace::single_level_point(
                 &self.evaluation,
-                population_prior
-                    .as_ref()
-                    .map(|record| record.components.population_prior),
+                population_prior.as_ref().map(|record| {
+                    (
+                        SharedTermKind::PopulationPrior,
+                        record.components.population_prior,
+                    )
+                }),
                 true,
             ),
         );
@@ -391,11 +461,11 @@ impl<'a> FitRunContext<'a> {
     fn record_point(&mut self) {
         crate::ode_solver::point_accepted(&self.model, self.population);
         self.closing = None;
-        let prior = self.prior.as_ref().map(|_| self.population_prior);
+        let added = added_term(&self.prior, &self.selection, self.population_prior);
         self.decompositions
             .accept(crate::objective_trace::single_level_point(
                 &self.evaluation,
-                prior,
+                added,
                 false,
             ));
     }
@@ -416,7 +486,7 @@ impl<'a> FitRunContext<'a> {
             &mut self.mixture_cache,
             self.gradient_use,
         )?;
-        self.with_prior_gradient(coordinates, gradient)
+        self.with_added_gradient(model, coordinates, gradient)
     }
 
     /// Evaluates the candidate at `coordinates`, seeding each subject's mode search from the
@@ -482,6 +552,18 @@ impl<'a> FitRunContext<'a> {
                 target_theta,
                 Some(&self.mixture_cache),
             )?
+        } else if mantra_engine::ode_batch::is_installed()
+            && mantra_engine::check_populations_together(&model, self.policy).is_ok()
+        {
+            // The same evaluation, its mode searches a pass at a time at the installed back end
+            // (issue #480).
+            mantra_engine::evaluate_population_together_with_predicted_seed(
+                &model,
+                &self.active_population,
+                self.policy,
+                Some(&self.cache),
+                target_theta,
+            )?
         } else {
             evaluate_population_with_predicted_seed(
                 &model,
@@ -492,8 +574,11 @@ impl<'a> FitRunContext<'a> {
                 Some(&self.mixture_cache),
             )?
         };
-        let population_prior = self.prior_at(&model)?;
-        let objective = with_prior(evaluation.objective_value()?, &self.prior, population_prior);
+        let population_prior = match &self.selection {
+            Some(selection) => selection.value_beside(&evaluation, &model, self.policy)?,
+            None => self.prior_at(&model)?,
+        };
+        let objective = self.with_added(evaluation.objective_value()?, population_prior);
         Ok(Trial {
             model,
             evaluation,
@@ -501,6 +586,16 @@ impl<'a> FitRunContext<'a> {
             population_prior,
             mixture_seeds: None,
         })
+    }
+
+    /// The objective with its added term of value `value` ([`Trial::population_prior`]).
+    fn with_added(&self, likelihood: f64, value: f64) -> f64 {
+        with_added(likelihood, self.adds_a_term(), value)
+    }
+
+    /// Whether the objective is the likelihood plus another term.
+    fn adds_a_term(&self) -> bool {
+        self.prior.is_some() || self.selection.is_some()
     }
 
     /// `-log pi` at `model`; `0` without a prior.
@@ -530,8 +625,10 @@ impl<'a> FitRunContext<'a> {
             None,
             None,
         )?;
-        let fresh_objective =
-            with_prior(cold.objective_value()?, &self.prior, self.population_prior);
+        if self.selection.is_some() {
+            crate::entry_selection::require_every_subject(&cold, "the scored records")?;
+        }
+        let fresh_objective = self.with_added(cold.objective_value()?, self.population_prior);
         let (evaluation, mixture_seeds) = if crate::two_start::compares_two_starts(&self.model) {
             let merged = crate::two_start::merge_two_starts(
                 &self.model,
@@ -546,11 +643,7 @@ impl<'a> FitRunContext<'a> {
         } else {
             (cold, None)
         };
-        let objective = with_prior(
-            evaluation.objective_value()?,
-            &self.prior,
-            self.population_prior,
-        );
+        let objective = self.with_added(evaluation.objective_value()?, self.population_prior);
         Ok((
             Trial {
                 model: self.model.clone(),
@@ -617,10 +710,11 @@ impl<'a> FitRunContext<'a> {
 
     /// The current and the candidate objective over the subjects the current evaluation holds, so a
     /// subject that dropped out of the candidate is not read as an improvement. Each includes its
-    /// point's population prior, which belongs to no subject (issue #202).
+    /// point's added term: a population prior belongs to no subject (issue #202), and a survival to
+    /// entry is only ever beside an evaluation of every subject (issue #401).
     pub(crate) fn common_subject_objectives(&self, trial: &Trial) -> (f64, f64) {
         let (current, candidate) = self.common_subject_likelihoods(&trial.evaluation);
-        if self.prior.is_none() {
+        if !self.adds_a_term() {
             return (current, candidate);
         }
         (
@@ -657,7 +751,7 @@ impl<'a> FitRunContext<'a> {
     /// an improvement, and the step is rejected.
     pub(crate) fn reduction_on_surviving_subjects(&self, trial: &Trial) -> Option<f64> {
         let reduction = self.likelihood_reduction_on_surviving_subjects(&trial.evaluation)?;
-        if self.prior.is_none() {
+        if !self.adds_a_term() {
             return Some(reduction);
         }
         Some(reduction + (self.population_prior - trial.population_prior))
@@ -720,11 +814,47 @@ impl<'a> FitRunContext<'a> {
     /// it would continue from cannot be computed there (issue #270). The step was a decrease the
     /// search accepted, so it is kept: `accepted` is its trial when the run has not adopted it
     /// yet. The fit is not converged, and its report says why.
+    ///
+    /// The step is kept only while its point can be evaluated again. The trial's value came from
+    /// mode searches started at the point before; started at their own ends, as the derivatives
+    /// and the closing evaluation start them, they can end where a block has no Laplace term
+    /// (issue #502: eight subjects and 36 covariance coordinates, the objective falling along a
+    /// conditional Hessian going singular). The closing evaluation then fails as the derivatives
+    /// did, and the fit ends at the point before the step ([`Self::lower_modes`]), which had
+    /// both, where it was once lost whole.
     pub(crate) fn stop_at_accepted_point(&mut self, accepted: Option<Trial>, error: &MantraError) {
         if let Some(trial) = accepted {
-            self.set_point(trial);
+            self.before_kept_step = Some(PreviousPoint {
+                model: std::mem::replace(&mut self.model, trial.model),
+                evaluation: std::mem::replace(&mut self.evaluation, trial.evaluation),
+                objective: std::mem::replace(&mut self.objective, trial.objective),
+                population_prior: std::mem::replace(
+                    &mut self.population_prior,
+                    trial.population_prior,
+                ),
+                // The starts and exclusions as the step left them: a start is only a start.
+                cache: self.cache.clone(),
+                mixture_cache: self.mixture_cache.clone(),
+                permanently_excluded: self.permanently_excluded.clone(),
+            });
+            self.record_point();
         }
         self.stopped_at_accepted_point = Some(crate::rejection_detail(error));
+    }
+
+    /// The closing evaluation of the current point ([`crate::finalize::closing_evaluation`]).
+    fn closing_evaluation(&self) -> Result<crate::finalize::ClosingEvaluation<'a>> {
+        #[cfg(test)]
+        crate::trust_region::refresh_fault::check_closing()?;
+        crate::finalize::closing_evaluation(
+            &self.model,
+            self.population,
+            self.policy,
+            self.config,
+            &self.permanently_excluded,
+            Some(&self.cache),
+            Some(&self.mixture_cache),
+        )
     }
 
     /// Appends a trace entry, numbered in the run (an episode counts its own iterations from
@@ -767,24 +897,23 @@ impl<'a> FitRunContext<'a> {
     /// parameters with each such subject at its prior-mean mode, as a trial to adopt and resume
     /// from (issue #385). `None` where the closing evaluation keeps the point's objective.
     pub(crate) fn lower_modes(&mut self) -> Result<Option<LowerModes>> {
-        let closing = crate::finalize::closing_evaluation(
-            &self.model,
-            self.population,
-            self.policy,
-            self.config,
-            &self.permanently_excluded,
-            Some(&self.cache),
-            Some(&self.mixture_cache),
-        )?;
+        let closing = match (self.closing_evaluation(), self.before_kept_step.take()) {
+            (Ok(closing), _) => closing,
+            // The point of a step kept without its derivatives cannot be evaluated again either:
+            // the fit ends at the point before it.
+            (Err(error), Some(previous)) => {
+                self.restore(previous);
+                self.kept_step_dropped = Some(crate::rejection_detail(&error));
+                self.closing_evaluation()?
+            }
+            (Err(error), None) => return Err(error),
+        };
         let lower = match &closing.not_converged {
             None => None,
             Some(_) => {
                 let evaluation = closing.evaluation.clone();
-                let objective = with_prior(
-                    evaluation.objective_value()?,
-                    &self.prior,
-                    self.population_prior,
-                );
+                let objective =
+                    self.with_added(evaluation.objective_value()?, self.population_prior);
                 let subjects = crate::two_start::switched_blocks(&closing.start_dependent_modes);
                 Some(LowerModes {
                     trial: Trial {
@@ -867,6 +996,7 @@ impl<'a> FitRunContext<'a> {
         resolution_stop: Option<crate::acceptance::ResolutionStop>,
     ) -> Result<FitResult> {
         let stopped = self.stopped_at_accepted_point;
+        let dropped = self.kept_step_dropped;
         let decompositions = self.decompositions;
         let mut result = with_noise_floor_stop(
             finalize_result(
@@ -890,11 +1020,18 @@ impl<'a> FitRunContext<'a> {
             &mut result,
             crate::objective_trace::TraceKind::OptimizerIterations,
         );
-        if let Some(detail) = stopped {
-            result.boundary_diagnostics.push(format!(
+        match (stopped, dropped) {
+            (Some(detail), None) => result.boundary_diagnostics.push(format!(
                 "the fit stopped at the last point it accepted: the derivatives the optimizer \
                  continues from could not be computed there ({detail}); it is not converged"
-            ));
+            )),
+            (Some(detail), Some(closing)) => result.boundary_diagnostics.push(format!(
+                "the fit stopped at the point before the last step it accepted: at that step's \
+                 point the derivatives the optimizer continues from could not be computed \
+                 ({detail}) and neither could its closing evaluation ({closing}), so the step \
+                 is not kept; it is not converged"
+            )),
+            (None, _) => {}
         }
         Ok(result)
     }
@@ -939,13 +1076,28 @@ pub(crate) fn stage_iterations(total: usize) -> mantra_exec::progress::Counter {
     mantra_exec::progress::counter(mantra_exec::progress::Unit::StageIteration, Some(total))
 }
 
-/// The objective a fit minimizes: the likelihood, plus the prior when there is one. Without a
-/// prior the likelihood itself, bit for bit.
-fn with_prior(likelihood: f64, prior: &Option<RunPopulationPrior>, value: f64) -> f64 {
-    if prior.is_some() {
+/// The objective a fit minimizes: the likelihood, plus the added term when there is one. Without
+/// one the likelihood itself, bit for bit.
+fn with_added(likelihood: f64, adds_a_term: bool, value: f64) -> f64 {
+    if adds_a_term {
         likelihood + value
     } else {
         likelihood
+    }
+}
+
+/// The added term of value `value` under its name, for the objective's decomposition.
+fn added_term(
+    prior: &Option<RunPopulationPrior>,
+    selection: &Option<crate::entry_selection::RunEntrySelection>,
+    value: f64,
+) -> Option<crate::objective_trace::AddedTerm> {
+    if prior.is_some() {
+        Some((SharedTermKind::PopulationPrior, value))
+    } else {
+        selection
+            .as_ref()
+            .map(|_| (SharedTermKind::SurvivalToEntry, value))
     }
 }
 

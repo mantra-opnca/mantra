@@ -162,6 +162,7 @@ fn lower(
                     EventKind::Reset {
                         compartments: compartments.clone(),
                         assignment: None,
+                        steady_state: None,
                     },
                 ),
             };

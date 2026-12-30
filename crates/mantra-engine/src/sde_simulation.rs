@@ -667,6 +667,7 @@ slice 1)"
             lloq: prediction.lloq,
             uloq: prediction.uloq,
             hidden_state: None,
+            cause: None,
             eta: eta.to_vec(),
             mixture_class: None,
             grid: false,
@@ -771,6 +772,7 @@ pub fn simulate_population(
         provenance: SimulationProvenance {
             sample_grid: None,
             fitted_estimates: None,
+            event_processes: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates,

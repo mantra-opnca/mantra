@@ -96,7 +96,7 @@ holds the population law:
 | Field | Meaning |
 | --- | --- |
 | `encoder` | `width`, `hidden`, `heads`, `layers`; the default has about 33,000 weights |
-| `observation_input` | `raw`; `typical_ratio`, the value over the subject's prediction at zero random effects, refused by name where that is zero; `typical_difference`, their difference over its root mean square |
+| `observation_input` | `raw`; `typical_ratio`, the value over the subject's prediction at zero random effects, refused by name where that is zero; `typical_difference`, their difference over its root mean square; `typical_standardized`, their difference over the record's own standard deviation there; `population_whitened`, the subject's differences whitened by the first-order marginal law (issue #488) |
 | `reads_doses` | whether each dose is a token too |
 | `covariates` | numeric baseline covariates the output heads read |
 | `initial_sd` | the posterior every subject starts near, in prior standard deviations |
@@ -105,7 +105,8 @@ holds the population law:
 | `pretraining_iterations` | steps of the fixed effects alone on the likelihood at zero random effects; the typical predictions are frozen after them |
 | `warmup_iterations` | first steps of the encoder, which hold the residual parameters and Omega |
 | `gap_steps` | posterior steps per subject that measure `amortization_gap`; zero for none |
-| `start` | a trained encoder; with `iterations: 0` it is only read |
+| `start` | a trained encoder to go on from, or to read |
+| `read_only`, `verification`, `forecast` | a frozen read and what goes with it, below |
 
 **The warm-up matters.** If the variances are free before the encoder has learned to read an
 effect, the residual scale takes that effect's variance, Omega gives it up, and the run ends there.
@@ -114,14 +115,48 @@ optimum; with 300 steps one of six did. A run in which some effect's posteriors 
 says so in `boundary_diagnostics`. Run several seeds.
 
 **New subjects.** `amortized_encoder` in the result holds everything a reading needs. Declare it as
-`start` with `iterations: 0` and `pretraining_iterations: 0`, on the fitted package, and the result
-has the new subjects' posteriors and no parameter moves. Any number of subjects can be read, one
+`start` with `read_only: true`, `iterations: 0`, `pretraining_iterations: 0` and `gap_steps: 0`, on the
+fitted package, and the result has the new subjects' posteriors and no parameter moves. Any number of subjects can be read, one
 included. A run that moves parameters needs at least as many subjects as Omega has coordinates where
 Omega has a free covariance; a diagonal one is accepted at any size, since each variance is estimated
 from every subject.
 
 **The gap.** `amortization_gap` is what each subject's bound gains when its posterior is searched on
 its own from the encoder's, on a matched set of draws. The family's own error is not in it.
+
+### Frozen read (issue #488)
+
+A frozen read is the encoder's pass and nothing else: no bound is evaluated, no posterior is searched
+and no parameter moves, so the result has no `objective`. It is made by the same command and request:
+
+```sh
+mantra fit fitted.model.json new.events.json --no-uncertainty \
+  --population-objective gaussian-variational-bound --optimizer variational \
+  --variational-request read.request.json
+```
+
+The R package's `mantra_fit` takes the same request by its `variational_request` argument; there is no
+flag of its own. `frozen_read` in the result names what the encoder was trained on (`binding`), and lists
+a subject that could not be read, with its reason, in `failures`.
+
+- **`verification`** checks each posterior at the fitted package, and names and costs each check.
+  `refinement_steps` searches the posterior on from the encoder's and reports what the bound gains.
+  `importance_draws` weights draws of the encoder's posterior, widened by `proposal_scale`, by the exact
+  joint density. A subject is `qualified` where the effective sample size and the largest weight's share
+  are inside the declared limits, and is overconfident where the weighted draws are wider than the
+  encoder's posterior by more than `maximum_posterior_sd_ratio`. `escalation` lists the subjects to
+  infer individually. Nothing is replaced: the posteriors reported stay the encoder's.
+- **What the check can miss.** The weights only see where the draws fall. An encoder much narrower than
+  the exact posterior first shows as a low effective sample size or one large weight, and its reported
+  ratio is then too small. Read the qualification before the ratio.
+- **`forecast`** reads each subject's records up to `prediction_time` alone, pushes draws of that
+  posterior through the shared simulator to its later records, and reports the latent and observation
+  bands at `level` with their coverage. The later records are never read by the encoder.
+
+`typical_standardized` and `population_whitened` have a fixed scale of one, so they read nothing from the
+training set but the frozen typical point. Both refuse a censored record and a record whose law has no
+variance; `population_whitened` is defined for the built-in Gaussian families. A feature normalized over
+the batch it is read in is no function of one subject, so none is offered.
 
 ## What it reports
 
@@ -168,13 +203,13 @@ L-BFGS took 903 and `alternating` by gradient alone 1380. All reach the same poi
 ## Refused
 
 Population mixtures, occasion, group and period effects, covariance blocks shared by `same` (an
-`iov_lumped` plan without them is taken), FREM, process noise, a plan
+`iov_lumped` plan without them is taken), FREM, a plan
 with no random effect, and uncertainty options. Each is refused by name. So are model-triggered
 events: the step follows the derivative of the likelihood at the draws, which leaves out what the
 bound gains or loses where an event decision changes between draws.
 
 Discrete, mixed, lagged, hidden-Markov, time-to-event and censored records are taken since issue
-#308. `tests/record_family_consumers.rs` holds the bound just above each family's exact marginal by
+#308, and process noise with an exact Kalman law since #494 (`tests/process_noise_stages.rs`). `tests/record_family_consumers.rs` holds the bound just above each family's exact marginal by
 quadrature: it is never below it by more than its Monte Carlo error, and within 0.05 nats a subject
 of it on fixtures whose posteriors are close to Gaussian.
 
@@ -185,6 +220,12 @@ and the amortized form on a neural ODE with a known truth and on theophylline, e
 one importance-sampling evaluation: no arm met the predeclared gain rule over joint Laplace, the
 bounds matched its held-out score at about ten times its processor time, and the encoder arms'
 held-out score depended on their training length.
+
+The same page compares the encoder's inputs, read frozen on new subjects against exact posteriors
+(issue #488). The predeclared rule named `population_whitened` and `raw` over `typical_difference` for
+new subjects of the training design. No input was calibrated there, and every input failed under other
+doses and sampling times and on histories cut at a prediction time. Read a new design only with
+`verification`, and infer the subjects it escalates individually.
 
 `crates/mantra-fit/tests/variational.rs`: on a linear-Gaussian model the structured bound's minimum
 is the exact maximum-likelihood estimate, its value the exact marginal value and its posteriors the

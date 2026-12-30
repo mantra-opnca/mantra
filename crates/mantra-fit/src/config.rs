@@ -63,6 +63,15 @@ pub struct FitConfig {
     /// a covariance below it are not refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariance_pivot_floor: Option<f64>,
+    /// Whether the fit runs with fewer subjects than Omega has free coordinates (issue #502). By
+    /// default such a fit is refused before its first evaluation
+    /// ([`crate::validate_population_size`]): its covariance is not determined by the data and a
+    /// search can follow a variance to zero. An analysis request: declaring it removes that
+    /// refusal and nothing else, the fit says so in its boundary diagnostics, so its uncertainty
+    /// is never qualified, and the covariance pivot floor still bounds the search. The default is
+    /// `false` and serializes to nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_fewer_subjects_than_omega_coordinates: bool,
     /// The coordinates `JointSimultaneous` carries each subject's random effects in (issue #282).
     /// An analysis request: it is the parameterization the joint step is taken in, which changes
     /// the path of the fit and what it can converge to at a singular covariance, not what is
@@ -161,6 +170,15 @@ pub struct FitConfig {
     /// unpenalized fit and serializes to nothing. Refused by name where it is not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorDocument>>,
+    /// Whose random effects the subjects of a plan with a delayed entry have (issue #401):
+    /// required for such a plan, refused for every other. `None` serializes to nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_law: Option<mantra_engine::time_to_event::EntryLaw>,
+    /// Each subject's survival to entry, whose marginal likelihood an `origin_population` fit
+    /// divides by (issue #401): derived from the law and the data by the fit's entry point on its
+    /// own copy of the configuration, never part of a serialized request.
+    #[serde(skip)]
+    pub entry_selection: Option<std::sync::Arc<mantra_data::SegmentedPopulation>>,
     /// The segmentation request of a plan with an inferred occasion process (issue #293,
     /// `docs/segmented-iov.md`): candidate cuts, admissibility, the configuration cap and the
     /// analysis. Required to fit such a plan, refused by name for every other. `None` serializes to
@@ -191,6 +209,7 @@ impl Default for FitConfig {
             marginal_approximation: MarginalApproximation::default(),
             conditional_hessian_flag_below: None,
             covariance_pivot_floor: None,
+            allow_fewer_subjects_than_omega_coordinates: false,
             latent_coordinates: LatentCoordinates::default(),
             trust_region_step: Default::default(),
             block_schedule: None,
@@ -209,6 +228,8 @@ impl Default for FitConfig {
             segmentation: None,
             latent_start: None,
             population_prior: None,
+            entry_law: None,
+            entry_selection: None,
         }
     }
 }
@@ -219,6 +240,9 @@ impl Default for FitConfig {
 /// running it (issue #176: a tuning sweep's inventory) calls this, so a pairing the fitter refuses
 /// is refused, by the fitter's own words, before anything runs.
 pub fn validate_fit_request(optimizer: crate::OptimizerKind, config: &FitConfig) -> Result<()> {
+    // The entry law is applied to the data before a fitter sees the request (issue #401), so its
+    // own refusals are asked here and the fitter's of the rest.
+    let config = &crate::entry_selection::checked_request(optimizer, config)?;
     config.validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;
     config.conditional_hessian_flag_below()?;
     crate::first_order::validate_population_objective(optimizer, config)
@@ -234,6 +258,7 @@ impl FitConfig {
         entry_point: &str,
     ) -> Result<()> {
         crate::population_prior::require_read_by(self, entry_point)?;
+        crate::entry_selection::require_applied(self, entry_point)?;
         let search = family == crate::OptimizerFamily::PopulationSearch;
         if search != self.global_search.is_some() {
             return Err(MantraError::Validation(if search {

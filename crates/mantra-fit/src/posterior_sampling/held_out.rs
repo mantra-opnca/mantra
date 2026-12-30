@@ -309,7 +309,7 @@ fn in_region(
         )));
     }
 
-    mantra_engine::ode_batch::check(plan, &policy.generic_ode_solver)?;
+    mantra_engine::ode_batch::check_terms(plan, &policy.generic_ode_solver)?;
 
     // The parameter draws, and the reference the proposals are placed at.
     let dimension = coordinates_of(plan)?.len();

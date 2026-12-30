@@ -69,6 +69,8 @@ pub struct Site {
     pub profile_sha256: String,
     pub hooks: Option<Hooks>,
     pub hooks_sha256: Option<String>,
+    /// The profile is a Lua file: what it resolved to is recorded with each job.
+    pub written_in_lua: bool,
 }
 
 const AUTHENTICATION: [&str; 6] = [
@@ -81,10 +83,34 @@ const AUTHENTICATION: [&str; 6] = [
 ];
 
 impl Site {
-    /// Reads and checks a profile and its hooks.
+    /// Reads and checks a profile and its hooks: a JSON profile, or one written in Lua where the
+    /// file's name ends in `.lua`.
     pub fn load(path: &Path) -> Result<Self, SiteError> {
         let bytes = std::fs::read(path)
             .map_err(|e| SiteError::Profile(format!("read {}: {e}", path.display())))?;
+        let profile_path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        if path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("lua"))
+        {
+            let digest = mantra_interop::bundle::compute_sha256(&bytes);
+            let source = String::from_utf8(bytes)
+                .map_err(|_| SiteError::Profile(format!("{} is not UTF-8", path.display())))?;
+            let file = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let (profile, hooks) =
+                crate::lua_profile::load(&source, &file, &digest).map_err(SiteError::Profile)?;
+            return Ok(Self {
+                hooks_sha256: profile.hooks.as_ref().map(|_| digest.clone()),
+                profile_sha256: digest,
+                profile_path,
+                profile,
+                hooks: Some(hooks),
+                written_in_lua: true,
+            });
+        }
         let profile: ExecutionProfile = serde_json::from_slice(&bytes)
             .map_err(|e| SiteError::Profile(format!("{}: {e}", path.display())))?;
         profile.validate().map_err(SiteError::Profile)?;
@@ -115,10 +141,11 @@ impl Site {
         };
         Ok(Self {
             profile_sha256: mantra_interop::bundle::compute_sha256(&bytes),
-            profile_path: std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()),
+            profile_path,
             profile,
             hooks,
             hooks_sha256,
+            written_in_lua: false,
         })
     }
 

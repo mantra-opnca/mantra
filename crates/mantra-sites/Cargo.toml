@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 mantra-interop = { path = "../mantra-interop" }
 mantra-jobs = { path = "../mantra-jobs" }
-mlua = { version = "0.12", features = ["lua54", "vendored"] }
+mantra-lua = { path = "../mantra-lua" }
 regex = "1"
 schemars.workspace = true
 serde.workspace = true

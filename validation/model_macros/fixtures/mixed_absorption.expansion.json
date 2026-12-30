@@ -1,0 +1,311 @@
+{
+  "schema_version": "mantra.model-expansion/v1alpha1",
+  "mantra_version": "0.1.0",
+  "lua_version": "Lua 5.4",
+  "macro_api_version": 1,
+  "source_sha256": "3b02e80277f023dd8e2aa3f16f5921d6b555c9d85564affa95a7ec2f46228c8e",
+  "base_sha256": "0790ea1a1358d2310048fd9578a76cbc8d9a12f48f117e6644d522ffd54d987c",
+  "modules": [
+    {
+      "id": "k0ka",
+      "version": "1.0.0",
+      "path": "modules/k0ka.lua",
+      "sha256": "3b8bd94b5812c463f0271aaf27370a2cad877c94e4d29f4c1580f4ebd3553712"
+    },
+    {
+      "id": "peripheral",
+      "version": "2.1.0",
+      "path": "modules/peripheral.lua",
+      "sha256": "56d6fa167c07a948d02d1bfb8d3d93ef8d0acdc765efc21f51ea80f1eeff58e7"
+    }
+  ],
+  "expansion_sha256": "5aea685cf485194ef3f58a2191684ae371b20a3b1ea86798cec8f92ed3309c7e",
+  "calls": [
+    {
+      "namespace": "ABS",
+      "module": "k0ka",
+      "version": "1.0.0",
+      "arguments": {
+        "block": "IIV",
+        "component": "PK",
+        "duration": 2.5,
+        "duration_variance": 0.04,
+        "fraction": 0.65,
+        "lag": 0.6,
+        "rate": 0.45,
+        "rate_variance": 0.05
+      },
+      "operations": [
+        {
+          "kind": "add_parameter",
+          "id": "ABS_FK0",
+          "value": 0.65,
+          "unit": "1",
+          "domain": {
+            "bounded": {
+              "lower": 0.0,
+              "upper": 1.0
+            }
+          },
+          "role": "structural"
+        },
+        {
+          "kind": "add_individual",
+          "id": "ABS_FK0_i",
+          "unit": "1",
+          "expression": {
+            "op": "fixed",
+            "id": "ABS_FK0"
+          }
+        },
+        {
+          "kind": "add_parameter",
+          "id": "ABS_TK0",
+          "value": 2.5,
+          "unit": "h",
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "kind": "add_random_effect",
+          "effect": "ABS_ETA_TK0",
+          "block": "IIV",
+          "variance": 0.04
+        },
+        {
+          "kind": "add_individual",
+          "id": "ABS_TK0_i",
+          "unit": "h",
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "ABS_TK0"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ABS_ETA_TK0"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "kind": "add_parameter",
+          "id": "ABS_KA",
+          "value": 0.45,
+          "unit": "1/h",
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "kind": "add_random_effect",
+          "effect": "ABS_ETA_KA",
+          "block": "IIV",
+          "variance": 0.05
+        },
+        {
+          "kind": "add_individual",
+          "id": "ABS_KA_i",
+          "unit": "1/h",
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "ABS_KA"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ABS_ETA_KA"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "kind": "add_parameter",
+          "id": "ABS_TLAG",
+          "value": 0.6,
+          "unit": "h",
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "kind": "add_individual",
+          "id": "ABS_TLAG_i",
+          "unit": "h",
+          "expression": {
+            "op": "fixed",
+            "id": "ABS_TLAG"
+          }
+        },
+        {
+          "kind": "set_component",
+          "component": {
+            "kind": "mammillary_linear",
+            "id": "PK",
+            "dosing": {
+              "mode": "absorption",
+              "model": {
+                "model": "k0ka",
+                "amount": {
+                  "source": "event"
+                },
+                "zero_order_fraction": {
+                  "source": "individual",
+                  "id": "ABS_FK0_i"
+                },
+                "duration": {
+                  "source": "individual",
+                  "id": "ABS_TK0_i"
+                },
+                "rate": {
+                  "source": "individual",
+                  "id": "ABS_KA_i"
+                },
+                "lag": {
+                  "source": "individual",
+                  "id": "ABS_TLAG_i"
+                },
+                "bioavailability": {
+                  "source": "literal",
+                  "value": 1.0
+                }
+              }
+            },
+            "central_clearance": "CL_i",
+            "central_volume": "V_i",
+            "peripherals": []
+          }
+        }
+      ],
+      "added": [
+        "effects[ABS_ETA_KA]",
+        "effects[ABS_ETA_TK0]",
+        "individual_parameters[ABS_FK0_i]",
+        "individual_parameters[ABS_KA_i]",
+        "individual_parameters[ABS_TK0_i]",
+        "individual_parameters[ABS_TLAG_i]",
+        "parameters[ABS_FK0]",
+        "parameters[ABS_KA]",
+        "parameters[ABS_TK0]",
+        "parameters[ABS_TLAG]"
+      ],
+      "changed": [
+        "components[PK]",
+        "random_effects[IIV]"
+      ],
+      "removed": []
+    },
+    {
+      "namespace": "P1",
+      "module": "peripheral",
+      "version": "2.1.0",
+      "arguments": {
+        "clearance": 0.9,
+        "volume": 20.0
+      },
+      "operations": [
+        {
+          "kind": "add_parameter",
+          "id": "P1_Q",
+          "value": 0.9,
+          "unit": "L/h",
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "kind": "add_individual",
+          "id": "P1_Q_i",
+          "unit": "L/h",
+          "expression": {
+            "op": "fixed",
+            "id": "P1_Q"
+          }
+        },
+        {
+          "kind": "add_parameter",
+          "id": "P1_V",
+          "value": 20.0,
+          "unit": "L",
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "kind": "add_individual",
+          "id": "P1_V_i",
+          "unit": "L",
+          "expression": {
+            "op": "fixed",
+            "id": "P1_V"
+          }
+        },
+        {
+          "kind": "set_component",
+          "component": {
+            "kind": "mammillary_linear",
+            "id": "PK",
+            "dosing": {
+              "mode": "absorption",
+              "model": {
+                "model": "k0ka",
+                "amount": {
+                  "source": "event"
+                },
+                "zero_order_fraction": {
+                  "source": "individual",
+                  "id": "ABS_FK0_i"
+                },
+                "duration": {
+                  "source": "individual",
+                  "id": "ABS_TK0_i"
+                },
+                "rate": {
+                  "source": "individual",
+                  "id": "ABS_KA_i"
+                },
+                "lag": {
+                  "source": "individual",
+                  "id": "ABS_TLAG_i"
+                },
+                "bioavailability": {
+                  "source": "literal",
+                  "value": 1.0
+                }
+              }
+            },
+            "central_clearance": "CL_i",
+            "central_volume": "V_i",
+            "peripherals": [
+              {
+                "clearance": "P1_Q_i",
+                "volume": "P1_V_i"
+              }
+            ]
+          }
+        }
+      ],
+      "added": [
+        "individual_parameters[P1_Q_i]",
+        "individual_parameters[P1_V_i]",
+        "parameters[P1_Q]",
+        "parameters[P1_V]"
+      ],
+      "changed": [
+        "components[PK]"
+      ],
+      "removed": []
+    }
+  ],
+  "model": {
+    "id": "mixed-absorption-two-compartment",
+    "sha256": "f9394d0c3995b09840e18b8cd38ca37066f0dd042ef704dd245937775e9e1843",
+    "semantic_hash": "6edc3839d4a04d0788fc7e799c1a922cf6ec83d82ad51a4272e0adbcb3fb6222"
+  }
+}

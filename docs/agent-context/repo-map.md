@@ -45,8 +45,23 @@ crates/
                        `review/references.rs` (the one reference walk: typed readers, completeness),
                        `review/law.rs` (each endpoint's law from its likelihood's parts),
                        `review/ledger.rs` (the coverage ledger) and `review/v1alpha1.rs` (legacy)
+  mantra-model-text    models as text (#503, docs/model-text.md; library and `examples/dsl.rs` only, `mantra dsl` is
+                       open): `syntax.rs` (lines, headings and rows with byte ranges; never fails),
+                       `vocabulary.rs` (the headings; field names and words are computed from the grammar's),
+                       `rows.rs` (one row through `grammar_text`'s per-field functions), `spellings.rs`
+                       (the table of readable rows, each beside the fragment it means), `forms.rs` (reads
+                       and writes by a line of it), `kinds.rs` (what a hole holds), `assemble/` (names first,
+                       then the package as JSON with a map from model path to range; a file per group of
+                       sections), `analysis.rs`
+                       (`analyze`, the one entry point; the compiler's refusal placed by the draft status's
+                       path), `format.rs` (source to source, only space moves), `export.rs` (read back to
+                       the same canonical digest, or refused by path) and `reference.rs`, which writes
+                       docs/model-text-reference.md from the table and `diagnostic.rs`'s `CODES`;
+                       `tests/guide.rs` holds both pages to the reader. Depends on `mantra-authoring`,
+                       `mantra-model` and `mantra-types` alone
   mantra-data          canonical event/data types built on mantra-types
-                       and the CSV binding (docs/data-binding.md); `adppk/` (#428, docs/adppk-import.md): a
+                       and the CSV binding (docs/data-binding.md); `dataset_codes.rs` (#495): what a source's
+                       steady-state, rate and missing codes mean, and the named convention set; `adppk/` (#428, docs/adppk-import.md): a
                        declared CDISC ADPPK request expanded once into an ordinary profile and a
                        normalized table (`expand.rs`, `rows.rs`), then `bind_csv_with_definitions`
                        unchanged: never a second binder. `state.rs` is the one total state table and
@@ -55,6 +70,8 @@ crates/
                        only by a declared rule, and a repeated amount is never a dose. ADaM conformance
                        is never evaluated or claimed. `validation/adppk_binding/` is the evidence
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
+                       `steady_state.rs` (#495): the periodic state a steady-state reset sets, on every
+                       carrier, and the refusals of what has none (`mantra-reference`'s is the oracle);
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
                        read losslessly), declared series, typed outputs (indicator, count, censored event
                        time, series, episodes), exact tails, EBE sources; `validation/derived_events`
@@ -122,7 +139,17 @@ crates/
                        toolkit from 11.0 on. `value.rs`, `value_drive.h` and `value_device.rs` (#480)
                        are the back end of `mantra-engine`'s `value_batch.rs`: whole items, random
                        effects in and the observation term out, over records uploaded once; a new
-                       residual law or kernel is recorded from the engine there, never written here.
+                       residual law or kernel is recorded from the engine there, never written here
+                       (every closed-form kernel but transit absorption, #504; a simulation's
+                       predictions too). `effects.rs`, `effects_drive.h` and `effects_device.rs` (#480)
+                       are the contracted adjoint's pass over the random effects, a subject a lane,
+                       resets swept: the back end of `mantra-engine`'s
+                       `contracted_adjoint/batch/effects.rs`, which a `LaplaceContinuous` fit by
+                       `lbfgs` or `bfgs` takes (`tests/host_effects.rs`).
+                       `mantra-engine`'s `ode_batch/terms.rs` (`batched_terms`) is how the commands
+                       whose items are observation terms reach it, `tests/installed_values.rs` holds
+                       each to the engine's bytes, and `--device cuda` installs both back ends on
+                       one device (`Installed::with_values`);
                        `records.h` (#480) scores a `generic_ode` lane's records where its solves reach
                        them, one number back an item: `ode_batch/records.rs` makes the table and the
                        scoring (a residual law's term, `mantra-model`'s `read_out.rs` for an output),
@@ -136,7 +163,9 @@ crates/
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling;
                        `population_reduction.rs` (#446) is a linear mixed model's law, score, information
-                       and divergence in closed form, and a scalar record's marginal law on a grid
+                       and divergence in closed form, and a scalar record's marginal law on a grid;
+                       `gp_flow.rs` (#337) is a linear law with one shared Gaussian field: posterior, evidence,
+                       mean-field gap and nuisance-adjusted information by dense algebra
   mantra-manifolds     parameter charts, retractions, transports, manifold primitives; `second_order_path.rs`
                        (#445): the adaptive Dormand-Prince path of `x'' = a(x, x')`;
                        `tangent_geodesic.rs` (#446): the geodesic equation's forcing from a field of
@@ -150,7 +179,9 @@ crates/
                        `declared_limits.rs` (#51, docs/observation-limits.md): the expected information of
                        records reported under declared lower limits, by the Laplace closure's virtual
                        subjects or adaptive Gauss-Hermite quadrature (designs) or a batched score outer
-                       product (every fit's report), with the shift its scores' mean gives an estimate
+                       product (every fit's report), with the shift its scores' mean gives an estimate;
+                       `event_time_information.rs` (#57): the expected information of an event time given
+                       the random effects, by quadrature along the solve
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
@@ -204,10 +235,11 @@ crates/
                        One fit for every latent structure (#185, `any_fit.rs`): `mantra fit` routes
                        a plan by `mantra_engine::latent_structure` to its structure's fitter
                        (occasion, group, group chain, group+occasion), stepped by an optimizer the
-                       structure lists (#314: `rtr`; bfgs/lbfgs on all four; rbfgs on group and
-                       chain; natural-gradient on occasion, `structured_line_search.rs`; the three
-                       population searches, `global_search/structured.rs`; every other refused by
-                       name with its measured reason, `validation/structured_optimizers`); a
+                       structure lists (#314, #494: `rtr`, the line searches,
+                       `structured_line_search.rs`, and the three population searches,
+                       `global_search/structured.rs`; which reach `rtr`'s optimum and which are slow is
+                       `validation/structured_optimizers`; a line search that stopped at a variance it
+                       carried to zero asks the objective, `collapsed_variance.rs`); a
                        structured fit's closing compares two starts per block and resumes from
                        lower modes (#400, `structured_two_start.rs`; single-level: `two_start.rs`,
                        `episode.rs`); each
@@ -220,10 +252,15 @@ crates/
                        gradient (`objective.rs`), the posterior families (`family.rs`), each
                        subject's search (`posterior_search.rs`), the declared schedules (`fit.rs`),
                        and the amortized stage (`amortized.rs`) with its attention encoder
-                       (`encoder.rs`) and that encoder's own reverse tape (`encoder_tape.rs`);
+                       (`encoder.rs`) and that encoder's own reverse tape (`encoder_tape.rs`), the frozen
+                       read with its checks and forecast (`read.rs`, #488), and `global_field/` (#337,
+                       research, docs/gp-flow-geometry.md): one uncertain correction of an ODE shared by the
+                       population, its feature map, bound, natural-step fit and information;
                        `pareto.rs` (#350): the epsilon-constraint traversal of several smooth objectives
                        by an augmented Lagrangian around the unchanged `rtr_core`, and the dominance and
                        duplicate rules of an archive;
+                       `held_zero_form.rs` (#494): a plan with effects held at zero run on the model
+                       without them (`mantra-model`'s `held_zero_form.rs`) and its result put back;
                        `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the
                        unchanged objective; `expectation_maximization/`: the M-step that ITS, SAEM,
                        importance EM and the variational stage share
@@ -241,7 +278,9 @@ crates/
                        test holds it): `mantra.execution-profile/v1alpha1` (transport argv, staging, the site's
                        `mantra`, manager templates and status table, or none; no secret is a field), optional
                        sandboxed Lua 5.4 hooks by digest (`hooks.rs`: no io/os/require/load, instruction and
-                       memory limits), and the lifecycle (`lifecycle.rs`: `site check`, `job submit --profile`,
+                       memory limits), a whole profile in one Lua file (`lua_profile.rs`, hooks API 2:
+                       `resources(job)`, `header(job)`, resolved to the same typed profile and kept in the
+                       job directory), and the lifecycle (`lifecycle.rs`: `site check`, `job submit --profile`,
                        `sync`, `cancel`, `retrieve`, `reconcile`). A remote job is the same job directory plus
                        `remote.json` and `remote-status.jsonl`; any answer to a submission that is not an
                        acknowledgement (an elastic site's refusal included) is checked by asking the manager
@@ -249,6 +288,15 @@ crates/
                        word is never an outcome before the exit record is back.
                        `validation/remote_execution/` (a fault-injecting fake manager every commit; Slurm in
                        Docker over ssh on demand, `just on-demand remote-slurm`)
+  mantra-lua           the one Lua 5.4 sandbox (#19, #189): `Sandbox` (no io/os/load/require, a memory limit, an
+                       instruction budget a call that `pcall` cannot catch), `Determinism::Ordered` (sorted
+                       `pairs`, no chance) and the JSON crossing (`lua_of`, `json_of`). Only `mantra-sites`,
+                       `mantra-macros` and the CLI may reach it (a CLI test holds the dependency tree)
+  mantra-macros        model macros (#19, docs/model-macros.md, `mantra model expand`, `--model-source`): the source
+                       document and its pinned files (`source.rs`), a module's declaration and typed arguments
+                       (`module.rs`), and the expansion with its report (`expand.rs`): each call's operations
+                       applied one at a time by `mantra-authoring`, namespaces and `changes` held, the whole run
+                       twice; the CLI arm is `macro_cli.rs`. `validation/model_macros/` holds the fixtures
   mantra-project       modeling projects (#274, docs/project-contract.md): content-addressed manifests, the
                        derivation vocabulary, the `afp1` fingerprint, the run record, the step directory, and (#288)
                        the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,
@@ -321,6 +369,7 @@ crates/
                        unless request, events, endpoint and strata agree), a log y axis on a VPC (#395,
                        `VpcFigure::y_transform`); `mantra plot covariate-effects|
                        frem-variability|covariate-search|covariate-correlation`, `plot vpc --against`;
+                       `event_process.rs` (#401): the panels of an event-process check;
                        `placement.rs` (#486): a statistic among its replicates and a unit among its own
                        simulations, drawn alike for the NCA and derived-metric checks; `decision.rs`
                        (#350, `mantra plot decision`): a `pareto` report's candidates by the report's own
@@ -342,7 +391,9 @@ crates/
                        `levels`, then as met) with an opt-in `missing: stratum` last (#380; default refuse); a discrete endpoint (#394: a
                        mixture of point masses and discrete distributions included) by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
-                       event time by Kaplan-Meier curves (`survival.rs`), a hidden-Markov endpoint as continuous or, every
+                       event time by Kaplan-Meier curves (`survival.rs`) or, by its process, the curves of delayed
+                       entry, recurrence, competing causes and assessments (`event_process.rs`, #401,
+                       `validation/tte_processes`), a hidden-Markov endpoint as continuous or, every
                        emission discrete, categorical; a mixture with a continuous component as continuous with
                        atom fractions; a corrected check of a non-single-level plan by a declared
                        `reference_prediction` (#405, `records::with_reference_predictions`, the engine's
@@ -589,6 +640,19 @@ crates/
                        only): the same tracer over the first-order Gaussian law of a new subject
                        (`law.rs`, `trace.rs`), children by substitution, dropped or merged effects,
                        their divergence projection and gates (`child.rs`)
+  mantra-pbpk          physiologically based pharmacokinetic workflows (#342 slices 0 to 2, docs/pbpk.md,
+                       `mantra pbpk`): the eight typed documents (`system.rs`, `compound.rs`, `model.rs`,
+                       `protocol.rs`, `population.rs`, `request.rs`, `credibility.rs`; UCUM quantities in
+                       `quantity.rs`), the named partition predictions (`partition.rs`: Poulin-Theil,
+                       Rodgers-Rowland), the compiler to one ordinary `generic_ode` package with every
+                       flow, clearance and sink a reaction, the sinks explicit states, the translation
+                       certificate and construct map in `extensions.pbpk` (`compile.rs`), the flow,
+                       volume, unit, reaction and mass-ledger audits (`audit.rs`), virtual trials with
+                       exposure metrics by the engine's derived metrics, paired exposure ratios and the
+                       perpetrator's series covariate for a DDI arm (`trial.rs`), populations over
+                       `mantra-qsp`'s cohort unchanged (`population.rs`), calibration as `mantra-qsp`'s
+                       fit on the compiled package (`request.rs`), and credibility plans and reports
+                       (`credibility.rs`; never an endorsement); evidence `validation/pbpk/`
   mantra-exchange      model exchange with the systems biology formats (#329 slice 3, docs/exchange.md,
                        `mantra exchange sbml-import`, `sbml-export`): `sbml.rs` reads SBML Level 3 Core (and L2V4) into a
                        model package with one `generic_ode` component, its reactions declared and the

@@ -55,6 +55,15 @@
 //!
 //! IV-bolus dosing only, for the same reason as `michaelis_menten.rs`: infusion/extravascular
 //! dosing into this kinetics has no closed form derived here; `generic_ode` covers it numerically.
+//!
+//! # Model-triggered events (issue #332)
+//!
+//! The loop's event source is the scheduler, so a rule whose schedule is known before the solve
+//! (`model_events::lowering_reason`) runs here: a generated bolus and a generated reset arrive at
+//! their instants, moving ones with their derivatives, and the clamp carries the instant's
+//! derivative exactly through `DualNumber::max`, as the module doc above derives for a supplied
+//! dose. The lowering has no smooth right-hand side for the clamp, so a rule this kernel cannot
+//! run (a threshold, a guard, a state read) is refused by the lowering's own words at compile.
 
 use crate::Prediction;
 use mantra_data::{EventKind, SubjectEvents};
@@ -201,10 +210,12 @@ one_compartment_zero_order_elimination component"
                     crate::dose_events::Action::Bolus { amount } => {
                         central = central.add(&amount);
                     }
-                    crate::dose_events::Action::Reset { .. } => {
-                        return Err(crate::dose_events::generated_reset_refused(
-                            "zero-order elimination",
-                        ))
+                    // `central` is the one compartment a reset can name (issue #332): the
+                    // declared amount at the generated instant, as a supplied reset's below.
+                    crate::dose_events::Action::Reset { to } => {
+                        for (_, amount) in to {
+                            central = amount;
+                        }
                     }
                     _ => {
                         return Err(crate::dose_route::rejection(
@@ -251,12 +262,13 @@ one_compartment_zero_order_elimination component"
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                steady_state: _,
             } => {
                 for _ in
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
                     central = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time, assignment.as_deref()),
+                        initial.at_record(record),
                         0,
                         dimension,
                     );

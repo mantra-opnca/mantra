@@ -70,7 +70,12 @@ pub fn parse_value(
     text: &str,
     declarations: &Declarations,
 ) -> Result<Value, TextError> {
-    Reader { declarations }.value(&Span::new(text, 0), definition(name))
+    let style = Style::Full;
+    Reader {
+        declarations,
+        style,
+    }
+    .value(&Span::new(text, 0), definition(name))
 }
 
 /// Writes `value` in the text form [`parse`] reads back.
@@ -82,8 +87,77 @@ pub fn print<T: Serialize>(name: &str, value: &T, declarations: &Declarations) -
 /// Writes the JSON of a value of the grammar definition `name` in the text form.
 pub fn print_value(name: &str, value: &Value, declarations: &Declarations) -> String {
     let mut out = String::new();
-    Writer { declarations }.value(value, definition(name), &mut out);
+    let style = Style::Full;
+    Writer {
+        declarations,
+        style,
+    }
+    .value(value, definition(name), &mut out);
     out
+}
+
+/// How a nested value is spelled. `mantra model` writes [`Style::Full`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Style {
+    /// Every tag and field named.
+    Full,
+    /// Also `[kg]` for a unit, a bare name where one variant alone holds an id
+    /// (`lag = TLAG_i`), and a tag with nothing in it without its brackets (issue #503).
+    Compact,
+}
+
+/// Reads `text` as a value of the grammar definition `name` in the compact style, which takes the
+/// full one too.
+pub fn parse_compact(
+    name: &str,
+    text: &str,
+    declarations: &Declarations,
+) -> Result<Value, TextError> {
+    compact_reader(declarations).value(&Span::new(text, 0), definition(name))
+}
+
+/// Writes a value of the grammar definition `name` in the text [`parse_compact`] reads back.
+pub fn print_compact(name: &str, value: &Value, declarations: &Declarations) -> String {
+    let mut out = String::new();
+    compact_writer(declarations).value(value, definition(name), &mut out);
+    out
+}
+
+fn compact_reader(declarations: &Declarations) -> Reader<'_> {
+    Reader {
+        declarations,
+        style: Style::Compact,
+    }
+}
+
+fn compact_writer(declarations: &Declarations) -> Writer<'_> {
+    Writer {
+        declarations,
+        style: Style::Compact,
+    }
+}
+
+fn is_unit(schema: &Value) -> bool {
+    schema.get("$ref").and_then(Value::as_str) == Some("#/$defs/Unit")
+}
+
+/// A unit's symbol where `[symbol]` says all of it.
+fn bracketed_unit(value: &Value) -> Option<&str> {
+    let symbol = value.get("symbol")?.as_str()?;
+    let mut depth = 0i32;
+    let balanced = symbol.chars().all(|c| {
+        depth += i32::from(c == '[') - i32::from(c == ']');
+        depth >= 0 && !c.is_whitespace() && !matches!(c, ',' | '=' | '"' | '+')
+    });
+    (value.as_object()?.len() == 1 && !symbol.is_empty() && balanced && depth == 0)
+        .then_some(symbol)
+}
+
+/// The one variant of a union that holds an id and nothing else.
+fn sole_id_variant<'s>(resolved: &[&'s Value]) -> Option<&'s Value> {
+    let mut found = resolved.iter().filter(|a| id_variant(a).is_some());
+    let only = found.next()?;
+    found.next().is_none().then_some(*only)
 }
 
 fn word_of_definition(name: &str) -> &'static str {
@@ -95,6 +169,219 @@ fn word_of_definition(name: &str) -> &'static str {
         "StateAssignment" => "state assignment",
         _ => "declaration",
     }
+}
+
+// ---- one field at a time ------------------------------------------------------------------------
+
+/// What a field of a declaration holds, for a front end that writes a declaration as rows, one per
+/// field (issue #503).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldShape {
+    /// Expression text.
+    Expression,
+    /// A unit symbol.
+    Unit,
+    /// A list of names or words.
+    Names,
+    /// A list of records, tagged variants, expressions or lists.
+    Items,
+    /// Anything else the text form writes.
+    Value,
+}
+
+/// One field of a declaration as the grammar's schema gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    pub name: String,
+    pub required: bool,
+    pub shape: FieldShape,
+    /// The words the field takes alone: an enumeration's, and every variant with no field it needs.
+    pub words: Vec<String>,
+    /// The variants that hold one id and nothing else (`output {id}`, `individual {id}`).
+    pub id_variants: Vec<String>,
+}
+
+/// The tags of the variants of the grammar definition `name`, in the grammar's order; none for a
+/// definition that is no tagged union.
+pub fn variants(name: &str) -> Vec<String> {
+    alternatives(definition(name))
+        .into_iter()
+        .flatten()
+        .filter_map(|alternative| internal_tag(resolve(alternative)))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The words `name` admits where it is an enumeration, in the schema's order; none for any other.
+pub fn enumeration(name: &str) -> Vec<String> {
+    let schema = definition(name);
+    let mut out: Vec<&str> = words(schema);
+    for alternative in alternatives(schema).into_iter().flatten() {
+        out.extend(words(resolve(alternative)));
+    }
+    out.into_iter().map(str::to_string).collect()
+}
+
+/// The object schema of `name`, or of its variant `variant` where it is a tagged union.
+fn object_schema(name: &str, variant: Option<&str>) -> Option<&'static Value> {
+    let schema = definition(name);
+    match variant {
+        None => Some(schema),
+        Some(variant) => alternatives(schema)?
+            .iter()
+            .map(resolve)
+            .find(|alternative| internal_tag(alternative) == Some(variant)),
+    }
+}
+
+fn field_schema(name: &str, variant: Option<&str>, field: &str) -> Option<&'static Value> {
+    object_schema(name, variant)?.get("properties")?.get(field)
+}
+
+/// Whether a variant is its tag and one id.
+fn id_variant(schema: &Value) -> Option<&str> {
+    let holds_one_id = |object: &Value, others: usize| {
+        object
+            .get("properties")
+            .and_then(Value::as_object)
+            .is_some_and(|p| p.len() == 1 + others && p.contains_key("id"))
+    };
+    if let Some((tag, content)) = external_tag(schema) {
+        return holds_one_id(resolve(content), 0).then_some(tag);
+    }
+    let (_, word) = internal_tag_field(schema)?;
+    holds_one_id(schema, 1).then_some(word)
+}
+
+/// The fields of `name` (of its variant `variant` where it is a tagged union), the tag left out;
+/// none where the grammar has no such variant.
+pub fn fields(name: &str, variant: Option<&str>) -> Option<Vec<Field>> {
+    let object = object_schema(name, variant)?;
+    let tag = variant
+        .and_then(|_| internal_tag_field(object))
+        .map(|(f, _)| f);
+    let required = required(object);
+    let properties = object.get("properties")?.as_object()?;
+    Some(
+        properties
+            .iter()
+            .filter(|(field, _)| Some(field.as_str()) != tag)
+            .map(|(field, schema)| {
+                let schema = without_null(schema);
+                let resolved = resolve(schema);
+                let mut accepted: Vec<String> = Vec::new();
+                let mut id_variants = Vec::new();
+                if let Some(alternatives) = alternatives(resolved) {
+                    for alternative in alternatives.iter().map(resolve) {
+                        accepted.extend(words(alternative).into_iter().map(str::to_string));
+                        if let Some((tag, word)) = internal_tag_field(alternative) {
+                            if crate::grammar_text::required(alternative)
+                                .iter()
+                                .all(|field| *field == tag)
+                            {
+                                accepted.push(word.to_string());
+                            }
+                        }
+                        id_variants.extend(id_variant(alternative).map(str::to_string));
+                    }
+                } else {
+                    accepted.extend(words(resolved).into_iter().map(str::to_string));
+                }
+                let shape = if is_expression(schema) {
+                    FieldShape::Expression
+                } else if is_unit(schema) {
+                    FieldShape::Unit
+                } else if types(resolved).contains(&"array") {
+                    let items = &resolved["items"];
+                    let plain = !is_expression(items)
+                        && alternatives(resolve(items)).is_none()
+                        && types(resolve(items)) == ["string"];
+                    if plain {
+                        FieldShape::Names
+                    } else if types(resolve(items))
+                        .iter()
+                        .any(|t| matches!(*t, "number" | "integer"))
+                    {
+                        FieldShape::Value
+                    } else {
+                        FieldShape::Items
+                    }
+                } else {
+                    FieldShape::Value
+                };
+                Field {
+                    name: field.clone(),
+                    required: required.contains(&field.as_str()),
+                    shape,
+                    words: accepted,
+                    id_variants,
+                }
+            })
+            .collect(),
+    )
+}
+
+fn no_field(name: &str, field: &str) -> TextError {
+    TextError {
+        column: 1,
+        message: format!("a {} has no field `{field}`", word_of_definition(name)),
+    }
+}
+
+/// Reads `text` as the value of one field of `name` (of its variant `variant`).
+pub fn parse_field(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    text: &str,
+    declarations: &Declarations,
+) -> Result<Value, TextError> {
+    let schema = field_schema(name, variant, field).ok_or_else(|| no_field(name, field))?;
+    compact_reader(declarations).value(&Span::new(text, 0), schema)
+}
+
+/// Reads `text` as one item of a list field.
+pub fn parse_item(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    text: &str,
+    declarations: &Declarations,
+) -> Result<Value, TextError> {
+    let schema = field_schema(name, variant, field).ok_or_else(|| no_field(name, field))?;
+    let items = &resolve(without_null(schema))["items"];
+    compact_reader(declarations).value(&Span::new(text, 0), items)
+}
+
+/// Writes the value of one field in the text [`parse_field`] reads back.
+pub fn print_field(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    value: &Value,
+    declarations: &Declarations,
+) -> String {
+    let mut out = String::new();
+    if let Some(schema) = field_schema(name, variant, field) {
+        compact_writer(declarations).value(value, schema, &mut out);
+    }
+    out
+}
+
+/// Writes one item of a list field in the text [`parse_item`] reads back.
+pub fn print_item(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    value: &Value,
+    declarations: &Declarations,
+) -> String {
+    let mut out = String::new();
+    if let Some(schema) = field_schema(name, variant, field) {
+        let items = &resolve(without_null(schema))["items"];
+        compact_writer(declarations).value(value, items, &mut out);
+    }
+    out
 }
 
 // ---- schema shapes ------------------------------------------------------------------------------
@@ -125,6 +412,12 @@ fn without_null(schema: &Value) -> &Value {
         }
     }
     schema
+}
+
+/// Whether a schema takes `null`: an empty value there is a declaration and an absent one is not
+/// (`iv: {}` accepts intravenous doses).
+fn is_nullable(schema: &Value) -> bool {
+    !std::ptr::eq(without_null(schema), schema) || types(schema).contains(&"null")
 }
 
 /// The alternatives of a union, or none for a schema that is not one.
@@ -417,6 +710,7 @@ impl<'t> Span<'t> {
 
 struct Reader<'d> {
     declarations: &'d Declarations,
+    style: Style,
 }
 
 impl Reader<'_> {
@@ -432,6 +726,11 @@ impl Reader<'_> {
                     message: e.message,
                 }
             });
+        }
+        if self.style == Style::Compact && is_unit(schema) {
+            if let Some(inside) = span.wrapped('[') {
+                return Ok(serde_json::json!({ "symbol": inside.text }));
+            }
         }
         let schema = resolve(schema);
         if let Some(alternatives) = alternatives(schema) {
@@ -552,6 +851,11 @@ impl Reader<'_> {
             for alternative in &resolved {
                 if external_tag(alternative).is_some_and(|(tag, _)| tag == "residual") {
                     return Ok(serde_json::json!({"residual": {"id": span.text}}));
+                }
+            }
+            if let (Style::Compact, Some(alternative)) = (self.style, sole_id_variant(&resolved)) {
+                if let Some((field, word)) = internal_tag_field(alternative) {
+                    return Ok(serde_json::json!({ field: word, "id": span.text }));
                 }
             }
         }
@@ -679,6 +983,7 @@ fn describe(schema: &Value) -> String {
 
 struct Writer<'d> {
     declarations: &'d Declarations,
+    style: Style,
 }
 
 impl Writer<'_> {
@@ -687,6 +992,12 @@ impl Writer<'_> {
         if is_expression(schema) {
             out.push_str(&expression_text::print_value(value, self.declarations));
             return;
+        }
+        if self.style == Style::Compact && is_unit(schema) {
+            if let Some(symbol) = bracketed_unit(value) {
+                out.push_str(&format!("[{symbol}]"));
+                return;
+            }
         }
         let schema = resolve(schema);
         if let Some(alternatives) = alternatives(schema) {
@@ -729,10 +1040,23 @@ impl Writer<'_> {
                     scalar(&object["value"], out);
                     return;
                 }
+                let compact = self.style == Style::Compact;
+                let bare = sole_id_variant(&resolved)
+                    .filter(|only| compact && std::ptr::eq(*only, *alternative))
+                    .and_then(|_| object.get("id")?.as_str())
+                    .filter(|id| {
+                        is_word(id) && !reserved_words(alternatives).iter().any(|w| w == id)
+                    });
+                if let Some(id) = bare {
+                    out.push_str(id);
+                    return;
+                }
+                let mut inside = String::new();
+                self.fields(object, alternative, &mut inside);
                 out.push_str(word);
-                out.push('(');
-                self.fields(object, alternative, out);
-                out.push(')');
+                if !(compact && inside.is_empty()) {
+                    out.push_str(&format!("({inside})"));
+                }
                 return;
             }
             if object.len() == 1 {
@@ -831,6 +1155,7 @@ impl Writer<'_> {
                 let omitted = value.is_null()
                     || default == Some(value)
                     || (default.is_none()
+                        && !is_nullable(field_schema)
                         && (value.as_array().is_some_and(Vec::is_empty)
                             || value.as_object().is_some_and(Map::is_empty)));
                 if omitted {

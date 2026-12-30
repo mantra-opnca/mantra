@@ -1,17 +1,17 @@
 {
  "recipes": {
   "adapter-check": {
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [],
-   "seconds": 8.5
+   "seconds": 371.8
   },
   "adapter-commutability": {
-   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [
     "validation/commutability/reports/commutability_report.json",
     "validation/iov_pharmpy/iov_pharmpy_commutability_report.json"
    ],
-   "seconds": 8.8
+   "seconds": 240.4
   },
   "adjoint-gradient-backend-benchmark": {
    "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
@@ -224,6 +224,20 @@
    ],
    "seconds": 3687.9
   },
+  "causal-er-followups-coverage-pilot": {
+   "head": "145f979e179fc5ee8caf37dde79fe7ef2bcd78d3",
+   "reports": [
+    "validation/causal_er/followups/reports/coverage_pilot.json"
+   ],
+   "seconds": 2157.9
+  },
+  "causal-er-followups-coverage-standard": {
+   "head": "e0c288c563b8490c6720d00710720404112f0d30",
+   "reports": [
+    "validation/causal_er/followups/reports/coverage_standard.json"
+   ],
+   "seconds": 6072.4
+  },
   "causal-er-gates": {
    "head": "a9d36eab16d6f4a3aaecc40a45fad509b14271e1",
    "reports": [
@@ -237,6 +251,13 @@
     "validation/causal_er/reports/gformula_comparison.json"
    ],
    "seconds": 94.4
+  },
+  "causal-er-lmtp": {
+   "head": "8591c974846dd307b1568b3a873efb3976fbef1d",
+   "reports": [
+    "validation/causal_er/followups/reports/lmtp_comparison.json"
+   ],
+   "seconds": 1307.9
   },
   "censored-design": {
    "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
@@ -318,6 +339,13 @@
     "validation/contracted_adjoint/reports/conventional.json"
    ],
    "seconds": 402.5
+  },
+  "contracted-adjoint-width-fits": {
+   "head": "fe1fa80025535a2825cd7cde9169ece6636cc609",
+   "reports": [
+    "validation/contracted_adjoint_width/reports/contracted_adjoint_width_fits.json"
+   ],
+   "seconds": 1425.1
   },
   "contracted-curvature": {
    "head": "5115860695bffb67965f4411e1377c01158c8f77",
@@ -720,6 +748,13 @@
    ],
    "seconds": 359.6
   },
+  "discrete-geometry": {
+   "head": "32d0b90f88e8606fb6ee34dd9817240c2604eafb",
+   "reports": [
+    "validation/discrete_geometry/reports/study.json"
+   ],
+   "seconds": 3520.2
+  },
   "execution-carrier-width": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
    "reports": [
@@ -927,11 +962,11 @@
    "seconds": 22.1
   },
   "frem-categorical-example": {
-   "head": "c27fa1ff23552600335c885a264134bf9dc02a96",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [
     "validation/frem/categorical/example/reports/comparison.json"
    ],
-   "seconds": 6.0
+   "seconds": 38.1
   },
   "frem-categorical-recovery": {
    "head": "958edc96f2bdbed7589b658867dff501a5e58787",
@@ -969,11 +1004,11 @@
    "seconds": 16946.9
   },
   "frem-pharmpy": {
-   "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [
     "validation/frem/pharmpy/reports/comparison.json"
    ],
-   "seconds": 4.2
+   "seconds": 4792.0
   },
   "frem-recovery": {
    "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
@@ -1245,7 +1280,7 @@
    "seconds": 70.3
   },
   "iov-lumped-eta": {
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "reports": [
     "validation/iov_lumped_eta/reports/fit_iov_lumped.json",
     "validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json",
@@ -1253,23 +1288,23 @@
     "validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json",
     "validation/iov_lumped_eta/reports/uncertainty_iov_lumped_expected_block_product.json"
    ],
-   "seconds": 6.6
+   "seconds": 1618.6
   },
   "iov-lumped-uncertainty-comparison": {
-   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "reports": [
     "validation/iov_lumped_eta/reports/uncertainty_comparison_full.json",
     "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_full.json"
    ],
-   "seconds": 102.4
+   "seconds": 190.5
   },
   "iov-lumped-uncertainty-comparison-smoke": {
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "reports": [
     "validation/iov_lumped_eta/reports/uncertainty_comparison_smoke.json",
     "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_smoke.json"
    ],
-   "seconds": 15.1
+   "seconds": 1445.3
   },
   "iov-shrinkage-cohort": {
    "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
@@ -1879,6 +1914,13 @@
    ],
    "seconds": 163.7
   },
+  "pbpk-evidence": {
+   "head": "2c811c440544af46787338aaaca10527d4c33dc9",
+   "reports": [
+    "validation/pbpk/reports/pbpk_evidence.json"
+   ],
+   "seconds": 1338.5
+  },
   "petab-test-suite": {
    "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
    "reports": [
@@ -2103,11 +2145,11 @@
    "seconds": 114.4
   },
   "remote-slurm": {
-   "head": "ddb7d12067856ae45db495650e95484e29db04fc",
+   "head": "32d0b90f88e8606fb6ee34dd9817240c2604eafb",
    "reports": [
     "validation/remote_execution/reports/remote_slurm.json"
    ],
-   "seconds": 1003.7
+   "seconds": 246.1
   },
   "rodas4-jet-engine-tables": {
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
@@ -2289,6 +2331,13 @@
    ],
    "seconds": 127.8
   },
+  "tte-processes": {
+   "head": "f5ce7be96c109619351193dae3a628aaddba5aa0",
+   "reports": [
+    "validation/tte_processes/reports/processes.json"
+   ],
+   "seconds": 4711.0
+  },
   "tui-agent": {
    "head": "8a6a0cb68238f721f92b627cb22a45d89ce7ed41",
    "reports": [
@@ -2319,7 +2368,7 @@
    "seconds": 965.3
   },
   "validation-kappa-transforms": {
-   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "head": "ae3ff59af53436ca8a04dd02263fe316cec6702e",
    "reports": [
     "validation/random_effect_transforms/kappa/reports/diagnostics_declared_shash.json",
     "validation/random_effect_transforms/kappa/reports/diagnostics_declared_tukey_g_h.json",
@@ -2333,7 +2382,7 @@
     "validation/random_effect_transforms/kappa/reports/fitted_identity.model.json",
     "validation/random_effect_transforms/kappa/reports/truth_recovery_summary.json"
    ],
-   "seconds": 9.6
+   "seconds": 1564.0
   },
   "validation-large-scale": {
    "head": "0de17271542f49a286247d9a39a6fd460be1d605",

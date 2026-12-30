@@ -272,7 +272,10 @@ most `1e-14` (a relative test: a verdict on a matrix does not depend on its unit
 that followed a variance toward zero, by accident of the representation. The stop is now a declared analysis request:
 a fitter refuses a trial point with a covariance pivot at or below `FitConfig::covariance_pivot_floor` of its variance
 (default `1e-14`; `--covariance-pivot-floor`; `0` for none), names it in the trace, and counts the refusals in the
-result's boundary diagnostics. It changes where a fit may go and nothing about the objective. With the factor carried,
+result's boundary diagnostics. It changes where a fit may go and nothing about the objective. A second declared request stands beside it (issue #502): a single-level fit with
+fewer subjects than Omega has free coordinates is refused before its first evaluation, and
+`FitConfig::allow_fewer_subjects_than_omega_coordinates` (`--allow-fewer-subjects-than-omega-coordinates`) lets it run,
+named in the result's boundary diagnostics, with its uncertainty never qualified. With the factor carried,
 the single-level Laplace closures eliminate each subject's random effects in the basis that moves with Omega's chart,
 `eta = B(c) w` (`mantra-information/src/moving_basis.rs`), in which Omega enters through the point the observation
 term is evaluated at and no term is of the order of an inverse pivot; a conditional mode is handed from its search to a

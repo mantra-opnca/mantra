@@ -62,6 +62,45 @@ fn times(s1: f64, s2: f64, s3: f64, s4: f64) -> Value {
 fn the_base_request_evaluates_its_baseline() {
     let report = run(base(json!([]))).unwrap();
     assert_eq!(report.baseline.status, EvaluationStatus::Evaluable);
+    assert_eq!(
+        report.information.expectation,
+        "continuous observation model at eta = 0"
+    );
+}
+
+/// A design for counts does not call its observation model continuous (issue #57).
+#[test]
+fn a_count_designs_information_is_not_called_continuous() {
+    let (package, template) = load();
+    let mut package = serde_json::to_value(&package).unwrap();
+    let model = &mut package["scientific_model"];
+    model["endpoints"][0]["likelihood"] = json!({"kind": "poisson"});
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|p| p["role"] != "residual");
+    let package: ModelPackage = serde_json::from_value(package).unwrap();
+    // A count's Fisher weight has no closed-form derivative in the time; the exact rule refuses it.
+    let mut request = base(json!([]));
+    request["information"]["time_derivative"] =
+        json!({"method": "central_difference", "step_fraction": 1e-4});
+    let request: ExperimentalDesignRequest = serde_json::from_value(request).unwrap();
+    let report =
+        run_experimental_design(&package, &template, &request, &RuntimePolicy::default()).unwrap();
+    assert_eq!(
+        report.baseline.status,
+        EvaluationStatus::Evaluable,
+        "{:?}",
+        report.baseline.message
+    );
+    assert_eq!(
+        report.information.expectation,
+        "declared observation model at eta = 0"
+    );
+    assert!(report
+        .information
+        .random_effect_treatment
+        .contains("can overstate the marginal information"));
 }
 
 #[test]

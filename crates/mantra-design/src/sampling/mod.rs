@@ -229,6 +229,13 @@ fn template_at_dose(
         .iter()
         .flat_map(|g| g.subjects.iter().map(String::as_str))
         .collect();
+    mantra_data::refuse_dose_change_at_steady_state(
+        template
+            .records
+            .iter()
+            .filter(|record| subjects.contains(record.subject.0.as_str())),
+        "a dose axis",
+    )?;
     let mut out = template.clone();
     let mut doses = 0usize;
     for record in &mut out.records {
@@ -1856,8 +1863,8 @@ fn information_identity(
 ) -> InformationIdentity {
     let (expectation, random, censoring, form, draws, variant) = match operator {
         Operator::EtaZero { .. } => (
-            "continuous observation model at eta = 0".to_string(),
-            "conditional point eta = 0; no marginalization".to_string(),
+            mantra_information::worded(plan, "continuous observation model at eta = 0"),
+            mantra_information::worded(plan, "conditional point eta = 0; no marginalization"),
             "uncensored design records only".to_string(),
             None,
             None,
