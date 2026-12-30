@@ -4,7 +4,9 @@
 //! slot, or an adjoint that kept the eta prior the composition adds, shows as a disagreement.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
-use mantra_information::subject_gradient::{PopulationPoint, SubjectGradientRoute};
+use mantra_information::subject_gradient::{
+    PopulationPoint, SharedGradients, SubjectGradientRoute,
+};
 use mantra_information::{theta_parameter_names, MovingBasis, SubjectGradientProgram};
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
@@ -397,4 +399,47 @@ fn the_latent_pass_is_the_joint_gradients_latent_block_of_a_neural_ode() {
         .subject(&covariates.subjects[0])
         .unwrap()
         .has_latent_pass());
+}
+
+/// Callers that ask a back end together get its answer or its refusal, never a pass of another
+/// route in its place: with none installed each of them is refused, and none waits for the other.
+#[test]
+fn gradients_asked_of_a_back_end_that_is_not_there_are_refused_to_every_caller() {
+    let plan = plan_of(&document("one_compartment_oral.model.json"));
+    let population = population("one_compartment_oral.events.json");
+    let solver = GenericOdeSolverPolicy::default();
+    let point = PopulationPoint::new(&plan, None, solver).unwrap();
+    let subject = &population.subjects[0];
+    let at = point.subject(subject).unwrap();
+    let w = vec![0.1; point.basis().latent_dimension()];
+    let shared = SharedGradients::default();
+    std::thread::scope(|scope| {
+        let callers: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| point.gradients_among(&shared, &[(&at, subject, &w[..])])))
+            .collect();
+        for caller in callers {
+            let error = caller.join().unwrap().unwrap_err().to_string();
+            assert!(error.contains("no back end is installed"), "{error}");
+        }
+    });
+    assert!(point.gradients_together(&[(&at, w)]).unwrap().is_none());
+}
+
+/// A route is reported under the name a request gives it, and a model whose covariates have a law
+/// of their own is refused: its gradient here would leave that law's term out.
+#[test]
+fn a_route_is_named_as_it_is_written_and_a_frem_plan_is_refused() {
+    for route in [
+        SubjectGradientRoute::Forward,
+        SubjectGradientRoute::NetworkReverse,
+        SubjectGradientRoute::CheckpointedAdjoint,
+    ] {
+        assert_eq!(serde_json::to_value(route).unwrap(), json!(route.name()));
+    }
+    let plan = plan_of(&document("frem/one_compartment_oral_frem.model.json"));
+    let error = PopulationPoint::new(&plan, None, GenericOdeSolverPolicy::default())
+        .map(drop)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("no FREM covariate term"), "{error}");
 }

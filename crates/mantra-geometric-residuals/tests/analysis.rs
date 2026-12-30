@@ -125,6 +125,19 @@ fn run_with(
     request: &Value,
     threads: usize,
 ) -> Result<GeometricResidualReport, String> {
+    let policy = RuntimePolicy {
+        num_threads: Some(threads),
+        ..RuntimePolicy::default()
+    };
+    run_under(package, population, request, &policy)
+}
+
+fn run_under(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    request: &Value,
+    policy: &RuntimePolicy,
+) -> Result<GeometricResidualReport, String> {
     let request: GeometricResidualRequest =
         serde_json::from_value(request.clone()).map_err(|e| e.to_string())?;
     let plan = package.scientific_model.compile().unwrap();
@@ -138,10 +151,7 @@ fn run_with(
             concentration: "mg/L".into(),
         },
         request: &request,
-        policy: &RuntimePolicy {
-            num_threads: Some(threads),
-            ..RuntimePolicy::default()
-        },
+        policy,
     })
     .map_err(|e| e.to_string())
 }
@@ -424,6 +434,86 @@ fn what_has_no_such_distance_is_refused_by_name() {
     let message = run_with(&additive, &events(&[dose]), &declared(None), 1).unwrap_err();
     assert!(
         message.contains("a dose at 6 is inside the curve's interval"),
+        "{message}"
+    );
+}
+
+/// A subject with nothing observed adds nothing: the loss, its fit and every record are what they
+/// are without it.
+#[test]
+fn a_subject_with_no_record_moves_nothing() {
+    let dose = json!({"subject": "3", "time": 0.0, "order": 0, "source_row": 92, "kind": "dose",
+        "administration": "extravascular", "amount": 100.0});
+    let missing = json!({"subject": "3", "time": 2.0, "order": null, "source_row": 93,
+        "kind": "missing_observation"});
+    let with = run_with(&additive(), &events(&[dose, missing]), &fit_request(), 2).unwrap();
+    let without = run(&additive(), &fit_request()).unwrap();
+    assert_eq!(with.records, without.records);
+    assert_eq!(with.loss, without.loss);
+    assert_eq!(with.fit.unwrap().estimates, without.fit.unwrap().estimates);
+    assert_eq!((with.counts.missing, with.counts.observed), (1, 14));
+    assert!(with.failures.is_empty());
+}
+
+/// A subject that cannot be measured is a failure with its reason, its records stay counted as
+/// observed, and there is no sum over the ones that are left.
+#[test]
+fn a_subject_that_fails_is_counted_and_leaves_no_total() {
+    let mut request = declared(None);
+    request["random_effects"] = json!("conditional_mode");
+    let report = run_under(
+        &additive(),
+        &events(&[]),
+        &request,
+        &RuntimePolicy {
+            eta_max_iterations: 1,
+            ..RuntimePolicy::default()
+        },
+    )
+    .unwrap();
+    assert_eq!((report.counts.observed, report.counts.measured), (14, 0));
+    assert_eq!(report.failures.len(), 2);
+    for failure in &report.failures {
+        assert!(
+            failure.reason.contains("stopped short after 1 iterations"),
+            "{failure:?}"
+        );
+    }
+    assert!(report.records.is_empty() && report.loss.sum_of_squared_distances.is_none());
+}
+
+#[test]
+fn a_request_that_asks_for_nothing_measurable_is_refused_by_name() {
+    type Edit<'a> = &'a dyn Fn(&mut Value);
+    let cases: [(Edit<'_>, &str); 4] = [
+        (
+            &|r| r["schema_version"] = json!("mantra.geometric-residual-request/v2"),
+            "expected schema_version mantra.geometric-residual-request/v1alpha1, found",
+        ),
+        (
+            &|r| r["minimum_distance_fit"]["estimate"] = json!([]),
+            "no parameter to estimate",
+        ),
+        (
+            &|r| r["minimum_distance_fit"]["gradient_tolerance"] = json!(0.0),
+            "the gradient tolerance 0 is not positive",
+        ),
+        (
+            &|r| r["endpoint"] = json!("PD"),
+            "no such endpoint, only DV",
+        ),
+    ];
+    for (edit, words) in cases {
+        let mut request = fit_request();
+        edit(&mut request);
+        let message = run(&additive(), &request).unwrap_err();
+        assert!(message.contains(words), "{words}: {message}");
+    }
+    // A count's prediction is its rate, not a value the count can take.
+    let counts = package(json!({"kind": "poisson"}), "1");
+    let message = run(&counts, &declared(None)).unwrap_err();
+    assert!(
+        message.contains("a poisson likelihood's need not be"),
         "{message}"
     );
 }

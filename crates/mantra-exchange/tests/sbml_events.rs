@@ -537,3 +537,290 @@ fn a_function_of_numbers_with_no_derivative_there_is_its_value() {
     let text = document("", &late.xml());
     assert_series(&text, "P", &[2.5, 2.6], &[1.0, 5.0]);
 }
+
+const RATE_OF: &str = r#"<csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf">rateOf</csymbol>"#;
+
+fn rate_rule(variable: &str, content: &str) -> String {
+    format!(
+        r#"<rateRule variable="{variable}">{}</rateRule>"#,
+        math(content)
+    )
+}
+
+/// Each trigger is `t > 1` written another way, so each fires at 1 and once. A negation carried
+/// into `and`, `or`, a comparison or a function's body the wrong way never fires or fires at 0.
+#[test]
+fn a_trigger_written_with_negations_fires_where_its_plain_form_does() {
+    let early = apply("leq", &[TIME, &cn(1.0)]);
+    let nothing = "<false/>".to_string();
+    let always = "<true/>".to_string();
+    let forms = [
+        apply("not", &[&early]),
+        apply("not", &[&apply("lt", &[TIME, &cn(1.0)])]),
+        apply("or", &[&nothing, &after(1.0)]),
+        apply("and", &[&always, &after(1.0)]),
+        apply("not", &[&apply("or", &[&early, &nothing])]),
+        apply("not", &[&apply("and", &[&early, &always])]),
+        apply("and", &[&after(1.0), &apply("not", &[&nothing])]),
+        apply("xor", &[&after(1.0), &nothing]),
+        apply("implies", &[&early, &nothing]),
+        format!("<apply><ci>late</ci>{TIME}</apply>"),
+    ];
+    let late = format!(
+        r#"<listOfFunctionDefinitions><functionDefinition id="late">{}</functionDefinition></listOfFunctionDefinitions><listOfCompartments>"#,
+        math(&format!(
+            "<lambda><bvar><ci>x</ci></bvar>{}</lambda>",
+            apply("gt", &[&ci("x"), &cn(1.0)])
+        ))
+    );
+    for form in forms {
+        let event = Event::new("e", form, vec![("P", apply("plus", &[&ci("P"), &cn(6.0)]))]);
+        let text = document("", &event.xml()).replace("<listOfCompartments>", &late);
+        assert_series(&text, "P", &[0.9, 1.1, 4.0], &[1.0, 7.0, 7.0]);
+    }
+    // `Q != 0` holds on either side of zero.
+    for value in [1.0, -1.0] {
+        let step = Event::new("step", after(1.0), vec![("Q", cn(value))]);
+        let apart = Event::new(
+            "apart",
+            apply("neq", &[&ci("Q"), &cn(0.0)]),
+            vec![("P", cn(4.0))],
+        );
+        let text = document("", &(step.xml() + &apart.xml()));
+        assert_series(&text, "P", &[0.5, 2.0], &[1.0, 4.0]);
+    }
+}
+
+/// A trigger is written out as clauses: one that never holds is left out by name, and one of more
+/// clauses than are held is refused, whether they are listed or come of a product.
+#[test]
+fn a_trigger_that_never_holds_is_named_and_one_of_too_many_clauses_is_refused() {
+    let set = |trigger: String| document("", &Event::new("e", trigger, vec![("P", cn(7.0))]).xml());
+    for never in [
+        "<false/>".to_string(),
+        apply("and", &[&after(1.0), "<false/>"]),
+        apply("not", &["<true/>"]),
+    ] {
+        let imported = import(&set(never), &["P"]).unwrap();
+        assert_eq!(solved(&imported, "P", &[2.0]).unwrap(), [1.0]);
+        assert!(imported
+            .certificate
+            .entries
+            .iter()
+            .any(|entry| entry.explanation.contains("its trigger never holds")));
+    }
+    let pair = apply("or", &[&after(1.0), &after(2.0)]);
+    let product = apply("and", &[pair.as_str(); 9]);
+    let one = after(1.0);
+    let listed = apply("or", &vec![one.as_str(); 257]);
+    for trigger in [product, listed] {
+        let error = import(&set(trigger), &["P"]).unwrap_err();
+        assert!(error.contains("more than 256 clauses"), "{error}");
+    }
+    // One factor fewer is 256 clauses, which are held.
+    import(&set(apply("and", &[pair.as_str(); 8])), &["P"]).unwrap();
+}
+
+/// A delay may be computed: `1 / k = 2`, so what fires at 1 is given at 3.
+#[test]
+fn a_delay_that_reads_a_parameter_is_its_value() {
+    let event = Event {
+        delay: Some(apply("divide", &[&cn(1.0), &ci("k")])),
+        ..Event::new("late", after(1.0), vec![("P", cn(5.0))])
+    };
+    let text = document("", &event.xml().replace("<trigger", "<notes/><trigger"));
+    assert_series(&text, "P", &[2.9, 3.1], &[1.0, 5.0]);
+}
+
+/// A parameter that starts below zero, or where an initial assignment says, is held as its
+/// distance from there, and an event gives it the value it states and not that distance.
+#[test]
+fn an_event_sets_a_parameter_to_its_value_wherever_it_started() {
+    let event = Event::new("e", after(1.0), vec![("Q", cn(3.0))]);
+    let below = document("", &event.xml()).replace(r#"id="Q" value="0""#, r#"id="Q" value="-2""#);
+    assert_series(&below, "Q", &[0.5, 2.0], &[-2.0, 3.0]);
+    let assigned = document("", &event.xml()).replace(
+        "<listOfRules>",
+        &format!(
+            r#"<listOfInitialAssignments><initialAssignment symbol="Q">{}</initialAssignment></listOfInitialAssignments><listOfRules>"#,
+            math(&apply("times", &[&cn(4.0), &ci("k")]))
+        ),
+    );
+    assert_series(&assigned, "Q", &[0.5, 2.0], &[2.0, 3.0]);
+}
+
+/// `Q' = rateOf(S)` from 0 is `S(t) - S(0)`, whatever moves `S`: a stoichiometry that grows, a
+/// conversion factor, two reactions, a compartment that grows under it, or `S` read as an amount.
+/// Each closed form is the one its own part left out would miss.
+#[test]
+fn the_rate_of_a_species_holds_everything_that_moves_it() {
+    let rate_of = |id: &str| format!("<apply>{RATE_OF}{}</apply>", ci(id));
+    let follow = rate_rule("Q", &rate_of("S"));
+    let still = document(&follow, "");
+    let grows = |id: &str| document(&(follow.clone() + &rate_rule(id, &cn(1.0))), "");
+    let second = r#"<listOfReactions><reaction id="again" reversible="false">
+        <listOfReactants><speciesReference species="S" stoichiometry="1" constant="true"/></listOfReactants>
+        <kineticLaw>LAW</kineticLaw></reaction>"#
+        .replace("LAW", &math(&apply("times", &[&ci("k"), &ci("S"), &ci("V")])));
+    let amount = still.replace(
+        r#"hasOnlySubstanceUnits="false""#,
+        r#"hasOnlySubstanceUnits="true""#,
+    );
+    let factor = still
+        .replace(
+            r#"<species id="S""#,
+            r#"<species conversionFactor="c" id="S""#,
+        )
+        .replace(
+            "<listOfParameters>",
+            r#"<listOfParameters><parameter id="c" value="3" constant="true"/>"#,
+        );
+    type Closed = fn(f64) -> f64;
+    let cases: [(&str, String, Closed); 5] = [
+        ("stoichiometry", grows("n"), |t| {
+            4.0 * exp(-0.5 * (t + 0.5 * t * t)) - 4.0
+        }),
+        ("conversion", factor, |t| 4.0 * exp(-1.5 * t) - 4.0),
+        (
+            "two reactions",
+            still.replace("<listOfReactions>", &second),
+            |t| 4.0 * exp(-t) - 4.0,
+        ),
+        ("compartment", grows("V"), |t| {
+            8.0 * exp(-0.5 * t) / (2.0 + t) - 4.0
+        }),
+        // The law reads the amount times `V = 2`, so the amount leaves at `2 k`.
+        ("amount", amount, |t| 8.0 * exp(-t) - 8.0),
+    ];
+    for (name, text, closed) in cases {
+        println!("{name}");
+        assert_series(&text, "Q", &[1.0, 2.0], &[closed(1.0), closed(2.0)]);
+    }
+    // What nothing moves has a rate of zero, and what a rule sets has one only where it is still.
+    let assigned = |value: String| {
+        format!(
+            r#"<assignmentRule variable="P">{}</assignmentRule>{}"#,
+            math(&value),
+            rate_rule("Q", &rate_of("P"))
+        )
+    };
+    assert_series(&document(&assigned(cn(3.0)), ""), "Q", &[2.0], &[0.0]);
+    assert_series(
+        &document(&rate_rule("Q", &rate_of("k")), ""),
+        "Q",
+        &[2.0],
+        &[0.0],
+    );
+    let error = import(&document(&assigned(ci("S")), ""), &["Q"]).unwrap_err();
+    assert!(
+        error.contains("the rate of change of `P`, which a rule or a kinetic law sets"),
+        "{error}"
+    );
+}
+
+/// A size a rule assigns is read where the concentration is (`8 exp(-k t) / 4`), and a model whose
+/// one moving part is a compartment declares the parameter a package must have, by name.
+#[test]
+fn a_compartment_may_be_assigned_or_all_there_is() {
+    let rule = format!(
+        r#"<assignmentRule variable="V">{}</assignmentRule>"#,
+        math(&cn(4.0))
+    );
+    assert_series(
+        &document(&rule, ""),
+        "S",
+        &[0.0, 1.0],
+        &[2.0, 2.0 * exp(-0.5)],
+    );
+    let alone = format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m"><listOfCompartments><compartment id="V" size="2" constant="false"/></listOfCompartments>
+  <listOfRules>{}</listOfRules></model></sbml>"#,
+        rate_rule("V", &cn(1.0))
+    );
+    assert_series(&alone, "V", &[1.0, 3.0], &[3.0, 5.0]);
+    let declared = import(&alone, &["V"]).unwrap().declared;
+    assert!(
+        declared
+            .iter()
+            .any(|line| line.contains("the model has none")),
+        "{declared:?}"
+    );
+}
+
+#[test]
+fn what_the_import_cannot_place_is_refused_by_name() {
+    let event = Event::new("e", after(1.0), vec![("P", cn(7.0))]).xml();
+    let whole = document("", &event);
+    let algebraic = document(
+        &format!(
+            r#"<algebraicRule>{}</algebraicRule>"#,
+            math(&apply("minus", &[&ci("V"), &cn(2.0)]))
+        ),
+        "",
+    );
+    let lawless = document(&rate_rule("Q", &ci("loss")), "");
+    let law = math(&apply("times", &[&ci("k"), &ci("S"), &ci("V")]));
+    for (text, needle) in [
+        (
+            whole.replace("<trigger", "<cause/><trigger"),
+            "event `e`: the element <cause> is not read",
+        ),
+        (
+            algebraic,
+            "compartment `V`'s size is left to an algebraic rule",
+        ),
+        (
+            lawless.replace(&format!("<kineticLaw>{law}</kineticLaw>"), ""),
+            "reaction `loss` has no kinetic law with math",
+        ),
+    ] {
+        let error = import(&text, &["S"]).unwrap_err();
+        assert!(error.contains(needle), "{needle}: {error}");
+    }
+    let request = |covariates: &[&str], time_unit: Option<&str>| SbmlImportRequest {
+        observe: vec!["S".into()],
+        allow_lossy: true,
+        time_unit: time_unit.map(str::to_string),
+        covariates: covariates.iter().map(|id| id.to_string()).collect(),
+        ..SbmlImportRequest::default()
+    };
+    let error = import_sbml(&whole, &request(&["P"], Some("h"))).unwrap_err();
+    assert!(
+        error.contains("`P` is to be read as a covariate, but an event changes it"),
+        "{error}"
+    );
+    // A trigger that reads no time still needs its delay's unit.
+    let low = Event::new(
+        "low",
+        apply("leq", &[&ci("S"), &cn(1.0)]),
+        vec![("P", cn(7.0))],
+    );
+    let error = import_sbml(&document("", &low.xml()), &request(&[], None)).unwrap_err();
+    assert!(error.contains("pass --time-unit"), "{error}");
+}
+
+/// Level 3 Version 2 lets an event have no trigger and an assignment no math: each says nothing.
+#[test]
+fn an_event_without_a_trigger_and_an_assignment_without_math_are_left_out_by_name() {
+    let event = Event::new("silent", after(1.0), vec![("P", cn(7.0))]).xml();
+    let start = event.find("<trigger").unwrap();
+    let end = event.find("</trigger>").unwrap() + "</trigger>".len();
+    let untriggered = format!("{}{}", &event[..start], &event[end..]);
+    let unassigned = document("", "").replace(
+        "<listOfRules>",
+        r#"<listOfInitialAssignments><initialAssignment symbol="P"/></listOfInitialAssignments><listOfRules>"#,
+    );
+    for (text, construct) in [
+        (document("", &untriggered), "event silent"),
+        (unassigned, "initial assignment P"),
+    ] {
+        let imported = import(&text, &["P"]).unwrap();
+        assert_eq!(solved(&imported, "P", &[2.0]).unwrap(), [1.0]);
+        assert!(imported
+            .certificate
+            .entries
+            .iter()
+            .any(|entry| entry.construct == construct));
+    }
+}

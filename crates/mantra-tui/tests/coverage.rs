@@ -221,6 +221,19 @@ fn every_record_kind() -> Vec<EventRecord> {
         ),
         record(
             "s2",
+            7.2,
+            EventKind::Reset {
+                compartments: vec![],
+                assignment: None,
+                steady_state: Some(
+                    serde_json::from_value(serde_json::json!({"administration": "iv",
+                        "amount": 100.0, "rate": 50.0, "interval": 12.0, "mode": "replace"}))
+                    .unwrap(),
+                ),
+            },
+        ),
+        record(
+            "s2",
             7.5,
             EventKind::Reset {
                 compartments: vec!["central".into()],
@@ -638,6 +651,7 @@ fn every_record_kind_has_a_row_and_every_feed_kind_a_monitor_row_in_both_themes(
             "missing",
             "aggregate",
             "reset",
+            "steady state: amount 100",
             "series",
             "covariate",
         ] {

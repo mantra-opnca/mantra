@@ -2189,3 +2189,228 @@ fn a_pre_equilibration_settles_after_the_last_switch_in_time() {
         "{got} against {wanted}"
     );
 }
+
+fn lines(text: &str, keep: &[usize]) -> String {
+    let all: Vec<&str> = text.lines().collect();
+    keep.iter().map(|&i| format!("{}\n", all[i])).collect()
+}
+
+/// `e1` starts under a condition that sets `kr` and a later period changes it; `e3` does not set it
+/// and starts at the model's own value. A first value lost to the later one, or given to both
+/// experiments, misses one of the two.
+#[test]
+fn a_parameter_set_at_the_start_and_changed_later_holds_each_experiments_first_value() {
+    let mut measurements = rows_of_e1(&[("obs_A", "1"), ("obs_A", "4")]);
+    measurements.push_str("obs_A\te3\t1\t2.5\t\t0.1\nobs_A\te3\t4\t2.5\t\t0.1\n");
+    let imported = import(&write_problem(
+        "first-value",
+        &[
+            (
+                "experiments.tsv",
+                "experimentId\ttime\tconditionId\ne1\t0\tpre\ne1\t3\tdrug\ne3\t0\t\ne3\t3\tdrug\n"
+                    .to_string(),
+            ),
+            ("measurements.tsv", measurements),
+            // Only `obs_A` is measured, so only its line and `kf` stay in the tables.
+            ("parameters.tsv", lines(PARAMETERS, &[0, 1])),
+            ("observables.tsv", lines(OBSERVABLES, &[0, 2])),
+        ],
+    ));
+    let at = |first: f64, t: f64| {
+        if t < 3.0 {
+            closed_form(A0, 0.0, first, t).0
+        } else {
+            let (a, b) = closed_form(A0, 0.0, first, 3.0);
+            closed_form(a, b, 0.6, t - 3.0).0
+        }
+    };
+    let nll: f64 = [(0.1, 1.0), (0.1, 4.0), (KR, 1.0), (KR, 4.0)]
+        .into_iter()
+        .map(|(first, t)| nll_of(at(first, t), 0.1, true))
+        .sum();
+    let total = total(&imported);
+    assert!(
+        (total - nll).abs() <= 1e-5 * nll.abs(),
+        "{total} against {nll}"
+    );
+}
+
+/// A later period's value may read an entry of the parameter table (`A + offset`, 0.1), and a
+/// period that names no condition changes nothing.
+#[test]
+fn a_later_period_reads_the_parameter_table_and_an_empty_one_changes_nothing() {
+    let imported = import(&write_problem(
+        "period-reads-table",
+        &[
+            (
+                "conditions.tsv",
+                format!("{CONDITIONS}bump\tA\tA + offset\n"),
+            ),
+            (
+                "experiments.tsv",
+                "experimentId\ttime\tconditionId\ne1\t0\thigh\ne1\t2\t\ne1\t3\tbump\n".to_string(),
+            ),
+            (
+                "measurements.tsv",
+                rows_of_e1(&[("obs_A", "2.5"), ("obs_A", "4"), ("obs_B", "4")]),
+            ),
+        ],
+    ));
+    let (a, b) = closed_form(8.0, 0.0, KR, 3.0);
+    let (after, produced) = closed_form(a + 0.1, b, KR, 1.0);
+    let nll = nll_of(closed_form(8.0, 0.0, KR, 2.5).0, 0.1, true)
+        + nll_of(after, 0.1, true)
+        + nll_of(2.0 * produced + 0.1, 0.2, false);
+    let total = total(&imported);
+    assert!(
+        (total - nll).abs() <= 1e-5 * nll.abs(),
+        "{total} against {nll}"
+    );
+}
+
+/// What a later period, an event of the model, cannot be: each refused by name.
+#[test]
+fn what_a_later_period_cannot_change_is_refused_by_name() {
+    const TWO: &str = "experimentId\ttime\tconditionId\ne1\t0\thigh\ne1\t3\tbump\n";
+    let problem = |bump: &str| {
+        vec![
+            ("conditions.tsv", format!("{CONDITIONS}{bump}\n")),
+            ("experiments.tsv", TWO.to_string()),
+            ("measurements.tsv", rows_of_e1(&[("obs_A", "2")])),
+        ]
+    };
+    let with = |bump: &str, more: Vec<(&'static str, String)>| {
+        let mut files = problem(bump);
+        files.extend(more);
+        files
+    };
+    let trigger = |condition: &str| {
+        sbml().replace(
+            "</listOfReactions>",
+            &format!(
+                "</listOfReactions><listOfEvents><event id=\"own\" useValuesFromTriggerTime=\"true\">\
+                 <trigger initialValue=\"true\" persistent=\"true\"><math xmlns=\"{MATHML}\">{condition}\
+                 </math></trigger><listOfEventAssignments><eventAssignment variable=\"B\"><math \
+                 xmlns=\"{MATHML}\"><cn>1</cn></math></eventAssignment></listOfEventAssignments>\
+                 </event></listOfEvents>"
+            ),
+        )
+    };
+    let time =
+        "<csymbol encoding=\"text\" definitionURL=\"http://www.sbml.org/sbml/symbols/time\">\
+                t</csymbol>";
+    let cases: Vec<Case> = vec![
+        (
+            "later-table-entry",
+            problem("bump\tA\tA + 1\nbump\tkf\t2"),
+            "sets kf, which is listed in the parameter table",
+        ),
+        (
+            "later-unknown",
+            problem("bump\tA\tA + 1\nbump\tnothing\t2"),
+            "target nothing is neither a species nor a constant parameter or compartment",
+        ),
+        (
+            "later-time",
+            problem("bump\tA\tA + time"),
+            "gives A a value that reads `time`",
+        ),
+        (
+            "later-undeclared",
+            problem("bump\tA\tA + zz"),
+            "gives A a value that reads `zz`, which neither the model nor the parameter table",
+        ),
+        (
+            "later-claimed",
+            with(
+                "bump\tA\tA + 1",
+                vec![(
+                    "model.xml",
+                    sbml().replace(
+                        "</listOfParameters>",
+                        "<parameter id=\"petab_e1_period_2\" value=\"1\" constant=\"true\"/></listOfParameters>",
+                    ),
+                )],
+            ),
+            "the import's id `petab_e1_period_2` is already used in the model",
+        ),
+        (
+            "first-reads-moved",
+            with(
+                "bump\tkr\t0.6\nstart\tA\t10 * kr",
+                vec![(
+                    "experiments.tsv",
+                    TWO.replace("\thigh", "\tstart"),
+                )],
+            ),
+            "condition start's value for A reads kr, which a later period changes",
+        ),
+        (
+            "first-assigned",
+            with(
+                "bump\tkr\t0.6",
+                vec![
+                    ("model.xml", sbml_with(&assignment("kr", "<cn>0.3</cn>"))),
+                    ("experiments.tsv", TWO.replace("\thigh", "\tpre")),
+                ],
+            ),
+            "condition pre sets kr, which has an initial assignment in the model",
+        ),
+        (
+            "gate-condition",
+            vec![
+                (
+                    "conditions.tsv",
+                    format!("{CONDITIONS}bump\tA\tA + 1\npetab_in_e1\tA\t2\n"),
+                ),
+                (
+                    "experiments.tsv",
+                    format!("{TWO}e3\t0\tpetab_in_e1\n"),
+                ),
+                (
+                    "measurements.tsv",
+                    format!("{}obs_A\te3\t1\t2.5\t\t0.1\n", rows_of_e1(&[("obs_A", "2")])),
+                ),
+            ],
+            "the import's condition id `petab_in_e1` is already used",
+        ),
+        (
+            "trigger-reads-changed",
+            with(
+                "bump\tA\tA + 1",
+                vec![(
+                    "model.xml",
+                    trigger(&format!(
+                        "<apply><and/><apply><geq/>{time}<cn>3</cn></apply><apply><gt/><ci>A</ci>\
+                         <cn>1</cn></apply></apply>"
+                    )),
+                )],
+            ),
+            "event `own` may be triggered where a later period starts, and reads A",
+        ),
+        (
+            "events-beside-equilibration",
+            vec![(
+                "model.xml",
+                trigger(&format!("<apply><geq/>{time}<cn>1</cn></apply>")),
+            ), ("experiments.tsv", EXPERIMENTS.replace("e3\t5\thigh\n", ""))],
+            "the model has events and experiment e2 starts from an equilibration",
+        ),
+        (
+            "start-not-positive",
+            vec![(
+                "parameters.tsv",
+                PARAMETERS.replace("kf\t0.001\t1000\t0.7", "kf\t0.001\t1000\t-1"),
+            )],
+            "parameter kf's start -1 is not positive",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (name, files, needle) in cases {
+        let error = refusal(name, &files, &lossy_request());
+        if !error.contains(needle) {
+            wrong.push(format!("{name}: {error}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
