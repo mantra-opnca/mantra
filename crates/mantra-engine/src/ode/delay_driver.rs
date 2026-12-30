@@ -783,6 +783,7 @@ dense or auto (which is dense here)"
                 .into(),
         ));
     }
+    crate::steady_state::refuse(subject, "a model with delayed states")?;
     if subject.start_equilibration().is_some() {
         return Err(refuse(
             "an equilibrated state start is not offered for a model with delayed states: its \

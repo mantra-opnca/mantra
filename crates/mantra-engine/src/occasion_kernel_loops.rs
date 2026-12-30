@@ -184,14 +184,22 @@ impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
         time: mantra_model::clocks::ClockInstant,
     ) -> Result<Vec<Option<ForwardValue>>> {
         let l = &self.latents;
-        self.model
-            .initial_state_with_kappa_and_period_and_group_value(
-                l.eta,
-                l.kappa(group),
-                l.period(period),
-                l.group,
-                time,
-            )
+        crate::steady_state::with_seeds(
+            self.model,
+            time,
+            0,
+            || self.maps(group, period),
+            |time| {
+                self.model
+                    .initial_state_with_kappa_and_period_and_group_value(
+                        l.eta,
+                        l.kappa(group),
+                        l.period(period),
+                        l.group,
+                        time,
+                    )
+            },
+        )
     }
 
     fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<ForwardValue>>> {
@@ -271,23 +279,59 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         let l = &self.latents;
         let local = if self.fixed_dim > 0 {
-            self.model
-                .joint_initial_state_with_kappa_and_period_and_group_second_order(
-                    l.eta,
-                    l.kappa(group),
-                    l.period(period),
-                    l.group,
-                    time,
-                )?
+            crate::steady_state::with_seeds(
+                self.model,
+                time,
+                self.fixed_dim
+                    + l.eta.len()
+                    + l.kappa(group).len()
+                    + l.period(period).len()
+                    + l.group.len(),
+                || {
+                    self.model
+                        .joint_seeds_with_kappa_and_period_and_group_second_order(
+                            l.eta,
+                            l.kappa(group),
+                            l.period(period),
+                            l.group,
+                        )
+                },
+                |time| {
+                    self.model
+                        .joint_initial_state_with_kappa_and_period_and_group_second_order(
+                            l.eta,
+                            l.kappa(group),
+                            l.period(period),
+                            l.group,
+                            time,
+                        )
+                },
+            )?
         } else {
-            self.model
-                .initial_state_with_kappa_and_period_and_group_second_order(
-                    l.eta,
-                    l.kappa(group),
-                    l.period(period),
-                    l.group,
-                    time,
-                )?
+            crate::steady_state::with_seeds(
+                self.model,
+                time,
+                l.eta.len() + l.kappa(group).len() + l.period(period).len() + l.group.len(),
+                || {
+                    self.model
+                        .seeds_with_kappa_and_period_and_group_second_order(
+                            l.eta,
+                            l.kappa(group),
+                            l.period(period),
+                            l.group,
+                        )
+                },
+                |time| {
+                    self.model
+                        .initial_state_with_kappa_and_period_and_group_second_order(
+                            l.eta,
+                            l.kappa(group),
+                            l.period(period),
+                            l.group,
+                            time,
+                        )
+                },
+            )?
         };
         let slots = self.slot_map(group, period);
         Ok(local

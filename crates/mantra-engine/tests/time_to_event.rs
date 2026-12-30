@@ -327,6 +327,7 @@ fn repeated_events_and_resets_are_refused_by_name() {
     reset.event = mantra_data::EventKind::Reset {
         compartments: Vec::new(),
         assignment: None,
+        steady_state: None,
     };
     population.subjects[0].events.insert(1, reset);
     let error = simulate_subject(&plan, &population.subjects[0], &[0.0], solver())

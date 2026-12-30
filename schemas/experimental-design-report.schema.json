@@ -464,6 +464,13 @@
           },
           "type": "array"
         },
+        "model_infusions": {
+          "description": "The dose records whose source says the model gives the infusion's rate or duration (issue\n#495), written by a binding with `rate_codes`. Read where the events meet a model, which\nis refused unless it gives the quantity: it would otherwise take the dose at once.",
+          "items": {
+            "$ref": "#/$defs/ModelInfusion"
+          },
+          "type": "array"
+        },
         "record_values": {
           "description": "Declared per-record values of observation-class records (issue #329).",
           "items": {
@@ -2058,7 +2065,7 @@
           "type": "object"
         },
         {
-          "description": "A state action (issue #105): set the named compartments (empty = every compartment of the\nstructural component) back to their declared initial amounts, evaluated at the reset time —\nzero for a compartment with no declared `initial_state`. It changes compartment amounts\nonly: active infusions are input processes and continue, while dose-history kernels\n(absorption models) drop the history before the reset because that history is their state.\nA reset that shares a timestamp with any other state action needs explicit `order` on every\nsuch record, because reset-then-dose and dose-then-reset are different states.\n\nWith `assignment` (issue #329, slice 3) the reset instead sets the states a `generic_ode`\ncomponent's declared state assignment of that id names to the assignment's values,\nevaluated at the reset time, and leaves every other state as it is; `compartments` is then\nempty. Every other rule of a reset holds (order, infusions in force).",
+          "description": "A state action (issue #105): set the named compartments (empty = every compartment of the\nstructural component) back to their declared initial amounts, evaluated at the reset time —\nzero for a compartment with no declared `initial_state`. It changes compartment amounts\nonly: active infusions are input processes and continue, while dose-history kernels\n(absorption models) drop the history before the reset because that history is their state.\nA reset that shares a timestamp with any other state action needs explicit `order` on every\nsuch record, because reset-then-dose and dose-then-reset are different states.\n\nWith `assignment` (issue #329, slice 3) the reset instead sets the states a `generic_ode`\ncomponent's declared state assignment of that id names to the assignment's values,\nevaluated at the reset time, and leaves every other state as it is; `compartments` is then\nempty. Every other rule of a reset holds (order, infusions in force).\n\nWith `steady_state` (issue #495) the reset instead sets the state to the periodic state of\na regimen given for ever before it (see [`mantra_types::steady_state::SteadyStateRegimen`]);\n`compartments` and `assignment` are then absent. In its `replace` mode it also cancels what\nearlier doses left running or on its way, which no other reset does; an implied infusion\nthat has not ended continues after it.",
           "properties": {
             "assignment": {
               "type": [
@@ -2075,6 +2082,16 @@
             "kind": {
               "const": "reset",
               "type": "string"
+            },
+            "steady_state": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SteadyStateRegimen"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -4533,6 +4550,41 @@
             "states"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "ModelInfusion": {
+      "additionalProperties": false,
+      "description": "A dose record whose source says that the model gives its infusion's rate or duration (issue\n#495). Written by a binding with `rate_codes`, and checked where the events meet a model: one\nthat does not give the quantity would read the record as a bolus.",
+      "properties": {
+        "gives": {
+          "$ref": "#/$defs/ModelInfusionQuantity"
+        },
+        "source_row": {
+          "description": "The dose record's own source row.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_row",
+        "gives"
+      ],
+      "type": "object"
+    },
+    "ModelInfusionQuantity": {
+      "description": "What a code of the `RATE` column says the model gives of an infusion.",
+      "oneOf": [
+        {
+          "const": "model_rate",
+          "description": "The infusion's rate (NONMEM's `RATE = -1`).",
+          "type": "string"
+        },
+        {
+          "const": "model_duration",
+          "description": "Its duration (`RATE = -2`).",
+          "type": "string"
         }
       ]
     },
@@ -9004,6 +9056,102 @@
         "gradient_norm",
         "optimizer_evaluations",
         "trace"
+      ],
+      "type": "object"
+    },
+    "SteadyStateHistory": {
+      "description": "What the implied doses met, where something the periodic state reads varies in the subject.",
+      "oneOf": [
+        {
+          "const": "held_at_record",
+          "description": "The values in force at the reset hold for the whole implied history.",
+          "type": "string"
+        }
+      ]
+    },
+    "SteadyStateMode": {
+      "description": "What the reset does to the state in force.",
+      "oneOf": [
+        {
+          "const": "replace",
+          "description": "Every compartment takes the periodic state, and what earlier doses left running or on its\nway is cancelled (`SS = 1`).",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "The periodic state is added to the state in force, and earlier doses continue (`SS = 2`).\nSuperposition, so defined for a linear system alone.",
+          "type": "string"
+        }
+      ]
+    },
+    "SteadyStateRegimen": {
+      "additionalProperties": false,
+      "description": "The periodic state of a regimen.\n\nWith an `interval`, the implied doses are given at every `interval` before the reset's time,\nthe last one interval before it. Each arrives its lag after it is given, and an infusion among\nthem that has not ended by the reset continues after it. The dose of the row itself is a record\nof its own.\n\nWithout an `interval`, `rate` alone is a constant infusion that has run for ever and ends at the\nreset: the state is the equilibrium under it.",
+      "properties": {
+        "administration": {
+          "$ref": "#/$defs/DoseAdministration",
+          "description": "The route of the implied doses."
+        },
+        "amount": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bioavailability": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "duration": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SteadyStateHistory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interval": {
+          "description": "The time between two implied doses, in the event time unit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lag": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mode": {
+          "$ref": "#/$defs/SteadyStateMode"
+        },
+        "rate": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "administration",
+        "mode"
       ],
       "type": "object"
     },

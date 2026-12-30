@@ -330,6 +330,15 @@ pub struct PosteriorSampleResult {
     pub lanes: Option<crate::result::LaneUse>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// Where random effects are held at zero (issue #494), that the sampler ran on the model
+    /// without them: `model` and the retained draws are in the package's own form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
+    /// Where the plan has occasion effects (issue #494), the single-level form the sampler ran
+    /// on. The population coordinates and `model` are the package's own; retained effects are
+    /// named one per occasion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_level_form: Option<String>,
 }
 
 impl PosteriorSampleResult {

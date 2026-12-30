@@ -276,6 +276,7 @@ fn subject_at(
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
         ));
     }

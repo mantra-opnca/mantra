@@ -648,7 +648,7 @@
   },
   "iov-lumped-uncertainty-comparison": {
    "class": "core",
-   "known_gate_failure": "its full verification fails one gated check by design: `lumped_expected_block_product`'s SIGMA_ADD coverage is 90.0% against a nominal 95% (Wilson interval [0.842, 0.938]), left failing rather than tuned away (validation/iov_lumped_eta/README.md)"
+   "known_gate_failure": "its full verification fails one gated check by design: `lumped_expected_block_product`'s SIGMA_ADD coverage is 90.7% against a nominal 95% (Wilson interval [0.849, 0.944]), left failing rather than tuned away (validation/iov_lumped_eta/README.md)"
   },
   "iov-lumped-uncertainty-comparison-smoke": {
    "class": "core"

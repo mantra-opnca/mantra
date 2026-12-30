@@ -23,9 +23,11 @@ use super::result::{
     SamplingPriorRecord, StartRecord, WalkScale, POSTERIOR_DRAWS_SCHEMA,
 };
 use super::target::{PosteriorTarget, PotentialParts};
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::geometric_uncertainty::{
     apply_coordinates_of, natural_parameter_descriptors_of, parameter_point_at_of,
 };
+use crate::held_zero_form::HeldAtZero;
 use crate::population_prior::{PopulationPriorDocument, ResolvedPopulationPrior};
 use crate::{FitConfig, OptimizerKind};
 
@@ -54,14 +56,35 @@ pub fn fit_posterior_sampling(
     }
     crate::population_prior::require_read_by(config, ENTRY_POINT)?;
     crate::model_events_support::check_model_events_fit_on(kernel, initial, config, ENTRY_POINT)?;
+    // Issue #494: a plan with effects held at zero runs without them.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(held) = HeldAtZero::of(&bound, config)? {
+        let result = fit_posterior_sampling(kernel, held.plan(), population, policy, &held.config)?;
+        return held.posterior_sample(result);
+    }
+    // Issue #494: a plan with occasion effects is sampled in its single-level form, whose
+    // population coordinates are the plan's own.
+    if let Some(form) = OccasionReplicas::of(&bound, population, policy, kernel.name())? {
+        let mut result = mantra_engine::prepared::region(
+            &form.population.subjects,
+            policy.num_threads,
+            || fit_in_region(kernel, &bound, &form.plan, &form.population, policy, config),
+        )??;
+        result.single_level_form = Some(form.sampling_note());
+        return Ok(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(kernel, initial, population, policy, config)
+        let bound = crate::dispatch::bind_for_fit(initial, population)?;
+        fit_in_region(kernel, &bound, &bound, population, policy, config)
     })?
 }
 
+/// Samples `named`'s posterior on `plan`, itself or the form it is sampled in
+/// (`PosteriorTarget::named_by`).
 fn fit_in_region(
     kernel: OptimizerKind,
-    initial: &ExecutableModelPlan,
+    named: &ExecutableModelPlan,
+    plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
@@ -76,14 +99,18 @@ fn fit_in_region(
              docs/posterior-sampling.md)"
         )));
     };
-    let bound = crate::dispatch::bind_for_fit(initial, population)?;
-    let plan = bound.as_ref();
     crate::catalog::validate_plan_structure(plan, ENTRY_POINT)?;
     let rules = config.posterior_sampling.clone().unwrap_or_default();
     rules.validate_for(name)?;
+    if rules.retain_latent && plan.eta_ids.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "{name}: `retain_latent` keeps each subject's random effects, and the model has none"
+        )));
+    }
     sample(
         kernel,
         POSTERIOR_SAMPLING_OBJECTIVE,
+        named,
         plan,
         population,
         policy,
@@ -143,6 +170,7 @@ pub fn sample_fixed_effects_posterior(
             OptimizerKind::Nuts,
             objective,
             bound.as_ref(),
+            bound.as_ref(),
             population,
             policy,
             prior,
@@ -151,9 +179,11 @@ pub fn sample_fixed_effects_posterior(
     })?
 }
 
+#[allow(clippy::too_many_arguments)]
 fn sample(
     kernel: OptimizerKind,
     objective: &str,
+    named: &ExecutableModelPlan,
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -161,8 +191,8 @@ fn sample(
     mut rules: PosteriorSamplingPolicy,
 ) -> Result<PosteriorSampleResult> {
     let name = kernel.name();
-    let target = PosteriorTarget::new(plan, population, policy, document, name)?;
-    let resolved = Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
+    let target = PosteriorTarget::named_by(named, plan, population, policy, document, name)?;
+    let resolved = Arc::new(ResolvedPopulationPrior::resolve(document, named)?);
     let (starts, start) = starts(&target, plan, population, policy, &rules, &resolved)?;
     let schedule = ChainSchedule {
         seed: rules.seed,
@@ -223,7 +253,7 @@ fn sample(
             PosteriorSummary::of(label.clone(), &by_chain(&|row| row.draw.auxiliary[j]))
         })
         .collect::<Result<Vec<_>>>()?;
-    let descriptors = natural_parameter_descriptors_of(plan)?;
+    let descriptors = natural_parameter_descriptors_of(named)?;
     let natural = descriptors
         .iter()
         .enumerate()
@@ -277,9 +307,17 @@ fn sample(
         }
     }
 
+    if plan.eta_ids.is_empty() && objective == POSTERIOR_SAMPLING_OBJECTIVE {
+        diagnostics.push(format!(
+            "the model has no random effect: the posterior is that of the population coordinates \
+             under {} and the prior",
+            mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME
+        ));
+    }
+
     let output_model = rules.output_model;
     let model = match output_model {
-        OutputModel::Start => plan.model.clone(),
+        OutputModel::Start => named.model.clone(),
         OutputModel::PosteriorMean | OutputModel::PosteriorMedian => {
             let point: Vec<f64> = coordinates
                 .iter()
@@ -296,7 +334,7 @@ fn sample(
                  declared as a summary: not an estimate, and not a point of highest density",
                 output_model.name().replace('_', " ")
             ));
-            apply_coordinates_of(plan, &point)?.model.clone()
+            apply_coordinates_of(named, &point)?.model.clone()
         }
     };
     if !start.subjects_at_prior_mean.is_empty() {
@@ -339,6 +377,8 @@ fn sample(
     };
 
     Ok(PosteriorSampleResult {
+        held_zero_form: None,
+        single_level_form: None,
         objective_name: objective.into(),
         optimizer: name.into(),
         state: match (nuts, auxiliary.is_empty()) {
@@ -386,7 +426,7 @@ fn sample(
             digest: resolved.digest.clone(),
             declaration: document.clone(),
         },
-        held: plan.held_parameter_request(),
+        held: named.held_parameter_request(),
         lanes: target.lane_use(),
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         rules,
@@ -489,11 +529,11 @@ fn starts(
             let (draws, _, prior_rejections, auxiliaries) =
                 crate::population_prior::predictive::draw_population_prior_with_auxiliary(
                     resolved,
-                    plan,
+                    target.named(),
                     rules.seed,
                     rules.chains,
                 )?;
-            let layout = crate::read_coordinates(plan)?.layout().clone();
+            let layout = crate::read_coordinates(target.named())?.layout().clone();
             let starts = draws
                 .iter()
                 .zip(&auxiliaries)
@@ -519,7 +559,7 @@ fn nuts_rows(
     retain_latent: bool,
     threads: Option<usize>,
 ) -> Result<Vec<Vec<Row>>> {
-    let plan = target.plan();
+    let plan = target.named();
     runs.iter()
         .map(|run| {
             let rows = mantra_exec::map_outer(Axis::Draw, threads, run.draws.len(), |d| {
@@ -560,7 +600,7 @@ fn gibbs_rows(
     runs: &[GibbsChainRun],
     threads: Option<usize>,
 ) -> Result<Vec<Vec<Row>>> {
-    let plan = target.plan();
+    let plan = target.named();
     runs.iter()
         .map(|run| {
             let rows = mantra_exec::map_outer(Axis::Draw, threads, run.draws.len(), |d| {

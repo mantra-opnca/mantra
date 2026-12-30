@@ -59,7 +59,7 @@ refused by name:
 - ADDL on a row that is not a dose;
 - ADDL on a row with a nominal time, since a repeat's nominal time is never synthesized.
 
-`SS` stays refused. Every record keeps a row of its own, because the engine names a record by its
+A steady-state row's repeats are ordinary doses after it ("Steady-state doses" below). Every record keeps a row of its own, because the engine names a record by its
 row: the repeats carry rows numbered after the last data row, in the order the expansion makes
 them (data row, then dose index). The report's `dose_expansion` table maps each repeat to its data
 row and index. The data row's lineage lists the repeats' canonical indices and an `ADDL n at II d`
@@ -204,7 +204,7 @@ The per-kind priorities of `mantra.data-binding/v1alpha1` (`bolus_dose`, `extrav
 v1alpha2, naming the field that replaces them. They are part of the profile's hash where set.
 
 The executable scope is one structural component with one or more continuous endpoints
-(issue #46). A time-invariant covariate is supported (below), and ADDL/II is bound as explicit doses (above); SS, nominal time derivations,
+(issue #46). A time-invariant covariate is supported (below), and ADDL/II is bound as explicit doses (above) and SS as a steady-state reset (below); nominal time derivations,
 offset conversions, and other unsupported semantics are rejected rather than partially
 interpreted.
 
@@ -304,8 +304,7 @@ caller to this standalone artifact.
 
 A `reset` state action (issue #105; `docs/model-ir.md`) can be authored directly in a
 `mantra.events/v1alpha5` document. CSV binding does not lower a `RESET` column, which stays an
-unsupported semantic column and is rejected rather than interpreted, and a steady-state dose has no
-reading yet (`docs/reset-steady-state-conventions.md`).
+unsupported semantic column and is rejected rather than interpreted.
 
 ### Resets (issue #495)
 
@@ -339,6 +338,59 @@ A reset row of another tool's dataset is bound under a declared code, as the dec
 
 A profile that declares no reset class is read, hashed and bound as before, and
 `mantra.data-binding/v1alpha1` refuses the classes by name.
+
+### Steady-state doses (issue #495)
+
+`columns.ss` (an `SS` column, otherwise refused as an unsupported semantic column) is read by declared
+codes, with the interval in `columns.ii`:
+
+```json
+"steady_state": {
+  "codes": {"0": "none", "1": "replace", "2": "add", "3": "replace_from_current"},
+  "history": "held_at_record"
+}
+```
+
+- A marked row binds to two records of the one row: a `reset` carrying the row's regimen as
+  `steady_state`, then the row's own dose. The dose keeps its order, from the row's order cell or
+  `event_priorities`, and the reset takes the one before it, or `event_priorities.reset` where the row
+  has no order cell. A row with no order for its dose is refused.
+  `docs/model-ir.md` says what the state is.
+- `replace` sets every compartment and cancels what earlier doses left running or on its way, the
+  repeats of an earlier `ADDL` included; the report notes each repeat it left out. `add` adds the
+  steady state to the state in force and is defined for a linear system alone.
+  `replace_from_current` is `replace`: NONMEM's `SS = 3` differs only in where its solver starts, and
+  the report says so.
+- A constant infusion (`AMT` blank or zero, `RATE` positive, `II` blank or zero) binds to the reset
+  alone, because it ends at the row's time.
+- `ADDL` on a marked row gives ordinary doses after it. On a `reset_then_dose` row the plain reset
+  comes first, so the row gives three records.
+- `history` declares that every value the implied doses would read (a covariate, a clock, an
+  occasion effect) held at its value on the row. Without it, a model that reads one that varies refuses
+  the events when they meet it.
+- A code that is not mapped is refused, and so is a steady state on a row that is not a dose.
+
+### Dosing codes and convention sets (issue #495)
+
+Three more declarations read another tool's codes. Each is absent by default, and a profile without
+them is read, hashed and bound as before.
+
+- `rate_codes` maps a code of the `RATE` column to `model_rate` (NONMEM's `-1`) or `model_duration`
+  (`-2`): the model gives that quantity of the row's infusion. The bound document lists such rows as
+  `model_infusions`, and a model that does not give the quantity refuses them, because it would read
+  the dose as a bolus.
+- `missing_tokens` lists cell texts that mean blank, such as `.`. The report counts the cells read so.
+- An event class `other` (`EVID = 2`) reads the row's covariates and series and makes no event of it. A
+  row of that class with an amount, rate, duration or value is refused.
+
+`conventions` names a published, versioned set that stands for such declarations. There is one,
+`nonmem-codes/v1`: event codes 0 to 4, resets to zero, `.` as missing, and `RATE` of `-1` and `-2`. The
+binder writes the set out as the declarations it stands for and reads only those; the report's
+`conventions` shows them. A code the profile gives another meaning than the set is refused. A set
+is never a default, and `SS` is in none, because what the history held is the analyst's to state.
+
+A refusal that recognizes one of these codes, or a `-99`, prints the declaration that would accept it.
+It never applies it.
 
 ### FREM covariates (issue #212)
 

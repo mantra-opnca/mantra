@@ -159,9 +159,11 @@ points (`tests/stochastic_parallel_invariance.rs`, `just stochastic-invariance-s
 
 By name:
 - occasion, group, mixture and FREM plans (a mixture's classes would be a second mixing
-  distribution over the same support), held-zero effects, and a free `omega` cell read by an
-  expression (occasion effects declared as `iov_lumped` are coordinates of the support);
-- process noise, and a censored record whose likelihood defines no probability for it;
+  distribution over the same support), and a free `omega` cell read by an
+  expression (occasion effects declared as `iov_lumped` are coordinates of the support; an effect
+  held at zero is not one: its box must contain zero, and the support is over the others, issue #494);
+- process noise whose drift, diffusion or read-out has no exact Kalman law
+  ([`differential-sde.md`](differential-sde.md)), and a censored record whose likelihood defines no probability for it;
 - Omega relations;
 - a plan with no random effect;
 - a population prior: the support distribution has no parameters for it to describe;

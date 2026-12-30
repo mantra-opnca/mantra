@@ -463,6 +463,28 @@ impl BindingPlan {
             }
             let mut subjects = BTreeSet::new();
             let mut source_rows = Vec::new();
+            if template.records.iter().any(|record| {
+                matches!(
+                    record.event,
+                    EventKind::Reset {
+                        steady_state: Some(_),
+                        ..
+                    }
+                )
+            }) {
+                let changed: BTreeSet<&SubjectId> = decision
+                    .records
+                    .iter()
+                    .map(|record| &template.records[record.index].subject)
+                    .collect();
+                mantra_data::refuse_dose_change_at_steady_state(
+                    template
+                        .records
+                        .iter()
+                        .filter(|record| changed.contains(&record.subject)),
+                    &format!("decision `{}`", decision.id),
+                )?;
+            }
             for record in &decision.records {
                 let (value, _) = decision.resolve_value(record, values);
                 check_resolved(decision, record, value, &self.decision_labels)?;

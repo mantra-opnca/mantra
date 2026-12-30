@@ -94,8 +94,8 @@ much), so it could not show absorption; it was strengthened rather than tuned pe
 |---|---:|---|---|---|
 | identity, `fit` (occasion fitter) | `-930.84` | yes (17 it) | **`2.62e-18`** (rejects; skew, `epsilon = 0.49`) | 14.35 (`CL`; `+12.9%`) |
 | shash, `fit` (occasion fitter) | `-975.68` | yes (39 it) | `0.41` | 12.88 (`+1.3%`) |
-| tukey_g_h, `fit` (occasion fitter) | `-975.57` | yes (30 it) | `0.28` | 12.95 (`+1.9%`) |
-| shash on `iov_lumped` group etas, `fit --optimizer rtr` | `-975.78` | yes (35 it) | (not an occasion report) | 12.88 (`+1.3%`) |
+| tukey_g_h, `fit` (occasion fitter) | `-975.57` | yes (25 it) | `0.28` | 12.95 (`+1.9%`) |
+| shash on `iov_lumped` group etas, `fit --optimizer rtr` | `-975.68` | yes (28 it) | (not an occasion report) | 12.88 (`+1.3%`) |
 <!-- arms:end -->
 
 <!-- findings:start -->
@@ -105,8 +105,8 @@ much), so it could not show absorption; it was strengthened rather than tuned pe
 - **Independent check.** `mantra diagnostics --enable-shash` on each fitted model gives the same
   side of the threshold (`3.03e-18`, `0.403`, `0.279`); it is a separate CLI evaluation, not the fit's
   embedded report.
-- **Cross-representation.** The `iov_lumped` fit recovers `epsilon = 0.537`, `delta = 0.608`
-  (truth `0.5`, `0.6`). The occasion shash fit lies within `0.10` nat of it in objective and within
+- **Cross-representation.** The `iov_lumped` fit recovers `epsilon = 0.539`, `delta = 0.611`
+  (truth `0.5`, `0.6`). The occasion shash fit lies within `3.4e-6` nat of it in objective and within
   `0.0%` in median CL.
 <!-- findings:end -->
 - **Median CL, not `CL`.** For `shash` the identifiable combination is `CL exp(sinh(epsilon/delta))`
@@ -137,8 +137,13 @@ identity, `0.08` shash, `0.45` tukey), so they are not comparable across arms.
 an expected-information *block product*, not an observed Hessian, and its fixed block is the
 linearized marginal law's information `dmu^T V^-1 dmu` at each unit's joint conditional mode (issue
 #330, which replaced the conditional Gauss-Newton block this section first described), which
-ignores the mode's dependence on the fixed effects; no coverage study was run, so these are reported SDs, not validated intervals. (iii) Every
-arm reports `status = ok`. Until issue #390 the declared arms reported `warning`, `qualified =
+ignores the mode's dependence on the fixed effects; no coverage study was run, so these are reported SDs, not validated intervals. (iii)
+<!-- status-prose:start -->
+An arm that met its gradient tolerance reports `status = ok`; `tukey_g_h` reports `warning`,
+because its fit ended where a fresh evaluation of its point moved the objective by more than the next
+step was predicted to gain (issue #408), which its one boundary diagnostic states.
+<!-- status-prose:end -->
+Until issue #390 the declared arms reported `warning`, `qualified =
 false`, because `Auto`'s switch note was a `boundary_diagnostics` entry and the qualification
 treats any boundary diagnostic as disqualifying; the note says how the fit's own metric was built,
 not where the fit is, so it is now `fit_metric_provenance`, on the eta path as on this one.
@@ -146,11 +151,11 @@ not where the fit is, so it is now `fit_metric_provenance`, on the eta path as o
 ### SHASH on a kappa under the occasion fitter
 
 <!-- open-finding:start -->
-The occasion shash fit converges in 39 iterations (gradient `6.5e-6`), `0.10` nat above the `iov_lumped` fit
-of the same model, which converges in 35.
+The occasion shash fit converges in 39 iterations (gradient `6.5e-6`), within `3.4e-6` nat of the `iov_lumped` fit
+of the same model, which converges in 28.
 <!-- open-finding:end -->
 <!-- open-tail:start -->
-`tukey_g_h` (no `T(0)` shift) converges in 30 iterations.
+`tukey_g_h` (no `T(0)` shift) converges in 25 iterations.
 <!-- open-tail:end -->
 An earlier, unstamped run of this study (before issue #279's revision stamps) recorded this fit not
 reaching the gradient tolerance in 500 iterations (gradient `0.015`, objective `-975.53`), with
@@ -173,7 +178,7 @@ Regenerate with `python3 validation/scripts/plot_kappa_transforms.py .` (part of
 it exits without plotting until the on-demand study has produced `reports/`).
 
 <!-- plateau:start -->
-Every occasion arm meets the primary `1e-5` gradient certificate.
+Only `identity`, `shash` meet the primary `1e-5` gradient certificate; the others stop on the objective-plateau rule (`plateau_gradient_multiplier`).
 <!-- plateau:end -->
 
 ## 6. Not done
@@ -195,3 +200,9 @@ Every occasion arm meets the primary `1e-5` gradient certificate.
   `tukey_g_h` shape coordinate the ridge's inverse as variance and the declared shash's `CL` an
   implausibly large SD; superseded by the field resolving the block once at the fitted point
   (section 3); see git history at 4d4bf2e0.
+- Issue #506: the `iov_lumped` arm's block was dense and left the later occasions' covariances with
+  `ETA_V` out of the tie, a larger model whose optimum lay `0.10` nat lower (`-975.78`); superseded
+  by the declared block-diagonal structure, under which the two representations are one model.
+- Issue #408: the `tukey_g_h` fit once ran five refused steps on to a gradient of `2.9e-6` and
+  reported `status = ok`; superseded by the fresh re-evaluation that ends it at the objective's
+  resolution (section 4).

@@ -327,7 +327,7 @@ fn width<T: DualNumber>(fixed: &BTreeMap<SemanticId, T>) -> usize {
 }
 
 /// The rate matrix `K` of one seeding, indexed `[to][from]`.
-fn rate_matrix<T: DualNumber>(
+pub(crate) fn rate_matrix<T: DualNumber>(
     model: &ExecutableModelPlan,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
@@ -1013,11 +1013,22 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
             EventKind::Reset {
                 compartments,
                 assignment,
+                steady_state,
             } => {
                 // A baseline that reads the event time is the one in force at the reset (#303);
                 // a declared state assignment's values are evaluated there (#329).
                 let at_reset;
-                let baseline = if model.initial_state_reads_time() || assignment.is_some() {
+                let baseline = if steady_state.is_some() {
+                    let instant = ClockInstant::from(record.time);
+                    at_reset = crate::steady_state::linear_baseline(
+                        model,
+                        &fixed,
+                        &random,
+                        dim,
+                        crate::steady_state::at_record(model, subject, record, instant)?,
+                    )?;
+                    &at_reset
+                } else if model.initial_state_reads_time() || assignment.is_some() {
                     at_reset = model.initial_state_forward(
                         &fixed,
                         &random,
@@ -1031,7 +1042,11 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 for index in
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
-                    amounts[index] = crate::initial_state::amount_or_zero(baseline, index, dim);
+                    amounts[index] = crate::steady_state::after_reset(
+                        steady_state.as_deref(),
+                        &amounts[index],
+                        crate::initial_state::amount_or_zero(baseline, index, dim),
+                    );
                 }
             }
             EventKind::BolusDose { amount } => {

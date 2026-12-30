@@ -186,11 +186,11 @@ Results (`reports/fit_occasion.json`, `uncertainty_iov_lumped.json`; truth in pa
 <!-- rq-a-table:start -->
 | Parameter (truth) | Occasion arm (`fit`, occasion fitter) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
 |---|---|---|
-| CL (5) | 4.9633 (SE 0.0730) | 4.9611 (SE 0.1279) |
-| V (50) | 49.549 (SE 0.680) | 49.568 (SE 1.416) |
-| SIGMA_ADD (0.3) | 0.2790 (SE 0.00836) | 0.2787 (SE 0.00850) |
-| Omega_V (0.04) | 0.02971 (SE 0.00779) | 0.03077 (SE 0.00830) |
-| Shared occasion variance (0.05) | Pi = 0.06226 (SE 0.01246) | tied Omega = 0.06369 (SE 0.01334) |
+| CL (5) | 4.9633 (SE 0.1253) | 4.9635 (SE 0.1275) |
+| V (50) | 49.549 (SE 1.391) | 49.562 (SE 1.412) |
+| SIGMA_ADD (0.3) | 0.2790 (SE 0.00836) | 0.2789 (SE 0.00850) |
+| Omega_V (0.04) | 0.02971 (SE 0.00779) | 0.03018 (SE 0.00797) |
+| Shared occasion variance (0.05) | Pi = 0.06226 (SE 0.01246) | tied Omega = 0.06320 (SE 0.01321) |
 <!-- rq-a-table:end -->
 
 Every point estimate of one arm falls well within the other arm's standard error. The lumped arm's
@@ -199,10 +199,10 @@ SEs come from `mantra uncertainty --request full_observed_laplace_hessian`, whic
 `derivation: tied_to(omega_variance[ETA_CL_OCC1])` entries, the reporting convention of
 `validation/covariance_replication/README.md`; this is end-to-end evidence that the exact joint
 higher-order machinery of `mantra-information`/`mantra-geometry` reaches an `iov_lumped` model. The
-larger lumped-arm SEs for CL/V are explained by RQ-e (a metric-choice artifact).
+lumped arm's SEs are within a few percent of the occasion arm's; RQ-e compares the metrics behind them.
 
 <!-- rq-a-rtr:start -->
-With the default optimizer (`rtr`, no `--optimizer` flag; `reports/fit_iov_lumped_rtr.json`) the lumped arm converges to CL=4.9612, V=49.555, SIGMA_ADD=0.2789, tied Omega=0.06270, matching the `joint-simultaneous` arm well within either arm's SE, and
+With the default optimizer (`rtr`, no `--optimizer` flag; `reports/fit_iov_lumped_rtr.json`) the lumped arm converges to CL=4.9633, V=49.549, SIGMA_ADD=0.2790, tied Omega=0.06226, matching the `joint-simultaneous` arm well within either arm's SE, and
 <!-- rq-a-rtr:end -->
 `mantra uncertainty --request expected_block_product.uncertainty-request.json` succeeds on that fit
 (`reports/uncertainty_iov_lumped_expected_block_product.json`).
@@ -239,8 +239,9 @@ produced by design structure (a group nobody realizes) rather than sparse sampli
 
 ### RQ-e: occasion vs. lumped uncertainty
 
-**Answer: the larger lumped-arm SEs for CL/V in RQ-a are a metric-choice artifact, not a property of
-the `iov_lumped` representation.**
+**Answer: the two representations report the same uncertainty. Under the like-for-like metric their
+mean SEs agree within 3% for every parameter, and the lumped arm's observed Laplace Hessian agrees
+with both.**
 
 A structurally unified metric is out of scope: the occasion Laplace closure deliberately excludes the
 log-determinant's curvature (research question A of [`../occasion_logdet_backend_spike`](../occasion_logdet_backend_spike/README.md),
@@ -263,19 +264,19 @@ Full run (N=150; Wilson half-width about ±3.5% at p=0.95), mean reported SE (`r
 
 | Parameter | occasion SE | lumped `expected_block_product` SE (ratio) | lumped `full_observed_laplace_hessian` SE (ratio) |
 |---|---|---|---|
-| CL | 0.07902 | 0.07903 (1.00x) | 0.1211 (1.53x) |
-| V | 0.737 | 0.7362 (1.00x) | 1.559 (2.12x) |
-| omega_variance[ETA_V] | 0.009626 | 0.009753 (1.01x) | 0.009958 (1.03x) |
-| shared occasion variance | 0.01152 | 0.01123 (0.98x) | 0.01183 (1.03x) |
-| SIGMA_ADD | 0.00895 | 0.008652 (0.97x) | 0.00902 (1.01x) |
+| CL | 0.1192 | 0.1192 (1.00x) | 0.1209 (1.01x) |
+| V | 1.548 | 1.548 (1.00x) | 1.561 (1.01x) |
+| omega_variance[ETA_V] | 0.009626 | 0.00961 (1.00x) | 0.009765 (1.01x) |
+| shared occasion variance | 0.01152 | 0.01118 (0.97x) | 0.01175 (1.02x) |
+| SIGMA_ADD | 0.00895 | 0.008662 (0.97x) | 0.009002 (1.01x) |
 <!-- rq-e-table:end -->
 
 <!-- rq-e-reading:start -->
-- `expected_block_product_information` tracks the occasion arm's SE for every parameter (0.97-1.01x). `full_observed_laplace_hessian` is 1.5-2.1x larger for the two fixed effects and within about 3% on every variance-type parameter.
-- CL/V empirical 95% coverage runs below nominal in the occasion and `expected_block_product` arms alike (CL 85.3%, V 56-58%): a finite-sample property of this K=3/50-subject design's two coupled fixed effects, the same in the two arms and so a design property, not a representational one. It is reported, not gated, following `calibration_ladder`'s handling of boundary/design-driven under-coverage (issues #132, #134). `full_observed_laplace_hessian`'s larger CL/V SEs cover 98% and 90%: variance inflation, not a correction of the under-coverage, so they are not "conservative".
+- `expected_block_product_information` tracks the occasion arm's SE for every parameter (0.97-1.00x). `full_observed_laplace_hessian` is 1.01x the occasion arm's for the two fixed effects and within about 2% on every variance-type parameter.
+- CL/V empirical 95% coverage is alike in the occasion and `expected_block_product` arms (CL 98.0%, V 91.3%) and under `full_observed_laplace_hessian` (CL 98.0%, V 91.3%): the interval on the coverage of V misses the nominal 95% in at least one arm; it is reported, not gated.
 <!-- rq-e-reading:end -->
 <!-- rq-e-verification:start -->
-- Verification: smoke (N=20) 37/37 checks pass; full 36/37. The failing check is `lumped_expected_block_product`'s `SIGMA_ADD` coverage at 90.0% against nominal 95% (Wilson CI `[0.842, 0.938]`), left gated and failing rather than tuned away; it matches the boundary-constrained-parameter coverage pattern the calibration-ladder work documents, not a new defect.
+- Verification: smoke (N=20) 37/37 checks pass; full 36/37. The failing check is `lumped_expected_block_product`'s `SIGMA_ADD` coverage at 90.7% against nominal 95% (Wilson CI `[0.849, 0.944]`), left gated and failing rather than tuned away; it matches the boundary-constrained-parameter coverage pattern the calibration-ladder work documents, not a new defect.
 <!-- rq-e-verification:end -->
 
 ## Regenerating
@@ -308,3 +309,7 @@ cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fi
 - 2026-09-18 (`02ca6edf`): RQ-e answered, CLI tests and docs, all 8 optimizers confirmed, `matrix_free.rs` moved off the guarded first-order call; issue #183 closed.
 - 2026-09-19 (`ee492504`, issue #192): masked first-order dispatch for `conditional_nll_gradient` and `subject_data_fisher_information`; `FisherScoring` reaches `iov_lumped`.
 - Issue #100: masked execution extended beyond the one-compartment kernel (`docs/model-ir.md`).
+- Issue #506: the lumped block was dense, and `same` left the first occasion's covariance with `ETA_V` free while the later occasions' were zero, so the lumped arm was a slightly larger model (`rtr`: CL 4.9612, tied Omega 0.06270); superseded by the declared block-diagonal structure, under which `rtr` gives the occasion arm's estimates.
+- Issue #330: RQ-e once found the lumped arm's observed-Hessian SEs 1.5 and 2.1 times the other two
+  arms' for CL and V, with coverage near 57% for V, because the expected-information fixed block left out
+  the random effects' variance; superseded by the marginal fixed block, under which the three agree.

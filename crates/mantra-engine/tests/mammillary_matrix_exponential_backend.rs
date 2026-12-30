@@ -204,6 +204,7 @@ fn subject(doses: Vec<(f64, Dose)>, observed: &[f64], resets: &[(f64, &[&str])])
             EventKind::Reset {
                 compartments: compartments.iter().map(|c| c.to_string()).collect(),
                 assignment: None,
+                steady_state: None,
             },
         ));
     }

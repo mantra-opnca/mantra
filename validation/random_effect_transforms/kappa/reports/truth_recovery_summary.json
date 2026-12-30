@@ -34,6 +34,7 @@
       "boundary_diagnostics": [],
       "fit_metric_provenance": [],
       "cli_diagnostics_score_p_value": 3.0301631493469673e-18,
+      "stopped_at_objective_resolution": false,
       "uncertainty": {
         "status": "ok",
         "qualified": true,
@@ -71,6 +72,7 @@
       "median_cl": 12.878203959942523,
       "median_cl_relative_error": 0.012993200721854503,
       "cli_diagnostics_score_p_value": 0.40275957159913084,
+      "stopped_at_objective_resolution": false,
       "uncertainty": {
         "status": "ok",
         "qualified": true,
@@ -87,59 +89,62 @@
       }
     },
     "declared_tukey_g_h": {
-      "objective": -975.5673276044124,
+      "objective": -975.5673247788875,
       "converged": true,
-      "iterations": 30,
-      "final_gradient_norm": 2.9482333884658537e-06,
-      "kappa_shash_score_p_value": 0.2773056912963507,
+      "iterations": 25,
+      "final_gradient_norm": 0.00012640728264995158,
+      "kappa_shash_score_p_value": 0.2773103605275731,
       "kappa_shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
       "estimated_kappa_count": 800,
       "parameters": {
-        "CL": 12.952382466541792,
-        "V": 49.9985089196448,
-        "SIGMA_ADD": 0.13784711713373451,
-        "KAPPA_CL_G": 0.44922711263366966,
-        "KAPPA_CL_H": 0.03055110468077629
+        "CL": 12.952317672075107,
+        "V": 49.99857219376244,
+        "SIGMA_ADD": 0.137847117639855,
+        "KAPPA_CL_G": 0.44925272568264035,
+        "KAPPA_CL_H": 0.030559092214953905
       },
-      "pi": 0.4452851437382894,
-      "boundary_diagnostics": [],
-      "fit_metric_provenance": [
-        "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode in 21 of 21 metric assemblies, because the latent=0 block was numerically rank-deficient there (a fixed parameter the latent=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter on an eta or a kappa; issues #190/#191)"
+      "pi": 0.44528072440088196,
+      "boundary_diagnostics": [
+        "the trust region found no step the objective could resolve, with the current point evaluated again from fresh conditional-mode searches: either the decrease the gradient predicts is below the generic_ode solver's error in the objective, whatever the gradient norm (a tighter solver tolerance resolves it), or the gradient norm is under the plateau bound an accepted step is held to; the fit is reported as converged although the gradient norm is above gradient_tolerance"
       ],
-      "objective_improvement_over_identity": 44.72442707106404,
-      "median_cl": 12.952382466541792,
-      "median_cl_relative_error": 0.018828045631788415,
-      "cli_diagnostics_score_p_value": 0.2789933715685589,
+      "fit_metric_provenance": [
+        "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode in 20 of 20 metric assemblies, because the latent=0 block was numerically rank-deficient there (a fixed parameter the latent=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter on an eta or a kappa; issues #190/#191)"
+      ],
+      "objective_improvement_over_identity": 44.724424245539126,
+      "median_cl": 12.952317672075107,
+      "median_cl_relative_error": 0.018822948930850902,
+      "cli_diagnostics_score_p_value": 0.2789943692610011,
+      "stopped_at_objective_resolution": true,
       "uncertainty": {
-        "status": "ok",
-        "qualified": true,
+        "status": "warning",
+        "qualified": false,
         "fixed_block": "linearized_marginal_at_conditional_modes",
         "natural_standard_deviations": {
-          "CL": 0.3794664601486624,
-          "V": 0.7717384745678719,
-          "KAPPA_CL_G": 0.09243109907522361,
-          "KAPPA_CL_H": 0.05245292255258494,
-          "omega_variance[ETA_V]": 0.004763378563994936,
-          "pi_variance[KAPPA_CL]": 0.02308652659587959,
-          "SIGMA_ADD": 0.0015810979593757297
+          "CL": 0.37946349209546276,
+          "V": 0.7717384848122364,
+          "KAPPA_CL_G": 0.09243390982372285,
+          "KAPPA_CL_H": 0.0524544703736123,
+          "omega_variance[ETA_V]": 0.004763366609267721,
+          "pi_variance[KAPPA_CL]": 0.023086304219165667,
+          "SIGMA_ADD": 0.0015810979594213799
         }
       }
     },
     "lumped_declared_shash": {
-      "objective": -975.7785954807243,
+      "objective": -975.6813660780226,
       "converged": true,
-      "iterations": 35,
+      "iterations": 28,
       "parameters": {
-        "CL": 4.72472320789841,
-        "V": 49.98340373787839,
-        "SIGMA_ADD": 0.1378557162299422,
-        "KAPPA_CL_EPSILON": 0.5370130788516135,
-        "KAPPA_CL_DELTA": 0.6079230642067559
+        "CL": 4.730732420361365,
+        "V": 49.99801527575879,
+        "SIGMA_ADD": 0.13785319224616197,
+        "KAPPA_CL_EPSILON": 0.5390844283374622,
+        "KAPPA_CL_DELTA": 0.6109227827848677
       },
-      "median_cl": 12.879229293302322,
-      "median_cl_relative_error": 0.013073852940531872,
+      "median_cl": 12.878334607374443,
+      "median_cl_relative_error": 0.013003477384705864,
       "boundary_diagnostics": [
-        "the trust region found no step the objective could resolve, with the current point evaluated again from fresh conditional-mode searches (generic_ode solver tolerance, or the conditional-mode tolerance that biases the objective along a step by more than the decrease the gradient predicts): it stopped under the same plateau gradient bound an accepted step is held to, so the fit is reported as converged although the gradient norm is above gradient_tolerance"
+        "the trust region found no step the objective could resolve, with the current point evaluated again from fresh conditional-mode searches: either the decrease the gradient predicts is below the generic_ode solver's error in the objective, whatever the gradient norm (a tighter solver tolerance resolves it), or the gradient norm is under the plateau bound an accepted step is held to; the fit is reported as converged although the gradient norm is above gradient_tolerance"
       ]
     }
   },

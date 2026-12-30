@@ -96,9 +96,8 @@ STRUCTURES = {
 }
 SITES = ["T0S0", "T0S1", "T0S2", "T0S3", "T1S0", "T1S1", "T1S2", "T1S3"]
 
-# The line searches each structure's fitter lists (`mantra-fit`'s `structure_refusal`) and the
-# fit with events accepts: the occasion fitter's `natural-gradient` creeps with events (4.1 nats
-# above `rtr`'s objective after 600 iterations here) and is refused by name.
+# The line searches that reach `rtr`'s optimum on each structure. The others run and are slow
+# (issue #494): `natural-gradient` was 4.1 nats above `rtr`'s objective after 600 iterations here.
 OCCASION_LINE_SEARCHES = ["bfgs", "lbfgs"]
 GROUP_LINE_SEARCHES = ["bfgs", "lbfgs", "rbfgs"]
 LINE_SEARCHES = {"occasion": OCCASION_LINE_SEARCHES, "period": OCCASION_LINE_SEARCHES,

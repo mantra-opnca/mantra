@@ -262,12 +262,13 @@ one_compartment_zero_order_elimination component"
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                steady_state: _,
             } => {
                 for _ in
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
                     central = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time, assignment.as_deref()),
+                        initial.at_record(record),
                         0,
                         dimension,
                     );

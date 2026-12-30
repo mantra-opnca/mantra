@@ -86,6 +86,7 @@ fn document(subject: &str, records: Vec<(f64, Option<i32>, EventKind)>) -> Canon
         record_values: Default::default(),
         unit_definitions: None,
         resets: None,
+        model_infusions: Vec::new(),
         timeline: None,
         schema_version: EVENTS_SCHEMA.into(),
         units: None,

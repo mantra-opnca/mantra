@@ -188,8 +188,8 @@ $L_i = \sum_k w_k L_{ik}$. The EM stage's points carry each class's share, and i
 includes the class weights' own change. The evaluation-only stage reports each class's share, and
 also takes ordinal and categorical FREM covariates and classes with their own covariances. Refused in the
 shared M-step's words (`expectation_maximization::refuse_unsupported_for`, consumer `DrawMStep`):
-a mixture class with a covariance of its own, group effects, residual-effect bindings above the subject level, free `omega` cell reads,
-scaled charts and held-zero effects. Its records and model-triggered events are SAEM's too (`docs/saem.md`, "Scope");
+a mixture class with a covariance of its own, group effects, residual-effect bindings above the subject level, free `omega` cell reads
+and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). Its records and model-triggered events are SAEM's too (`docs/saem.md`, "Scope");
 the evaluation takes events on any plan, because it reads values alone.
 
 A subject's density jumps where a model-triggered event crosses a record, so its mode search can end

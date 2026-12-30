@@ -261,7 +261,7 @@
           "type": "string"
         },
         "ii": {
-          "description": "Interdose-interval column (`II`-style, issue #318), read in TIME's source unit; required\nbeside `addl`.",
+          "description": "Interdose-interval column (`II`-style, issue #318), read in TIME's source unit; required\nbeside `addl` and `ss`.",
           "type": [
             "string",
             "null"
@@ -316,6 +316,13 @@
         "route": {
           "default": null,
           "description": "The dose route column, whose codes map to routes through `route_mappings`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ss": {
+          "description": "The steady-state column (`SS`-style, issue #495), whose codes `steady_state.codes` reads.\nRequires `ii`; a blank cell is an ordinary dose.",
           "type": [
             "string",
             "null"
@@ -390,6 +397,11 @@
         {
           "const": "reset_then_dose",
           "description": "A reset and then a dose from one row (NONMEM's `EVID = 4`, issue #495): two records that\nkeep the row's lineage, the reset at the row's order (or `event_priorities.reset`, one of\nwhich the row needs) and the dose at the next order, so reset-then-dose is the state. The\ndose part is read exactly as a `dose` row, `ADDL` repeats included (they are doses only).",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "A row that is no event of its own (NONMEM's `EVID = 2`, issue #495): its series, covariate\nand measurement cells are read as any row's are, and nothing else is bound. It carries no\ndose field and no value.",
           "type": "string"
         }
       ]
@@ -688,6 +700,13 @@
           "description": "Source compartment code to dose route; nonempty exactly when `columns.compartment` is\nbound. Where a row's route and compartment codes both map, the routes must agree.",
           "type": "object"
         },
+        "conventions": {
+          "description": "A named, versioned set of declarations (issue #495), `nonmem-codes/v1`. The binder writes\nthem out before it reads a row and the binding report shows them. Never a default, and a\ndeclaration of the profile's own that disagrees with the set is refused.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "covariate_columns": {
           "description": "Declared time-invariant covariate columns (`mantra.data-binding/v1alpha2`, issue #60,\nStage 1): each subject's rows collapse to one declared value; a differing value across a\nsubject's rows is a fatal binding error, not a lowered change.",
           "items": {
@@ -759,11 +778,25 @@
           },
           "type": "array"
         },
+        "missing_tokens": {
+          "description": "Cell texts read as a blank cell (issue #495, NONMEM's `.`) in the columns whose blank cell\nhas a meaning: the dose, observation, order, nominal-time, ADDL, II and SS columns. A\ncovariate, series, measurement or record-value column declares its own `missing_codes`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "observation_units": {
           "additionalProperties": {
             "$ref": "#/$defs/MultiplicativeUnitConversion"
           },
           "description": "Source unit code of `columns.observation_unit` -> the conversion of that row's DV, LLOQ and\nULOQ (issue #428), each into `units.concentration`'s canonical unit. Every observation row\nthat carries a value or a limit must carry a mapped code; `units.concentration` then converts no\nvalue.",
+          "type": "object"
+        },
+        "rate_codes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelInfusionQuantity"
+          },
+          "description": "Codes of `columns.rate` that say the model gives the infusion's rate or duration (issue\n#495, NONMEM's `RATE = -1` and `-2`). The row states AMT and no DUR, and the events are\nrefused against a model that does not give that quantity.",
           "type": "object"
         },
         "record_value_columns": {
@@ -812,6 +845,17 @@
             }
           ],
           "description": "Where each subject's state begins when no row marks it (issue #428): a declared rule in\nplace of a `state_start` EVID row. Absent, a subject's state begins at its state-start row,\nor at zero."
+        },
+        "steady_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SteadyStateBinding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the codes of `columns.ss` mean (issue #495); declared together with that column."
         },
         "timeline": {
           "anyOf": [
@@ -1270,6 +1314,21 @@
             "states"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "ModelInfusionQuantity": {
+      "description": "What a code of the `RATE` column says the model gives of an infusion.",
+      "oneOf": [
+        {
+          "const": "model_rate",
+          "description": "The infusion's rate (NONMEM's `RATE = -1`).",
+          "type": "string"
+        },
+        {
+          "const": "model_duration",
+          "description": "Its duration (`RATE = -2`).",
+          "type": "string"
         }
       ]
     },
@@ -1947,6 +2006,69 @@
             "time"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "SteadyStateBinding": {
+      "additionalProperties": false,
+      "description": "How `columns.ss` is read (issue #495). A row it marks binds to two records, the steady-state\nreset and the row's own dose at the next order; a constant infusion (`AMT` blank or zero,\n`RATE` positive, `II` blank or zero) to the reset alone, because it ends at the row's time.",
+      "properties": {
+        "codes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SteadyStateCode"
+          },
+          "description": "Source code to its reading. Nonempty; a code that is not mapped fails the binding.",
+          "type": "object"
+        },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SteadyStateHistory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`held_at_record` where every value the implied doses would read (a covariate, a clock, an\noccasion effect) held at its value on the row for the whole history before it. Absent, a\nmodel that reads one refuses the events."
+        }
+      },
+      "required": [
+        "codes"
+      ],
+      "type": "object"
+    },
+    "SteadyStateCode": {
+      "description": "What a code of the steady-state column says of a dose row.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "An ordinary dose row (NONMEM's `SS = 0`, and what a blank cell is).",
+          "type": "string"
+        },
+        {
+          "const": "replace",
+          "description": "The state becomes the regimen's steady state, and what earlier doses left running or\npending is cancelled (`SS = 1`).",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "The regimen's steady state is added to the state in force (`SS = 2`); linear systems only.",
+          "type": "string"
+        },
+        {
+          "const": "replace_from_current",
+          "description": "`replace`, where the source's tool started its solver from the state in force (`SS = 3`).\nThe starting guess is not a meaning and is not kept; the binding report says so.",
+          "type": "string"
+        }
+      ]
+    },
+    "SteadyStateHistory": {
+      "description": "What the implied doses met, where something the periodic state reads varies in the subject.",
+      "oneOf": [
+        {
+          "const": "held_at_record",
+          "description": "The values in force at the reset hold for the whole implied history.",
+          "type": "string"
         }
       ]
     },

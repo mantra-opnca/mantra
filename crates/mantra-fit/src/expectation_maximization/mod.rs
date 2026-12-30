@@ -99,13 +99,11 @@ fn family_refusal(family: LikelihoodFamily) -> Option<&'static str> {
         // A time-to-event record reads its hazard and cumulative hazard from the subject's solve,
         // as every record reads its prediction (issue #387).
         | LikelihoodFamily::TimeToEvent
+        // Process noise is scored by the Kalman innovation law of the subject's whole record
+        // sequence, a subject-level term as a hidden chain's is, at every order these stages
+        // read (issue #494; `tests/process_noise_stages.rs`).
+        | LikelihoodFamily::KalmanInnovation
         | LikelihoodFamily::UserDefined => None,
-        // Issue #22: the law is a function of the whole record sequence's covariance recursion,
-        // and only the marginal fit reads it.
-        LikelihoodFamily::KalmanInnovation => Some(
-            "a plan with process noise is scored by the subject-level Kalman innovation law, \
-             which only the marginal fit reads (issue #22, slice 1)",
-        ),
     }
 }
 

@@ -5,7 +5,6 @@ use super::support::*;
 use crate::*;
 use mantra_model::load_model_package;
 use mantra_model::RuntimePolicy;
-use mantra_types::MantraError;
 
 /// Issues #199/#210: every `OptimizerKind`, including `JointSimultaneous`, must reach a
 /// held-nonzero Omega declaration end to end through the exact population closure: the held
@@ -98,13 +97,11 @@ fn holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_op
     }
 }
 
-/// Issue #210 narrowed `JointSimultaneous`'s held-parameter guard from "reject any held
-/// declaration" to "reject only a held-zero Omega group" — the same population-fitting-wide
-/// boundary every optimizer shares (the deterministic-boundary engine support is
-/// one-compartment-kernel-only). This must still fail, with the held-zero message, not the
-/// old blanket `reject_any_held` "issue #199" message.
+/// Issue #494: `JointSimultaneous` fits a plan with an effect held at zero without the effect,
+/// and gives it back as a zero row and a zero mode (`tests/held_zero_form.rs` compares every
+/// method with the model written without it).
 #[test]
-fn joint_simultaneous_still_rejects_a_held_zero_omega_group() {
+fn joint_simultaneous_fits_a_held_zero_omega_group_without_it() {
     let mut initial = perturbed_initial_model();
     initial.model.random_effects[0].covariance[0][0] = 0.0;
     let block_id = initial.model.random_effects[0].id.clone();
@@ -120,19 +117,27 @@ fn joint_simultaneous_still_rejects_a_held_zero_omega_group() {
 
     let population = truth_population();
     let policy = RuntimePolicy::default();
-    let config = FitConfig::default();
-    let error = fit_with_optimizer(
+    let config = FitConfig {
+        max_iterations: 2,
+        ..FitConfig::default()
+    };
+    let fit = fit_with_optimizer(
         OptimizerKind::JointSimultaneous,
         &initial,
         &population,
         &policy,
         &config,
     )
-    .unwrap_err();
-    assert!(
-        matches!(&error, MantraError::Unsupported(message) if message.contains("held-zero (deterministic) Omega group")),
-        "JointSimultaneous must reject a held-zero Omega group cleanly: {error}"
-    );
+    .unwrap();
+    let block = &fit.model.random_effects[0];
+    assert_eq!(block.effects, initial.model.random_effects[0].effects);
+    assert!(block.covariance[0].iter().all(|cell| *cell == 0.0));
+    assert!(block.covariance[1][1] > 0.0);
+    let subjects = &fit.population_evaluation.subjects;
+    assert!(subjects.iter().all(|s| s.eta[0] == 0.0));
+    assert!(subjects.iter().any(|s| s.eta[1] != 0.0));
+    assert_eq!(fit.held, Some(request));
+    assert!(fit.held_zero_form.unwrap().contains("ETA_CL"));
 }
 
 /// Issue #199's own headline example: hold a *structural* parameter (CL) at its declared

@@ -179,12 +179,17 @@ fn additional_doses_are_refused_by_name_where_they_have_no_meaning() {
     ] {
         assert_failed(&bind(&profile, &format!("{HEADER}\n{row}\n")), expected);
     }
-    // One of the pair alone is a profile error.
+    // Either column without the other is a profile error.
     let mut alone = profile.clone();
     alone["columns"].as_object_mut().unwrap().remove("ii");
     let alone: DataBindingProfile = serde_json::from_value(alone).unwrap();
     let error = alone.validate().unwrap_err().to_string();
     assert!(error.contains("bound together"), "{error}");
+    let mut alone = profile;
+    alone["columns"].as_object_mut().unwrap().remove("addl");
+    let alone: DataBindingProfile = serde_json::from_value(alone).unwrap();
+    let error = alone.validate().unwrap_err().to_string();
+    assert!(error.contains("is read only beside"), "{error}");
 }
 
 #[test]

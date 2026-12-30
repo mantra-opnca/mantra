@@ -289,9 +289,9 @@
   ],
   "boundary_diagnostics": [],
   "counters": {
-    "objective_evaluations": 18,
+    "objective_evaluations": 19,
     "closure_evaluations": 17,
-    "inner_newton_iterations": 14360
+    "inner_newton_iterations": 15557
   },
   "non_converged_subjects": 0,
   "total_subjects": 200,

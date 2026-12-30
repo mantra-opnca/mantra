@@ -2983,6 +2983,45 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 /// `(bolus targets, zero-order targets)`: each eligible depot with its fraction of the dose.
 type DepotTargets<T> = (Vec<(usize, T)>, Vec<(usize, T)>);
 
+/// Each depot's first-order rate, for a depot whose dose enters at once or at a constant rate
+/// (issue #495); one that releases its share over a window is refused by name.
+pub(crate) fn depot_rate_constants<T: DualNumber>(depots: &[DepotSpec<T>]) -> Result<Vec<T>> {
+    depots
+        .iter()
+        .map(|depot| {
+            if depot.release.is_some() {
+                return Err(MantraError::Unsupported(
+                    "a steady-state reset is not computed for a depot with a release window \
+                     (issue #495): write the model as a generic_ode"
+                        .into(),
+                ));
+            }
+            Ok(depot.rate_constant.clone())
+        })
+        .collect()
+}
+
+/// The share of an extravascular dose each depot takes, instantaneous or `finite` (issue #495).
+/// A share the model reads from the state at each dose is refused by name.
+pub(crate) fn depot_shares<T: DualNumber>(
+    depots: &[DepotSpec<T>],
+    finite: bool,
+    dimension: usize,
+) -> Result<Vec<(usize, T)>> {
+    if depots
+        .iter()
+        .any(|depot| depot.event_scoped_fraction.is_some())
+    {
+        return Err(MantraError::Unsupported(
+            "a steady-state reset is refused where a depot's dose fraction is read at each dose \
+             (issue #495)"
+                .into(),
+        ));
+    }
+    let (instantaneous, constant_rate) = depot_targets(depots, dimension);
+    Ok(if finite { constant_rate } else { instantaneous })
+}
+
 /// The depots an instantaneous extravascular dose enters and the depots a constant-rate one
 /// does, each as `(depot index, fraction of the event's amount or rate)`.
 fn depot_targets<T: DualNumber>(depots: &[DepotSpec<T>], dimension: usize) -> DepotTargets<T> {
@@ -3583,6 +3622,7 @@ window, which has no declared reset semantics (issues #171, #332)",
             EventKind::Reset {
                 ref compartments,
                 ref assignment,
+                ref steady_state,
             } => {
                 // A release window is an input in flight (issue #171): a reset during it has no
                 // declared meaning (does it stop the window, or empty the depot it feeds?).
@@ -3598,15 +3638,16 @@ no declared reset semantics (issue #171)",
                     crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
                 {
                     let amount = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time, assignment.as_deref()),
+                        initial.at_record(record),
                         index,
                         dimension,
                     );
-                    if index < size {
-                        state.compartments[index] = amount;
+                    let held = if index < size {
+                        &mut state.compartments[index]
                     } else {
-                        state.depot_amounts[index - size] = amount;
-                    }
+                        &mut state.depot_amounts[index - size]
+                    };
+                    *held = crate::steady_state::after_reset(steady_state.as_deref(), held, amount);
                 }
                 // Absorption-model dose histories are that model's state and are not addressable
                 // compartments: a reset of *every* compartment (no names) discards the history of

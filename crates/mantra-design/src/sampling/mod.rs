@@ -229,6 +229,13 @@ fn template_at_dose(
         .iter()
         .flat_map(|g| g.subjects.iter().map(String::as_str))
         .collect();
+    mantra_data::refuse_dose_change_at_steady_state(
+        template
+            .records
+            .iter()
+            .filter(|record| subjects.contains(record.subject.0.as_str())),
+        "a dose axis",
+    )?;
     let mut out = template.clone();
     let mut doses = 0usize;
     for record in &mut out.records {

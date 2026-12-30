@@ -93,6 +93,7 @@ fn records(equilibrate: Option<StartEquilibration>) -> Vec<EventRecord> {
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
         ),
         record(

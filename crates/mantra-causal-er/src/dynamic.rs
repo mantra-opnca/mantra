@@ -67,6 +67,7 @@ administration from",
                 )
             })
             .collect();
+        mantra_data::refuse_dose_change_at_steady_state(&events.events, "a dosing rule")?;
         let mut kept: Vec<EventRecord> = events
             .events
             .iter()

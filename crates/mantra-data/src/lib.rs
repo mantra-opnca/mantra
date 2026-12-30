@@ -1,5 +1,6 @@
 //! Canonical long-form event representation and deterministic compilation.
 
+use mantra_types::steady_state::SteadyStateRegimen;
 use mantra_types::unit_definitions::{
     Conversion, ConversionBasis, ResolvedUnitDefinitions, UnitDefinitions,
 };
@@ -12,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub mod adppk;
 pub mod calendar;
+pub mod dataset_codes;
 pub mod declared_values;
 pub mod replication;
 pub use declared_values::{
@@ -100,11 +102,19 @@ pub enum EventKind {
     /// component's declared state assignment of that id names to the assignment's values,
     /// evaluated at the reset time, and leaves every other state as it is; `compartments` is then
     /// empty. Every other rule of a reset holds (order, infusions in force).
+    ///
+    /// With `steady_state` (issue #495) the reset instead sets the state to the periodic state of
+    /// a regimen given for ever before it (see [`mantra_types::steady_state::SteadyStateRegimen`]);
+    /// `compartments` and `assignment` are then absent. In its `replace` mode it also cancels what
+    /// earlier doses left running or on its way, which no other reset does; an implied infusion
+    /// that has not ended continues after it.
     Reset {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         compartments: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         assignment: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        steady_state: Option<Box<mantra_types::steady_state::SteadyStateRegimen>>,
     },
     /// Where the subject's state begins (issue #303): the declared `initial_state` is applied
     /// here, and parameters, covariates and clocks are evaluated at this signed event time. At
@@ -387,7 +397,18 @@ impl EventKind {
             Self::Reset {
                 compartments,
                 assignment,
+                steady_state,
             } => {
+                if let Some(regimen) = steady_state {
+                    if assignment.is_some() || !compartments.is_empty() {
+                        return Err(MantraError::Validation(
+                            "a steady-state reset sets every compartment to the periodic state \
+                             and may name neither compartments nor an assignment (issue #495)"
+                                .into(),
+                        ));
+                    }
+                    regimen.validate()?;
+                }
                 if let Some(assignment) = assignment {
                     if assignment.trim().is_empty() {
                         return Err(MantraError::Validation(
@@ -744,7 +765,8 @@ impl<'de> Deserialize<'de> for EventRecord {
                     && matches!(key.as_str(), "series" | "value" | "missing"))
                 || (matches!(kind, "covariate_value" | "covariate_measurement")
                     && matches!(key.as_str(), "covariate" | "value" | "missing"))
-                || (kind == "reset" && matches!(key.as_str(), "compartments" | "assignment"))
+                || (kind == "reset"
+                    && matches!(key.as_str(), "compartments" | "assignment" | "steady_state"))
                 || (kind == "state_start" && key.as_str() == "equilibrate")
                 || (kind == "calendar_origin" && matches!(key.as_str(), "instant" | "time_zone"))
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
@@ -815,6 +837,11 @@ pub struct CanonicalEventDocument {
     /// what `reset` means. Read where the events meet a model (`mantra_engine::unit_boundary`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resets: Option<ResetDeclaration>,
+    /// The dose records whose source says the model gives the infusion's rate or duration (issue
+    /// #495), written by a binding with `rate_codes`. Read where the events meet a model, which
+    /// is refused unless it gives the quantity: it would otherwise take the dose at once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub model_infusions: Vec<dataset_codes::ModelInfusion>,
     pub records: Vec<EventRecord>,
 }
 
@@ -1127,6 +1154,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 record_values: Default::default(),
                 unit_definitions: None,
                 resets: None,
+                model_infusions: Vec::new(),
                 timeline: None,
                 schema_version: EVENTS_SCHEMA.into(),
                 units: None,
@@ -1258,6 +1286,19 @@ impl SubjectEvents {
         })
     }
 
+    /// Whether one of the subject's resets sets the periodic state of a regimen (issue #495).
+    pub fn has_steady_state_reset(&self) -> bool {
+        self.events.iter().any(|record| {
+            matches!(
+                &record.event,
+                EventKind::Reset {
+                    steady_state: Some(_),
+                    ..
+                }
+            )
+        })
+    }
+
     /// The subject's declared calendar origin (issue #303): `(event time, instant, time zone)`.
     pub fn calendar_origin(&self) -> Option<(f64, &str, &str)> {
         self.events.iter().find_map(|record| match &record.event {
@@ -1302,18 +1343,23 @@ pub fn execution_order(left: &EventRecord, right: &EventRecord) -> std::cmp::Ord
 /// the dose cannot be lowered to a bolus or infusion boundary before the state is known.
 /// Series events and covariate values still carry no state action and are dropped from the
 /// execution stream.
-pub fn nominal_events_for_execution(subject: &SubjectEvents) -> SubjectEvents {
-    let mut events: Vec<EventRecord> = subject
-        .events
-        .iter()
-        .filter(|record| !record.event.is_declared_value_only())
-        .cloned()
-        .collect();
-    events.sort_by(execution_order);
-    SubjectEvents {
+pub fn nominal_events_for_execution(subject: &SubjectEvents) -> Result<SubjectEvents> {
+    let mut events = Vec::with_capacity(subject.events.len());
+    for record in &subject.events {
+        match &record.event {
+            EventKind::Reset {
+                steady_state: Some(regimen),
+                ..
+            } => push_steady_reset(subject, record, regimen, &mut events)?,
+            event if event.is_declared_value_only() => {}
+            _ => events.push(record.clone()),
+        }
+    }
+    events.sort_by(stops_first_order);
+    Ok(SubjectEvents {
         subject: subject.subject.clone(),
         events,
-    }
+    })
 }
 
 /// Lowers the unified scientific dose record into the boundary actions used by the current
@@ -1337,10 +1383,133 @@ pub fn is_lowered_where(
 ) -> bool {
     subject.events.iter().all(|record| match record.event {
         EventKind::Dose { administration, .. } => !lower(administration),
+        EventKind::Reset {
+            steady_state: Some(_),
+            ..
+        } => false,
         _ => !record.event.is_declared_value_only(),
     }) && subject
         .events
         .is_sorted_by(|left, right| execution_order(left, right).is_le())
+}
+
+/// [`execution_order`], with an infusion stop ahead of a steady-state reset at one time, order and
+/// row: the infusion the reset cancels ends before the state is replaced (issue #495). The same as
+/// [`execution_order`] in a stream with no such reset.
+fn stops_first_order(left: &EventRecord, right: &EventRecord) -> std::cmp::Ordering {
+    let steady = |record: &EventRecord| {
+        matches!(
+            record.event,
+            EventKind::Reset {
+                steady_state: Some(_),
+                ..
+            }
+        )
+    };
+    let stop = |record: &EventRecord| matches!(record.event, EventKind::InfusionStop { .. });
+    execution_order(left, right).then_with(|| {
+        if stop(left) && steady(right) {
+            std::cmp::Ordering::Less
+        } else if steady(left) && stop(right) {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    })
+}
+
+/// The first steady-state reset after `dose` that replaces the state, and so cancels what the dose
+/// left running or on its way (issue #495, decision 8). `None` for nearly every dose.
+pub fn cancelling_reset<'a>(
+    subject: &'a SubjectEvents,
+    dose: &EventRecord,
+) -> Option<&'a EventRecord> {
+    subject
+        .events
+        .iter()
+        .filter(|record| {
+            matches!(
+                &record.event,
+                EventKind::Reset {
+                    steady_state: Some(regimen),
+                    ..
+                } if regimen.mode == mantra_types::steady_state::SteadyStateMode::Replace
+            ) && execution_order(dose, record).is_lt()
+        })
+        .min_by(|left, right| execution_order(left, right))
+}
+
+/// Refuses to change the doses of records among which a steady-state reset stands (issue #495): it
+/// states the amounts of the doses it implies itself, so the subject would keep the old regimen's
+/// periodic state under the new dose. `what` is the change, for the message.
+pub fn refuse_dose_change_at_steady_state<'a>(
+    records: impl IntoIterator<Item = &'a EventRecord>,
+    what: &str,
+) -> Result<()> {
+    let steady = |record: &&EventRecord| {
+        matches!(
+            record.event,
+            EventKind::Reset {
+                steady_state: Some(_),
+                ..
+            }
+        )
+    };
+    match records.into_iter().find(steady) {
+        None => Ok(()),
+        Some(record) => Err(MantraError::Unsupported(format!(
+            "{what} changes the doses of subject {}, whose steady-state reset on row {} at time {} \
+             states a regimen of its own: the periodic state would stay that of the old doses. \
+             Give the steady state as doses, or change the events themselves (issue #495)",
+            record.subject.0, record.source_row, record.time
+        ))),
+    }
+}
+
+/// The steady-state reset `record`, then each infusion of its implied doses still running after it
+/// (issue #495): at one time, order and row the stream's sort keeps this sequence.
+fn push_steady_reset(
+    subject: &SubjectEvents,
+    record: &EventRecord,
+    regimen: &SteadyStateRegimen,
+    events: &mut Vec<EventRecord>,
+) -> Result<()> {
+    events.push(record.clone());
+    let cancelled = cancelling_reset(subject, record);
+    let administration = regimen.administration;
+    for (rate, remaining) in regimen.running_at_reset()? {
+        events.push(EventRecord {
+            event: EventKind::InfusionStart {
+                rate,
+                administration,
+            },
+            ..record.clone()
+        });
+        let stop = EventRecord {
+            time: record.time + remaining,
+            order: None,
+            event: EventKind::InfusionStop {
+                rate,
+                administration,
+            },
+            ..record.clone()
+        };
+        events.push(ended_by(cancelled, stop));
+    }
+    Ok(())
+}
+
+/// The infusion's `stop`, at the reset that ends it early where there is one, just before it.
+fn ended_by(cancelled: Option<&EventRecord>, stop: EventRecord) -> EventRecord {
+    match cancelled.filter(|reset| stop.time > reset.time) {
+        Some(reset) => EventRecord {
+            time: reset.time,
+            order: reset.order,
+            source_row: reset.source_row,
+            ..stop
+        },
+        None => stop,
+    }
 }
 
 /// [`lower_doses_for_execution`] restricted to the doses of the routes `lower` accepts (issue
@@ -1353,6 +1522,14 @@ pub fn lower_doses_where(
 ) -> Result<SubjectEvents> {
     let mut events = Vec::with_capacity(subject.events.len());
     for record in &subject.events {
+        if let EventKind::Reset {
+            steady_state: Some(regimen),
+            ..
+        } = &record.event
+        {
+            push_steady_reset(subject, record, regimen, &mut events)?;
+            continue;
+        }
         let EventKind::Dose {
             administration,
             amount,
@@ -1375,6 +1552,11 @@ pub fn lower_doses_where(
         let lag = lag.unwrap_or(0.0);
         let bioavailability = bioavailability.unwrap_or(1.0);
         let time = record.time + lag;
+        // A later steady-state reset that replaces the state ends what this dose left (#495).
+        let cancelled = cancelling_reset(subject, record);
+        if cancelled.is_some_and(|reset| time >= reset.time) {
+            continue;
+        }
         let finite = rate.is_some() || duration.is_some();
         if !finite {
             let amount = amount.ok_or_else(|| {
@@ -1412,7 +1594,7 @@ pub fn lower_doses_where(
             },
             ..record.clone()
         });
-        events.push(EventRecord {
+        let stop = EventRecord {
             endpoint: None,
             time: time + duration,
             order: None,
@@ -1421,9 +1603,10 @@ pub fn lower_doses_where(
                 administration,
             },
             ..record.clone()
-        });
+        };
+        events.push(ended_by(cancelled, stop));
     }
-    events.sort_by(execution_order);
+    events.sort_by(stops_first_order);
     Ok(SubjectEvents {
         subject: subject.subject.clone(),
         events,
@@ -1867,9 +2050,13 @@ pub struct BindingColumns {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub addl: Option<String>,
     /// Interdose-interval column (`II`-style, issue #318), read in TIME's source unit; required
-    /// beside `addl`.
+    /// beside `addl` and `ss`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ii: Option<String>,
+    /// The steady-state column (`SS`-style, issue #495), whose codes `steady_state.codes` reads.
+    /// Requires `ii`; a blank cell is an ordinary dose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ss: Option<String>,
     /// The column stating the unit of a row's observed value and censoring limits (`AVALU`-style,
     /// issue #428); requires `observation_units`. Without it every row is in
     /// `units.concentration`'s source unit.
@@ -1899,6 +2086,7 @@ impl BindingColumns {
                 &self.nominal_time,
                 &self.addl,
                 &self.ii,
+                &self.ss,
                 &self.observation_unit,
             ]
             .into_iter()
@@ -1924,6 +2112,10 @@ pub enum BindingRowClass {
     /// which the row needs) and the dose at the next order, so reset-then-dose is the state. The
     /// dose part is read exactly as a `dose` row, `ADDL` repeats included (they are doses only).
     ResetThenDose,
+    /// A row that is no event of its own (NONMEM's `EVID = 2`, issue #495): its series, covariate
+    /// and measurement cells are read as any row's are, and nothing else is bound. It carries no
+    /// dose field and no value.
+    Other,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2886,6 +3078,24 @@ pub struct DataBindingProfile {
     /// that meets a model refuses `zero` against a declared initial amount by name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resets: Option<ResetDeclaration>,
+    /// What the codes of `columns.ss` mean (issue #495); declared together with that column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steady_state: Option<dataset_codes::SteadyStateBinding>,
+    /// Codes of `columns.rate` that say the model gives the infusion's rate or duration (issue
+    /// #495, NONMEM's `RATE = -1` and `-2`). The row states AMT and no DUR, and the events are
+    /// refused against a model that does not give that quantity.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rate_codes: BTreeMap<String, dataset_codes::ModelInfusionQuantity>,
+    /// Cell texts read as a blank cell (issue #495, NONMEM's `.`) in the columns whose blank cell
+    /// has a meaning: the dose, observation, order, nominal-time, ADDL, II and SS columns. A
+    /// covariate, series, measurement or record-value column declares its own `missing_codes`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_tokens: Vec<String>,
+    /// A named, versioned set of declarations (issue #495), `nonmem-codes/v1`. The binder writes
+    /// them out before it reads a row and the binding report shows them. Never a default, and a
+    /// declaration of the profile's own that disagrees with the set is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conventions: Option<String>,
 }
 
 /// Where a subject's state begins when the source has no state-start row (issue #428).
@@ -3031,6 +3241,9 @@ impl DataBindingProfile {
     /// Validate against the unit definitions supplied beside the profile (issue #240): they must
     /// be exactly the document the profile names by digest, or both absent.
     pub fn validate_with(&self, definitions: &ResolvedUnitDefinitions) -> Result<()> {
+        if self.conventions.is_some() {
+            return dataset_codes::expanded(self)?.0.validate_with(definitions);
+        }
         match (&self.unit_definitions, definitions.digest()) {
             (None, None) => {}
             (None, Some(digest)) => {
@@ -3056,13 +3269,7 @@ impl DataBindingProfile {
             }
             (Some(_), Some(_)) => {}
         }
-        if self.columns.addl.is_some() != self.columns.ii.is_some() {
-            return Err(MantraError::Validation(
-                "an additional-doses column (`addl`) and an interdose-interval column (`ii`) are \
-bound together or not at all (issue #318)"
-                    .into(),
-            ));
-        }
+        self.validate_dataset_codes()?;
         match self.schema_version.as_str() {
             DATA_BINDING_SCHEMA => {
                 if let Some((field, replacement)) = self.event_priorities.previous_fields().next() {
@@ -3090,6 +3297,20 @@ bound together or not at all (issue #318)"
                     return Err(MantraError::Validation(format!(
                         "reset and reset_then_dose EVID classes, `resets` and \
 event_priorities.reset require {DATA_BINDING_SCHEMA} (issue #495)"
+                    )));
+                }
+                if self.columns.ss.is_some()
+                    || self.steady_state.is_some()
+                    || !self.rate_codes.is_empty()
+                    || !self.missing_tokens.is_empty()
+                    || self
+                        .event_codes
+                        .values()
+                        .any(|class| *class == BindingRowClass::Other)
+                {
+                    return Err(MantraError::Validation(format!(
+                        "a steady-state column, `rate_codes`, `missing_tokens`, `conventions` and \
+an `other` EVID class require {DATA_BINDING_SCHEMA} (issue #495)"
                     )));
                 }
                 if !self.series_columns.is_empty()
@@ -3494,6 +3715,12 @@ pub struct DataBindingReport {
     /// The digest of the unit definitions the conversions were checked against (issue #240).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit_definitions: Option<String>,
+    /// The declarations the profile's convention set stood for (issue #495).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conventions: Option<dataset_codes::ConventionExpansion>,
+    /// Cells read as blank by a declared missing token, by column (issue #495).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missing_tokens_read: BTreeMap<String, usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -3556,7 +3783,15 @@ fn refuse_unstated_resets(
         let resets: Vec<&EventRecord> = events
             .iter()
             .copied()
-            .filter(|record| matches!(record.event, EventKind::Reset { .. }))
+            .filter(|record| {
+                matches!(
+                    record.event,
+                    EventKind::Reset {
+                        steady_state: None,
+                        ..
+                    }
+                )
+            })
             .collect();
         if resets.is_empty() {
             continue;
@@ -3573,9 +3808,36 @@ fn refuse_unstated_resets(
             .collect();
         for reset in &resets {
             for record in &events {
+                if let EventKind::Reset {
+                    steady_state: Some(regimen),
+                    ..
+                } = &record.event
+                {
+                    let last = regimen
+                        .running_at_reset()?
+                        .into_iter()
+                        .fold(0.0_f64, |last, (_, remaining)| last.max(remaining));
+                    if ordered_before(record, reset)
+                        && record.time + last > reset.time
+                        && !dataset_codes::replaced_between(&events, record, reset)
+                    {
+                        return Err(MantraError::Validation(format!(
+                            "subject {}: the reset on row {} at time {} falls while an infusion \
+implied by the steady state of row {} is in force; no source read says what its reset does to one \
+(issue #495, decision 3)",
+                            subject.0, reset.source_row, reset.time, record.source_row
+                        )));
+                    }
+                    continue;
+                }
                 let EventKind::Dose { duration, .. } = &record.event else {
                     continue;
                 };
+                if ordered_before(record, reset)
+                    && dataset_codes::replaced_between(&events, record, reset)
+                {
+                    continue;
+                }
                 let parent_row = repeat_parents.get(&record.source_row).copied();
                 let row = parent_row.unwrap_or(record.source_row);
                 if ordered_before(record, reset) {
@@ -3642,6 +3904,8 @@ fn failed_outcome(
         document: None,
         report: DataBindingReport {
             unit_definitions: None,
+            conventions: None,
+            missing_tokens_read: BTreeMap::new(),
             schema_version: DATA_BINDING_REPORT_SCHEMA.into(),
             status: BindingReportStatus::Failed,
             profile_hash,
@@ -3876,6 +4140,11 @@ pub fn bind_csv_with_definitions(
         Ok(definitions) => definitions,
         Err(error) => return failed_outcome(profile_hash, source_hash, 0, error),
     };
+    let (expanded, conventions) = match dataset_codes::expanded(profile) {
+        Ok(expanded) => expanded,
+        Err(error) => return failed_outcome(profile_hash, source_hash, 0, error),
+    };
+    let profile = &expanded;
     if let Err(error) = profile.validate_with(&definitions) {
         return failed_outcome(profile_hash, source_hash, 0, error);
     }
@@ -3913,8 +4182,13 @@ pub fn bind_csv_with_definitions(
             .any(|binding| binding.column == *header);
         let bound_as_endpoint = profile.columns.endpoint.as_deref() == Some(header);
         let bound_as_nominal = profile.columns.nominal_time.as_deref() == Some(header);
-        let bound_as_repeat = profile.columns.addl.as_deref() == Some(header)
-            || profile.columns.ii.as_deref() == Some(header);
+        let bound_as_repeat = [
+            &profile.columns.addl,
+            &profile.columns.ii,
+            &profile.columns.ss,
+        ]
+        .into_iter()
+        .any(|column| column.as_deref() == Some(header));
         !bound_as_series
             && !bound_as_endpoint
             && !bound_as_nominal
@@ -4028,6 +4302,11 @@ pub fn bind_csv_with_definitions(
     let mut conversion_counts = [0usize; 4];
     // Values converted under each declared observation unit (issue #428).
     let mut observation_unit_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    // Doses whose rate or duration the source leaves to the model, and the blank cells a declared
+    // token made (issue #495).
+    let mut model_infusions: BTreeMap<usize, dataset_codes::ModelInfusionQuantity> =
+        BTreeMap::new();
+    let mut missing_tokens_read: BTreeMap<String, usize> = BTreeMap::new();
     for (source_row, result) in reader.records().enumerate() {
         source_count = source_row + 1;
         let record = match result {
@@ -4041,6 +4320,13 @@ pub fn bind_csv_with_definitions(
                 )
             }
         };
+        let source_record = record;
+        let record = dataset_codes::without_missing_tokens(
+            profile,
+            &source_record,
+            &indices,
+            &mut missing_tokens_read,
+        );
         let mut row_series: Vec<(f64, usize, Option<SeriesCell>)> = Vec::new();
         let mut row_covariates: Vec<(f64, usize, SeriesCell)> = Vec::new();
         let mut row_measurements: Vec<(f64, usize, MeasurementCell)> = Vec::new();
@@ -4211,6 +4497,20 @@ pub fn bind_csv_with_definitions(
                 "II",
                 false,
             )?;
+            let steady = match &profile.columns.ss {
+                Some(column) => profile.steady_state_of(value_at(&record, &indices, column)?)?,
+                None => None,
+            };
+            if steady.is_some()
+                && !matches!(
+                    class,
+                    BindingRowClass::Dose | BindingRowClass::ResetThenDose
+                )
+            {
+                return Err(MantraError::Validation(
+                    "a steady-state code on a row that is not a dose (issue #495)".into(),
+                ));
+            }
             if additional > 0 {
                 if !matches!(
                     class,
@@ -4298,6 +4598,7 @@ reset_then_dose row (issue #495)"
                     EventKind::Reset {
                         compartments: Vec::new(),
                         assignment: None,
+                        steady_state: None,
                     },
                     time,
                     reset_order,
@@ -4326,6 +4627,35 @@ reset_then_dose row (issue #495)"
             }
             match class {
                 BindingRowClass::Reset => {}
+                BindingRowClass::Other => {
+                    if cens || !reason.is_empty() {
+                        return Err(MantraError::Validation(
+                            "an `other` row cannot be censored or carry an observation exclusion \
+reason (issue #495)"
+                                .into(),
+                        ));
+                    }
+                    for (column, name) in [
+                        (&profile.columns.amt, "AMT"),
+                        (&profile.columns.rate, "RATE"),
+                        (&profile.columns.dur, "DUR"),
+                        (&profile.columns.dv, "DV"),
+                    ] {
+                        let cell = optional_value(&record, &indices, column)?;
+                        // NONMEM's datasets write zero for "none" here.
+                        if parse_number(cell, name, false)?.is_some_and(|value| value != 0.0) {
+                            return Err(MantraError::Validation(format!(
+                                "an `other` row carries {name}, which it would not bind (issue \
+#495)"
+                            )));
+                        }
+                    }
+                    derivations.entry(source_row).or_default().push(
+                        "EVID other: no event of its own; its series, covariate and measurement \
+cells are read"
+                            .into(),
+                    );
+                }
                 BindingRowClass::StateStart => {
                     output.push((
                         EventKind::StateStart { equilibrate: None },
@@ -4459,6 +4789,20 @@ reset_then_dose row (issue #495)"
                         "AMT",
                         false,
                     )?;
+                    let rate_cell = optional_value(&record, &indices, &profile.columns.rate)?;
+                    let model_gives = profile.rate_codes.get(rate_cell.trim()).copied();
+                    let rate = if model_gives.is_some() {
+                        None
+                    } else {
+                        parse_number(rate_cell, "RATE", false)?
+                    };
+                    // AMT zero or blank, a rate and no interval: the infusion that had run at that
+                    // rate for ever, which ends at the row's time (issue #495, decision 9).
+                    let constant_infusion = steady.is_some()
+                        && amount.is_none_or(|value| value == 0.0)
+                        && rate.is_some_and(|value| value > 0.0)
+                        && interval.is_none_or(|value| value == 0.0);
+                    let amount = amount.filter(|_| !constant_infusion);
                     if amount.is_some_and(|value| value <= 0.0) {
                         return Err(MantraError::Validation("AMT must be positive".into()));
                     }
@@ -4466,11 +4810,6 @@ reset_then_dose row (issue #495)"
                         .map(|value| profile.units.amount.apply(value, "AMT"))
                         .transpose()?;
                     conversion_counts[1] += usize::from(amount.is_some());
-                    let rate = parse_number(
-                        optional_value(&record, &indices, &profile.columns.rate)?,
-                        "RATE",
-                        false,
-                    )?;
                     let duration = parse_number(
                         optional_value(&record, &indices, &profile.columns.dur)?,
                         "DUR",
@@ -4495,7 +4834,63 @@ reset_then_dose row (issue #495)"
                     } else {
                         DoseAdministration::Iv
                     };
-                    if is_infusion_route && rate.is_none() && duration.is_none() {
+                    if let Some(gives) = model_gives {
+                        let code = rate_cell.trim();
+                        if !is_infusion_route {
+                            return Err(MantraError::Validation(format!(
+                                "RATE {code} says the model gives the infusion, and the row's \
+route is not an infusion route (issue #495)"
+                            )));
+                        }
+                        if amount.is_none() || duration.is_some() {
+                            return Err(MantraError::Validation(format!(
+                                "RATE {code} says the model gives the infusion: the row states \
+AMT and no DUR (issue #495)"
+                            )));
+                        }
+                        model_infusions.insert(source_row, gives);
+                    }
+                    let own_dose = output.len();
+                    if constant_infusion {
+                        if !is_infusion_route {
+                            return Err(MantraError::Validation(
+                                "RATE/DUR require an infusion route".into(),
+                            ));
+                        }
+                        if duration.is_some() || additional > 0 {
+                            return Err(MantraError::Validation(
+                                "a steady-state row with RATE and neither AMT nor II is a constant \
+infusion that ends at the row's time: it has no DUR and no ADDL (issue #495)"
+                                    .into(),
+                            ));
+                        }
+                        let rate = rate
+                            .map(|value| profile.units.rate.apply(value, "RATE"))
+                            .transpose()?;
+                        conversion_counts[3] += 1;
+                        let (code, mode) = steady.clone().expect("a constant infusion's code");
+                        output.push((
+                            dataset_codes::reset(SteadyStateRegimen {
+                                administration,
+                                amount: None,
+                                rate,
+                                duration: None,
+                                lag: None,
+                                bioavailability: None,
+                                interval: None,
+                                mode: mode.mode().expect("a steady-state code"),
+                                history: profile.steady_history(),
+                            }),
+                            time,
+                            order
+                                .or(profile.event_priorities.reset)
+                                .or(profile.event_priorities.for_infusion()),
+                            Some(format!(
+                                "SS {code} without II: the state of a constant infusion at RATE, \
+which ends at the row's time"
+                            )),
+                        ));
+                    } else if is_infusion_route && rate.is_none() && duration.is_none() {
                         output.push((
                             EventKind::Dose {
                                 administration,
@@ -4608,6 +5003,24 @@ reset_then_dose row (issue #495)"
                             None,
                         ));
                     }
+                    if let Some((code, mode)) = steady.filter(|_| !constant_infusion) {
+                        let steady = profile.steady_reset_before(
+                            &output[own_dose],
+                            interval,
+                            order.is_some(),
+                            &code,
+                            mode,
+                        )?;
+                        conversion_counts[0] += 1;
+                        // A reset_then_dose row's reset already holds the order before the dose's.
+                        if *class == BindingRowClass::ResetThenDose {
+                            let next = |order: Option<i32>| order.and_then(|o| o.checked_add(1));
+                            output[own_dose].2 = next(output[own_dose].2);
+                            output.insert(own_dose, (steady.0, steady.1, next(steady.2), steady.3));
+                        } else {
+                            output.insert(own_dose, steady);
+                        }
+                    }
                 }
             }
             for (_, _, _, derivation) in &output {
@@ -4624,12 +5037,15 @@ reset_then_dose row (issue #495)"
         let compiled = match compiled {
             Ok(compiled) => compiled,
             Err(error) => {
+                let hint = dataset_codes::suggestion(profile, &source_record, &indices)
+                    .map(|hint| format!(". {hint} (issue #495)"))
+                    .unwrap_or_default();
                 return failed_outcome(
                     profile_hash,
                     source_hash,
                     source_count,
-                    format!("data row {source_row}: {error}"),
-                )
+                    format!("data row {source_row}: {error}{hint}"),
+                );
             }
         };
         let subject = match value_at(&record, &indices, &profile.columns.id) {
@@ -4792,6 +5208,37 @@ dose records"
                 ));
             }
         }
+    }
+    // A later steady-state row cancels the additional doses still to come (issue #495).
+    let (cancelled, cancelled_by_row) = dataset_codes::cancelled_repeats(&records, &expanded_doses);
+    for (source_row, (count, by)) in cancelled_by_row {
+        derivations.entry(source_row).or_default().push(format!(
+            "{count} additional doses at or after the steady-state row {by} left out: it cancels \
+the doses still pending"
+        ));
+    }
+    if !cancelled.is_empty() {
+        let mut kept = 0usize;
+        let place: Vec<Option<usize>> = (0..records.len())
+            .map(|index| {
+                (!cancelled.contains(&index)).then(|| {
+                    kept += 1;
+                    kept - 1
+                })
+            })
+            .collect();
+        let mut index = 0usize;
+        records.retain(|_| {
+            index += 1;
+            place[index - 1].is_some()
+        });
+        expanded_doses.retain_mut(|entry| match place[entry.0] {
+            Some(place) => {
+                entry.0 = place;
+                true
+            }
+            None => false,
+        });
     }
     // Synthetic rows for the additional doses, numbered after the last data row in the order
     // the expansions were made (source row, then dose index).
@@ -5103,6 +5550,21 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         timeline: profile.timeline.clone(),
         unit_definitions: unit_definitions.cloned(),
         resets: profile.resets,
+        model_infusions: records
+            .iter()
+            .filter(|record| matches!(record.event, EventKind::Dose { .. }))
+            .filter_map(|record| {
+                let row = repeat_parents
+                    .get(&record.source_row)
+                    .unwrap_or(&record.source_row);
+                model_infusions
+                    .get(row)
+                    .map(|gives| dataset_codes::ModelInfusion {
+                        source_row: record.source_row,
+                        gives: *gives,
+                    })
+            })
+            .collect(),
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -5183,6 +5645,8 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             covariate_lowering,
             dose_expansion,
             unit_definitions: definitions.digest().map(str::to_owned),
+            conventions,
+            missing_tokens_read,
         },
     }
 }
@@ -5528,7 +5992,7 @@ mod tests {
             }
             // Lowering no dose is the nominal stream.
             assert_eq!(
-                bits(&nominal_events_for_execution(&subject)),
+                bits(&nominal_events_for_execution(&subject).unwrap()),
                 bits(&lower_doses_where(&subject, |_| false).unwrap()),
                 "{name}"
             );
@@ -6758,6 +7222,7 @@ s1,3,0,,,0,1,0.5,1,1\n";
         dose.event = EventKind::Reset {
             compartments: Vec::new(),
             assignment: None,
+            steady_state: None,
         };
         dose.endpoint = Some(SemanticId("PARENT".into()));
         assert!(dose.validate().is_err());
@@ -7824,6 +8289,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
         let reset = |names: &[&str]| EventKind::Reset {
             compartments: names.iter().map(|s| s.to_string()).collect(),
             assignment: None,
+            steady_state: None,
         };
         assert!(
             rejection(reset(&["central", ""])).contains("reset compartment names cannot be empty")
@@ -8004,6 +8470,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
             record_values: Default::default(),
             unit_definitions: None,
             resets: None,
+            model_infusions: Vec::new(),
             timeline: None,
             schema_version: "mantra.events/v1alpha4".into(),
             units: None,
@@ -8157,6 +8624,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
         );
         record.validate().unwrap();
@@ -8358,6 +8826,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
             EventKind::Reset {
                 compartments: vec![],
                 assignment: None,
+                steady_state: None,
             },
             EventKind::OccasionSwitch { group: 0 },
             EventKind::AnalysisProbe {
@@ -8756,6 +9225,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
             EventKind::Reset {
                 compartments: Vec::new(),
                 assignment: None,
+                steady_state: None,
             },
         ] {
             assert_eq!(priorities.for_event(&event), None, "{event:?}");
