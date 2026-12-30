@@ -2679,7 +2679,14 @@ pub(crate) fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_
         precomputed,
         cache,
         jets,
-        GradingPolicy::Gradient,
+        // With no random effect the gradient reads first derivatives alone, and a theta-by-theta
+        // block per scalar took gigabytes at 84 parameters (issue #476). A jet shared through
+        // `jets` keeps the block: the Hessian-vector operator reads it.
+        if model.eta_dimension() == 0 && jets.is_none() && policy.execution.joint_pass.is_direct() {
+            GradingPolicy::ThetaLinear
+        } else {
+            GradingPolicy::Gradient
+        },
     )
 }
 
@@ -3278,13 +3285,19 @@ pub(crate) fn laplace_joint_pass<'a>(
 /// or the thread count, so whether a closure runs is the same everywhere.
 pub const FULL_CLOSURE_SUBJECT_BYTES_LIMIT: u64 = 512 * 1024 * 1024;
 
+/// How many `n x n` blocks of carriers a fourth-order solve of `n` states is taken to hold. An order
+/// of magnitude, not a bound: on the one network measured (33 states, 72 coordinates, one thread)
+/// the step held 4 to 5 GiB where this gives 1.1.
+const SOLVER_CARRIER_BLOCKS: u64 = 24;
+
 /// Refuses by name a closure whose subject pass would hold more than
 /// [`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`], estimated as carriers of the structural shape
 /// (`[fixed; eta]`, `shapes[0]`): one per fixed effect (each is seeded as a carrier), one per
 /// individual definition the plan evaluates (the definitions a network is lowered into among
 /// them), and 64 for the kernel's and the likelihood's own. Measured on one subject and one
 /// thread for covariate networks of 49 to 229 weights, the peak was 0.7 to 1.4 times this
-/// estimate. The carrier grows with the square of the fixed effects at fourth order and there is
+/// estimate. A `generic_ode` adds one carrier per tape operation and the solver's matrices, `n x n`
+/// blocks of carriers, taken as [`SOLVER_CARRIER_BLOCKS`] of them (issue #476). The carrier grows with the square of the fixed effects at fourth order and there is
 /// one per fixed effect, so a network of a few hundred weights asked for tens of gigabytes across
 /// a fit's threads before this refusal; a fit keeps its estimates and names the refusal as its
 /// uncertainty's (issue #323), and the scalable gradients (`network_reverse`,
@@ -3301,17 +3314,26 @@ fn reject_oversized_closure(
         .grading
         .carrier_entries(dimension, pass.max_order, theta) as u64;
     let definitions = model.model.individual_parameters.len() as u64;
-    let carriers = theta as u64 + definitions + 64;
+    let solve = model.ode_tape_size().map_or(0, |(states, operations)| {
+        operations as u64 + SOLVER_CARRIER_BLOCKS * (states * states) as u64
+    });
+    let carriers = theta as u64 + definitions + 64 + solve;
     let bytes = entries * 8 * carriers;
     if bytes > FULL_CLOSURE_SUBJECT_BYTES_LIMIT {
+        let way_out = if model.has_network_weights() {
+            "a network's weights are fitted with the scalable gradients (docs/neural-networks.md), \
+             whose observed-information uncertainty this closure would give is not available at \
+             this size"
+        } else {
+            "an implicit-adjoint gradient fits a model of this size, and its observed-information \
+             uncertainty is not available"
+        };
         return Err(MantraError::Validation(format!(
             "the full implicit-function-theorem closure would hold about {:.1} GiB per subject \
              ({carriers} order-{} carriers of {entries} entries over {dimension} coordinates: one \
-             per fixed effect, one per each of {definitions} individual definitions, and 64), \
-             above its limit of {} MiB \
-             (FULL_CLOSURE_SUBJECT_BYTES_LIMIT); a network's weights are fitted with the \
-             scalable gradients (docs/neural-networks.md), whose observed-information uncertainty \
-             this closure would give is not available at this size",
+             per fixed effect, one per each of {definitions} individual definitions, 64, and \
+             {solve} for the solver), \
+             above its limit of {} MiB (FULL_CLOSURE_SUBJECT_BYTES_LIMIT); {way_out}",
             bytes as f64 / (1u64 << 30) as f64,
             pass.max_order,
             FULL_CLOSURE_SUBJECT_BYTES_LIMIT >> 20,
@@ -4888,6 +4910,40 @@ mod tests {
     use super::*;
     use mantra_data::compile_events;
     use mantra_model::{load_model_package, EtaOptimizerMode};
+
+    /// Issue #476: a `generic_ode`'s equations and its solver's matrices count. Fails under the
+    /// estimate that read the parameters alone, which let a 33-state network ask for tens of
+    /// gigabytes.
+    #[test]
+    fn an_oversized_solve_is_refused_where_its_parameters_alone_would_pass() {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/generic_ode_multi_route.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let policy = RuntimePolicy::default();
+        let (states, operations) = model.ode_tape_size().unwrap();
+        assert!(states > 0 && operations > 0);
+        let definitions = model.model.individual_parameters.len();
+        let alone = |p: usize| {
+            let entries = GradingPolicy::Hessian.carrier_entries(p, 4, p);
+            (entries * 8 * (p + definitions + 64)) as u64
+        };
+        // The widest carrier the parameters alone would let through.
+        let p = (1..)
+            .take_while(|&p| alone(p) <= FULL_CLOSURE_SUBJECT_BYTES_LIMIT)
+            .last()
+            .unwrap();
+        let error =
+            reject_oversized_closure(&model, &[(p, p)], laplace_joint_pass(&model, &policy))
+                .unwrap_err()
+                .to_string();
+        assert!(error.contains("for the solver"), "{error}");
+        assert!(!error.contains("network"), "{error}");
+        reject_oversized_closure(&model, &[(12, 12)], laplace_joint_pass(&model, &policy)).unwrap();
+    }
 
     /// Issue #103: the full closure is refused by name where a subject's pass would hold more than
     /// its fixed limit, and runs below it. The estimate is the structural carrier's exact size

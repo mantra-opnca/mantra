@@ -288,7 +288,8 @@ definition it evaluates, the ones a network is lowered into among them, so `O(p^
 subject. It is refused by name where that estimate passes `FULL_CLOSURE_SUBJECT_BYTES_LIMIT`
 (512 MiB per subject, a fixed number so the refusal is the same on every machine and thread
 count; measured peaks were 0.7 to 1.4 times the estimate for covariate networks of 49 to 229
-weights), which for a covariate network is from about 200 weights. A fit keeps its estimates and
+weights), which for a covariate network is from about 200 weights. A `generic_ode`'s estimate also
+counts its tape operations and its solver's matrices (#476). A fit keeps its estimates and
 names the refusal as `uncertainty_unavailable` (issue #323).
 
 **A fit's uncertainty is conditional on the weights by default.** A network's weights are a

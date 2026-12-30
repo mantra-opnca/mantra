@@ -13097,6 +13097,22 @@ matrix_exponential_values family instead (see issue #37)"
         )
     }
 
+    /// A `generic_ode`'s size, `(states, tape operations)`, for a caller that sizes a pass before
+    /// it runs (issue #476). `None` for any other component kind.
+    pub fn ode_tape_size(&self) -> Option<(usize, usize)> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => {
+                Some((kernel.compartments.len(), kernel.tape.ops.len()))
+            }
+            CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::TransitAbsorptionLinear(_)
+            | CompiledComponent::MatrixExponential(_) => None,
+        }
+    }
+
     /// The ids of a `generic_ode` tape's leaves in the order [`Self::ode_tape_forward_indexed`] reads
     /// its slices: `(fixed and covariate leaves, random-effect leaves, state leaves)`. `None` for any
     /// other component kind.

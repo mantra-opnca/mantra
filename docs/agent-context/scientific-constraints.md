@@ -239,6 +239,12 @@ or `fit-pipeline` ends in a named error, the fit is kept with `uncertainty_unava
 (`fit::record_parameter_uncertainty`, `record_uncertainty_for`; never qualified), exit 0, a `partial`
 bundle with the failure counted and an `uncertainty_unavailable` progress count; a request the step
 would refuse alone is refused before the fit (`check_uncertainty_request_before_fit`).
+A pass too large for memory is one of those named errors (#476): the closure's estimate counts a
+`generic_ode`'s tape and its solver's matrices (`reject_oversized_closure`, an order of magnitude),
+and a second-order implicit solve refuses a dense Newton matrix above 512 MiB
+(`SECOND_ORDER_MATRIX_BYTES_LIMIT`), which grows with the fourth power of the coordinates. Both are
+fixed numbers, never read from the machine. Run a model size nobody has measured alone and under a
+memory cap (`validation/scripts/capped_run.py`).
 Nor is a fit lost to a step it kept (issues #270, #502): a line-search fit whose derivatives cannot
 be computed at a point its search accepted ends there with the step kept and the reason in its
 boundary diagnostics, and where that point's closing evaluation fails too (a block with no Laplace
