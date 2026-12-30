@@ -1280,7 +1280,7 @@
    "seconds": 70.3
   },
   "iov-lumped-eta": {
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "reports": [
     "validation/iov_lumped_eta/reports/fit_iov_lumped.json",
     "validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json",
@@ -1288,7 +1288,7 @@
     "validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json",
     "validation/iov_lumped_eta/reports/uncertainty_iov_lumped_expected_block_product.json"
    ],
-   "seconds": 6.6
+   "seconds": 1618.6
   },
   "iov-lumped-uncertainty-comparison": {
    "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",

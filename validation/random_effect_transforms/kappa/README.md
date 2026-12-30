@@ -137,8 +137,11 @@ identity, `0.08` shash, `0.45` tukey), so they are not comparable across arms.
 an expected-information *block product*, not an observed Hessian, and its fixed block is the
 linearized marginal law's information `dmu^T V^-1 dmu` at each unit's joint conditional mode (issue
 #330, which replaced the conditional Gauss-Newton block this section first described), which
-ignores the mode's dependence on the fixed effects; no coverage study was run, so these are reported SDs, not validated intervals. (iii) Every
-arm reports `status = ok`. Until issue #390 the declared arms reported `warning`, `qualified =
+ignores the mode's dependence on the fixed effects; no coverage study was run, so these are reported SDs, not validated intervals. (iii)
+<!-- status-prose:start -->
+Every arm reports `status = ok`.
+<!-- status-prose:end -->
+Until issue #390 the declared arms reported `warning`, `qualified =
 false`, because `Auto`'s switch note was a `boundary_diagnostics` entry and the qualification
 treats any boundary diagnostic as disqualifying; the note says how the fit's own metric was built,
 not where the fit is, so it is now `fit_metric_provenance`, on the eta path as on this one.
@@ -195,3 +198,9 @@ Every occasion arm meets the primary `1e-5` gradient certificate.
   `tukey_g_h` shape coordinate the ridge's inverse as variance and the declared shash's `CL` an
   implausibly large SD; superseded by the field resolving the block once at the fitted point
   (section 3); see git history at 4d4bf2e0.
+- Issue #506: the `iov_lumped` arm's block was dense and left the later occasions' covariances with
+  `ETA_V` out of the tie, a larger model whose optimum lay `0.10` nat lower (`-975.78`); superseded
+  by the declared block-diagonal structure, under which the two representations are one model.
+- Issue #408: the `tukey_g_h` fit once ran five refused steps on to a gradient of `2.9e-6` and
+  reported `status = ok`; superseded by the fresh re-evaluation that ends it at the objective's
+  resolution (section 4).

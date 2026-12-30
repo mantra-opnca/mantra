@@ -1459,22 +1459,22 @@
    "working_tree_dirty": false
   },
   "validation/iov_lumped_eta/reports/fit_iov_lumped.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/fit_occasion.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/uncertainty_comparison_full.json": {
    "finished": "2026-10-17T15:03:42Z",
@@ -1501,16 +1501,16 @@
    "working_tree_dirty": false
   },
   "validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_lumped_eta/reports/uncertainty_iov_lumped_expected_block_product.json": {
-   "finished": "2026-10-17T15:26:58Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "finished": "2026-12-30T05:33:38Z",
+   "head": "d0cca7fb3007ca0188cc0b140b1fc842f7918741",
    "recipe": "iov-lumped-eta",
-   "working_tree_dirty": false
+   "working_tree_dirty": true
   },
   "validation/iov_pharmpy/iov_pharmpy_commutability_report.json": {
    "finished": "2026-12-28T01:24:37Z",
