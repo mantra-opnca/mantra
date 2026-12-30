@@ -862,8 +862,11 @@ per_fit` on `mantra fit` and `mantra fit-pipeline` (`mantra-fit`'s `ode_solver.r
 the `auto` *method* (#251), which starts every single solve on an explicit pair and falls back
 inside it. A per-fit choice holds for every solve of the fit.
 
-The declared solver is the default. `validation/ode_solver_cost/per_fit_go_rule.json` states what a
-per-fit choice must show before it replaces it.
+The declared solver is the default. `validation/ode_solver_cost/per_fit_go_rule.json` stated, before
+any measurement, what a per-fit choice must show to replace it, and the recorded study did not: fits
+took about a third of the time on ordinary models, and one `rtr` fit from a poor start that converged
+within the iteration limit on the declared solver did not on the chosen one
+(`validation/ode_solver_cost/README.md`).
 
 - **The choice.** Before its first evaluation the fit solves every subject once for values, at the
   starting parameters and the prior mean, on an explicit pair and on the declared solver.

@@ -1,0 +1,360 @@
+{
+ "schema": "mantra.implicit-solver-cost/v1alpha1",
+ "issue": 476,
+ "mode": "full",
+ "stiff": [
+  {
+   "case": "stiff_binding",
+   "optimizer": "rtr",
+   "arms": {
+    "today": {
+     "seconds": [
+      33.299422416002926,
+      32.08552962500107,
+      32.21420670799853
+     ],
+     "objective": 1579.9835622235364,
+     "iterations": 7,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      296.67926295899815
+     ],
+     "objective": 1579.9835629998772,
+     "iterations": 7,
+     "converged": true
+    }
+   }
+  },
+  {
+   "case": "stiff_binding",
+   "optimizer": "lbfgs",
+   "arms": {
+    "today": {
+     "seconds": [
+      27.272864665999805,
+      27.489162875001057,
+      27.224629459000425
+     ],
+     "objective": 1579.9835617631504,
+     "iterations": 25,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      300.0
+     ],
+     "failure": "no result within 300 s"
+    }
+   }
+  },
+  {
+   "case": "stiff_binding_64x",
+   "optimizer": "rtr",
+   "arms": {
+    "today": {
+     "seconds": [
+      28.062793625002087,
+      27.444046582997544,
+      27.302305916997284
+     ],
+     "objective": 1665.1368386326806,
+     "iterations": 7,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      190.30845816700094
+     ],
+     "objective": 1665.1368412341226,
+     "iterations": 6,
+     "converged": true
+    }
+   }
+  },
+  {
+   "case": "stiff_binding_64x",
+   "optimizer": "lbfgs",
+   "arms": {
+    "today": {
+     "seconds": [
+      18.04204479100008,
+      18.255910667001444,
+      18.388068125001155
+     ],
+     "objective": 1665.1368389898853,
+     "iterations": 24,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      244.64269379100006
+     ],
+     "objective": 1665.1368438875174,
+     "iterations": 23,
+     "converged": true
+    }
+   }
+  },
+  {
+   "case": "stiff_binding_poor_start",
+   "optimizer": "rtr",
+   "arms": {
+    "today": {
+     "seconds": [
+      84.11654799999815
+     ],
+     "objective": 1579.9835628058208,
+     "iterations": 27,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      300.0
+     ],
+     "failure": "no result within 300 s"
+    }
+   }
+  },
+  {
+   "case": "stiff_binding_poor_start",
+   "optimizer": "lbfgs",
+   "arms": {
+    "today": {
+     "seconds": [
+      31.46835516599822,
+      30.303858874998696,
+      30.656492750000325
+     ],
+     "objective": 1579.9835624326374,
+     "iterations": 34,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      300.0
+     ],
+     "failure": "no result within 300 s"
+    }
+   }
+  },
+  {
+   "case": "mm_stiff",
+   "optimizer": "rtr",
+   "arms": {
+    "today": {
+     "seconds": [
+      1.2643226670006698,
+      1.274110540998663,
+      1.2730550830019638
+     ],
+     "objective": -136.5956679850212,
+     "iterations": 12,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      6.5447482080016925,
+      6.591361749997304,
+      6.603167458000826
+     ],
+     "objective": -136.59568002317474,
+     "iterations": 13,
+     "converged": true
+    }
+   }
+  },
+  {
+   "case": "mm_stiff",
+   "optimizer": "lbfgs",
+   "arms": {
+    "today": {
+     "seconds": [
+      0.8647701669979142,
+      0.8558254169984139,
+      0.8673652500001481
+     ],
+     "objective": -136.59566775534435,
+     "iterations": 10,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      4.23346516699894,
+      4.2873572499993315,
+      4.253340708000906
+     ],
+     "objective": -136.59567935575038,
+     "iterations": 8,
+     "converged": true
+    }
+   }
+  },
+  {
+   "case": "easy_start_stiff_optimum",
+   "optimizer": "rtr",
+   "arms": {
+    "today": {
+     "seconds": [
+      53.377368334000494,
+      55.558090708000236,
+      56.771567915999185
+     ],
+     "objective": 1665.1368403078498,
+     "iterations": 18,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      300.0
+     ],
+     "failure": "no result within 300 s"
+    }
+   }
+  },
+  {
+   "case": "easy_start_stiff_optimum",
+   "optimizer": "lbfgs",
+   "arms": {
+    "today": {
+     "seconds": [
+      58.218243583,
+      54.922549834001984,
+      55.17945395899733
+     ],
+     "objective": 1665.1368593746215,
+     "iterations": 68,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      300.0
+     ],
+     "failure": "no result within 300 s"
+    }
+   }
+  },
+  {
+   "case": "stiff_start_easy_optimum",
+   "optimizer": "rtr",
+   "arms": {
+    "today": {
+     "seconds": [
+      54.731173000000126,
+      53.21491966599933,
+      53.72387629199875
+     ],
+     "objective": 2044.8783935786,
+     "iterations": 73,
+     "converged": false
+    },
+    "rodas4_jet": {
+     "seconds": [
+      300.0
+     ],
+     "failure": "no result within 300 s"
+    }
+   }
+  },
+  {
+   "case": "stiff_start_easy_optimum",
+   "optimizer": "lbfgs",
+   "arms": {
+    "today": {
+     "seconds": [
+      60.39845579200119
+     ],
+     "objective": 1837.6153871609238,
+     "iterations": 52,
+     "converged": false
+    },
+    "rodas4_jet": {
+     "seconds": [
+      300.0
+     ],
+     "failure": "no result within 300 s"
+    }
+   }
+  }
+ ],
+ "networks": [
+  {
+   "case": "Lucarelli_CellSystems2018",
+   "states": 33,
+   "estimated": 84,
+   "arms": {
+    "dense, forward": {
+     "seconds": [
+      45.516933250000875,
+      44.319137334001425,
+      44.333578249999846
+     ],
+     "objective": 1681.6059821753158
+    },
+    "sparse, forward": {
+     "seconds": [
+      45.306558625001344,
+      44.112814124997385,
+      44.18026466599986
+     ],
+     "objective": 1681.6059821753158
+    },
+    "dense, adjoint": {
+     "seconds": [
+      42.000197875000595,
+      41.501761416999216,
+      41.70218875000137
+     ],
+     "objective": 1681.6059821753158
+    },
+    "sparse, adjoint": {
+     "seconds": [
+      41.32255616699695,
+      41.137727375000395,
+      40.45578229199964
+     ],
+     "objective": 1681.6059821753158
+    }
+   }
+  },
+  {
+   "case": "SalazarCavazos_MBoC2020",
+   "states": 75,
+   "estimated": 6,
+   "arms": {
+    "dense, forward": {
+     "seconds": [
+      28.1749215000018,
+      27.8046734999989,
+      27.611415667000983
+     ],
+     "objective": 367.18462745623265
+    },
+    "sparse, forward": {
+     "seconds": [
+      27.786680582998088,
+      27.270258374999685,
+      27.4542503340017
+     ],
+     "objective": 367.18462745623265
+    },
+    "dense, adjoint": {
+     "seconds": [
+      3.1617146659991704
+     ],
+     "failure": "Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value`"
+    },
+    "sparse, adjoint": {
+     "seconds": [
+      4.951410249999753
+     ],
+     "failure": "Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value`"
+    }
+   }
+  }
+ ],
+ "total_seconds": 4613.385553584001,
+ "head": "0fd08acebcf697bdaa4fda851cf491360eae9664",
+ "working_tree_dirty": false
+}

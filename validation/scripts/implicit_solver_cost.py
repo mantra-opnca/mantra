@@ -10,9 +10,10 @@ Two questions, one thread, the arms alternating:
   and with forward sensitivities or the checkpointed adjoint.
 
 It answers what is worth declaring and decides no default. A failure is a row.
-`render_implicit_solver_cost.py` writes the page from the report.
+`render_implicit_solver_cost.py` writes the page from the report. `--part networks` runs the second
+question alone and puts it in the committed report beside the stiff rows, with its own commit.
 
-    uv run python3 validation/scripts/implicit_solver_cost.py --mode smoke|full [ROOT]
+    uv run python3 validation/scripts/implicit_solver_cost.py --mode smoke|full [--part networks] [ROOT]
 """
 import argparse
 import json
@@ -154,17 +155,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
     evidence_tier.add_mode_argument(parser)
+    parser.add_argument("--part", choices=("all", "networks"), default="all")
     args = parser.parse_args()
     root = Path(args.root).resolve()
     binary, began = str(root / "target/release/mantra"), time.monotonic()
+    path = evidence_tier.report_path(root / LAYER / "reports", STEM, args.mode)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
+        if args.part == "networks":
+            report = json.loads(path.read_text())
+            report["networks"] = networks(binary, folder, args.mode)
+            report["networks_run"] = evidence_provenance.stamp(
+                {"total_seconds": time.monotonic() - began}, root)
+            path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
+            return
         report = {"schema": "mantra.implicit-solver-cost/v1alpha1", "issue": 476, "mode": args.mode,
                   "stiff": stiff(root, binary, folder, args.mode),
                   "networks": networks(binary, folder, args.mode)}
     report["total_seconds"] = time.monotonic() - began
     evidence_provenance.stamp(report, root)
-    path = evidence_tier.report_path(root / LAYER / "reports", STEM, args.mode)
     path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
 
 

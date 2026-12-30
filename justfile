@@ -1439,9 +1439,10 @@ per-fit-solver mode="full":
 # Issue #476, on demand: the stiff models of the same rule under `rodas4_jet` against today's defaults, and
 # two published reaction networks (fetched at a pinned commit, needs network) with dense or sparse LU and
 # forward sensitivities or the checkpointed adjoint. At most two hours; it decides no default.
-implicit-solver-cost mode="full":
+# `just implicit-solver-cost full networks` runs the networks alone, in about 15 minutes.
+implicit-solver-cost mode="full" part="all":
     cargo build -q --release -p mantra-cli
-    python3 validation/scripts/implicit_solver_cost.py . --mode {{mode}}
+    python3 validation/scripts/implicit_solver_cost.py . --mode {{mode}} --part {{part}}
     python3 validation/scripts/render_implicit_solver_cost.py . --mode {{mode}}
 
 # Issue #411, on demand: a generic_ode sensitivity solve's per-call leaf bookkeeping at each stage listed in

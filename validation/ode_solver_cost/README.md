@@ -209,30 +209,123 @@ was committed before any measurement and decides whether the choice becomes the 
 models marked `(dev)` set its constants; the rest were not looked at before the full run.
 
 <!-- per-fit-provenance:start -->
+Run at `0fd08ace` on arm64 Darwin (load average 11 at the start: the machine is shared, so only the ratio of two alternating arms is read), 3/5 repeats, one thread, 67 minutes in all.
 <!-- per-fit-provenance:end -->
 
 <!-- per-fit-verdict:start -->
+| part | limit | measured | outcome |
+|---|---|---|---|
+| (a) no new failure | at most 0 | new: mm_oral_poor_start rtr. Not converged under today's: stiff_start_easy_optimum rtr; stiff_start_easy_optimum lbfgs. Under the choice: stiff_start_easy_optimum rtr; stiff_start_easy_optimum lbfgs; mm_oral_poor_start rtr | **fail** |
+| (b) stiff models, per_fit / today | 1.25, or 1.5 after a restart | worst 1.02, no stiff fit restarted. Over: none | pass |
+| (c) objective | solver error 1e-06 relative; estimates 0.001 nats | largest solver error 3.8e-04, largest excess 6.6e-10 nats. Failing: none | pass |
+| (d) ordinary models, today / per_fit | geometric mean 1.5, worst per_fit / today 1.1 | 3.17, worst 1.00 (mm_oral_long_follow_up lbfgs) | pass |
+| same bytes at every thread count | every arm | differing: none | pass |
 <!-- per-fit-verdict:end -->
 
 <!-- per-fit-figure:start -->
+![Wall time of a fit left to choose its solver over the same fit on today's solver, by model and optimizer, with the declared limits](assets/per_fit_solver.png)
 <!-- per-fit-figure:end -->
+
+**The declared solver stays the default.** The choice failed part (a), and the rule asks for all four.
+
+- **The failure.** `rtr` on `mm_oral_poor_start` met its convergence test at iteration 99 of 100 on
+  today's solver. On the chosen `vern7_jet` it was still 1.43 nats above that optimum at iteration 100.
+  Both arms reported their own objectives correctly to 1e-6, so this is a different path from a poor
+  start and not a solver error. The iteration limit was fixed with the rule and has not been raised.
+- **What the choice gives where it is asked for.** Where it took the explicit pair, a fit took 0.14 to
+  0.67 of today's time. Where it kept today's solver the probe cost at most 2%. No fit restarted.
+- **So it is an option,** `--ode-solver per_fit`: worth asking for on an ordinary model, with the
+  convergence flag read as always.
 
 Times are medians on one thread, the two arms alternating.
 
 <!-- per-fit-cost:start -->
+| kind | model | optimizer | today, s | per_fit, s | ratio | iterations today | iterations per_fit | the fit ran on |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| stiff | `stiff_binding` (dev) | `rtr` | 32.60 | 33.13 | 1.02 | 7 | 7 | kept today's |
+| stiff | `stiff_binding` (dev) | `lbfgs` | 27.61 | 27.77 | 1.01 | 25 | 25 | kept today's |
+| stiff | `stiff_binding_64x` | `rtr` | 28.29 | 28.27 | 1.00 | 7 | 7 | kept today's |
+| stiff | `stiff_binding_64x` | `lbfgs` | 18.50 | 18.59 | 1.00 | 24 | 24 | kept today's |
+| stiff | `stiff_binding_poor_start` | `rtr` | 83.44 | 82.66 | 0.99 | 27 | 27 | kept today's |
+| stiff | `stiff_binding_poor_start` | `lbfgs` | 30.55 | 30.82 | 1.01 | 34 | 34 | kept today's |
+| stiff | `mm_stiff` | `rtr` | 1.31 | 0.72 | 0.55 | 12 | 12 | `vern7_jet` |
+| stiff | `mm_stiff` | `lbfgs` | 0.87 | 0.58 | 0.67 | 10 | 10 | `vern7_jet` |
+| stiff | `easy_start_stiff_optimum` | `rtr` | 53.77 | 53.58 | 1.00 | 18 | 18 | kept today's |
+| stiff | `easy_start_stiff_optimum` | `lbfgs` | 55.48 | 56.36 | 1.02 | 68 | 68 | kept today's |
+| stiff | `stiff_start_easy_optimum` | `rtr` | 53.14 | 53.59 | 1.01 | 73 (not converged) | 73 (not converged) | kept today's |
+| stiff | `stiff_start_easy_optimum` | `lbfgs` | 62.33 | 61.96 | 0.99 | 52 (not converged) | 52 (not converged) | kept today's |
+| ordinary | `mm_oral_ode` (dev) | `rtr` | 4.56 | 0.82 | 0.18 | 21 | 21 | `vern7_jet` |
+| ordinary | `mm_oral_ode` (dev) | `lbfgs` | 3.83 | 1.25 | 0.33 | 47 | 50 | `vern7_jet` |
+| ordinary | `warfarin_ode` | `rtr` | 3.75 | 0.54 | 0.14 | 28 | 28 | `vern7_jet` |
+| ordinary | `warfarin_ode` | `lbfgs` | 1.40 | 0.51 | 0.36 | 33 | 36 | `vern7_jet` |
+| ordinary | `mm_oral_poor_start` | `rtr` | 18.90 | 3.66 | 0.19 | 99 | 100 (not converged) | `vern7_jet` |
+| ordinary | `mm_oral_poor_start` | `lbfgs` | 6.10 | 2.01 | 0.33 | 65 | 70 | `vern7_jet` |
+| ordinary | `mm_oral_many_doses` | `rtr` | 99.01 | 17.18 | 0.17 | 15 | 15 | `vern7_jet` |
+| ordinary | `mm_oral_many_doses` | `lbfgs` | 90.60 | 25.74 | 0.28 | 35 | 37 | `vern7_jet` |
+| ordinary | `mm_oral_long_follow_up` | `rtr` | 5.62 | 5.57 | 0.99 | 13 | 13 | kept today's |
+| ordinary | `mm_oral_long_follow_up` | `lbfgs` | 5.33 | 5.34 | 1.00 | 23 | 23 | kept today's |
 <!-- per-fit-cost:end -->
 
 What each fit chose and why:
 
 <!-- per-fit-choice:start -->
+| model | optimizer | reason | probe steps, explicit / today's | failed probe solves | iterations thrown away | objectives / gradients thrown away |
+|---|---|---|---:|---:|---:|---:|
+| `stiff_binding` | `rtr` | `stiff_at_start` | 75886 / 17361 | 20 |  |  |
+| `stiff_binding` | `lbfgs` | `stiff_at_start` | 75886 / 17361 | 20 |  |  |
+| `stiff_binding_64x` | `rtr` | `stiff_at_start` | 27500 / 17499 | 36 |  |  |
+| `stiff_binding_64x` | `lbfgs` | `stiff_at_start` | 27500 / 17499 | 36 |  |  |
+| `stiff_binding_poor_start` | `rtr` | `stiff_at_start` | 65934 / 15972 | 18 |  |  |
+| `stiff_binding_poor_start` | `lbfgs` | `stiff_at_start` | 65934 / 15972 | 18 |  |  |
+| `mm_stiff` | `rtr` | `explicit_takes_fewer_steps` | 6152 / 7632 | 0 |  |  |
+| `mm_stiff` | `lbfgs` | `explicit_takes_fewer_steps` | 6152 / 7632 | 0 |  |  |
+| `easy_start_stiff_optimum` | `rtr` | `stiff_at_start` | 70626 / 15229 | 12 |  |  |
+| `easy_start_stiff_optimum` | `lbfgs` | `stiff_at_start` | 70626 / 15229 | 12 |  |  |
+| `stiff_start_easy_optimum` | `rtr` | `stiff_at_start` | 75886 / 17361 | 20 |  |  |
+| `stiff_start_easy_optimum` | `lbfgs` | `stiff_at_start` | 75886 / 17361 | 20 |  |  |
+| `mm_oral_ode` | `rtr` | `explicit_takes_fewer_steps` | 1600 / 9300 | 0 |  |  |
+| `mm_oral_ode` | `lbfgs` | `explicit_takes_fewer_steps` | 1600 / 9300 | 0 |  |  |
+| `warfarin_ode` | `rtr` | `explicit_takes_fewer_steps` | 880 / 3730 | 0 |  |  |
+| `warfarin_ode` | `lbfgs` | `explicit_takes_fewer_steps` | 880 / 3730 | 0 |  |  |
+| `mm_oral_poor_start` | `rtr` | `explicit_takes_fewer_steps` | 1000 / 5900 | 0 |  |  |
+| `mm_oral_poor_start` | `lbfgs` | `explicit_takes_fewer_steps` | 1000 / 5900 | 0 |  |  |
+| `mm_oral_many_doses` | `rtr` | `explicit_takes_fewer_steps` | 43747 / 282679 | 0 |  |  |
+| `mm_oral_many_doses` | `lbfgs` | `explicit_takes_fewer_steps` | 43747 / 282679 | 0 |  |  |
+| `mm_oral_long_follow_up` | `rtr` | `explicit_takes_more_steps` | 11368 / 10761 | 0 |  |  |
+| `mm_oral_long_follow_up` | `lbfgs` | `explicit_takes_more_steps` | 11368 / 10761 | 0 |  |  |
 <!-- per-fit-choice:end -->
 
 Each objective against a tight solve at the same estimates:
 
 <!-- per-fit-objective:start -->
+| model | optimizer | objective, today | objective, per_fit | today - its reference | per_fit - its reference | references, per_fit - today |
+|---|---|---:|---:|---:|---:|---:|
+| `stiff_binding` | `rtr` | 1579.983562 | 1579.983562 | +4.8e-08 | +4.8e-08 | +0.0e+00 |
+| `stiff_binding` | `lbfgs` | 1579.983562 | 1579.983562 | -4.6e-07 | -4.6e-07 | +0.0e+00 |
+| `stiff_binding_64x` | `rtr` | 1665.136839 | 1665.136839 | -5.9e-06 | -5.9e-06 | +0.0e+00 |
+| `stiff_binding_64x` | `lbfgs` | 1665.136839 | 1665.136839 | -6.0e-06 | -6.0e-06 | +0.0e+00 |
+| `stiff_binding_poor_start` | `rtr` | 1579.983563 | 1579.983563 | +6.3e-07 | +6.3e-07 | +0.0e+00 |
+| `stiff_binding_poor_start` | `lbfgs` | 1579.983562 | 1579.983562 | +4.3e-08 | +4.3e-08 | +0.0e+00 |
+| `mm_stiff` | `rtr` | -136.595668 | -136.595670 | +1.4e-06 | -2.8e-07 | -5.9e-10 |
+| `mm_stiff` | `lbfgs` | -136.595668 | -136.595670 | +1.4e-06 | -2.8e-07 | -2.3e-07 |
+| `easy_start_stiff_optimum` | `rtr` | 1665.136840 | 1665.136840 | -4.2e-06 | -4.2e-06 | +0.0e+00 |
+| `easy_start_stiff_optimum` | `lbfgs` | 1665.136859 | 1665.136859 | -4.9e-06 | -4.9e-06 | +0.0e+00 |
+| `stiff_start_easy_optimum` | `rtr` | 2044.878394 | 2044.878394 | -7.8e-01 | -7.8e-01 | +0.0e+00 |
+| `stiff_start_easy_optimum` | `lbfgs` | 1837.615387 | 1837.615387 | -4.7e-04 | -4.7e-04 | +0.0e+00 |
+| `mm_oral_ode` | `rtr` | -59.478813 | -59.478812 | -7.5e-07 | +1.4e-07 | -2.4e-08 |
+| `mm_oral_ode` | `lbfgs` | -59.478717 | -59.478811 | -7.5e-07 | +1.4e-07 | -9.5e-05 |
+| `warfarin_ode` | `rtr` | -43.372737 | -43.372737 | -2.0e-08 | +5.7e-09 | +6.6e-10 |
+| `warfarin_ode` | `lbfgs` | -43.372737 | -43.372737 | -2.0e-08 | +6.2e-09 | -2.3e-07 |
+| `mm_oral_poor_start` | `rtr` | -59.478813 | -58.046670 | -7.5e-07 | +1.6e-07 | +1.4e+00 |
+| `mm_oral_poor_start` | `lbfgs` | -59.478728 | -59.478810 | -7.5e-07 | +1.4e-07 | -8.2e-05 |
+| `mm_oral_many_doses` | `rtr` | 5.050040 | 5.050041 | -6.7e-07 | +2.5e-08 | -7.5e-09 |
+| `mm_oral_many_doses` | `lbfgs` | 5.050048 | 5.050041 | -6.6e-07 | +2.6e-08 | -7.5e-06 |
+| `mm_oral_long_follow_up` | `rtr` | 189.968967 | 189.968967 | +7.7e-08 | +7.7e-08 | +0.0e+00 |
+| `mm_oral_long_follow_up` | `lbfgs` | 189.968969 | 189.968969 | +7.5e-08 | +7.5e-08 | +0.0e+00 |
 <!-- per-fit-objective:end -->
 
 <!-- per-fit-failures:start -->
+Every run returned a fit.
 <!-- per-fit-failures:end -->
 
 ## The implicit side (issue #476)
@@ -241,16 +334,41 @@ A stiff fit keeps `bdf`, so what is left to gain there is a cheaper implicit sol
 options that already exist, measured; no default changes on them.
 
 <!-- implicit-provenance:start -->
+Run at `0fd08ace`, 77 minutes.
 <!-- implicit-provenance:end -->
 
 `rodas4_jet` at every derivative order, with the factored joint pass, on the stiff models above:
 
 <!-- implicit-stiff:start -->
+| model | optimizer | today, s | iterations | `rodas4_jet`, s | iterations | `rodas4_jet` against today |
+|---|---|---:|---:|---:|---:|---|
+| `stiff_binding` | `rtr` | 32.21 | 7 | 296.68 | 7 | 9.21x |
+| `stiff_binding` | `lbfgs` | 27.27 | 25 |  |  | no result within 300 s |
+| `stiff_binding_64x` | `rtr` | 27.44 | 7 | 190.31 | 6 | 6.93x |
+| `stiff_binding_64x` | `lbfgs` | 18.26 | 24 | 244.64 | 23 | 13.40x |
+| `stiff_binding_poor_start` | `rtr` | 84.12 | 27 |  |  | no result within 300 s |
+| `stiff_binding_poor_start` | `lbfgs` | 30.66 | 34 |  |  | no result within 300 s |
+| `mm_stiff` | `rtr` | 1.27 | 12 | 6.59 | 13 | 5.18x |
+| `mm_stiff` | `lbfgs` | 0.86 | 10 | 4.25 | 8 | 4.92x |
+| `easy_start_stiff_optimum` | `rtr` | 55.56 | 18 |  |  | no result within 300 s |
+| `easy_start_stiff_optimum` | `lbfgs` | 55.18 | 68 |  |  | no result within 300 s |
+| `stiff_start_easy_optimum` | `rtr` | 53.72 | 73 (not converged) |  |  | no result within 300 s |
+| `stiff_start_easy_optimum` | `lbfgs` | 60.40 | 52 (not converged) |  |  | no result within 300 s |
 <!-- implicit-stiff:end -->
 
 Two iterations of `mantra qsp fit` on published reaction networks:
 
 <!-- implicit-networks:start -->
+| problem | states | estimated | arm | seconds | against dense, forward |
+|---|---:|---:|---|---:|---|
+| Lucarelli_CellSystems2018 | 33 | 84 | dense, forward | 44.33 |  |
+| Lucarelli_CellSystems2018 | 33 | 84 | sparse, forward | 44.18 | 1.00x |
+| Lucarelli_CellSystems2018 | 33 | 84 | dense, adjoint | 41.70 | 0.94x |
+| Lucarelli_CellSystems2018 | 33 | 84 | sparse, adjoint | 41.14 | 0.93x |
+| SalazarCavazos_MBoC2020 | 75 | 6 | dense, forward | 27.80 |  |
+| SalazarCavazos_MBoC2020 | 75 | 6 | sparse, forward | 27.45 | 0.99x |
+| SalazarCavazos_MBoC2020 | 75 | 6 | dense, adjoint |  | Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value` |
+| SalazarCavazos_MBoC2020 | 75 | 6 | sparse, adjoint |  | Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value` |
 <!-- implicit-networks:end -->
 
 <!-- evidence-tier: full -->

@@ -40,6 +40,10 @@ def judged(arms, name):
     return seconds, f"{ratio:.2f}x" + ("" if same else f", objective {arm['objective'] - first['objective']:+.1e}")
 
 
+def described(run):
+    return f"`{(run.get('head') or 'unknown')[:8]}`, {run['total_seconds'] / 60:.0f} minutes"
+
+
 def blocks(report):
     rows = []
     for r in report["stiff"]:
@@ -62,7 +66,9 @@ def blocks(report):
             rows.append([r["case"], str(r["states"]), str(r["estimated"]), name, seconds, note])
     second = table(["problem", "states", "estimated", "arm", "seconds", "against dense, forward"],
                    ["---", "---:", "---:", "---", "---:", "---"], rows)
-    where = f"Run at `{(report.get('head') or 'unknown')[:8]}`, {report['total_seconds'] / 60:.0f} minutes."
+    where = f"Run at {described(report)}."
+    if "networks_run" in report:
+        where += f" The networks were run again at {described(report['networks_run'])}."
     return {"implicit-provenance": where, "implicit-stiff": first, "implicit-networks": second}
 
 
