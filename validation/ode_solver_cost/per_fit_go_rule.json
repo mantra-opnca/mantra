@@ -50,5 +50,9 @@
   "mm_stiff": "issue #149's Michaelis-Menten elimination with VMAX / KM = 100 per hour, a simulated population",
   "easy_start_stiff_optimum": "stiff_binding_64x's data, started with binding slowed to an ordinary rate",
   "stiff_start_easy_optimum": "data of the binding model with ordinary rates, started with binding far too fast"
- }
+ },
+ "amendments": [
+  "2026-12-30, after the smoke tier and before the full one: `mm_oral_many_doses` and `mm_oral_long_follow_up` leave out simulated values below 0.01 mg/L. They held values down to 1e-12 under a proportional error, where the solvers' absolute tolerance decides a record's weight: the first failed under both arms and the second's objective was 0.67 nats from its tight re-evaluation under today's defaults. Every part passed on the inputs before the change, and no limit moved.",
+  "2026-12-30, the same day: the first of the two still failed under both arms, by a defect of the conditional-mode search since fixed (its damping ceiling was a fixed number, not a share of the curvature). Its inputs did not change again."
+ ]
 }

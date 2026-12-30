@@ -22,12 +22,15 @@ from pathlib import Path
 
 import numpy as np
 
+import capped_run
 import evidence_provenance
 from evidence_tier import add_mode_argument, asset_path, report_path
 from geometric_oracle import Law, oral
 
 LAYER = "validation/geometric_residuals"
 STRUCTURAL = ("CL", "V", "Ka")
+# Of each worker's process: a dozen run at once.
+LIMIT_GIB = 3
 # The same law and data as `geometric`, fitted by quadrature instead of the Laplace approximation.
 QUADRATURE = "geometric_quadrature"
 
@@ -127,10 +130,12 @@ def generate(p, truth, variances, generator, times, subjects, rng):
 def mantra(binary, limit, *args):
     """The command's JSON, or why there is none."""
     try:
-        done = subprocess.run([binary, *args], capture_output=True, text=True, timeout=limit,
-                              env={**os.environ, "RAYON_NUM_THREADS": "1"})
+        done, _ = capped_run.run([binary, *args], limit=limit, gib=LIMIT_GIB,
+                                 env={**os.environ, "RAYON_NUM_THREADS": "1"})
     except subprocess.TimeoutExpired:
         return None, f"no result within {limit} s"
+    except capped_run.OverMemory as stopped:
+        return None, str(stopped)
     if done.returncode:
         lines = [line for line in done.stderr.splitlines() if line.strip()]
         named = [line for line in lines if line.startswith("Error") or "panicked" in line]

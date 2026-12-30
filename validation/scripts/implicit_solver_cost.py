@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import capped_run  # noqa: E402
 import evidence_provenance  # noqa: E402
 import evidence_tier  # noqa: E402
 import per_fit_solver  # noqa: E402
@@ -43,7 +44,8 @@ NETWORK_ARMS = {
 NETWORKS = {"smoke": ["Boehm_JProteomeRes2014"],
             "full": ["Lucarelli_CellSystems2018", "SalazarCavazos_MBoC2020"]}
 ITERATIONS = 2
-LIMIT_S = {"smoke": 60, "full": 300}
+LIMIT_S = {"smoke": 150, "full": 300}
+LIMIT_GIB = 8
 REPEATS = {"smoke": 1, "full": 3}
 # An arm this slow is far outside the noise a repeat would show.
 ONCE_ABOVE_S = 60
@@ -55,10 +57,12 @@ def timed(command, limit):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "out.json"
         try:
-            done = subprocess.run([*command, "--threads", "1", "--output", str(path)],
-                                  capture_output=True, text=True, timeout=limit)
+            done, _ = capped_run.run([*command, "--threads", "1", "--output", str(path)],
+                                     limit=limit, gib=LIMIT_GIB)
         except subprocess.TimeoutExpired:
             return None, float(limit), f"no result within {limit} s"
+        except capped_run.OverMemory as stopped:
+            return None, time.monotonic() - began, str(stopped)
         took = time.monotonic() - began
         if not path.exists():
             lines = [x for x in done.stderr.splitlines() if x.strip()]
@@ -132,12 +136,15 @@ def networks(binary, folder, mode):
         request = json.loads((inputs / "request.json").read_text())
         request["max_iterations"] = ITERATIONS
         request.pop("trust_region_step", None)
+        # The adjoint gives a gradient and no curvature: `rtr` refuses it and `lbfgs` takes it.
+        request["optimizer"] = "lbfgs"
         (inputs / "request.json").write_bytes(json.dumps(request).encode())
         model = json.loads((inputs / "model.json").read_text())["scientific_model"]
+        estimated = len(model["parameters"]) - len(request.get("held", {}).get("held", []))
         ode = next(c for c in model["components"] if c["kind"] == "generic_ode")
         command = [binary, "qsp", "fit", *(str(inputs / n) for n in (
-            "model.json", "protocol.json", "measurements.json", "request.json"))]
-        out.append({"case": name, "states": len(ode["compartments"]), "estimated": len(request["estimate"]),
+            "model.json", "protocol.json", "measurements.json", "request.json")), "--no-uncertainty"]
+        out.append({"case": name, "states": len(ode["compartments"]), "estimated": estimated,
                     "arms": alternate(NETWORK_ARMS, command, of_network, mode)})
         print(json.dumps(out[-1]), file=sys.stderr, flush=True)
     return out

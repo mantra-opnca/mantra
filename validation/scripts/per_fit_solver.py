@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import capped_run  # noqa: E402
 import evidence_provenance  # noqa: E402
 import evidence_tier  # noqa: E402
 from ode_solver_cost import start_model, strip_lanes  # noqa: E402
@@ -44,6 +45,11 @@ STEM = "per_fit_solver"
 FIXTURES = "validation/execution/fixtures"
 SEED = 20261227
 QUICK_SECONDS = 3.0
+# One fit runs at a time.
+LIMIT_GIB = 8
+# mg/L. Without it the slow tails hold values down to 1e-12 under a proportional error alone, where the
+# solvers' absolute tolerance decides a record's weight (`amendments` of the rule).
+QUANTIFIABLE = 0.01
 REPEATS = {"smoke": (1, 1), "full": (5, 3)}
 TIGHT = ["--generic-ode-rtol", "1e-11", "--generic-ode-atol", "1e-13", "--generic-ode-step-budget", "500000",
          *[flag for order in ("value-only", "first-order", "second-order", "higher-order")
@@ -112,8 +118,9 @@ def write(path, document):
     return path
 
 
-def simulated(binary, truth, planned, out, name):
-    """`planned` with one data set of `truth` in place of its placeholder observations."""
+def simulated(binary, truth, planned, out, name, quantifiable=None):
+    """`planned` with one data set of `truth` in place of its placeholder observations. A value below
+    `quantifiable`, where one is given, is left out as an assay would leave it."""
     model, events, drawn = (out / f"{name}.{part}.json" for part in ("truth", "planned", "drawn"))
     write(model, truth), write(events, planned)
     subprocess.run([str(binary), "simulate", str(model), str(events), "--with-variability", "--seed", str(SEED),
@@ -125,6 +132,9 @@ def simulated(binary, truth, planned, out, name):
     for record in planned["records"]:
         if record["kind"] == "observation":
             record["value"] = value[(record["subject"], record["source_row"])]
+    if quantifiable is not None:
+        planned["records"] = [r for r in planned["records"]
+                              if r["kind"] != "observation" or r["value"] >= quantifiable]
     return write(out / f"{name}.events.json", planned)
 
 
@@ -160,14 +170,14 @@ def inputs(root, binary, out):
         values(mm, TVVMAX="x1.2", TVV="x0.85"),
         simulated(binary, mm, design(24, [100.0, 200.0, 300.0], daily,
                                      [24.0 * day + t for day in (0, 13, 27) for t in around], "DV"),
-                  out, "mm_oral_many_doses"))
+                  out, "mm_oral_many_doses", QUANTIFIABLE))
     # Twelve weeks after one dose there is something left to measure only where elimination is slow.
     lasting = values(mm, TVVMAX=0.03)
     models["mm_oral_long_follow_up"] = (
         values(lasting, TVVMAX="x1.2", TVV="x0.85"),
         simulated(binary, lasting, design(24, [100.0, 200.0, 300.0], [0.0],
                                           [1.0, 4.0, 12.0, 24.0, 72.0, 168.0, 336.0, 672.0, 1008.0, 1512.0, 2016.0],
-                                          "DV"), out, "mm_oral_long_follow_up"))
+                                          "DV"), out, "mm_oral_long_follow_up", QUANTIFIABLE))
     built = {name: (write(out / f"{name}.model.json", model), events, []) for name, (model, events) in models.items()}
     built["warfarin_ode"] = (start_model(root, "warfarin_ode_laplace", out),
                              root / "validation/ferx/cases/warfarin_ode_laplace/mantra/events.json",
@@ -179,9 +189,11 @@ def run(command, root, threads, limit):
     env = dict(os.environ, RAYON_NUM_THREADS=str(threads))
     start = time.perf_counter()
     try:
-        done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=limit)
+        done, _ = capped_run.run(command, cwd=root, env=env, limit=limit, gib=LIMIT_GIB)
     except subprocess.TimeoutExpired:
         return {"failed": f"no result in {limit} s", "wall_seconds": float(limit)}
+    except capped_run.OverMemory as stopped:
+        return {"failed": str(stopped), "wall_seconds": time.perf_counter() - start}
     wall = time.perf_counter() - start
     if done.returncode != 0:
         return {"failed": (done.stderr.strip().splitlines() or ["no output"])[-1][:300], "wall_seconds": wall}

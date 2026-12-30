@@ -1429,7 +1429,7 @@ ode-solver-cost:
 # Issue #476, on demand: a fit on the one ODE solver it chooses for itself against the declared solver,
 # every model and optimizer of validation/ode_solver_cost/per_fit_go_rule.json, two alternating arms on
 # one thread, and the same fit at three thread counts; the rule was committed before any measurement.
-# `just per-fit-solver smoke` runs the two development models alone, in about two minutes.
+# `just per-fit-solver smoke` runs every model once under `lbfgs`, in about ten minutes.
 per-fit-solver mode="full":
     cargo build -q --release -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/per_fit_solver.py . --mode {{mode}}

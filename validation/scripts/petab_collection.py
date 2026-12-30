@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe, stamp  # noqa: E402
 from render_parallel_readmes import replace_block, table  # noqa: E402
+import capped_run  # noqa: E402
 import petab_v1  # noqa: E402
 
 LAYER = Path("validation/petab_exchange")
@@ -62,6 +63,8 @@ LOOSE = ["--generic-ode-rtol", "1e-10", "--generic-ode-atol", "1e-12"]
 TIGHT = ["--generic-ode-rtol", "1e-12", "--generic-ode-atol", "1e-16"]
 LIMIT_S = 600
 WORKERS = 4
+# Of each worker's process.
+LIMIT_GIB = 8
 
 
 def download(url, digest):
@@ -100,9 +103,11 @@ def run(arguments):
     """`(exit code, last line of stderr, seconds)`, the code `None` at the time limit."""
     start = time.monotonic()
     try:
-        done = subprocess.run(arguments, capture_output=True, text=True, timeout=LIMIT_S)
+        done, _ = capped_run.run(arguments, limit=LIMIT_S, gib=LIMIT_GIB)
     except subprocess.TimeoutExpired:
         return None, f"no answer within the time limit of {LIMIT_S} s", float(LIMIT_S)
+    except capped_run.OverMemory as stopped:
+        return None, str(stopped), round(time.monotonic() - start, 1)
     lines = [x for x in done.stderr.strip().splitlines() if not x.startswith("warning:")]
     sentence = re.sub(r"^Error: \S*?problem\.yaml: ", "", lines[-1] if lines else "?")
     return done.returncode, sentence, round(time.monotonic() - start, 1)
