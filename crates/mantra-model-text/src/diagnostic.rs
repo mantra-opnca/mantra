@@ -76,6 +76,7 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// A diagnostic with no second place and no suggestion yet.
     pub(crate) fn new(
         severity: Severity,
         code: &str,
@@ -92,10 +93,12 @@ impl Diagnostic {
         }
     }
 
+    /// An error; `code` is one of those `docs/model-text.md` lists.
     pub(crate) fn error(code: &str, range: Range, message: impl Into<String>) -> Self {
         Self::new(Severity::Error, code, range, message)
     }
 
+    /// Adds another place the message is about, such as a first declaration.
     pub(crate) fn related(mut self, range: Range, message: impl Into<String>) -> Self {
         self.related.push(Related {
             range,
@@ -104,6 +107,7 @@ impl Diagnostic {
         self
     }
 
+    /// Adds a repair: `replacement` in place of `range`.
     pub(crate) fn suggest(mut self, range: Range, replacement: impl Into<String>) -> Self {
         self.suggestions.push(Suggestion {
             range,

@@ -143,6 +143,7 @@ pub fn analyze(text: &str, version: i64) -> Analysis {
     }
 }
 
+/// A draft-status input that says only whether the compiler refused.
 fn says(compile_error: Option<String>) -> Compilation {
     Compilation {
         compile_error,
@@ -177,6 +178,7 @@ fn nearest_place<'p>(places: &'p [Place], path: &str) -> Option<&'p Place> {
         .max_by_key(|p| p.path.len())
 }
 
+/// The range of the narrowest place holding `path`, or `otherwise`.
 fn place(places: &[Place], path: &str, otherwise: Range) -> Range {
     nearest_place(places, path).map_or(otherwise, |p| p.range)
 }

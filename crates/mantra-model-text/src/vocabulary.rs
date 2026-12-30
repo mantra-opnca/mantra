@@ -42,6 +42,7 @@ pub struct Declaration {
     pub id: bool,
 }
 
+/// A section that is a list of declarations with ids, as most are.
 const fn list(words: &'static str, key: &'static str, definition: &'static str) -> Declaration {
     Declaration {
         words,

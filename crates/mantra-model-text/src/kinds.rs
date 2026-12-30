@@ -11,16 +11,22 @@ use crate::spellings::table;
 use crate::syntax::{trim, unit_end};
 use crate::vocabulary::{is_plain, normal, phrase, quoted};
 
+/// What a hole holds. The table names a kind in lower case, `{rate:name}`; [`Kind::of`] reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Kind {
+    /// `CL_i`, in quotes where it is not a plain word.
     Name,
     /// Names between commas.
     Names,
     /// `A, B`, each a list of its own, or `(A, B), (C, D)`.
     Groups,
+    /// `0.5`, kept as written.
     Number,
+    /// `3`.
     Integer,
+    /// `0.5, 1, 2`.
     Numbers,
+    /// `CL / V`, to the end of the hole.
     Expression,
     /// `[kg]`.
     Unit,
@@ -54,6 +60,7 @@ pub(crate) enum Kind {
     Map,
     /// `A + 2 B -> C`.
     Stoichiometry,
+    /// `[[1, 0], [0, 1]]`.
     Matrix,
     /// A value of a grammar definition in its systematic form.
     Any(String),
@@ -62,6 +69,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    /// The kind a table names. A name that is none is a mistake in the table, found by its tests.
     pub fn of(text: &str) -> Self {
         if let Some((kind, of)) = text.split_once('/') {
             let of = of.to_string();
@@ -297,6 +305,7 @@ impl Kind {
     }
 }
 
+/// A number or a residual parameter as text.
 fn coefficient(value: &Value) -> Option<String> {
     if let Some(number) = value.pointer("/constant/value").filter(|v| v.is_number()) {
         return Some(whole_numbers(number).to_string());
@@ -354,22 +363,27 @@ pub(crate) struct Kinds<'t> {
     pub names: &'t Names,
 }
 
+/// A hole's value, or why its text is none.
 type Reading = Result<Value, Fault>;
 
 impl Kinds<'_> {
+    /// The text in `range`.
     fn of(&self, range: Range) -> &str {
         range.text(self.text)
     }
 
+    /// A reader's error as a fault from the column it names to the end of the hole.
     fn unread(&self, range: Range, error: TextError) -> Fault {
         let start = (range.start + error.column.max(1) - 1).min(range.end);
         Fault::new("", Range::new(start, range.end), error.message)
     }
 
+    /// A name.
     fn name(&self, range: Range) -> Result<String, Fault> {
         rows::name(self.of(range)).map_err(|e| self.unread(range, e))
     }
 
+    /// A finite number, with the digits written.
     fn number(&self, range: Range) -> Reading {
         let text = self.of(range);
         let number = text.parse::<f64>().ok().filter(|x| {
@@ -385,6 +399,7 @@ impl Kinds<'_> {
         Ok(serde_json::from_str::<serde_json::Number>(text).map_or(json!(number), Value::Number))
     }
 
+    /// Whether a hole that takes a number or a name holds a number.
     fn looks_numeric(&self, range: Range) -> bool {
         let text = self.of(range).trim_start_matches(['-', '+']);
         text.starts_with(|c: char| c.is_ascii_digit() || c == '.') && self.number(range).is_ok()
@@ -422,6 +437,7 @@ impl Kinds<'_> {
         out
     }
 
+    /// `range` cut at its commas outside brackets.
     fn pieces(&self, range: Range) -> Vec<Range> {
         self.split(range, &[","]).into_iter().map(|p| p.1).collect()
     }
@@ -443,6 +459,7 @@ impl Kinds<'_> {
             .collect()
     }
 
+    /// Entries as an object, each name once.
     fn map(entries: Vec<(String, Value, Range)>) -> Reading {
         let mut out = Map::new();
         for (name, value, range) in entries {
@@ -455,6 +472,7 @@ impl Kinds<'_> {
         Ok(Value::Object(out))
     }
 
+    /// An expression, whose fault keeps the column of an undeclared name.
     fn expression(&self, range: Range) -> Reading {
         expression_text::parse_value(self.of(range), self.names).map_err(|e| Fault {
             expression: true,
@@ -463,6 +481,7 @@ impl Kinds<'_> {
         })
     }
 
+    /// A number or a residual parameter.
     fn coefficient(&self, range: Range) -> Reading {
         if self.looks_numeric(range) {
             return Ok(json!({"constant": {"value": self.number(range)?}}));
@@ -537,6 +556,7 @@ impl Kinds<'_> {
         Ok(value)
     }
 
+    /// A distribution's parameter: a coefficient, or a function of `prediction`.
     fn binding(&self, range: Range) -> Reading {
         let (link, inside) = [("log", "exp"), ("logit", "expit")]
             .into_iter()
@@ -572,6 +592,7 @@ impl Kinds<'_> {
         Ok(json!({"lagged": {"link": link, "terms": terms}}))
     }
 
+    /// Reads the text in `range` as `kind`; the inverse of [`Kind::write`].
     pub fn read(&self, kind: &Kind, range: Range) -> Reading {
         let text = self.of(range);
         match kind {

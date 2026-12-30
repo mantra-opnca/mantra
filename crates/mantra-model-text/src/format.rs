@@ -10,11 +10,14 @@ use crate::syntax::{
 };
 use crate::vocabulary::{normal, Heading};
 
+/// The columns a line may take before it is broken.
 const WIDTH: usize = 88;
+/// How far a row stands under its heading.
 const INDENT: &str = "    ";
 /// The rows under a sub-heading.
 const GROUPED: &str = "        ";
 
+/// A document laid out again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Formatted {
     pub text: String,
@@ -22,10 +25,12 @@ pub struct Formatted {
     pub kept: Vec<Range>,
 }
 
+/// What a token is, as far as the space around it depends on that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     /// A name, a number or a string.
     Operand,
+    /// `[mg/L]`, never broken or spaced inside.
     Unit,
     Open,
     Close,
@@ -34,9 +39,11 @@ enum Kind {
     Operator,
     /// A sign before its operand.
     Sign,
+    /// Anything else, whose spacing is kept.
     Other,
 }
 
+/// A piece of a value that is never broken.
 #[derive(Debug, Clone, Copy)]
 struct Token<'s> {
     text: &'s str,
@@ -66,6 +73,7 @@ const SIGNED: &[&str] = &[
     "value",
 ];
 
+/// A value cut into tokens.
 fn tokens(text: &str) -> Vec<Token<'_>> {
     let mut out: Vec<Token> = Vec::new();
     let mut i = 0;
@@ -116,6 +124,10 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
     out
 }
 
+/// Where a string opened at `at` ends, past its closing quote. One with no closing quote runs to
+/// the end of `text`, unlike [`crate::syntax::string_end`]'s, which stops at the line: what
+/// follows a lost quote is left as it was written, since joining lines there would move text into
+/// the string.
 fn string_end(text: &str, at: usize) -> usize {
     let mut escaped = false;
     for (i, c) in text[at + 1..].char_indices() {
@@ -159,6 +171,7 @@ fn gap(before: &Token, after: &Token) -> bool {
     }
 }
 
+/// Tokens on one line, spaced by [`gap`].
 fn joined(tokens: &[Token]) -> String {
     let mut out = String::new();
     for (i, token) in tokens.iter().enumerate() {
@@ -178,10 +191,12 @@ fn is_phrase(text: &str) -> bool {
             .all(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase()))
 }
 
+/// The words of a text with one space between them.
 fn collapsed(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// A value on one line, a phrase keeping its hyphens.
 fn tidy(text: &str) -> String {
     if is_phrase(text) {
         collapsed(text)
@@ -190,6 +205,7 @@ fn tidy(text: &str) -> String {
     }
 }
 
+/// The columns a text takes.
 fn width(text: &str) -> usize {
     text.chars().count()
 }
@@ -275,6 +291,7 @@ fn laid_out(indent: &str, key: &str, value: &str, pad: usize) -> String {
         .unwrap_or(head + &whole)
 }
 
+/// A row's key as it is laid out.
 fn key_of(document: &Document, row: &Row) -> String {
     let key = row.key.text(&document.clean);
     match crate::assemble::derivative_of(key) {
@@ -335,6 +352,7 @@ fn is_group(document: &Document, row: &Row) -> bool {
     row.value.is_none() && is_group_row(row.range.text(&document.clean))
 }
 
+/// A heading as it is laid out; one with a problem keeps its words.
 fn heading_text(document: &Document, line: &HeadingLine) -> String {
     let clean = &document.clean;
     if line.problem.is_some() {

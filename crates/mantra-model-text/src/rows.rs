@@ -36,6 +36,7 @@ impl std::ops::DerefMut for Names {
     }
 }
 
+/// An error at a column, counted from one.
 fn at(column: usize, message: impl Into<String>) -> TextError {
     TextError {
         column,
@@ -105,6 +106,7 @@ impl Owner<'_> {
         }
     }
 
+    /// Its fields as the grammar's schema has them.
     pub fn fields(&self) -> Vec<Field> {
         grammar_text::fields(self.definition, self.variant).unwrap_or_default()
     }

@@ -134,6 +134,7 @@ struct Scan {
 }
 
 impl Scan {
+    /// Scans `range`, passing over strings and units whole.
     fn read(&mut self, text: &str, range: Range) {
         let bytes = text.as_bytes();
         let mut i = range.start;
@@ -162,6 +163,7 @@ impl Scan {
     }
 }
 
+/// Whether a line ending so goes on in the next.
 fn is_continued(last: char) -> bool {
     matches!(last, '+' | '-' | '*' | '/' | '^' | ',' | '=')
 }
@@ -248,6 +250,7 @@ pub fn group_text(text: &str) -> String {
     words.trim_end().into()
 }
 
+/// Whether `text` begins with `words`, in any case, and goes on after them.
 fn begins_with(text: &str, words: &[&str]) -> bool {
     let mut found = text.split_whitespace();
     words

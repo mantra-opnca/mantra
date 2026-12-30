@@ -29,22 +29,21 @@ use crate::vocabulary::nearest;
 #[derive(Debug, Clone)]
 pub(crate) enum Piece {
     /// Fixed words and marks, with the text they are written as.
-    Words {
-        raw: String,
-        words: Vec<String>,
-    },
-    Hole {
-        name: String,
-        kind: Kind,
-    },
+    Words { raw: String, words: Vec<String> },
+    /// A place a value goes, `{name:kind}` in the table.
+    Hole { name: String, kind: Kind },
 }
 
 /// One spelling.
 #[derive(Debug)]
 pub(crate) struct Form {
+    /// The sub-heading the row stands under.
     pub header: Option<Vec<Piece>>,
+    /// The left of the `=`.
     pub key: Vec<Piece>,
+    /// The right of the `=`; none for a row without one.
     pub value: Option<Vec<Piece>>,
+    /// The fragment of the package the row means.
     says: Value,
 }
 
@@ -60,6 +59,7 @@ pub(crate) struct Fault {
 }
 
 impl Fault {
+    /// A fault with no suggestion. An empty `code` is reported as `unreadable`.
     pub fn new(code: &'static str, range: Range, message: impl Into<String>) -> Self {
         Self {
             code,
@@ -74,10 +74,13 @@ impl Fault {
 /// What the holes of a row hold.
 pub(crate) type Bound = Vec<(String, Value, Range)>;
 
+/// What came of looking a row up in a table.
 pub(crate) enum Read<'f> {
     /// No spelling has this key.
     NoKey,
+    /// A spelling has this key and none takes the value.
     Fault(Fault),
+    /// The spelling that fits, with what its holes hold.
     Row(&'f Form, Bound),
 }
 
@@ -89,6 +92,7 @@ pub(crate) struct Line {
     pub value: Option<String>,
 }
 
+/// A character that joins its neighbours into one word.
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '.'
 }
@@ -114,6 +118,7 @@ fn words(text: &str) -> Vec<String> {
     out
 }
 
+/// A spelling's text as pieces.
 fn template(text: &str) -> Vec<Piece> {
     let mut out = Vec::new();
     let mut rest = text;
@@ -448,6 +453,7 @@ fn read_value(
     Err(Some(fault))
 }
 
+/// Whether the fault kept so far names a word that was nearly right, which no other improves on.
 fn best_is_fixed(best: &Option<Fault>) -> bool {
     best.as_ref().is_some_and(|f| f.code == "unknown_word")
 }
@@ -475,6 +481,7 @@ fn hole(text: &str) -> Option<&str> {
     text.strip_prefix('{')?.strip_suffix('}')
 }
 
+/// What the hole `name` holds.
 fn bound<'b>(bound: &'b Bound, name: &str) -> &'b (String, Value, Range) {
     bound
         .iter()
@@ -568,6 +575,8 @@ pub(crate) fn merge(
 }
 
 impl Form {
+    /// Merges what the row means into the declaration at `path`, with the place of each path it
+    /// gives. The error is the path another row has already given.
     pub fn add(
         &self,
         into: &mut Value,
@@ -579,6 +588,7 @@ impl Form {
     }
 }
 
+/// The path of `key` inside `path`.
 fn join(path: &str, key: &str) -> String {
     if path.is_empty() {
         key.into()
@@ -608,6 +618,7 @@ pub(crate) fn same(a: &Value, b: &Value) -> bool {
 /// A spelling found in a value.
 #[derive(Debug, Clone, Default)]
 struct Found {
+    /// What fills the spelling's holes.
     holes: Vec<(String, Value)>,
     /// The paths it says, with whether another row may say them too.
     says: Vec<(String, bool)>,
@@ -615,6 +626,7 @@ struct Found {
     index: Vec<usize>,
 }
 
+/// Whether a value is one the grammar leaves out of a package.
 fn is_absent(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(false) => true,
@@ -737,11 +749,13 @@ fn said(value: &Value, path: &str, out: &mut Vec<String>) {
     }
 }
 
+/// Whether `part` is `whole` or a path inside it.
 fn covers(whole: &str, part: &str) -> bool {
     part.strip_prefix(whole)
         .is_some_and(|rest| whole.is_empty() || rest.is_empty() || rest.starts_with(['.', '[']))
 }
 
+/// The field of the declaration a path is in.
 fn first_field(path: &str) -> &str {
     path.split(['.', '[', '{']).next().unwrap_or(path)
 }

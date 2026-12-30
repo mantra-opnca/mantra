@@ -34,6 +34,7 @@ impl fmt::Display for ExportError {
 
 impl std::error::Error for ExportError {}
 
+/// A refusal of what is at `path`.
 fn refuse(path: impl Into<String>, message: impl Into<String>) -> ExportError {
     ExportError {
         path: path.into(),
@@ -162,7 +163,9 @@ fn difference(a: &Value, b: &Value, path: &str) -> Option<String> {
     }
 }
 
+/// A document as it is written, section by section.
 struct Writer {
+    /// What an expression may name bare, by the reader's own rule.
     names: Names,
     out: String,
     /// The rows under sub-headings, which stand after every other row of their section.
@@ -171,14 +174,17 @@ struct Writer {
     readable: bool,
 }
 
+/// A string field, empty where it is absent.
 fn text<'v>(value: &'v Value, key: &str) -> &'v str {
     value[key].as_str().unwrap_or_default()
 }
 
+/// A list field, empty where it is absent.
 fn list<'v>(value: &'v Value, key: &str) -> &'v [Value] {
     value[key].as_array().map_or(&[], Vec::as_slice)
 }
 
+/// A matrix, empty where it is absent.
 fn numbers(value: &Value) -> Vec<Vec<f64>> {
     serde_json::from_value(value.clone()).unwrap_or_default()
 }
@@ -196,16 +202,20 @@ fn model_id(id: &str) -> String {
 }
 
 impl Writer {
+    /// A blank line and a heading, with what follows its words.
     fn heading(&mut self, heading: Heading, rest: &str) {
         let gap = if rest.is_empty() { "" } else { " " };
         self.out
             .push_str(&format!("\n{}{gap}{rest}\n", heading.words()));
     }
 
+    /// One `key = value` row.
     fn row(&mut self, key: &str, value: &str) {
         self.out.push_str(&format!("    {key} = {value}\n"));
     }
 
+    /// Every section in the order a person reads a model: parameters, variability, individual
+    /// parameters, the component, then what is observed.
     fn model(&mut self, package: &ModelPackage, model: &Value) {
         self.heading(Heading::Model, &model_id(text(model, "id")));
         let derived = mantra_authoring::capabilities::derived_capability_requirements(package);
@@ -314,6 +324,8 @@ impl Writer {
         }
     }
 
+    /// One random-effect block. Its covariance is written effect by effect where that says it to the
+    /// bit, and as a whole matrix otherwise.
     fn block(&mut self, block: &Value) {
         let owner = Owner {
             definition: "RandomEffectBlock",
@@ -377,32 +389,7 @@ impl Writer {
                     })
                 });
         if by_effect && n > 0 {
-            for (i, row) in covariance.iter().enumerate() {
-                self.row(&format!("variance {}", quoted(effects[i])), &number(row[i]));
-            }
-            let mut zeros = Vec::new();
-            for i in 0..covariance.len() {
-                for j in 0..i {
-                    let key = format!("covariance {}", pair(effects[j], effects[i]));
-                    if !together(effects[i], effects[j]) {
-                        continue;
-                    }
-                    if covariance[i][j].to_bits() == 0 {
-                        zeros.push(key);
-                    } else {
-                        self.row(&key, &number(covariance[i][j]));
-                    }
-                }
-            }
-            if zeros.len() > LISTED_ZEROS {
-                self.row("Other covariances", "0");
-            } else {
-                zeros.iter().for_each(|key| self.row(key, "0"));
-            }
-            for (i, row) in factor.iter().enumerate() {
-                let cells: Vec<String> = row[..=i].iter().map(|x| number(*x)).collect();
-                self.row(&format!("factor {}", quoted(effects[i])), &cells.join(", "));
-            }
+            self.spread(&effects, &covariance, &factor, together);
         } else {
             let names: Vec<String> = effects.iter().map(|e| quoted(e)).collect();
             self.row("Effects", &names.join(", "));
@@ -420,6 +407,44 @@ impl Writer {
         }
     }
 
+    /// The spread of a block row by row: variances, then covariances the structure leaves free,
+    /// those at zero last, then the rows of a declared Cholesky factor.
+    fn spread(
+        &mut self,
+        effects: &[&str],
+        covariance: &[Vec<f64>],
+        factor: &[Vec<f64>],
+        together: impl Fn(&str, &str) -> bool,
+    ) {
+        for (i, row) in covariance.iter().enumerate() {
+            self.row(&format!("variance {}", quoted(effects[i])), &number(row[i]));
+        }
+        let mut zeros = Vec::new();
+        for i in 0..covariance.len() {
+            for j in 0..i {
+                let key = format!("covariance {}", pair(effects[j], effects[i]));
+                if !together(effects[i], effects[j]) {
+                    continue;
+                }
+                if covariance[i][j].to_bits() == 0 {
+                    zeros.push(key);
+                } else {
+                    self.row(&key, &number(covariance[i][j]));
+                }
+            }
+        }
+        if zeros.len() > LISTED_ZEROS {
+            self.row("Other covariances", "0");
+        } else {
+            zeros.iter().for_each(|key| self.row(key, "0"));
+        }
+        for (i, row) in factor.iter().enumerate() {
+            let cells: Vec<String> = row[..=i].iter().map(|x| number(*x)).collect();
+            self.row(&format!("factor {}", quoted(effects[i])), &cells.join(", "));
+        }
+    }
+
+    /// `NAME imputation = RULE` rows.
     fn covariates(&mut self, model: &Value) {
         let owner = Owner {
             definition: "CovariateDeclaration",
@@ -442,6 +467,7 @@ impl Writer {
         }
     }
 
+    /// The interface's inputs, each a covariate with its unit.
     fn inputs(&mut self, model: &Value) {
         let inputs = list(&model["interface"], "inputs");
         if !inputs.is_empty() {
@@ -457,6 +483,7 @@ impl Writer {
         }
     }
 
+    /// The interface's outputs.
     fn outputs(&mut self, model: &Value) {
         let Some(interface) = model.get("interface") else {
             return;
@@ -477,6 +504,7 @@ impl Writer {
 
     // ---- fields through the schema ----------------------------------------------------------
 
+    /// One field in its systematic form, a list over as many rows as it has items.
     fn field(&mut self, owner: &Owner, field: &Field, value: &Value) {
         for row in owner.write(field, value, &self.names) {
             self.row(&label(&field.name), &row);
@@ -529,6 +557,7 @@ impl Writer {
         self.out.push_str(&std::mem::take(&mut self.groups));
     }
 
+    /// The sections `keys` names, those the spelling table has rows for and the others alike.
     fn declarations(&mut self, model: &Value, keys: &[&str]) {
         for key in keys {
             let Some(d) = DECLARATIONS.iter().find(|d| d.key == *key) else {
@@ -589,6 +618,7 @@ impl Writer {
         }
     }
 
+    /// A closed form by its slots, or differential equations written out.
     fn component(&mut self, component: &Value) {
         let kind = text(component, "kind");
         let id = quoted(text(component, "id"));
@@ -654,6 +684,7 @@ impl Writer {
         }
     }
 
+    /// One `Observe` section: the law as a phrase where it has one, else its kind and fields.
     fn endpoint(&mut self, endpoint: &Value) {
         let id = quoted(text(endpoint, "id"));
         self.heading(

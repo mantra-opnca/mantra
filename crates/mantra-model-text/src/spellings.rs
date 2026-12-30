@@ -16,6 +16,7 @@ use crate::forms::Form;
 /// A typing slip in a width never fills the memory.
 const MAX_WIDTH: usize = 4096;
 
+/// Lines of a table: a row's text beside the fragment it means.
 type Lines = &'static [(&'static str, &'static str)];
 
 /// When an occasion begins and what its records share (`OccasionRule`).
@@ -143,6 +144,7 @@ const MIXTURE: Lines = &[
     ),
 ];
 
+/// A parameter averaged over a cohort by quadrature.
 const COHORT: Lines = &[(
     "Parameter = {id:name} with spread {spread:name}, {order:integer} nodes",
     r#"{"parameters": [{"typical_value": "{id}", "spread": "{spread}", "order": "{order}"}]}"#,
@@ -270,11 +272,13 @@ const SCALED: Lines = &[(
     r#"{"n": {"kind": "event", "statistic": "{statistic}"}}"#,
 )];
 
+/// The censored count a truncated summary reports, and its limit.
 const TRUNCATED: Lines = &[(
     "Censoring = {count:name} below {threshold:name}",
     r#"{"censoring": {"count": "{count}", "threshold": "{threshold}"}}"#,
 )];
 
+/// The quantiles an order-statistic summary reports.
 const ORDER_STATISTIC: Lines = &[
     (
         "Quantile = {p:number} from {statistic:name}",
@@ -527,6 +531,7 @@ const UNITS: Lines = &[
     ("Equivalence = 1 {a:name} is {f:number} {b:name} by {basis:word/EquivalenceBasis}", r#"{"equivalences": [{"substance": "{a}", "factor": "{f}", "reference": "{b}", "basis": "{basis}", "source": null}]}"#),
 ];
 
+/// The routes of `one_compartment_linear`.
 const ONE_COMPARTMENT: Lines = &[
     ("IV dose = into central", r#"{"routes": {"iv": {}}}"#),
     (
@@ -535,6 +540,7 @@ const ONE_COMPARTMENT: Lines = &[
     ),
 ];
 
+/// The routes of `transit_absorption_linear`.
 const TRANSIT: Lines = &[
     ("IV dose = into central", r#"{"routes": {"iv": {}}}"#),
     (
@@ -543,11 +549,13 @@ const TRANSIT: Lines = &[
     ),
 ];
 
+/// The peripheral compartments of `mammillary_linear`, one a row.
 const PERIPHERAL: Lines = &[(
     "Peripheral = clearance {q:name}, volume {v:name}",
     r#"{"peripherals": [{"clearance": "{q}", "volume": "{v}"}]}"#,
 )];
 
+/// The flows of `matrix_exponential`.
 const MATRIX: Lines = &[
     (
         "Transfer = {a:name} -> {b:name} at {k:name}",
@@ -738,11 +746,13 @@ fn route_rows(route: &str, path: &str, shapes: bool) -> Vec<Form> {
     out
 }
 
+/// Lines read inside a value.
 fn phrases(lines: Lines) -> Vec<Form> {
     let lines = lines.iter();
     lines.map(|(text, says)| Form::phrase(text, says)).collect()
 }
 
+/// Lines read as rows.
 fn rows(lines: Lines) -> Vec<Form> {
     lines
         .iter()
@@ -758,6 +768,7 @@ fn within(field: &str, lines: Lines) -> Vec<Form> {
         .collect()
 }
 
+/// One table of several parts, the first having precedence.
 fn all<const N: usize>(parts: [Vec<Form>; N]) -> Vec<Form> {
     parts.into_iter().flatten().collect()
 }
@@ -954,6 +965,7 @@ fn for_targets(chain: &mut Value, change: impl Fn(&mut Map<String, Value>)) {
     }
 }
 
+/// How many units a layer has.
 fn width_of(layer: &Value) -> usize {
     layer["width"].as_u64().map_or(0, |w| w as usize)
 }
@@ -970,6 +982,7 @@ fn slots(stem: &str, width: usize, inputs: Option<usize>) -> Value {
     out.iter().map(|id| json!({ "parameter": id })).collect()
 }
 
+/// The stem of slots that run as [`slots`] names them, or none where one does not.
 fn stem_of(value: &Value, width: usize, inputs: Option<usize>) -> Option<String> {
     let first = value.get(0)?["parameter"].as_str()?;
     let end = if inputs.is_some() { "0_0" } else { "0" };
