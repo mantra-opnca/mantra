@@ -1922,11 +1922,11 @@
    "seconds": 1338.5
   },
   "petab-collection": {
-   "head": "5f932f37169e54254e401cf9b51985990fed8776",
+   "head": "e3c36d9ea37d22bfde805c647e0935ba38d87807",
    "reports": [
     "validation/petab_exchange/reports/collection.json"
    ],
-   "seconds": 759.6
+   "seconds": 1318.0
   },
   "petab-test-suite": {
    "head": "5f932f37169e54254e401cf9b51985990fed8776",

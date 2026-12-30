@@ -100,34 +100,34 @@ No case that imported failed: every construct outside the subset was refused by 
 ## The benchmark collection
 
 <!-- generated:petab-collection:begin -->
-Recorded at `5f932f3716` on the collection at `49900951a559` (archive `0acf9d5e21af`, fetched and checked, never committed) against AMICI's values at `3470cbae9a69`: 35 problems.
+Recorded at `e3c36d9ea3` on the collection at `49900951a559` (archive `0acf9d5e21af`, fetched and checked, never committed) against AMICI's values at `3470cbae9a69`: 35 problems.
 
 | outcome | problems |
 |---|---:|
-| within 1e-3 nats of AMICI's value (`holds`) | 12 |
+| within 1e-3 nats of AMICI's value (`holds`) | 14 |
 | evaluated, and further than 1e-3 nats from AMICI's value (`differs`) | 1 |
 | evaluated, and AMICI records no value: not evidence (`unverified`) | 13 |
-| imported, and no value (`not_evaluated`) | 7 |
+| imported, and no value (`not_evaluated`) | 5 |
 | refused by name at import (`refused`) | 2 |
 | refused by name by the conversion from PEtab v1 (`not_converted`) | 0 |
 
-The largest error of a problem that holds is 0.00044 nats. "Solver" is the difference between the evaluations at `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-12` and `--generic-ode-rtol 1e-12 --generic-ode-atol 1e-16`; the error is the second's.
+The largest error of a problem that holds is 0.00044 nats. "Solver" is the difference between the evaluations at `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-12` and `--generic-ode-rtol 1e-12 --generic-ode-atol 1e-16 --generic-ode-step-budget 200000`; the error is the second's.
 
 | problem | outcome | records | log L | AMICI | error | solver | detail |
 |---|---|---:|---:|---:|---:|---:|---|
-| Alkan_SciSignal2018 | unverified | 1733 | -68.6507 |  |  | 4e-08 |  |
+| Alkan_SciSignal2018 | unverified | 1733 | -68.6507 |  |  | 3.8e-08 |  |
 | Armistead_CellDeathDis2024 | unverified | 58 | 301.916 |  |  | 0 |  |
 | Bachmann_MSB2011 | holds | 541 | 418.406 | 418.406 | 1.3e-05 | 3.3e-07 |  |
 | Beer_MolBioSystems2014 | holds | 27132 | 58622.9 | 58622.9 | 0.00044 | 4.2e-07 |  |
 | Bertozzi_PNAS2020 | unverified | 22 | -158.864 |  |  | 1.7e-10 |  |
 | Blasi_CellSystems2016 | unverified | 252 | 642.827 |  |  | 0 |  |
-| Boehm_JProteomeRes2014 | holds | 48 | -138.222 | -138.222 | 8.1e-07 | 6e-08 |  |
-| Borghans_BiophysChem1997 | not evaluated | 111 |  | 83.3237 |  |  | ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time |
-| Brannmark_JBC2010 | holds | 43 | -141.889 | -141.889 | 9.1e-05 | 7.6e-08 |  |
+| Boehm_JProteomeRes2014 | holds | 48 | -138.222 | -138.222 | 8.1e-07 | 6.3e-08 |  |
+| Borghans_BiophysChem1997 | holds | 111 | 83.3237 | 83.3237 | 2.4e-05 | 5.2e-09 |  |
+| Brannmark_JBC2010 | holds | 43 | -141.889 | -141.889 | 9.1e-05 | 7.7e-08 |  |
 | Bruno_JExpBot2016 | holds | 77 | 46.6882 | 46.6882 | 4.4e-06 | 0 |  |
-| Chen_MSB2009 | not evaluated | 120 |  | -115700 |  |  | ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time |
+| Chen_MSB2009 | not evaluated | 120 |  | -115700 |  |  | no answer within the time limit of 600 s |
 | Crauste_CellSystems2017 | differs | 21 | -190.964 | -190.965 | 0.0012 | 1.6e-10 |  |
-| Elowitz_Nature2000 | not evaluated | 58 |  | 63.2028 |  |  | ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time |
+| Elowitz_Nature2000 | holds | 58 | 63.2028 | 63.2028 | 4.9e-05 | 6.7e-09 |  |
 | Fiedler_BMCSystBiol2016 | holds | 72 | 58.5839 | 58.5839 | 3.1e-05 | 2.5e-09 |  |
 | Froehlich_CellSystems2018 | not evaluated | 9169 |  |  |  |  | stopped over 8 GiB |
 | Fujita_SciSignal2010 | holds | 144 | 53.0838 | 53.0838 | 1.1e-05 | 2.6e-05 |  |
@@ -136,15 +136,15 @@ The largest error of a problem that holds is 0.00044 nats. "Solver" is the diffe
 | Lang_PLOSComputBiol2024 | refused | 9600 |  |  |  |  | parameter kDpApc_1's start 0 is not positive, which its bounds [0.000000000000000000000001, 0.03] and the log chart need |
 | Laske_PLOSComputBiol2019 | unverified | 42 | -315.906 |  |  | 4.3e-10 |  |
 | Liu_IFACPapersOnLine2025 | unverified | 100 | -723.357 |  |  | 1.4e-10 |  |
-| Lucarelli_CellSystems2018 | holds | 1755 | -1681.61 | -1681.61 | 7.9e-06 | 9.7e-09 |  |
+| Lucarelli_CellSystems2018 | holds | 1755 | -1681.61 | -1681.61 | 7.9e-06 | 8e-09 |  |
 | Okuonghae_ChaosSolitonsFractals2020 | unverified | 92 | -470491 |  |  | 2.7e-05 |  |
 | Oliveira_NatCommun2021 | unverified | 120 | -9.6234e+06 |  |  | 0.00033 |  |
 | Perelson_Science1996 | unverified | 16 | -432.039 |  |  | 0 |  |
 | Rahman_MBS2016 | unverified | 23 | -21.1535 |  |  | 1.6e-11 |  |
 | Raia_CancerResearch2011 | unverified | 205 | -346.09 |  |  | 3.2e-08 |  |
 | Raimundez_PCB2020 | not evaluated | 627 |  |  |  |  | numerical failure: the state start's equilibration found no root (newton: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root; continuation: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root) |
-| SalazarCavazos_MBoC2020 | unverified | 18 | -367.188 |  |  | 6e-09 |  |
-| Schwen_PONE2014 | holds | 286 | -943.999 | -943.999 | 1.9e-06 | 3.7e-10 |  |
+| SalazarCavazos_MBoC2020 | unverified | 18 | -367.188 |  |  | 2.7e-12 |  |
+| Schwen_PONE2014 | holds | 286 | -943.999 | -943.999 | 1.9e-06 | 3.3e-11 |  |
 | Smith_BMCSystBiol2013 | refused |  |  | -888198 |  |  | the SBML model model.xml: reaction `R16f`: a piecewise condition that reads a species or other state (a switch the solver would have to locate) is not held |
 | Sneyd_PNAS2002 | holds | 135 | 319.792 | 319.792 | 1.1e-06 | 0 |  |
 | Weber_BMC2015 | holds | 135 | -296.202 | -296.202 | 7e-06 | 1.7e-09 |  |

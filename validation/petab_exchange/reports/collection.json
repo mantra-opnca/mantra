@@ -11,7 +11,7 @@
   "file": "https://raw.githubusercontent.com/AMICI-dev/AMICI/3470cbae9a696a4c687b95873d1bc1b498772d0f/tests/benchmark_models/benchmark_models.yaml",
   "sha256": "4202325be0e26885222dab5eed6d0880bc3b015dd5c9c8b3155b524c37ae73d2"
  },
- "criterion": "|llh - AMICI's llh| <= 0.001 nats at --generic-ode-rtol 1e-12 --generic-ode-atol 1e-16",
+ "criterion": "|llh - AMICI's llh| <= 0.001 nats at --generic-ode-rtol 1e-12 --generic-ode-atol 1e-16 --generic-ode-step-budget 200000",
  "solver_flags": {
   "loose": [
    "--generic-ode-rtol",
@@ -23,14 +23,16 @@
    "--generic-ode-rtol",
    "1e-12",
    "--generic-ode-atol",
-   "1e-16"
+   "1e-16",
+   "--generic-ode-step-budget",
+   "200000"
   ]
  },
  "time_limit_s": 600,
  "counts": {
   "differs": 1,
-  "holds": 12,
-  "not_evaluated": 7,
+  "holds": 14,
+  "not_evaluated": 5,
   "refused": 2,
   "unverified": 13
  },
@@ -39,16 +41,16 @@
    "problem": "Alkan_SciSignal2018",
    "amici_llh": null,
    "dropped": {},
-   "import_s": 0.4,
+   "import_s": 0.3,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
    ],
    "records": 1733,
-   "evaluate_s": 22.0,
+   "evaluate_s": 21.8,
    "llh_loose": -68.65066885698738,
-   "llh": -68.65066881696549,
-   "solver_difference": 4.002188802587625e-08,
+   "llh": -68.65066881884916,
+   "solver_difference": 3.813822502252151e-08,
    "outcome": "unverified"
   },
   {
@@ -79,11 +81,11 @@
     "SBML: units"
    ],
    "records": 541,
-   "evaluate_s": 27.2,
+   "evaluate_s": 27.0,
    "llh_loose": 418.4057208426651,
-   "llh": 418.40572051487266,
-   "solver_difference": 3.2779246339487145e-07,
-   "error": 1.2899380294584262e-05,
+   "llh": 418.4057205124644,
+   "solver_difference": 3.3020069167832844e-07,
+   "error": 1.2901788522867719e-05,
    "outcome": "holds"
   },
   {
@@ -96,7 +98,7 @@
     "SBML: units"
    ],
    "records": 27132,
-   "evaluate_s": 325.8,
+   "evaluate_s": 331.7,
    "llh_loose": 58622.91411943731,
    "llh": 58622.91411901378,
    "solver_difference": 4.2352621676400304e-07,
@@ -123,7 +125,7 @@
    "problem": "Blasi_CellSystems2016",
    "amici_llh": null,
    "dropped": {},
-   "import_s": 0.3,
+   "import_s": 0.1,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units",
@@ -148,9 +150,9 @@
    "records": 48,
    "evaluate_s": 1.8,
    "llh_loose": -138.22199780515245,
-   "llh": -138.22199774488683,
-   "solver_difference": 6.02656200499041e-08,
-   "error": 8.097098032067152e-07,
+   "llh": -138.22199774262353,
+   "solver_difference": 6.252892603697546e-08,
+   "error": 8.074464972196438e-07,
    "outcome": "holds"
   },
   {
@@ -163,11 +165,12 @@
     "SBML: units"
    ],
    "records": 111,
-   "evaluate_s": 0.3,
+   "evaluate_s": 0.1,
    "llh_loose": 83.32369542717171,
-   "llh": null,
-   "outcome": "not_evaluated",
-   "reason": "ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time"
+   "llh": 83.32369542201894,
+   "solver_difference": 5.152770654603955e-09,
+   "error": 2.371370825926533e-05,
+   "outcome": "holds"
   },
   {
    "problem": "Brannmark_JBC2010",
@@ -181,9 +184,9 @@
    "records": 43,
    "evaluate_s": 7.8,
    "llh_loose": -141.8892044889229,
-   "llh": -141.88920441276215,
-   "solver_difference": 7.616074526595185e-08,
-   "error": 9.064222516030895e-05,
+   "llh": -141.88920441212042,
+   "solver_difference": 7.680247904318094e-08,
+   "error": 9.064158342653172e-05,
    "outcome": "holds"
   },
   {
@@ -208,7 +211,7 @@
    "problem": "Chen_MSB2009",
    "amici_llh": -115700.1192629893,
    "dropped": {},
-   "import_s": 3.4,
+   "import_s": 3.5,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
@@ -218,7 +221,7 @@
    "llh_loose": null,
    "llh": null,
    "outcome": "not_evaluated",
-   "reason": "ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time"
+   "reason": "no answer within the time limit of 600 s"
   },
   {
    "problem": "Crauste_CellSystems2017",
@@ -249,21 +252,22 @@
    "records": 58,
    "evaluate_s": 1.3,
    "llh_loose": 63.20275041090335,
-   "llh": null,
-   "outcome": "not_evaluated",
-   "reason": "ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time"
+   "llh": 63.202750417565305,
+   "solver_difference": 6.6619563199310505e-09,
+   "error": 4.9496628015788247e-05,
+   "outcome": "holds"
   },
   {
    "problem": "Fiedler_BMCSystBiol2016",
    "amici_llh": 58.58390161681,
    "dropped": {},
-   "import_s": 0.3,
+   "import_s": 0.2,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
    ],
    "records": 72,
-   "evaluate_s": 2.4,
+   "evaluate_s": 2.5,
    "llh_loose": 58.58387075297347,
    "llh": 58.58387075048635,
    "solver_difference": 2.4871198434084363e-09,
@@ -274,13 +278,13 @@
    "problem": "Froehlich_CellSystems2018",
    "amici_llh": null,
    "dropped": {},
-   "import_s": 54.5,
+   "import_s": 53.9,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
    ],
    "records": 9169,
-   "evaluate_s": 46.8,
+   "evaluate_s": 47.7,
    "llh_loose": null,
    "llh": null,
    "outcome": "not_evaluated",
@@ -296,7 +300,7 @@
     "SBML: units"
    ],
    "records": 144,
-   "evaluate_s": 2.4,
+   "evaluate_s": 2.5,
    "llh_loose": 53.08379245114494,
    "llh": 53.08376681487317,
    "solver_difference": 2.5636271764994945e-05,
@@ -325,7 +329,7 @@
    "dropped": {
     "priors": 20
    },
-   "import_s": 0.3,
+   "import_s": 0.1,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
@@ -355,7 +359,7 @@
    "problem": "Laske_PLOSComputBiol2019",
    "amici_llh": null,
    "dropped": {},
-   "import_s": 0.3,
+   "import_s": 0.1,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
@@ -387,17 +391,17 @@
    "problem": "Lucarelli_CellSystems2018",
    "amici_llh": -1681.6059879426584,
    "dropped": {},
-   "import_s": 0.3,
+   "import_s": 0.2,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
    ],
    "records": 1755,
-   "evaluate_s": 32.8,
+   "evaluate_s": 33.8,
    "llh_loose": -1681.605980024324,
-   "llh": -1681.6059800145988,
-   "solver_difference": 9.725226846057922e-09,
-   "error": 7.92805963101273e-06,
+   "llh": -1681.6059800162914,
+   "solver_difference": 8.032657206058502e-09,
+   "error": 7.92636706137273e-06,
    "outcome": "holds"
   },
   {
@@ -474,10 +478,10 @@
     "SBML: units"
    ],
    "records": 205,
-   "evaluate_s": 13.2,
+   "evaluate_s": 13.5,
    "llh_loose": -346.0897813923701,
-   "llh": -346.0897813607701,
-   "solver_difference": 3.160005235258723e-08,
+   "llh": -346.0897813605128,
+   "solver_difference": 3.1857325666351244e-08,
    "outcome": "unverified"
   },
   {
@@ -509,10 +513,10 @@
     "observable observable_unphosR_per"
    ],
    "records": 18,
-   "evaluate_s": 4.6,
+   "evaluate_s": 4.7,
    "llh_loose": -367.18761323619066,
-   "llh": -367.18761323020374,
-   "solver_difference": 5.9869194046768826e-09,
+   "llh": -367.18761323618793,
+   "solver_difference": 2.7284841053187847e-12,
    "outcome": "unverified"
   },
   {
@@ -527,11 +531,11 @@
     "SBML: units"
    ],
    "records": 286,
-   "evaluate_s": 14.1,
+   "evaluate_s": 14.3,
    "llh_loose": -943.9992969120509,
-   "llh": -943.9992969124254,
-   "solver_difference": 3.744844434550032e-10,
-   "error": 1.9474468899716157e-06,
+   "llh": -943.9992969120182,
+   "solver_difference": 3.2741809263825417e-11,
+   "error": 1.9478541162243346e-06,
    "outcome": "holds"
   },
   {
@@ -600,7 +604,7 @@
    "problem": "Zheng_PNAS2012",
    "amici_llh": 278.33353271001477,
    "dropped": {},
-   "import_s": 0.3,
+   "import_s": 0.1,
    "lossy_entries": [
     "SBML: annotations and notes",
     "SBML: units"
@@ -614,6 +618,6 @@
    "outcome": "holds"
   }
  ],
- "head": "5f932f37169e54254e401cf9b51985990fed8776",
+ "head": "e3c36d9ea37d22bfde805c647e0935ba38d87807",
  "working_tree_dirty": false
 }
