@@ -201,7 +201,22 @@ pub fn refuse_ode_gradient_unless_read(
             OptimizerKind::NaturalGradient | OptimizerKind::Fisher | OptimizerKind::Euclidean => {
                 mantra_engine::check_populations_together(plan, policy)?
             }
-            _ => {}
+            // Each asks its own batches where it has any, or searches no mode.
+            OptimizerKind::JointSimultaneous
+            | OptimizerKind::Gage
+            | OptimizerKind::CmaEs
+            | OptimizerKind::Multistart
+            | OptimizerKind::Ess
+            | OptimizerKind::GroupLasso
+            | OptimizerKind::FullFisherRaoTrustRegion
+            | OptimizerKind::IterativeTwoStage
+            | OptimizerKind::Saem
+            | OptimizerKind::ImportanceSampling
+            | OptimizerKind::ImportanceEm
+            | OptimizerKind::Variational
+            | OptimizerKind::Nuts
+            | OptimizerKind::MetropolisGibbs
+            | OptimizerKind::Npag => {}
         }
     }
     if policy.execution.ode_gradient.is_forward() {

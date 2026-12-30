@@ -589,7 +589,13 @@ fn steps(
                     (PredictionRecordState::Aggregate, _) => {
                         return Err(refused("an aggregate record"))
                     }
-                    _ if predictions => {
+                    (
+                        PredictionRecordState::Observed
+                        | PredictionRecordState::Censored
+                        | PredictionRecordState::Missing
+                        | PredictionRecordState::Excluded,
+                        _,
+                    ) if predictions => {
                         step.action = ValueAction::Read as i32;
                         step.number = 0.0;
                         step.endpoint = row.endpoint as i32;
