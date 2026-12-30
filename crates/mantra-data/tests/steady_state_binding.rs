@@ -562,3 +562,24 @@ fn a_steady_state_reset_names_no_compartment_and_no_assignment() {
         );
     }
 }
+
+/// What a reset row cannot say is refused, not dropped with the row's dose.
+#[test]
+fn a_reset_row_that_says_more_than_a_reset_is_refused_by_name() {
+    let base = profile();
+    refused(
+        &base,
+        "s1,0,3,,,1,1,0.5,5,,,,,\n",
+        &["a reset row cannot be censored"],
+    );
+    let last = format!("s1,0,4,100,,1,0,,{},,,,,IV\n", i32::MAX);
+    refused(&base, &last, &["leaves no next order for its dose"]);
+    let before = format!("s1,0,4,100,,1,0,,{},,,,,IV\n", i32::MAX - 1);
+    assert_eq!(
+        shape(&bind(&base, &before)),
+        vec![
+            at("reset", 0.0, i32::MAX - 1, 0),
+            at("dose Some(100.0)@None", 0.0, i32::MAX, 0)
+        ]
+    );
+}
