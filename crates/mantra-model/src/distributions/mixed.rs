@@ -370,6 +370,8 @@ belong to one component or weight",
                 exclude,
                 ..
             } => {
+                // Every parameter bound and none unknown, before the map is read by name.
+                super::bind(*family, parameters)?;
                 let specs = family.param_specs(parameters)?;
                 let bindings = specs
                     .iter()

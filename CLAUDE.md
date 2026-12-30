@@ -138,6 +138,8 @@ Analysis requests and research capabilities:
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
+- **Models as text** (#503, `docs/model-text.md`, library only until `mantra dsl` exists): `.mantra` documents to and
+  from an ordinary package, checked with source ranges; an undeclared name is an error, an export is read back or refused.
 - **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
   request expanded into an ordinary binding; states by one table; conformance never evaluated.
 - **Virtual population events** (#470, `docs/virtual-population-events.md`, `mantra generate-events`):
@@ -262,6 +264,7 @@ crates/
   mantra-exec              the execution layer (#17): the only crate that depends on rayon
   mantra-model             v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-authoring         the typed model-editing operations (#59), status, explain, review
+  mantra-model-text        `.mantra` documents to and from a package, diagnostics with ranges, formatter (#503)
   mantra-data              canonical event/data types, replication and bootstrap indices
   mantra-engine            kernels, likelihood, mode searches, simulation, diagnostics, derived metrics
   mantra-kernel-jit        optional: recorded kernel programs compiled by Cranelift (#425, research); fenced out of mantra-api and R
