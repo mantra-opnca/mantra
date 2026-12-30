@@ -1,0 +1,83 @@
+{
+ "schema": "mantra.implicit-solver-cost/v1alpha1",
+ "issue": 476,
+ "mode": "smoke",
+ "stiff": [
+  {
+   "case": "stiff_binding",
+   "optimizer": "rtr",
+   "arms": {
+    "today": {
+     "seconds": [
+      31.026944125000227
+     ],
+     "objective": 1579.9835622235364,
+     "iterations": 7,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      150.0
+     ],
+     "failure": "no result within 150 s"
+    }
+   }
+  },
+  {
+   "case": "stiff_binding",
+   "optimizer": "lbfgs",
+   "arms": {
+    "today": {
+     "seconds": [
+      26.417745124999783
+     ],
+     "objective": 1579.9835617631504,
+     "iterations": 25,
+     "converged": true
+    },
+    "rodas4_jet": {
+     "seconds": [
+      150.0
+     ],
+     "failure": "no result within 150 s"
+    }
+   }
+  }
+ ],
+ "networks": [
+  {
+   "case": "Boehm_JProteomeRes2014",
+   "states": 8,
+   "estimated": 9,
+   "arms": {
+    "dense, forward": {
+     "seconds": [
+      3.5191985000001296
+     ],
+     "objective": 138.22198109685107
+    },
+    "sparse, forward": {
+     "seconds": [
+      3.50895274999948
+     ],
+     "objective": 138.22198109685107
+    },
+    "dense, adjoint": {
+     "seconds": [
+      3.0312068749999526
+     ],
+     "objective": 138.22198072628913
+    },
+    "sparse, adjoint": {
+     "seconds": [
+      3.039329500000349
+     ],
+     "objective": 138.2219807252763
+    }
+   }
+  }
+ ],
+ "total_seconds": 372.8947875419999,
+ "head": "a99957d6b17a1a87c739cb27f433510dc772f384",
+ "working_tree_dirty": false
+}

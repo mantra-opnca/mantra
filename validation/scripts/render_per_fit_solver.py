@@ -40,6 +40,11 @@ def provenance(report):
             f"{'/'.join(map(str, repeats))} repeats, one thread, {report['total_seconds'] / 60:.0f} minutes in all.")
 
 
+def after_a_restart(worst):
+    """The worst ratio of a stiff fit that restarted, or that none did: zero is no measurement."""
+    return f"after a restart {worst:.2f}" if worst else "no stiff fit restarted"
+
+
 def verdict_block(report):
     v, parts = report["verdict"], report["rule"]["parts"]
     word = lambda passes: "pass" if passes else "**fail**"  # noqa: E731
@@ -52,7 +57,7 @@ def verdict_block(report):
          f"Under the choice: {listed(a['per_fit_failures'])}", word(a["passes"])],
         ["(b) stiff models, per_fit / today", f"{parts['b_stiff_cost']['kept_today_solver_limit']}, or "
          f"{parts['b_stiff_cost']['restarted_limit']} after a restart",
-         f"worst {b['worst_ratio']['kept']:.2f}, after a restart {b['worst_ratio']['restarted']:.2f}. "
+         f"worst {b['worst_ratio']['kept']:.2f}, {after_a_restart(b['worst_ratio']['restarted'])}. "
          f"Over: {listed(b['over'])}", word(b["passes"])],
         ["(c) objective", f"solver error {parts['c_objective']['solver_error_relative']:g} relative; estimates "
          f"{parts['c_objective']['estimate_excess_nats']:g} nats",

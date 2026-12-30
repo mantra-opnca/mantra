@@ -1,0 +1,853 @@
+{
+ "schema": "mantra.per-fit-solver-study/v1alpha1",
+ "issue": 476,
+ "mode": "smoke",
+ "rule": {
+  "schema": "mantra.per-fit-solver-go-rule/v1alpha1",
+  "issue": 476,
+  "declared": "Committed before any measurement of the per-fit choice. The study script reads its limits from here and the verify script applies them; a change after the first measurement is a new commit that says why.",
+  "comparison": "Each arm runs `mantra fit` twice on the same package, events, optimizer and iteration limit: `today`, the defaults with the solver declared, and `per_fit`, the same flags with the solver left to the fit. Runs of the two alternate in one sitting on one thread; a time is the median of the repeats and only the ratio per_fit / today is read. The machine is not quiet.",
+  "reference": "The same package at each arm's reported estimates, evaluated afresh under one tight-tolerance solver (rtol 1e-11, atol 1e-13), so that the solver's error is read apart from where an optimizer stopped.",
+  "parts": {
+   "a_no_new_failure": {
+    "rule": "Every arm that returns a fit under `today` returns one under `per_fit`, and every arm converged under `today` is converged under `per_fit`. A run past the time limit is a failure. Failures of `today` are counted and shown, and never excused.",
+    "new_failures_allowed": 0
+   },
+   "b_stiff_cost": {
+    "rule": "On every stiff arm the time ratio, probe and any restart included, is at most the limit for what the choice did.",
+    "kept_today_solver_limit": 1.25,
+    "restarted_limit": 1.5,
+    "why": "A fit that keeps today's solver pays the probe alone: two value-only solves per subject beside a fit's hundreds, so a few percent, and 1.25 leaves the rest to the noise of a shared machine. A fit that restarts also pays the discarded iterations. They ran on the explicit stepper, which the measured gains put at half of today's cost per iteration or less, so even a restart at the last iteration should cost at most half a fit: 1.5. A stiff arm that finishes on the explicit stepper is held to the first limit."
+   },
+   "c_objective": {
+    "rule": "Solver error: |reported objective - tight re-evaluation at the same estimates| is at most `solver_error_relative` times max(1, |objective|), or no more than `today`'s own on the same arm. Estimates: the tight objective at `per_fit`'s estimates is at most `estimate_excess_nats` above the one at `today`'s, on every arm converged under both.",
+    "solver_error_relative": 1e-06,
+    "estimate_excess_nats": 0.001,
+    "why": "The solver's relative tolerance is 1e-8 per step; a hundred times that is what a few hundred steps and a proportional error model's weights leave in an objective. A thousandth of a nat is far below any decision read from an objective, and above the scatter two optimizers' stopping rules leave."
+   },
+   "d_ordinary_gain": {
+    "rule": "Over the ordinary arms, the geometric mean of today / per_fit is at least `geometric_mean_gain`, and no ordinary arm's per_fit / today ratio is above `worst_ratio`.",
+    "geometric_mean_gain": 1.5,
+    "worst_ratio": 1.1,
+    "why": "The committed gains are 2 to 7 on the explicit steppers with the factored pass. A gain below 1.5 would not pay for a second path through every fit; a tenth is the timing noise allowed on an arm the choice leaves alone."
+   }
+  },
+  "decision": "All four parts pass on the full tier: the per-fit choice becomes the default of the covered fits. Any part fails: it stays declared and opt-in, and the README names the part with its numbers.",
+  "thread_counts": [
+   1,
+   2,
+   8
+  ],
+  "thread_rule": "The recorded choice and the whole result apart from lane counts are the same bytes at every thread count, on every arm. A difference is a failure of the study, not of a part.",
+  "development_models": [
+   "mm_oral_ode",
+   "stiff_binding"
+  ],
+  "development_note": "The probe's constants may be set on these two alone, before the full tier. Every other model is held out, and the report marks which is which.",
+  "optimizers": [
+   "rtr",
+   "lbfgs"
+  ],
+  "max_iterations": 100,
+  "time_limit_seconds": 900,
+  "ordinary": {
+   "mm_oral_ode": "Michaelis-Menten oral case of the FeRx benchmark at its first point",
+   "warfarin_ode": "the affine warfarin case, forced on the integrator",
+   "mm_oral_poor_start": "mm_oral_ode from a start several-fold off in every structural parameter",
+   "mm_oral_many_doses": "the mm_oral_ode model, four weeks of daily doses, simulated at its truth",
+   "mm_oral_long_follow_up": "the mm_oral_ode model, one dose followed for twelve weeks, simulated at its truth"
+  },
+  "stiff": {
+   "stiff_binding": "issue #270's target-mediated disposition fixture, from its true values",
+   "stiff_binding_64x": "the same with binding 64 times as fast",
+   "stiff_binding_poor_start": "stiff_binding from the committed start 20% to 50% away",
+   "mm_stiff": "issue #149's Michaelis-Menten elimination with VMAX / KM = 100 per hour, a simulated population",
+   "easy_start_stiff_optimum": "stiff_binding_64x's data, started with binding slowed to an ordinary rate",
+   "stiff_start_easy_optimum": "data of the binding model with ordinary rates, started with binding far too fast"
+  },
+  "amendments": [
+   "2026-12-30, after the smoke tier and before the full one: `mm_oral_many_doses` and `mm_oral_long_follow_up` leave out simulated values below 0.01 mg/L. They held values down to 1e-12 under a proportional error, where the solvers' absolute tolerance decides a record's weight: the first failed under both arms and the second's objective was 0.67 nats from its tight re-evaluation under today's defaults. Every part passed on the inputs before the change, and no limit moved.",
+   "2026-12-30, the same day: the first of the two still failed under both arms, by a defect of the conditional-mode search since fixed (its damping ceiling was a fixed number, not a share of the curvature). Its inputs did not change again."
+  ]
+ },
+ "host": "arm64 Darwin",
+ "load_average_at_start": [
+  3.2353515625,
+  3.01220703125,
+  5.3876953125
+ ],
+ "total_seconds": 654.5373182920002,
+ "rows": [
+  {
+   "model": "stiff_binding",
+   "kind": "stiff",
+   "optimizer": "lbfgs",
+   "development": true,
+   "today": {
+    "wall_seconds": 26.560328332999234,
+    "iterations": 25,
+    "converged": true,
+    "objective": 1579.9835617631504,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "71b4ce6d7a6d9d1a2b37d9f95ce5dae40f3a3a581edce3960db9a1a98f271456",
+    "walls": [
+     26.560328332999234
+    ],
+    "tight": {
+     "objective": 1579.9835622280864
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 26.49486637500013,
+    "iterations": 25,
+    "converged": true,
+    "objective": 1579.9835617631504,
+    "choice": {
+     "solver": "declared",
+     "reason": "stiff_at_start",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 36,
+      "declared_steps": 17361,
+      "explicit_steps": 75886,
+      "explicit_failures": 20
+     }
+    },
+    "execution": null,
+    "result_sha256": "48853a3f4c5eb44caaf8cdb5d94588f917520a4718a7375136093b96bb6d0bed",
+    "walls": [
+     26.49486637500013
+    ],
+    "tight": {
+     "objective": 1579.9835622280864
+    }
+   },
+   "ratio": 0.9975353483142837,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "declared",
+      "reason": "stiff_at_start",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 36,
+       "declared_steps": 17361,
+       "explicit_steps": 75886,
+       "explicit_failures": 20
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "stiff_binding_64x",
+   "kind": "stiff",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 18.17323316599959,
+    "iterations": 24,
+    "converged": true,
+    "objective": 1665.1368389898853,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "fb9cc09bcfd0f41e577042493b1176e00cb902cee800af765ebc7e2fd47f2193",
+    "walls": [
+     18.17323316599959
+    ],
+    "tight": {
+     "objective": 1665.1368449993065
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 18.106412041999647,
+    "iterations": 24,
+    "converged": true,
+    "objective": 1665.1368389898853,
+    "choice": {
+     "solver": "declared",
+     "reason": "stiff_at_start",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 36,
+      "declared_steps": 17499,
+      "explicit_steps": 27500,
+      "explicit_failures": 36
+     }
+    },
+    "execution": null,
+    "result_sha256": "58db9bc399f51af3a781c5c3acc49a7edc40972b78971bcb9e3a83d736d67d63",
+    "walls": [
+     18.106412041999647
+    ],
+    "tight": {
+     "objective": 1665.1368449993065
+    }
+   },
+   "ratio": 0.9963231020375086,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "declared",
+      "reason": "stiff_at_start",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 36,
+       "declared_steps": 17499,
+       "explicit_steps": 27500,
+       "explicit_failures": 36
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "stiff_binding_poor_start",
+   "kind": "stiff",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 30.619251083000563,
+    "iterations": 34,
+    "converged": true,
+    "objective": 1579.9835624326374,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "0897799c1785da195b720e6b94f19904b2e8771b70ad00a240b38b1731993e92",
+    "walls": [
+     30.619251083000563
+    ],
+    "tight": {
+     "objective": 1579.9835623897081
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 30.27206620800007,
+    "iterations": 34,
+    "converged": true,
+    "objective": 1579.9835624326374,
+    "choice": {
+     "solver": "declared",
+     "reason": "stiff_at_start",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 36,
+      "declared_steps": 15972,
+      "explicit_steps": 65934,
+      "explicit_failures": 18
+     }
+    },
+    "execution": null,
+    "result_sha256": "371a0714fe52d469f3b6f5a7db1ca92533eaa78f03e6a93624a98cb925030148",
+    "walls": [
+     30.27206620800007
+    ],
+    "tight": {
+     "objective": 1579.9835623897081
+    }
+   },
+   "ratio": 0.9886612225080434,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "declared",
+      "reason": "stiff_at_start",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 36,
+       "declared_steps": 15972,
+       "explicit_steps": 65934,
+       "explicit_failures": 18
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "mm_stiff",
+   "kind": "stiff",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 0.8917730839993965,
+    "iterations": 10,
+    "converged": true,
+    "objective": -136.59566775534435,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "29163a528006a0e39f90cfe5a175c7b8e7d0f7e683aa47a62d5b2e446ad0cead",
+    "walls": [
+     0.8917730839993965
+    ],
+    "tight": {
+     "objective": -136.5956691266513
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 0.5847599999997328,
+    "iterations": 10,
+    "converged": true,
+    "objective": -136.59566963556034,
+    "choice": {
+     "solver": "vern7_jet",
+     "reason": "explicit_takes_fewer_steps",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 24,
+      "declared_steps": 7632,
+      "explicit_steps": 6152,
+      "explicit_failures": 0
+     }
+    },
+    "execution": {
+     "numerical_mode": "strict",
+     "reduction": "ordered_left_fold",
+     "joint_pass": "factored",
+     "ode_solver": "vern7_jet"
+    },
+    "result_sha256": "fe4b6d74fcfc1e508be6b4ef71a8f72057e5ddb7ab905fd123c98b70be283fe9",
+    "walls": [
+     0.5847599999997328
+    ],
+    "tight": {
+     "objective": -136.59566935658606
+    }
+   },
+   "ratio": 0.6557273486851826,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "vern7_jet",
+      "reason": "explicit_takes_fewer_steps",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 24,
+       "declared_steps": 7632,
+       "explicit_steps": 6152,
+       "explicit_failures": 0
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "easy_start_stiff_optimum",
+   "kind": "stiff",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 55.23254833300052,
+    "iterations": 68,
+    "converged": true,
+    "objective": 1665.1368593746215,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "ef389b7402723f1f7c5012b51b8c2db42afe13ca774d5aead3c7a54450507aa8",
+    "walls": [
+     55.23254833300052
+    ],
+    "tight": {
+     "objective": 1665.1368643075093
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 55.01426070799971,
+    "iterations": 68,
+    "converged": true,
+    "objective": 1665.1368593746215,
+    "choice": {
+     "solver": "declared",
+     "reason": "stiff_at_start",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 36,
+      "declared_steps": 15229,
+      "explicit_steps": 70626,
+      "explicit_failures": 12
+     }
+    },
+    "execution": null,
+    "result_sha256": "26fbe0da38bf445bf260bc1cf738c370f11e22274f786d064e1b2a25cd73ffb4",
+    "walls": [
+     55.01426070799971
+    ],
+    "tight": {
+     "objective": 1665.1368643075093
+    }
+   },
+   "ratio": 0.9960478444035437,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "declared",
+      "reason": "stiff_at_start",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 36,
+       "declared_steps": 15229,
+       "explicit_steps": 70626,
+       "explicit_failures": 12
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "stiff_start_easy_optimum",
+   "kind": "stiff",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 60.5306474580002,
+    "iterations": 52,
+    "converged": false,
+    "objective": 1837.6153871609238,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "2d94d88afce1396770517fde5f6ef176e01077040f3712d4495d6d8e63939532",
+    "walls": [
+     60.5306474580002
+    ],
+    "tight": {
+     "objective": 1837.615856657948
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 60.214455541999996,
+    "iterations": 52,
+    "converged": false,
+    "objective": 1837.6153871609238,
+    "choice": {
+     "solver": "declared",
+     "reason": "stiff_at_start",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 36,
+      "declared_steps": 17361,
+      "explicit_steps": 75886,
+      "explicit_failures": 20
+     }
+    },
+    "execution": null,
+    "result_sha256": "f28cc211ed1b10cde8d351383057528f56dd625d616a706870b6ff49ee386593",
+    "walls": [
+     60.214455541999996
+    ],
+    "tight": {
+     "objective": 1837.615856657948
+    }
+   },
+   "ratio": 0.9947763334892527,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "declared",
+      "reason": "stiff_at_start",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 36,
+       "declared_steps": 17361,
+       "explicit_steps": 75886,
+       "explicit_failures": 20
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "mm_oral_ode",
+   "kind": "ordinary",
+   "optimizer": "lbfgs",
+   "development": true,
+   "today": {
+    "wall_seconds": 3.7114136250002048,
+    "iterations": 47,
+    "converged": true,
+    "objective": -59.478717000783305,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "7485c50bda2fb9cff4be62e84d08217db3a528ce5126eaead1bde11e22baa06b",
+    "walls": [
+     3.7114136250002048
+    ],
+    "tight": {
+     "objective": -59.47871625279254
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 1.1942943750000268,
+    "iterations": 50,
+    "converged": true,
+    "objective": -59.478810953121034,
+    "choice": {
+     "solver": "vern7_jet",
+     "reason": "explicit_takes_fewer_steps",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 20,
+      "declared_steps": 9300,
+      "explicit_steps": 1600,
+      "explicit_failures": 0
+     }
+    },
+    "execution": {
+     "numerical_mode": "strict",
+     "reduction": "ordered_left_fold",
+     "joint_pass": "factored",
+     "ode_solver": "vern7_jet"
+    },
+    "result_sha256": "a7c76b10e90b9f26a2e07d5ebaafc057628bde198b26f64d167782442ed10d0a",
+    "walls": [
+     1.1942943750000268
+    ],
+    "tight": {
+     "objective": -59.47881109374438
+    }
+   },
+   "ratio": 0.32178961863889827,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "vern7_jet",
+      "reason": "explicit_takes_fewer_steps",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 20,
+       "declared_steps": 9300,
+       "explicit_steps": 1600,
+       "explicit_failures": 0
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "warfarin_ode",
+   "kind": "ordinary",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 1.353556082999603,
+    "iterations": 33,
+    "converged": true,
+    "objective": -43.372736754739186,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "e7c63745577cf5faf595522d2d215019331ddf98aa874701dac669a1eeb5430b",
+    "walls": [
+     1.353556082999603
+    ],
+    "tight": {
+     "objective": -43.37273673461634
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 0.4921001669999896,
+    "iterations": 36,
+    "converged": true,
+    "objective": -43.37273695808617,
+    "choice": {
+     "solver": "vern7_jet",
+     "reason": "explicit_takes_fewer_steps",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 10,
+      "declared_steps": 3730,
+      "explicit_steps": 880,
+      "explicit_failures": 0
+     }
+    },
+    "execution": {
+     "numerical_mode": "strict",
+     "reduction": "ordered_left_fold",
+     "joint_pass": "factored",
+     "ode_solver": "vern7_jet"
+    },
+    "result_sha256": "8467374eaf5658d70ff719d56943c39d75524a96e630fd0a34b0a0c04dcedcbc",
+    "walls": [
+     0.4921001669999896
+    ],
+    "tight": {
+     "objective": -43.372736964335004
+    }
+   },
+   "ratio": 0.3635609733358451,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "vern7_jet",
+      "reason": "explicit_takes_fewer_steps",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 10,
+       "declared_steps": 3730,
+       "explicit_steps": 880,
+       "explicit_failures": 0
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "mm_oral_poor_start",
+   "kind": "ordinary",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 6.023343708000539,
+    "iterations": 65,
+    "converged": true,
+    "objective": -59.47872830872027,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "0e64399691e26e731147bd358fad873bfd06dedd3c93c26c009a1abb703bdf8a",
+    "walls": [
+     6.023343708000539
+    ],
+    "tight": {
+     "objective": -59.478727563304595
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 1.9931836249998014,
+    "iterations": 70,
+    "converged": true,
+    "objective": -59.47880959599698,
+    "choice": {
+     "solver": "vern7_jet",
+     "reason": "explicit_takes_fewer_steps",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 20,
+      "declared_steps": 5900,
+      "explicit_steps": 1000,
+      "explicit_failures": 0
+     }
+    },
+    "execution": {
+     "numerical_mode": "strict",
+     "reduction": "ordered_left_fold",
+     "joint_pass": "factored",
+     "ode_solver": "vern7_jet"
+    },
+    "result_sha256": "4dcbfc0c757304f47502d0b2b6dcf31114ee7c4fe5f4771214f27ddf736c5015",
+    "walls": [
+     1.9931836249998014
+    ],
+    "tight": {
+     "objective": -59.478809734467035
+    }
+   },
+   "ratio": 0.3309098271035645,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "vern7_jet",
+      "reason": "explicit_takes_fewer_steps",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 20,
+       "declared_steps": 5900,
+       "explicit_steps": 1000,
+       "explicit_failures": 0
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "mm_oral_many_doses",
+   "kind": "ordinary",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 88.02184812499945,
+    "iterations": 35,
+    "converged": true,
+    "objective": 5.050047824705772,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "e8267ffce0fa1ddc35668b02201b2b2eef43423e17b3bbf43ac6086d329f0c38",
+    "walls": [
+     88.02184812499945
+    ],
+    "tight": {
+     "objective": 5.050048486545314
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 25.52331858300022,
+    "iterations": 37,
+    "converged": true,
+    "objective": 5.050041053323475,
+    "choice": {
+     "solver": "vern7_jet",
+     "reason": "explicit_takes_fewer_steps",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 24,
+      "declared_steps": 282679,
+      "explicit_steps": 43747,
+      "explicit_failures": 0
+     }
+    },
+    "execution": {
+     "numerical_mode": "strict",
+     "reduction": "ordered_left_fold",
+     "joint_pass": "factored",
+     "ode_solver": "vern7_jet"
+    },
+    "result_sha256": "4e8733759e696dfe1fb2ab5b7a802d7ce9aed0efab941fe9716bcf10c6e1cae3",
+    "walls": [
+     25.52331858300022
+    ],
+    "tight": {
+     "objective": 5.050041027556946
+    }
+   },
+   "ratio": 0.28996572017841143,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "vern7_jet",
+      "reason": "explicit_takes_fewer_steps",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 24,
+       "declared_steps": 282679,
+       "explicit_steps": 43747,
+       "explicit_failures": 0
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  },
+  {
+   "model": "mm_oral_long_follow_up",
+   "kind": "ordinary",
+   "optimizer": "lbfgs",
+   "development": false,
+   "today": {
+    "wall_seconds": 5.089624833000016,
+    "iterations": 23,
+    "converged": true,
+    "objective": 189.96896854625422,
+    "choice": null,
+    "execution": null,
+    "result_sha256": "4449d7858a9434036ae55a1a93bc5836b5ea1edf73242b0fd1fd14b7a1ce8e38",
+    "walls": [
+     5.089624833000016
+    ],
+    "tight": {
+     "objective": 189.96896847077426
+    }
+   },
+   "per_fit": {
+    "wall_seconds": 5.10535366699969,
+    "iterations": 23,
+    "converged": true,
+    "objective": 189.96896854625422,
+    "choice": {
+     "solver": "declared",
+     "reason": "explicit_takes_more_steps",
+     "probe": {
+      "explicit": "vern7_jet",
+      "subjects": 24,
+      "declared_steps": 10761,
+      "explicit_steps": 11368,
+      "explicit_failures": 0
+     }
+    },
+    "execution": null,
+    "result_sha256": "7eebd33f1f91858f4f306a8c44fdc8fd3167c6eaeed6bab7d33962bd0df7e71c",
+    "walls": [
+     5.10535366699969
+    ],
+    "tight": {
+     "objective": 189.96896847077426
+    }
+   },
+   "ratio": 1.0030903719853164,
+   "threads": {
+    "2": {
+     "choice": {
+      "solver": "declared",
+      "reason": "explicit_takes_more_steps",
+      "probe": {
+       "explicit": "vern7_jet",
+       "subjects": 24,
+       "declared_steps": 10761,
+       "explicit_steps": 11368,
+       "explicit_failures": 0
+      }
+     },
+     "failed": null,
+     "same_result": true
+    }
+   }
+  }
+ ],
+ "verdict": {
+  "a_no_new_failure": {
+   "passes": true,
+   "new_failures": [],
+   "today_failures": [
+    "stiff_start_easy_optimum lbfgs"
+   ],
+   "per_fit_failures": [
+    "stiff_start_easy_optimum lbfgs"
+   ]
+  },
+  "b_stiff_cost": {
+   "passes": true,
+   "over": [],
+   "worst_ratio": {
+    "kept": 0.9975353483142837,
+    "restarted": 0.0
+   }
+  },
+  "c_objective": {
+   "passes": true,
+   "failing": [],
+   "without_a_reference": [],
+   "largest_solver_error": 2.5549247544889125e-07,
+   "largest_excess_nats": 0.0
+  },
+  "d_ordinary_gain": {
+   "passes": true,
+   "geometric_mean_gain": 2.4529622556892123,
+   "worst": {
+    "arm": "mm_oral_long_follow_up lbfgs",
+    "ratio": 1.0030903719853164
+   }
+  },
+  "threads": {
+   "passes": true,
+   "differing": []
+  },
+  "all_pass": true
+ },
+ "head": "a99957d6b17a1a87c739cb27f433510dc772f384",
+ "working_tree_dirty": false
+}
