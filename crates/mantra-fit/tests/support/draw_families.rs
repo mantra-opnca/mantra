@@ -552,65 +552,76 @@ impl Case {
     /// The exact maximum-likelihood estimate from the start, by the search of
     /// `record_families::reference_fit`.
     pub fn reference_fit(&self, reference: &[Vec<f64>]) -> ReferenceFit {
-        let objective = |x: &[f64]| self.population_nll(reference, x);
-        let mut chart = self.chart(&self.start());
-        let mut value = objective(&chart);
-        let mut decrement = f64::INFINITY;
-        for _ in 0..60 {
-            let (gradient, hessian) = fd_gradient_hessian(&objective, &chart, 1e-4);
-            let inverse = invert(&hessian);
-            let newton: Vec<f64> = inverse
+        reference_search(
+            self.key,
+            &|x: &[f64]| self.population_nll(reference, x),
+            self.chart(&self.start()),
+        )
+    }
+}
+
+/// The minimum of `objective` from `chart`: a damped Newton search on central differences.
+pub fn reference_search(
+    key: &str,
+    objective: &dyn Fn(&[f64]) -> f64,
+    mut chart: Vec<f64>,
+) -> ReferenceFit {
+    let mut value = objective(&chart);
+    let mut decrement = f64::INFINITY;
+    for _ in 0..60 {
+        let (gradient, hessian) = fd_gradient_hessian(&objective, &chart, 1e-4);
+        let inverse = invert(&hessian);
+        let newton: Vec<f64> = inverse
+            .iter()
+            .map(|row| -row.iter().zip(&gradient).map(|(h, g)| h * g).sum::<f64>())
+            .collect();
+        decrement = -0.5
+            * gradient
                 .iter()
-                .map(|row| -row.iter().zip(&gradient).map(|(h, g)| h * g).sum::<f64>())
+                .zip(&newton)
+                .map(|(g, s)| g * s)
+                .sum::<f64>();
+        if decrement > 0.0 && decrement < 1e-9 {
+            break;
+        }
+        let step: Vec<f64> = if decrement > 0.0 {
+            let longest = newton.iter().fold(1.0_f64, |m, s| m.max(s.abs()));
+            newton.iter().map(|s| s / longest).collect()
+        } else {
+            gradient.iter().map(|g| -g / g.abs().max(1.0)).collect()
+        };
+        let mut length = 1.0;
+        let moved = loop {
+            let trial: Vec<f64> = chart
+                .iter()
+                .zip(&step)
+                .map(|(x, s)| x + length * s)
                 .collect();
-            decrement = -0.5
-                * gradient
-                    .iter()
-                    .zip(&newton)
-                    .map(|(g, s)| g * s)
-                    .sum::<f64>();
-            if decrement > 0.0 && decrement < 1e-9 {
-                break;
+            let trial_value = objective(&trial);
+            if trial_value < value {
+                (chart, value) = (trial, trial_value);
+                break true;
             }
-            let step: Vec<f64> = if decrement > 0.0 {
-                let longest = newton.iter().fold(1.0_f64, |m, s| m.max(s.abs()));
-                newton.iter().map(|s| s / longest).collect()
-            } else {
-                gradient.iter().map(|g| -g / g.abs().max(1.0)).collect()
-            };
-            let mut length = 1.0;
-            let moved = loop {
-                let trial: Vec<f64> = chart
-                    .iter()
-                    .zip(&step)
-                    .map(|(x, s)| x + length * s)
-                    .collect();
-                let trial_value = objective(&trial);
-                if trial_value < value {
-                    (chart, value) = (trial, trial_value);
-                    break true;
-                }
-                length *= 0.5;
-                if length < 1e-6 {
-                    break false;
-                }
-            };
-            if !moved {
-                break;
+            length *= 0.5;
+            if length < 1e-6 {
+                break false;
             }
+        };
+        if !moved {
+            break;
         }
-        assert!(
-            decrement > 0.0 && decrement < 1e-6,
-            "{}: the reference search ended with a decrement of {decrement} at {chart:?}",
-            self.key
-        );
-        let information = fd_gradient_hessian(&objective, &chart, 1e-4).1;
-        let covariance = invert(&information);
-        ReferenceFit {
-            objective: value,
-            standard_errors: (0..chart.len()).map(|i| covariance[i][i].sqrt()).collect(),
-            chart,
-            information,
-        }
+    }
+    assert!(
+        decrement > 0.0 && decrement < 1e-6,
+        "{}: the reference search ended with a decrement of {decrement} at {chart:?}",
+        key
+    );
+    let information = fd_gradient_hessian(&objective, &chart, 1e-4).1;
+    let covariance = invert(&information);
+    ReferenceFit {
+        objective: value,
+        standard_errors: (0..chart.len()).map(|i| covariance[i][i].sqrt()).collect(),
+        chart,
+        information,
     }
 }

@@ -35,6 +35,7 @@ use super::result::{
 };
 use crate::expectation_maximization::surrogate::{conditional_maximization, SurrogatePoint};
 use crate::expectation_maximization::{refuse_unsupported_for, Consumer};
+use crate::held_zero_form::HeldAtZero;
 use crate::FitConfig;
 
 const ENTRY_POINT: &str = "fit_support_distribution";
@@ -54,6 +55,12 @@ pub fn fit_support_distribution(
         config,
         ENTRY_POINT,
     )?;
+    // Issue #494: a plan with effects held at zero runs without them.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(held) = HeldAtZero::of_stage(&bound, config, NAME)? {
+        let result = fit_support_distribution(held.plan(), population, policy, &held.config)?;
+        return held.support_distribution(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(initial, population, policy, config)
     })?
@@ -395,6 +402,8 @@ fn fit_in_region(
             .into(),
     );
     Ok(SupportDistributionResult {
+        held: None,
+        held_zero_form: None,
         schema_version: SUPPORT_DISTRIBUTION_SCHEMA.into(),
         objective_name: DISCRETE_MIXING_OBJECTIVE.into(),
         optimizer: NAME.into(),

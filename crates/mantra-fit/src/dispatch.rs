@@ -271,7 +271,9 @@ fn refuse_installed_unless_batched(
 ) -> Result<()> {
     if policy.execution.ode_gradient != OdeGradientRealization::ContractedAdjoint {
         return Err(mantra_types::MantraError::Unsupported(format!(
-            "{entry_point}: at a device back end a Laplace fit's gradient is the contracted              adjoint's, which is declared: add `--ode-gradient contracted_adjoint` (the forward              gradient has no batched form)"
+            "{entry_point}: at a device back end a Laplace fit's gradient is the contracted \
+             adjoint's, which is declared: add `--ode-gradient contracted_adjoint` (the forward \
+             gradient has no batched form)"
         )));
     }
     mantra_engine::check_populations_together(plan, policy)?;
@@ -419,6 +421,22 @@ pub fn fit_with_optimizer(
     )?;
     let bound = bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
+    // Issue #494: a plan with effects held at zero is fitted without them. The population
+    // searches score such a plan through the engine's mask, and their polish comes back here.
+    if !matches!(
+        optimizer,
+        OptimizerKind::Gage | OptimizerKind::CmaEs | OptimizerKind::Multistart | OptimizerKind::Ess
+    ) {
+        if let Some(held) = crate::held_zero_form::HeldAtZero::of(initial, config)? {
+            return held.fit(fit_with_optimizer(
+                optimizer,
+                held.plan(),
+                population,
+                policy,
+                &held.config,
+            )?);
+        }
+    }
     // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
     // path (the only one with real Subject-level-binding support) can reach it; every other
     // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails

@@ -528,6 +528,7 @@ pub(super) fn frozen_read(
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         model: plan.model.clone(),
         rules: rules.clone(),
+        held_zero_form: None,
         frozen_read: Some(FrozenRead {
             binding: encoder.binding.clone(),
             conditioning: "every observation-class record of each subject".into(),

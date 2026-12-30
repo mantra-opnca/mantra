@@ -2395,9 +2395,10 @@ enum Command {
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
         /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
         /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12. An occasion- or
-        /// group-level plan is fitted by its structure's fitter, stepped by an optimizer that
-        /// structure lists (`mantra optimizers`, `latent_structures`; issue #314); any other is
-        /// refused by name. See `validation/structured_optimizers/README.md`.
+        /// group-level plan is fitted by its structure's fitter, stepped by any optimizer built for
+        /// that structure (`mantra optimizers`, `latent_structures`; issues #314, #494); one that
+        /// is not is refused by name, and a slow one says that it has not converged. See
+        /// `validation/structured_optimizers/README.md`.
         #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = optimizer_value_parser())]
         optimizer: String,
         #[command(flatten)]

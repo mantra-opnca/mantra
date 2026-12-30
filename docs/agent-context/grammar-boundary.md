@@ -71,7 +71,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   effect"): a single-level fixed-effects model, compiled against an empty subject block, whose one
   objective is `FixedEffectsLikelihood` whatever approximation is requested; every other level, a
   mixture, lumped IOV, FREM and an effect transform need subject effects and are refused by name,
-  and so is every stage with a latent vector (`mantra_engine::reject_fixed_effects_model`).
+  and so is every stage whose method is about the random effects
+  (`mantra_engine::reject_fixed_effects_model`). The posterior samplers and the importance
+  evaluation run on it (#494).
 - The executable subset is exactly one structural component with one or more
   continuous endpoints (#46, staged). Endpoints are conditionally independent
   given the random effects, own disjoint residual parameters, and each
@@ -445,7 +447,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   single-level plan; the stages that read values alone, importance evaluation, both posterior samplers and NPAG, too; the
   EM stages over draws only where every free structural parameter is mu-referenced, and never the variational stage, issue #308,
   because Fisher's identity leaves out a jump that moves with the parameter, `rtr`, `bfgs` and `lbfgs` on every structure and `rbfgs` on group and group-chain plans
-  (issue #331; the occasion fitter's `natural-gradient` creeps with events and is refused), each verified in
+  (issue #331; the other line searches run there and are slow, ending unconverged, #494), each verified in
   `validation/model_events/objectives` and `structured`: one table of exhaustive matches,
   `mantra_fit::model_events_support`, read by every fit entry point, issue #326; the conditional first-order result
   names subjects whose decisions differ between mode and eta = 0). Model

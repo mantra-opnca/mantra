@@ -15,6 +15,7 @@ mod chart;
 mod chart_box;
 pub mod chart_units;
 pub mod checkpointing;
+mod collapsed_variance;
 pub mod composition_stage;
 mod conditional_hessian_audit;
 mod config;
@@ -52,6 +53,7 @@ pub mod group_lasso;
 pub mod group_occasion_fit;
 pub mod group_occasion_uncertainty;
 pub mod group_uncertainty;
+mod held_zero_form;
 pub mod importance;
 pub mod importance_em;
 #[doc(hidden)]

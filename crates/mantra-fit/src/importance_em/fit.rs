@@ -30,6 +30,7 @@ use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SurrogatePoint,
     CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
+use crate::held_zero_form::HeldAtZero;
 use crate::iterative_two_stage::FailedSubjectPolicy;
 use crate::run_context::FitRunContext;
 use crate::{read_coordinates, FitConfig, OptimizerKind, PopulationObjective};
@@ -1128,8 +1129,13 @@ pub fn fit_importance_em(
         config,
         ENTRY_POINT,
     )?;
-    // Issue #308: a plan with occasion effects runs in its single-level form.
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    // Issue #494: a plan with effects held at zero runs without them.
+    if let Some(held) = HeldAtZero::of_stage(&bound, config, WHAT)? {
+        let result = fit_importance_em(held.plan(), population, policy, &held.config)?;
+        return held.importance_em(result);
+    }
+    // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
         let mut result = fit_importance_em(&form.plan, &form.population, policy, config)?;
         result.model = form.restored(&result.model)?;
@@ -1357,6 +1363,7 @@ fn fit_in_region(
         });
     Ok(ImportanceEmFitResult {
         single_level_form: None,
+        held_zero_form: None,
         objective_name: IMPORTANCE_EM_OBJECTIVE.into(),
         evaluator: final_evaluation.objective_name.clone(),
         surrogate: CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE.into(),

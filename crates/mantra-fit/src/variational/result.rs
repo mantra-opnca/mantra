@@ -171,4 +171,8 @@ pub struct VariationalFitResult {
     /// under `amortization.read_only`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frozen_read: Option<super::read::FrozenRead>,
+    /// Where random effects are held at zero (issue #494), that the stage ran on the model
+    /// without them: `model`, `posteriors` and `latent_seed` are in the package's own form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
 }

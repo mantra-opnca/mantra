@@ -60,7 +60,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
 
 - `LaplaceContinuous`: the production marginal objective.
 - `FixedEffectsLikelihood` (#389, `docs/model-ir.md`): every approximation of a plan with no random
-  effect; single-level only, and every stage with a latent vector refuses it.
+  effect; single-level only; the samplers and the importance evaluation run, other stages refuse it.
 - `AdaptiveGaussHermiteContinuous` (#252, `docs/agq.md`); `LaplaceExpectedCurvatureContinuous`
   (#222, `docs/lower-laplace.md`). Sites route by `MarginalApproximation::kind()` exhaustively.
 - `FirstOrderGaussianContinuous` (#305, `docs/first-order-recovery.md`),

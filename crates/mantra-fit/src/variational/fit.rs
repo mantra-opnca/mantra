@@ -19,6 +19,7 @@ use crate::expectation_maximization::{
     SufficientStatistics,
 };
 use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+use crate::held_zero_form::HeldAtZero;
 use crate::population_prior::{BoundPopulationPrior, VectorOrder};
 use crate::{FitConfig, OptimizerKind};
 use mantra_data::SegmentedPopulation;
@@ -745,6 +746,12 @@ pub fn fit_variational(
         config,
         ENTRY_POINT,
     )?;
+    // Issue #494: a plan with effects held at zero runs without them.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(held) = HeldAtZero::of_stage(&bound, config, WHAT)? {
+        let result = fit_variational(held.plan(), population, policy, &held.config)?;
+        return held.variational(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(initial, population, policy, config)
     })?
@@ -1186,6 +1193,7 @@ fn close(
         .collect::<Vec<_>>();
     let model = &point.plan;
     Ok(VariationalFitResult {
+        held_zero_form: None,
         objective_name,
         optimizer: OptimizerKind::Variational.name().into(),
         metric: match rules.posterior_optimizer {

@@ -78,7 +78,15 @@ fn a_structured_plan_is_fitted_with_events() {
             .map_err(|e| e.to_string())
         };
         assert!(resolve(OptimizerKind::Rtr).is_ok(), "{level}");
-        for optimizer in [OptimizerKind::Bfgs, OptimizerKind::Lbfgs] {
+        // Issue #494: the slow ones too, which end on their budgets and say so.
+        for optimizer in [
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+            OptimizerKind::Rbfgs,
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Fisher,
+            OptimizerKind::Euclidean,
+        ] {
             let resolved = resolve(optimizer);
             assert!(
                 resolved.is_ok(),
@@ -86,8 +94,7 @@ fn a_structured_plan_is_fitted_with_events() {
                 optimizer.name()
             );
         }
-        // A population search scores candidates by the same objective. `natural-gradient` creeps
-        // on an occasion plan with events, and a group plan's fitter does not list it.
+        // A population search scores candidates by the same objective.
         for optimizer in [
             OptimizerKind::Gage,
             OptimizerKind::CmaEs,
@@ -102,14 +109,6 @@ fn a_structured_plan_is_fitted_with_events() {
             );
             assert!(search.is_ok(), "{level} {}: {search:?}", optimizer.name());
         }
-        let occasion = level.get("occasion").is_some();
-        assert_eq!(resolve(OptimizerKind::Rbfgs).is_err(), occasion, "{level}");
-        let error = resolve(OptimizerKind::NaturalGradient).unwrap_err();
-        assert_eq!(
-            error.contains("makes no useful progress with model-triggered events"),
-            occasion,
-            "{error}"
-        );
     }
 }
 

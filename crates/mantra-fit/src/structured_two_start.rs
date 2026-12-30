@@ -141,6 +141,9 @@ pub(crate) struct StructuredClosing {
     /// The line saying the fit is not converged, where its kept modes lowered the objective with
     /// no resumption left.
     pub not_converged: Option<String>,
+    /// What a line search found of the variances it carried to zero (issue #494,
+    /// `collapsed_variance.rs`); empty where it carried none, or the objective wants them there.
+    pub collapsed_variances: Vec<String>,
 }
 
 impl StructuredClosing {
@@ -149,6 +152,7 @@ impl StructuredClosing {
         crate::episode::lower_mode_resume_diagnostic(&self.resumes)
             .into_iter()
             .chain(self.not_converged.clone())
+            .chain(self.collapsed_variances.clone())
     }
 }
 

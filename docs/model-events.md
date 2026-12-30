@@ -321,8 +321,9 @@ with two) emits nothing for that subject.
   as they do without events. On an occasion- or group-level plan, `rtr`, `bfgs` and `lbfgs`, and
   on a group or group-chain plan also `rbfgs`, each fitted to `rtr`'s objective within `1e-4` nats
   in `validation/model_events/structured`, and the population searches, which rank candidates by
-  that objective. The occasion fitter's `natural-gradient` is refused by name: it creeps with events
-  (4.1 nats above `rtr`'s objective after 600 iterations on the study's occasion plan).
+  that objective. The other line searches run there too (issue #494) and are slow: `natural-gradient`
+  was 4.1 nats above `rtr`'s objective after 600 iterations on the study's occasion plan. They end
+  on their budgets and are reported as not converged.
   Of the stages that draw, sample or support the effects (issue #308), `importance-sampling`,
   `nuts`, `metropolis-gibbs` and `npag` read the likelihood's values and take events; `saem` and
   `importance-em` take them where every free structural parameter is mu-referenced; `variational` is
