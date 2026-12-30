@@ -114,7 +114,7 @@ fn reject_outside_scope(model: &ExecutableModelPlan, entry: &str) -> Result<()> 
     if model
         .endpoints
         .iter()
-        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
+        .any(|endpoint| crate::hidden_markov::is_subject_scored(&endpoint.residual))
     {
         return Err(MantraError::Unsupported(format!(
             "{entry} does not cover a hidden_markov_likelihood endpoint (issue #293)"

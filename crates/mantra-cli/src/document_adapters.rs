@@ -179,6 +179,10 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("mie-bioequivalence-request", &[("mie-be", "request")]),
     ("model-averaging-request", &[("average-models", "request")]),
     (
+        "geometric-residual-request",
+        &[("geometric-residuals", "request")],
+    ),
+    (
         "mmf-request",
         &[("mmf check", "request"), ("mmf build", "request")],
     ),

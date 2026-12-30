@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use mantra_model::{
     evaluate_likelihood_expression_forward_with_lag, CensoringLimits, CompiledCustomLikelihood,
     CompiledHiddenState, CompiledHmmCorrelation, CompiledHmmLogit, CompiledStateCorrelation,
-    DualNumber, LikelihoodFamily, ResidualError, SecondOrderDual,
+    DualNumber, ExecutableModelPlan, LikelihoodFamily, ResidualError, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -46,6 +46,31 @@ pub(crate) fn is_hidden_markov(residual: &ResidualError) -> bool {
                 LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember
             )
     )
+}
+
+/// Whether `residual`'s records are scored together, by a [`Unit`]: a hidden chain, or the distance
+/// to the predicted curve (issue #501).
+pub(crate) fn is_subject_scored(residual: &ResidualError) -> bool {
+    matches!(residual, ResidualError::Custom(custom) if custom.family.is_subject_scored())
+}
+
+/// How a refusal names a likelihood [`is_subject_scored`] answers for.
+pub(crate) fn kind(residual: &ResidualError) -> &'static str {
+    match residual {
+        ResidualError::Custom(custom) if custom.geometric.is_some() => {
+            "geometric_distance likelihood"
+        }
+        _ => "hidden-Markov likelihood (hidden_markov_likelihood)",
+    }
+}
+
+/// The [`kind`] of `model`'s first endpoint scored with its subject, if it has one.
+pub(crate) fn subject_scored(model: &ExecutableModelPlan) -> Option<&'static str> {
+    model
+        .endpoints
+        .iter()
+        .find(|endpoint| is_subject_scored(&endpoint.residual))
+        .map(|endpoint| kind(&endpoint.residual))
 }
 
 /// What a scored record tells the chain: an observed value, or a censoring limit (a value known only
@@ -436,8 +461,9 @@ records"
     Ok(rows)
 }
 
-/// One forward recursion of a subject (issue #386): a single-endpoint chain, whose one member is
-/// its endpoint, or a chain shared by its member endpoints.
+/// One law of a subject's records together: a forward recursion (issue #386), which is a
+/// single-endpoint chain, whose one member is its endpoint, or a chain shared by its member
+/// endpoints; or the distance of one endpoint's records to its predicted curve (issue #501).
 pub(crate) struct Unit<'a> {
     /// The initial, transition and generator tables, read with the parameters of `owners`.
     pub tables: &'a CompiledCustomLikelihood,
@@ -449,15 +475,32 @@ pub(crate) struct Unit<'a> {
     /// The shared chain's index in the plan; `None` for a single-endpoint chain, whose every
     /// scored record is its own step.
     pub shared: Option<usize>,
+    /// The law of a `geometric_distance` endpoint, whose unit has no chain: its one visit holds
+    /// the curve's knots, then the scored records.
+    pub geometric: Option<&'a mantra_model::geometric_distance::CompiledGeometricDistance>,
     /// The endpoint's or the chain's id, for messages.
     pub label: &'a str,
 }
 
-/// Every forward recursion of `model`: its single-endpoint chains in endpoint order, then its
-/// shared chains in declared order.
+/// Every law of `model` over a subject's records together: its single-endpoint chains and
+/// distances in endpoint order, then its shared chains in declared order.
 pub(crate) fn units(model: &mantra_model::ExecutableModelPlan) -> Vec<Unit<'_>> {
     let mut units = Vec::new();
     for (index, endpoint) in model.endpoints.iter().enumerate() {
+        if let ResidualError::Custom(custom) = &endpoint.residual {
+            if let Some(law) = &custom.geometric {
+                units.push(Unit {
+                    tables: custom,
+                    members: vec![(index, &[])],
+                    owners: vec![(custom, endpoint.residual_range.clone())],
+                    correlations: &[],
+                    shared: None,
+                    geometric: Some(law),
+                    label: &endpoint.id.0,
+                });
+                continue;
+            }
+        }
         let Some(custom) = chain(&endpoint.residual) else {
             continue;
         };
@@ -471,6 +514,7 @@ pub(crate) fn units(model: &mantra_model::ExecutableModelPlan) -> Vec<Unit<'_>> 
             owners: vec![(custom, endpoint.residual_range.clone())],
             correlations: &[],
             shared: None,
+            geometric: None,
             label: &endpoint.id.0,
         });
     }
@@ -493,18 +537,27 @@ pub(crate) fn units(model: &mantra_model::ExecutableModelPlan) -> Vec<Unit<'_>> 
             owners,
             correlations: &shared.correlations,
             shared: Some(index),
+            geometric: None,
             label: &shared.id.0,
         });
     }
     units
 }
 
-/// Whether `model` has a forward recursion of either kind.
-pub(crate) fn has_units(model: &mantra_model::ExecutableModelPlan) -> bool {
+/// Whether `model` has a hidden chain of either kind.
+pub(crate) fn has_chains(model: &mantra_model::ExecutableModelPlan) -> bool {
     model
         .endpoints
         .iter()
         .any(|endpoint| is_hidden_markov(&endpoint.residual))
+}
+
+/// Whether `model` has a law of a subject's records together ([`units`]).
+pub(crate) fn has_units(model: &mantra_model::ExecutableModelPlan) -> bool {
+    model
+        .endpoints
+        .iter()
+        .any(|endpoint| is_subject_scored(&endpoint.residual))
 }
 
 /// One scored record of a visit: the member it belongs to, its position in the unit's records,
@@ -553,6 +606,9 @@ impl Unit<'_> {
     /// one visit, two records of one member at one time are refused as ambiguous, and records out
     /// of time order are refused.
     pub(crate) fn visits(&self, predictions: &[&Prediction]) -> Result<Vec<VisitRows>> {
+        if let Some(law) = self.geometric {
+            return crate::geometric::visit(law, self.label, predictions);
+        }
         let rows = scored(predictions.iter().copied())?;
         let mut visits: Vec<VisitRows> = Vec::new();
         for (position, obs) in rows {
@@ -629,9 +685,18 @@ visit holds at most one record of each member (issue #386)",
             .collect()
     }
 
+    /// The number of records the unit reads: every scored record, and a curve's knots.
+    pub(crate) fn entry_count(visits: &[VisitRows]) -> usize {
+        visits.iter().map(|visit| visit.entries.len()).sum()
+    }
+
     /// The number of scored records.
     pub(crate) fn record_count(visits: &[VisitRows]) -> usize {
-        visits.iter().map(|visit| visit.entries.len()).sum()
+        visits
+            .iter()
+            .flat_map(|visit| &visit.entries)
+            .filter(|entry| entry.obs.value.is_some() || entry.obs.limits.direction().is_some())
+            .count()
     }
 }
 
@@ -789,7 +854,8 @@ pub(crate) fn correlations_nll<D: DualNumber>(
     Ok(total)
 }
 
-/// `-ln p(y_1..y_T)` of `unit` over its `visits`, with `parameters` holding a dual for every
+/// `-ln p(y_1..y_T)` of `unit` over its `visits` (a chain's forward marginal, or the sum of the
+/// records' distance laws), with `parameters` holding a dual for every
 /// residual parameter the unit reads (and its expression logits). `dimension` is the dual
 /// dimension; no visit scores zero.
 #[allow(clippy::needless_range_loop)]
@@ -799,13 +865,16 @@ pub(crate) fn forward_nll<D: DualNumber>(
     parameters: &BTreeMap<SemanticId, D>,
     dimension: usize,
 ) -> Result<D> {
-    let chain = unit.tables;
-    let hmm = chain.hidden_markov.as_ref().ok_or_else(|| {
-        MantraError::Validation("the likelihood is not a hidden-Markov chain".into())
-    })?;
     if visits.is_empty() {
         return Ok(D::constant(0.0, dimension));
     }
+    let chain = unit.tables;
+    if let Some(law) = unit.geometric {
+        return crate::geometric::visit_nll(law, chain, visits, parameters, dimension);
+    }
+    let hmm = chain.hidden_markov.as_ref().ok_or_else(|| {
+        MantraError::Validation("the likelihood is not a hidden-Markov chain".into())
+    })?;
     let states = hmm.states.len();
     let log_initial = log_softmax(&hmm.initial, chain, parameters, dimension)?;
     // A continuous-time chain's `Q` does not depend on `dt`, so it is built once per subject; its
@@ -1235,7 +1304,7 @@ pub(crate) fn adjoint_seed(
     for unit in units(model) {
         let members = unit.select(predictions, |p| p);
         let visits = unit.visits(&members)?;
-        let records = Unit::record_count(&visits);
+        let records = Unit::entry_count(&visits);
         let params = unit.parameter_count();
         let logits = logit_states(unit.tables).len();
         let dimension = records + params + logits;
@@ -1308,7 +1377,7 @@ pub(crate) fn reject_arrow_structured(
     if model
         .endpoints
         .iter()
-        .any(|endpoint| is_hidden_markov(&endpoint.residual))
+        .any(|endpoint| is_subject_scored(&endpoint.residual))
     {
         return Err(MantraError::Unsupported(format!(
             "{context} assumes occasion blocks couple only through the shared eta block, but a \

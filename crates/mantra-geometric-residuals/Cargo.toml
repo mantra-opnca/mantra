@@ -1,0 +1,23 @@
+[package]
+name = "mantra-geometric-residuals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+mantra-data = { path = "../mantra-data" }
+mantra-engine = { path = "../mantra-engine" }
+mantra-exec = { path = "../mantra-exec" }
+mantra-fit = { path = "../mantra-fit" }
+mantra-manifolds = { path = "../mantra-manifolds" }
+mantra-model = { path = "../mantra-model" }
+mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+mantra-reference = { path = "../mantra-reference" }
+serde_json.workspace = true

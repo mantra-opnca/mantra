@@ -50,6 +50,7 @@ fn compiled(case: &Case) -> Option<(ResidualError, f64)> {
             observed_lag: None,
             hidden_markov: None,
             aggregate: None,
+            geometric: None,
         })),
         prediction,
     ))
@@ -223,6 +224,7 @@ fn law_for(
         observed_lag: None,
         hidden_markov: None,
         aggregate: None,
+        geometric: None,
     }))
 }
 
@@ -708,6 +710,7 @@ fn a_discrete_law_whose_support_starts_away_from_zero_is_enumerated() {
             observed_lag: None,
             hidden_markov: None,
             aggregate: None,
+            geometric: None,
         }));
         let table = ObservationLaw::new(&residual, 0.0, None)
             .pmf_table()

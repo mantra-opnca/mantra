@@ -8120,6 +8120,98 @@
         "checked_on": "2026-12-28",
         "pending_reason": "paywalled: Taylor & Francis; need PDF"
       }
+    },
+    {
+      "key": "boggs1992",
+      "type": "report",
+      "authors": [
+        {
+          "family": "Boggs",
+          "given": "Paul T."
+        },
+        {
+          "family": "Byrd",
+          "given": "Richard H."
+        },
+        {
+          "family": "Rogers",
+          "given": "Janet E."
+        },
+        {
+          "family": "Schnabel",
+          "given": "Robert B."
+        }
+      ],
+      "title": "User's Reference Guide for ODRPACK Version 2.01: Software for Weighted Orthogonal Distance Regression",
+      "container": "National Institute of Standards and Technology report NISTIR 4834",
+      "year": 1992,
+      "url": "https://docs.scipy.org/doc/external/odrpack_guide.pdf",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "title page of the report read",
+        "checked_on": "2026-12-30",
+        "text_read": {
+          "kind": "public_report",
+          "url": "https://docs.scipy.org/doc/external/odrpack_guide.pdf"
+        }
+      }
+    },
+    {
+      "key": "pihajoki2017",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Pihajoki",
+          "given": "Pauli"
+        }
+      ],
+      "title": "A geometric approach to non-linear correlations with intrinsic scatter",
+      "container": "Monthly Notices of the Royal Astronomical Society",
+      "year": 2017,
+      "volume": "472",
+      "issue": "3",
+      "pages": "3407-3424",
+      "doi": "10.1093/mnras/stx2179",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-30",
+        "text_read": {
+          "kind": "arxiv_preprint (version v2, 23 Aug 2017)",
+          "url": "https://arxiv.org/pdf/1704.05466"
+        }
+      }
+    },
+    {
+      "key": "tod2002",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Tod",
+          "given": "Michel"
+        },
+        {
+          "family": "Aouimer",
+          "given": "Azzedine"
+        },
+        {
+          "family": "Petitjean",
+          "given": "Olivier"
+        }
+      ],
+      "title": "Estimation of pharmacokinetic parameters by orthogonal regression: comparison of four algorithms",
+      "container": "Computer Methods and Programs in Biomedicine",
+      "year": 2002,
+      "volume": "67",
+      "issue": "1",
+      "pages": "13-26",
+      "doi": "10.1016/S0169-2607(00)00148-6",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-30",
+        "pending_reason": "paywalled: Elsevier (Comput Methods Programs Biomed); no abstract in the Crossref record; need PDF"
+      }
     }
   ]
 }

@@ -1253,6 +1253,7 @@ mod tests {
             observed_lag: None,
             hidden_markov: None,
             aggregate: None,
+            geometric: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Add {
@@ -1316,6 +1317,7 @@ mod tests {
             observed_lag: None,
             hidden_markov: None,
             aggregate: None,
+            geometric: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Subtract {
@@ -1820,6 +1822,7 @@ mod tests {
             observed_lag: None,
             hidden_markov: None,
             aggregate: None,
+            geometric: None,
             parameter_ids: vec![sid("S")],
             parameter_values: vec![sigma],
             observed_nll: Expression::Add {

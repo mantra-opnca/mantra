@@ -74,7 +74,7 @@ use crate::{
 /// hidden-Markov one, scored at subject level) or the built-in log-normal kernel.
 fn reads_the_logarithm(residual: &ResidualError) -> bool {
     match residual {
-        ResidualError::Custom(_) => !hidden_markov::is_hidden_markov(residual),
+        ResidualError::Custom(_) => !hidden_markov::is_subject_scored(residual),
         ResidualError::LogNormal { .. } => true,
         ResidualError::Additive { .. }
         | ResidualError::Proportional { .. }
@@ -152,9 +152,9 @@ fn not_covered(
     } else if !model.held_zero_omega_indices().is_empty() {
         Some("a plan with a random effect held at zero")
     } else if (0..model.endpoint_count())
-        .any(|endpoint| hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint)))
+        .any(|endpoint| hidden_markov::is_subject_scored(model.endpoint_residual(endpoint)))
     {
-        Some("a plan with a hidden-Markov endpoint")
+        Some("a plan with an endpoint scored with its subject (a hidden chain or a geometric_distance)")
     } else if model
         .endpoints
         .iter()

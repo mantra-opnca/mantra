@@ -23,6 +23,7 @@ mantra-pbpk = { path = "../mantra-pbpk" }
 mantra-exchange = { path = "../mantra-exchange" }
 mantra-discrimination = { path = "../mantra-discrimination" }
 mantra-averaging = { path = "../mantra-averaging" }
+mantra-geometric-residuals = { path = "../mantra-geometric-residuals" }
 mantra-mmf = { path = "../mantra-mmf" }
 mantra-evidence = { path = "../mantra-evidence" }
 mantra-effect-discovery = { path = "../mantra-effect-discovery" }

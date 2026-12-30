@@ -14,6 +14,7 @@ pub use mantra_exec as exec;
 pub use mantra_explore as explore;
 pub use mantra_fit as fit;
 pub use mantra_frem as frem;
+pub use mantra_geometric_residuals as geometric_residuals;
 pub use mantra_geometry as geometry;
 pub use mantra_identifiability as identifiability;
 /// The geometry report with profile probes (issue #47), kept at this path; it lives in

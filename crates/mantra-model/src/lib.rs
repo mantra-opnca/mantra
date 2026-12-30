@@ -28,6 +28,7 @@ pub mod frem_categorical;
 pub mod frem_ordinal;
 pub mod frem_trajectory;
 pub mod gauss_hermite;
+pub mod geometric_distance;
 pub mod held;
 pub mod held_zero_form;
 mod higher_order_dual;
@@ -3211,6 +3212,20 @@ pub enum ObservationLikelihood {
         chain: SemanticId,
         emissions: Vec<HiddenMemberEmission>,
     },
+    /// The shortest distance from an observation to the predicted curve, in declared units of
+    /// time and response (issue #501): `exp(-d^2 / (2 s^2))` divided by its integral over the
+    /// response at the record's own time. The curve is the endpoint's prediction over `interval`.
+    /// See `docs/geometric-residuals.md`.
+    GeometricDistance {
+        /// One unit of distance along time.
+        time_scale: geometric_distance::GeometricScale,
+        /// One unit of distance along the response, in the endpoint's unit.
+        response_scale: geometric_distance::GeometricScale,
+        /// The part of the curve a nearest point is sought on.
+        interval: geometric_distance::GeometricInterval,
+        /// The residual parameter `s`: a plain number, in units of distance.
+        dispersion: SemanticId,
+    },
 }
 
 /// One term of an [`ObservationLikelihood::AggregateLikelihood`]: an ordinary likelihood scored
@@ -4124,9 +4139,22 @@ pub enum LikelihoodFamily {
     /// An endpoint of a plan with process noise (issue #22, `process_noise.rs`): scored only by
     /// the subject-level Kalman innovation law, never record by record.
     KalmanInnovation,
+    /// The shortest distance to the predicted curve (issue #501); it reads the whole curve, so a
+    /// record is scored with its subject.
+    GeometricDistance,
 }
 
 impl LikelihoodFamily {
+    /// Whether an endpoint of this family is scored by a law of the subject's records together
+    /// (a hidden chain, or the distance to the predicted curve), with no per-record term, weight
+    /// or variance. `KalmanInnovation` is not among them: it is a law of the whole plan.
+    pub fn is_subject_scored(self) -> bool {
+        matches!(
+            self,
+            Self::HiddenMarkovLikelihood | Self::HiddenMarkovMember | Self::GeometricDistance
+        )
+    }
+
     /// The stable label reports and error messages use for this family.
     pub fn name(self) -> &'static str {
         match self {
@@ -4142,6 +4170,7 @@ impl LikelihoodFamily {
             Self::TimeToEvent => "time_to_event",
             Self::UserDefined => "custom",
             Self::KalmanInnovation => "kalman_innovation",
+            Self::GeometricDistance => "geometric_distance",
         }
     }
 }
@@ -4246,6 +4275,8 @@ pub struct CompiledCustomLikelihood {
     /// For a likelihood that scores aggregate (summary-statistic) records: see
     /// [`CompiledAggregate`]. `None` for every per-observation likelihood.
     pub aggregate: Option<CompiledAggregate>,
+    /// For a `geometric_distance`: its scales and interval. `observed_nll` is then a sentinel.
+    pub geometric: Option<geometric_distance::CompiledGeometricDistance>,
 }
 
 /// A compiled `hidden_markov_likelihood`. Tables are indexed by declared state order. A chain uses
@@ -4927,6 +4958,7 @@ record"
                         | LikelihoodFamily::ExponentialTte
                         | LikelihoodFamily::HiddenMarkovLikelihood
                         | LikelihoodFamily::HiddenMarkovMember
+                        | LikelihoodFamily::GeometricDistance
                 ) =>
             {
                 let fw = self.fisher_weight_inner(prediction, record);
@@ -4967,10 +4999,9 @@ record"
                     (p * (1.0 - p)).max(1e-12)
                 }
                 LikelihoodFamily::ExponentialTte => (1.0 / prediction.powi(2)).max(1e-12),
-                // A latent chain has no per-record variance; NaN, never the unit fallback below.
-                LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember => {
-                    f64::NAN
-                }
+                // A law of the subject's records has no per-record variance; NaN, never the unit
+                // fallback below.
+                family if family.is_subject_scored() => f64::NAN,
                 // Issue #312: a family with no Fisher weight at this prediction has no variance
                 // there either; NaN, which `scorable_variance` refuses, never a unit stand-in.
                 _ => {
@@ -5112,6 +5143,7 @@ phase 1 compile-time validation should have already rejected as out of range or 
                     LikelihoodFamily::MixedLikelihood
                         | LikelihoodFamily::HiddenMarkovLikelihood
                         | LikelihoodFamily::HiddenMarkovMember
+                        | LikelihoodFamily::GeometricDistance
                 ),
             ) {
                 let weight = evaluate_likelihood_expression_for_record(
@@ -5181,16 +5213,10 @@ prediction {prediction}: {error}"
                 distributions::mixed::expected_score_squared(custom, prediction, lag)
                     .unwrap_or(f64::NAN)
             }
-            // A latent chain has no per-record weight: NaN is an unmistakable signal to any path
-            // that asks for one, never the legacy unit weight a plain `custom` falls back to.
-            Self::Custom(custom)
-                if matches!(
-                    custom.family,
-                    LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember
-                ) =>
-            {
-                f64::NAN
-            }
+            // A law of the subject's records has no per-record weight: NaN is an unmistakable
+            // signal to any path that asks for one, never the legacy unit weight a plain `custom`
+            // falls back to.
+            Self::Custom(custom) if custom.family.is_subject_scored() => f64::NAN,
             Self::Custom(custom) => {
                 if let Some(fw_expr) = &custom.fisher_weight {
                     let mut params = BTreeMap::new();
@@ -20984,6 +21010,7 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
         self.mark_aggregate_endpoints(&mut plan)?;
         self.mark_time_to_event_endpoints(&mut plan)?;
         plan.model_events = model_events::compile(&plan)?;
+        geometric_distance::refuse_unsupported(&plan)?;
         plan.keep_occasion_models_on_the_integrator();
         Ok(plan)
     }
@@ -23813,6 +23840,7 @@ residual parameter has one owner",
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             };
             let states = chain
                 .states
@@ -24703,7 +24731,8 @@ fn desugar_condition_sugar_in_likelihood(
         | ObservationLikelihood::MbmaTruncatedSummary { .. }
         | ObservationLikelihood::MbmaOrderStatisticSummary { .. }
         | ObservationLikelihood::HiddenMarkovLikelihood { .. }
-        | ObservationLikelihood::HiddenMarkovMember { .. } => likelihood.clone(),
+        | ObservationLikelihood::HiddenMarkovMember { .. }
+        | ObservationLikelihood::GeometricDistance { .. } => likelihood.clone(),
         ObservationLikelihood::Custom {
             parameters,
             observed_nll,
@@ -28553,7 +28582,11 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
         walk(&value, &mut out);
     }
     // A history series' offsets are lengths of event time (issue #22).
-    for unit in delays::declared_units(model) {
+    // So are a distance's time scale and interval (issue #501).
+    for unit in delays::declared_units(model)
+        .into_iter()
+        .chain(geometric_distance::declared_time_units(model))
+    {
         if !out.contains(&unit) {
             out.push(unit);
         }
@@ -28971,6 +29004,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::ObservedLagLikelihood { .. } => "observed_lag_likelihood",
         ObservationLikelihood::HiddenMarkovLikelihood { .. } => "hidden_markov_likelihood",
         ObservationLikelihood::HiddenMarkovMember { .. } => "hidden_markov_member",
+        ObservationLikelihood::GeometricDistance { .. } => "geometric_distance",
         ObservationLikelihood::AggregateLikelihood { .. } => "aggregate_likelihood",
         ObservationLikelihood::MbmaTruncatedSummary { .. } => "mbma_truncated_summary",
         ObservationLikelihood::MbmaOrderStatisticSummary { .. } => "mbma_order_statistic_summary",
@@ -29048,6 +29082,7 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::HiddenMarkovMember { emissions, .. } => {
             distributions::hidden_markov::member_residual_ids(emissions)
         }
+        ObservationLikelihood::GeometricDistance { dispersion, .. } => vec![dispersion.clone()],
     }
 }
 
@@ -29884,6 +29919,7 @@ pub fn resolve_likelihood(
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
         ObservationLikelihood::Distribution { family, parameters } => {
@@ -29909,6 +29945,7 @@ pub fn resolve_likelihood(
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
         ObservationLikelihood::ObservedLagLikelihood {
@@ -29940,6 +29977,7 @@ pub fn resolve_likelihood(
                 observed_lag: Some(built.compiled),
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
         ObservationLikelihood::HiddenMarkovLikelihood {
@@ -29980,6 +30018,7 @@ pub fn resolve_likelihood(
                 observed_lag: None,
                 hidden_markov: Some(built.compiled),
                 aggregate: None,
+                geometric: None,
             }))
         }
         // The member's own residual coordinates; its emissions are compiled with its chain, in
@@ -30020,8 +30059,19 @@ pub fn resolve_likelihood(
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
+        ObservationLikelihood::GeometricDistance {
+            time_scale,
+            response_scale,
+            interval,
+            dispersion,
+        } => ResidualError::Custom(Box::new(geometric_distance::resolve(
+            geometric_distance::compile(time_scale, response_scale, interval)?,
+            dispersion.clone(),
+            value(dispersion)?,
+        ))),
         ObservationLikelihood::MixedLikelihood { components } => {
             let built = distributions::mixed::build(components)?;
             let expected_information = built.expected_information();
@@ -30046,6 +30096,7 @@ pub fn resolve_likelihood(
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
         ObservationLikelihood::Poisson => {
@@ -30091,6 +30142,7 @@ pub fn resolve_likelihood(
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
         ObservationLikelihood::NegativeBinomial { alpha } => {
@@ -30173,6 +30225,7 @@ pub fn resolve_likelihood(
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
         // Desugared into a `custom` likelihood by `desugar_aggregate_likelihoods` before any
@@ -30226,6 +30279,7 @@ cumulative-hazard state (issue #387); it cannot be a term or an emission"
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
         ObservationLikelihood::BernoulliLogit => {
@@ -30267,6 +30321,7 @@ cumulative-hazard state (issue #387); it cannot be a term or an emission"
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }))
         }
     };

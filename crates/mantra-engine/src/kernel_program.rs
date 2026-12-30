@@ -697,7 +697,7 @@ fn refuse_chains_and_lumped_effects(
         || model
             .endpoints
             .iter()
-            .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+            .any(|endpoint| hidden_markov::is_subject_scored(&endpoint.residual))
     {
         return Err(ProgramRefusal::HiddenChain);
     }

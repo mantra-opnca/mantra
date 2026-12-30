@@ -112,7 +112,7 @@ pub fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
         LikelihoodFamily::Poisson
         | LikelihoodFamily::NegativeBinomial
         | LikelihoodFamily::BernoulliLogit => true,
-        LikelihoodFamily::ExponentialTte => false,
+        LikelihoodFamily::ExponentialTte | LikelihoodFamily::GeometricDistance => false,
         LikelihoodFamily::Distribution(f) => f.is_discrete(),
         // Unknown from the tag alone; decided from the density in `support`.
         LikelihoodFamily::MixedLikelihood
@@ -181,6 +181,13 @@ impl<'a> ObservationLaw<'a> {
                 ) {
                     return Err(
                         "a hidden-Markov likelihood has no per-record law (use `mantra decode`)"
+                            .into(),
+                    );
+                }
+                if custom.geometric.is_some() {
+                    return Err(
+                        "a geometric_distance record is scored against the whole predicted \
+curve, not one prediction (use `mantra geometric-residuals`)"
                             .into(),
                     );
                 }

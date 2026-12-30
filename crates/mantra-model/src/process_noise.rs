@@ -820,5 +820,6 @@ fn sentinel(
         observed_lag: None,
         hidden_markov: None,
         aggregate: None,
+        geometric: None,
     }
 }

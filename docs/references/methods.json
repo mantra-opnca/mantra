@@ -6169,6 +6169,62 @@
       "doc": "docs/causal-er.md",
       "variant": "Issue #338 (`crates/mantra-causal-er/src/joint.rs`), MANTRA's own route: PK, biomarker and time-to-event are endpoints of one package fitted by an existing named population objective; the fitted estimates are written by id into a declared intervention package whose biomarker and hazard read an exposure covariate, and per subject and draw the random effects are drawn from the fitted covariance on keyed streams, the hazard integrated along the solve over each grid interval. No discrete-time nuisance model is fit and no conditional mode is plugged in. Identified under declared continuous-time assumptions, including a non-informative visit process.",
       "credits": []
+    },
+    {
+      "method": "minimum-distance-curve",
+      "name": "MinimumDistanceLoss",
+      "title": "Curve of least summed squared distance to the records",
+      "surfaces": [
+        {
+          "command": "geometric-residuals"
+        },
+        {
+          "command": "geometric-residuals",
+          "request_field": "minimum_distance_fit"
+        }
+      ],
+      "doc": "docs/geometric-residuals.md",
+      "variant": "The explicit orthogonal distance regression problem with one declared scale per axis in place of per-record weights. Each record's nearest point is the global one on a declared interval, found again at every step, where ODRPACK carries a displacement per record as an unknown and converges to a local one. The structural parameters move by a Riemannian trust region with the envelope gradient. One deterministic curve per subject; the loss gives no covariance, standard error or information criterion, which ODRPACK computes.",
+      "credits": [
+        {
+          "key": "boggs1992",
+          "role": "variant_implemented",
+          "claim": "Defined the explicit orthogonal distance regression problem: the parameters for which the sum of squared orthogonal distances from the curve to the data is least.",
+          "locator": "Section 1.A.i, page 4",
+          "quote": "the sum of the squares of the n orthogonal distances from the curve f (x; β) to the n data points is minimized",
+          "status": "verified"
+        },
+        {
+          "key": "tod2002",
+          "role": "pharmacometric_introduction",
+          "claim": "Compared four algorithms for estimating pharmacokinetic parameters by orthogonal regression.",
+          "locator": "pending: section to be located",
+          "status": "pending",
+          "pending_reason": "Title and metadata read only (Crossref); the text is paywalled."
+        }
+      ]
+    },
+    {
+      "method": "geometric-distance",
+      "title": "Normalized law of the shortest distance to the predicted curve",
+      "surfaces": [
+        {
+          "command": "geometric-residuals",
+          "request_field": "geometry.dispersion"
+        }
+      ],
+      "doc": "docs/geometric-residuals.md",
+      "variant": "The density of a response at its own fixed time falls off with the squared shortest distance to the subject's curve and is normalized over the response alone, with the normalizer computed for the actual curve. Pihajoki describes a density of the geodesic distance as one option and builds instead on normal coordinates; for a line he shows that normalizing in one measurement direction makes the law depend on the slope and calls that inconsistent where no variable is singled out. MANTRA conditions on the time because a design fixes it, so that dependence on the slope is meant.",
+      "credits": [
+        {
+          "key": "pihajoki2017",
+          "role": "variant_implemented",
+          "claim": "Described intrinsic scatter as a density that falls off with the geodesic distance to the relation, and derived the slope-dependent factor that normalizing it in one measurement direction brings on a line.",
+          "locator": "Section 2.2 (last option); Section 3.3.1, equations 48 and 49",
+          "quote": "density falling off as a given function of the geodesic distance",
+          "status": "verified"
+        }
+      ]
     }
   ],
   "exclusions": [

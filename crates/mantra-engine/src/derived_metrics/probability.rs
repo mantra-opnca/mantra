@@ -17,9 +17,7 @@ use std::collections::BTreeMap;
 
 use crate::derived_metrics::request::Comparison;
 use crate::observation_law::{ObservationLaw, Support};
-use mantra_model::{
-    evaluate_likelihood_expression_for_record, LikelihoodFamily, LikelihoodRecord, ResidualError,
-};
+use mantra_model::{evaluate_likelihood_expression_for_record, LikelihoodRecord, ResidualError};
 use mantra_types::{math, CensoringLimits, MantraError, Result};
 
 /// What a realisation's `probability_of_condition` is evaluated from.
@@ -134,13 +132,10 @@ fn below(
             })
         }
         ResidualError::Custom(custom) => {
-            if matches!(
-                custom.family,
-                LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember
-            ) || custom.aggregate.is_some()
-            {
+            if custom.family.is_subject_scored() || custom.aggregate.is_some() {
                 return refuse(
-                    "a hidden-Markov or aggregate endpoint has no per-record observation law",
+                    "a hidden-Markov, geometric_distance or aggregate endpoint has no per-record \
+                     observation law",
                 );
             }
             if custom.density_reads_clocks() {

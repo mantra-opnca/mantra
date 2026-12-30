@@ -661,6 +661,19 @@ fn record_variance(
     }
 }
 
+/// Why a likelihood scored with its subject has none of this report's residuals.
+fn no_record_residual(kind: &str) -> &'static str {
+    if kind.starts_with("geometric") {
+        "IWRES, CWRES, NPDE and epsilon shrinkage divide a record's vertical residual by its \
+         standard deviation, and this law measures a record by its shortest distance to the whole \
+         curve; `mantra geometric-residuals` reports that distance and the probability transform"
+    } else {
+        "IWRES, CWRES, NPDE and epsilon shrinkage are defined per record, and a record's residual \
+         under a latent chain depends on the smoothed state posterior, which `mantra decode` \
+         reports (state probabilities, the Viterbi path and forward pseudo-residuals)"
+    }
+}
+
 /// The generalized residuals of one observed record.
 #[derive(Default)]
 struct GeneralizedResiduals {
@@ -688,6 +701,7 @@ fn generalized_residuals(
                 custom.family,
                 mantra_model::LikelihoodFamily::HiddenMarkovLikelihood
                     | mantra_model::LikelihoodFamily::HiddenMarkovMember
+                    | mantra_model::LikelihoodFamily::GeometricDistance
             ) || custom.aggregate.is_some()
             {
                 return out;
@@ -974,18 +988,11 @@ pub fn compute_population_diagnostics(
     // provenance/marginalization model the way occasion-level kappas do. `iov_lumped_groups`
     // below adds purely presentational grouping so a caller can tell which etas share one
     // declaration's occasion index, without any new statistics.
-    if model
-        .endpoints
-        .iter()
-        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
-    {
-        return Err(MantraError::Unsupported(
-            "compute_population_diagnostics does not support a hidden_markov_likelihood: IWRES, \
-             CWRES, NPDE and epsilon shrinkage are defined per record, and a record's residual \
-             under a latent chain depends on the smoothed state posterior, which `mantra decode` reports (state probabilities, the Viterbi path and forward \
-             pseudo-residuals)"
-                .into(),
-        ));
+    if let Some(kind) = crate::hidden_markov::subject_scored(model) {
+        return Err(MantraError::Unsupported(format!(
+            "compute_population_diagnostics does not support a {kind}: {}",
+            no_record_residual(kind)
+        )));
     }
     // Issue #175: same reasoning as the hidden_markov_likelihood rejection above — IWRES/CWRES/
     // NPDE/epsilon-shrinkage assume one continuous eta per subject, but a `population_mixture`
@@ -1704,17 +1711,11 @@ pub fn compute_population_diagnostics_for_occasion_block(
     request: &crate::occasion_diagnostics::OccasionDiagnosticsRequest,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<PopulationDiagnostics> {
-    if model
-        .endpoints
-        .iter()
-        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
-    {
-        return Err(MantraError::Unsupported(
-            "compute_population_diagnostics_for_occasion_block does not support a \
-             hidden_markov_likelihood: its per-record residuals depend on the smoothed state \
-             posterior (see `mantra decode`)"
-                .into(),
-        ));
+    if let Some(kind) = crate::hidden_markov::subject_scored(model) {
+        return Err(MantraError::Unsupported(format!(
+            "compute_population_diagnostics_for_occasion_block does not support a {kind}: {}",
+            no_record_residual(kind)
+        )));
     }
     if model.occasion_block.is_none() {
         return Err(MantraError::Validation(
@@ -1942,17 +1943,11 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
     request: &crate::group_diagnostics::GroupOccasionDiagnosticsRequest,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<PopulationDiagnostics> {
-    if model
-        .endpoints
-        .iter()
-        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
-    {
-        return Err(MantraError::Unsupported(
-            "compute_population_diagnostics_for_group_occasion_block does not support a \
-             hidden_markov_likelihood: its per-record residuals depend on the smoothed state \
-             posterior (see `mantra decode`)"
-                .into(),
-        ));
+    if let Some(kind) = crate::hidden_markov::subject_scored(model) {
+        return Err(MantraError::Unsupported(format!(
+            "compute_population_diagnostics_for_group_occasion_block does not support a {kind}: {}",
+            no_record_residual(kind)
+        )));
     }
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(

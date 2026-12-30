@@ -324,6 +324,11 @@ pub(crate) fn likelihood_parts(likelihood: &ObservationLikelihood) -> Result<Lik
 by the forward algorithm over a latent path, not as one record's contribution"
                 .into(),
         )),
+        ObservationLikelihood::GeometricDistance { .. } => Err(MantraError::Unsupported(
+            "a geometric_distance cannot be an aggregate term: it is the distance of one \
+observation to the whole predicted curve, not one record's contribution at one prediction"
+                .into(),
+        )),
         ObservationLikelihood::AggregateLikelihood { .. } => Err(MantraError::Unsupported(
             "an aggregate_likelihood cannot be an aggregate term: a term list inside a term list \
 is the outer list with more entries, so write it that way"

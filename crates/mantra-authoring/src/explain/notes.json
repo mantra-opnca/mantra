@@ -1703,6 +1703,71 @@
     ]
    }
   },
+  "geometric_distance": {
+   "definition": "p(y | t) = exp(-d^2 / (2 s^2)) / Z(t), d^2 = min over u of ((t - u) / T)^2 + ((y - pred(u)) / S)^2, Z(t) its integral over y",
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "S",
+      "value": 1.0,
+      "unit": "1",
+      "domain": "positive",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "likelihood": {
+        "kind": "geometric_distance",
+        "time_scale": {
+         "value": 0.5,
+         "unit": {
+          "symbol": "h"
+         }
+        },
+        "response_scale": {
+         "value": 0.2,
+         "unit": {
+          "symbol": "mg/L"
+         }
+        },
+        "interval": {
+         "start": 0.0,
+         "end": 24.0,
+         "unit": {
+          "symbol": "h"
+         }
+        },
+        "dispersion": "S"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL S 1.0 --unit 1 --domain positive --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --unit mg/L --likelihood 'geometric_distance(dispersion = S, interval = {end = 24.0, start = 0.0, unit = h}, response_scale = {unit = \"mg/L\", value = 0.2}, time_scale = {unit = h, value = 0.5})'"
+    ]
+   },
+   "fields": {
+    "dispersion": {
+     "scale": "sd of the distance",
+     "unit_role": "dimensionless"
+    }
+   }
+  },
   "hidden_markov_likelihood": {
    "example": {
     "base": "one_compartment_iv_bolus",

@@ -103,6 +103,8 @@ fn family_refusal(family: LikelihoodFamily) -> Option<&'static str> {
         // sequence, a subject-level term as a hidden chain's is, at every order these stages
         // read (issue #494; `tests/process_noise_stages.rs`).
         | LikelihoodFamily::KalmanInnovation
+        // A distance to the predicted curve is one more subject-level term (issue #501).
+        | LikelihoodFamily::GeometricDistance
         | LikelihoodFamily::UserDefined => None,
     }
 }

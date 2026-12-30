@@ -658,6 +658,29 @@ impl Builder<'_> {
                 self.lines.extend(definition);
                 self.kind_fields(&kind, &[("sigma_log", sigma_log)], pointer, None);
             }
+            ObservationLikelihood::GeometricDistance {
+                time_scale,
+                response_scale,
+                interval,
+                dispersion,
+            } => {
+                self.lines.extend(definition);
+                self.lines.push(format!(
+                    "T = {} {}, S = {} {}, u from {} to {} {}: one unit of distance along time, \
+                     along the response, and the part of the curve a nearest point is sought on",
+                    number(time_scale.value),
+                    time_scale.unit.symbol,
+                    number(response_scale.value),
+                    response_scale.unit.symbol,
+                    number(interval.start),
+                    number(interval.end),
+                    interval.unit.symbol,
+                ));
+                for field in ["time_scale", "response_scale", "interval"] {
+                    self.claim(format!("{pointer}/{field}"));
+                }
+                self.kind_fields(&kind, &[("dispersion", dispersion)], pointer, None);
+            }
             ObservationLikelihood::NegativeBinomial { alpha } => {
                 self.lines.extend(definition);
                 self.kind_fields(&kind, &[("alpha", alpha)], pointer, None);

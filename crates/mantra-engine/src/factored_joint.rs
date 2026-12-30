@@ -105,7 +105,7 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
     } else if model
         .endpoints
         .iter()
-        .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+        .any(|endpoint| hidden_markov::is_subject_scored(&endpoint.residual))
     {
         "an endpoint is behind a hidden chain, whose term is not a sum over records"
     } else if model

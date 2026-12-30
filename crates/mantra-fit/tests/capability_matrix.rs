@@ -176,6 +176,7 @@ fn family_row(family: LikelihoodFamily) -> &'static str {
         LikelihoodFamily::TimeToEvent => "time_to_event along the solve",
         LikelihoodFamily::UserDefined => "censored aggregate record",
         LikelihoodFamily::KalmanInnovation => "process noise",
+        LikelihoodFamily::GeometricDistance => "geometric distance",
     }
 }
 
@@ -223,6 +224,24 @@ fn features() -> Vec<(&'static str, Fixture)> {
             parameter["expression"] = own;
         }
     });
+    let distance = {
+        let (plan, population) = oral(|model| {
+            let parameters = model["parameters"].as_array_mut().unwrap();
+            parameters.truncate(3);
+            parameters.push(json!({"id": "S", "value": 0.5, "unit": {"symbol": "1"},
+                "domain": "positive", "role": "residual"}));
+            model["endpoints"][0]["unit"] = json!({"symbol": "mg/L"});
+            model["endpoints"][0]["likelihood"] = json!({"kind": "geometric_distance",
+                "time_scale": {"value": 0.5, "unit": {"symbol": "h"}},
+                "response_scale": {"value": 0.4, "unit": {"symbol": "mg/L"}},
+                "interval": {"start": 0.0, "end": 12.0, "unit": {"symbol": "h"}},
+                "dispersion": "S"});
+        });
+        let population = mantra_engine::geometric::with_curve_knots(&plan.model, &population)
+            .unwrap()
+            .into_owned();
+        (plan, population)
+    };
     let covariate = files(
         "fixtures/frem/one_compartment_oral_frem.model.json",
         "fixtures/frem/one_compartment_oral_frem.events.json",
@@ -284,6 +303,7 @@ fn features() -> Vec<(&'static str, Fixture)> {
             (mbma::start_plan(mbma::truncated_likelihood(), 0.5), population)
         }),
         ("process noise", process_noise),
+        ("geometric distance", distance),
         ("occasion effects", structured("occasion")),
         ("lumped occasion effects", lumped),
         ("group effects", structured("group")),
@@ -600,6 +620,7 @@ fn the_checked_in_matrix_is_what_every_optimizer_does_with_every_feature() {
         LikelihoodFamily::HiddenMarkovLikelihood,
         LikelihoodFamily::TimeToEvent,
         LikelihoodFamily::KalmanInnovation,
+        LikelihoodFamily::GeometricDistance,
     ] {
         let row = family_row(family);
         let (_, (plan, _)) = features.iter().find(|(name, _)| *name == row).unwrap();

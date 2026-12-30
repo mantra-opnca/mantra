@@ -181,6 +181,7 @@ fn sweep_refusal(
                     | LikelihoodFamily::HiddenMarkovLikelihood
                     | LikelihoodFamily::HiddenMarkovMember
                     | LikelihoodFamily::TimeToEvent
+                    | LikelihoodFamily::GeometricDistance
                     | LikelihoodFamily::KalmanInnovation => {
                         return Some(format!(
                             "endpoint `{}` is a {}, which is not scored record by record from \

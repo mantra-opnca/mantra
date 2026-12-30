@@ -894,12 +894,13 @@ fn validate(
                     )));
                 }
                 let index = plan.endpoint_index(Some(endpoint))?;
-                if crate::hidden_markov::is_hidden_markov(plan.endpoint_residual(index)) {
+                if crate::hidden_markov::is_subject_scored(plan.endpoint_residual(index)) {
                     return Err(validation(format!(
                         "quantity `{}` asks for a record log-likelihood on endpoint `{}`, whose \
-                         hidden-Markov likelihood is a subject-level forward-algorithm marginal \
-                         with no record-local factorization",
-                        quantity.id.0, endpoint.0
+                         {} is scored with its subject and has no term of one record alone",
+                        quantity.id.0,
+                        endpoint.0,
+                        crate::hidden_markov::kind(plan.endpoint_residual(index))
                     )));
                 }
                 None
@@ -923,12 +924,13 @@ fn validate(
                     | mantra_model::ResidualError::Power { .. }
                     | mantra_model::ResidualError::CombinedSd { .. }
                     | mantra_model::ResidualError::LogNormal { .. } => {}
-                    residual if crate::hidden_markov::is_hidden_markov(residual) => {
+                    residual if crate::hidden_markov::is_subject_scored(residual) => {
                         return Err(validation(format!(
-                            "quantity `{}` (residual_scale) on endpoint `{}`: a hidden-Markov \
-                             likelihood is a subject-level forward-algorithm marginal with no \
-                             per-record residual scale",
-                            quantity.id.0, endpoint.0
+                            "quantity `{}` (residual_scale) on endpoint `{}`: a {} is scored with \
+                             its subject and has no per-record residual scale",
+                            quantity.id.0,
+                            endpoint.0,
+                            crate::hidden_markov::kind(residual)
                         )))
                     }
                     _ => {
@@ -1443,7 +1445,7 @@ fn sorted_records(subject: &SubjectEvents) -> Vec<EventRecord> {
             !matches!(
                 r.event,
                 EventKind::OccasionSwitch { .. } | EventKind::AnalysisProbe { .. }
-            )
+            ) && !crate::geometric::is_knot(r.source_row)
         })
         .cloned()
         .collect();

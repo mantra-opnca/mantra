@@ -331,6 +331,12 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
             "endpoint `{}` observes a state with process noise, compared as a continuous variable",
             endpoint.id.0
         ))),
+        // Issue #501: each replicate's records are drawn from the law around its own curve.
+        F::GeometricDistance => Ok(Some(format!(
+            "endpoint `{}` is scored by its distance to the curve, compared as a continuous \
+             variable at its recorded times",
+            endpoint.id.0
+        ))),
         F::UserDefined => Ok(Some(format!(
             "endpoint `{}` has a custom likelihood, compared as a continuous variable",
             endpoint.id.0

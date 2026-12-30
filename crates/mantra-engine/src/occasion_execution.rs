@@ -2112,7 +2112,7 @@ fn occasion_aware_observation_gradient_hessian_over(
             .collect();
         // A hidden chain's logit state is read by the forward recursion (issue #385).
         if crate::state_likelihood::reads_state(&sensitivity.prediction)
-            && !crate::hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint_idx))
+            && !crate::hidden_markov::is_subject_scored(model.endpoint_residual(endpoint_idx))
         {
             // The likelihood reads the state too (issue #197): the record's NLL as a dual in the
             // latent coordinates, through the prediction and the state the pass carried.
@@ -2147,7 +2147,7 @@ fn occasion_aware_observation_gradient_hessian_over(
         }
         if bindings.is_empty() {
             let residual = model.endpoint_residual(endpoint_idx);
-            if crate::hidden_markov::is_hidden_markov(residual) {
+            if crate::hidden_markov::is_subject_scored(residual) {
                 continue;
             }
             let Some((record_nll, d1, d2, scale)) =
@@ -2192,7 +2192,7 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
             &latent[q + kappa_block_width..],
             pg,
         )?;
-        if crate::hidden_markov::is_hidden_markov(&residual) {
+        if crate::hidden_markov::is_subject_scored(&residual) {
             continue;
         }
         let Some((record_nll, joint_gradient, joint_hessian, scale)) =
@@ -2523,7 +2523,7 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
         };
         let endpoint_idx = record.prediction.endpoint;
         let endpoint = &model.endpoints[endpoint_idx];
-        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if crate::hidden_markov::is_subject_scored(&endpoint.residual) {
             continue;
         }
         let bindings: Vec<&CompiledResidualEffectBinding> = model
@@ -2833,18 +2833,12 @@ fn occasion_aware_with_group_joint_observation_terms_over(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
     )?;
-    if model
-        .endpoints
-        .iter()
-        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
-    {
-        return Err(MantraError::Unsupported(
+    if let Some(kind) = crate::hidden_markov::subject_scored(model) {
+        return Err(MantraError::Unsupported(format!(
             "conditional_nll_occasion_aware_with_group_joint_gradient_hessian does not support a \
-hidden_markov_likelihood endpoint together with a group-level random-effect block (issue #81 \
-axis 1 item C): hidden_markov::joint_second_order's chain-rule contribution is not group-aware \
-yet"
-            .into(),
-        ));
+{kind} together with a group-level random-effect block (issue #81 axis 1 item C): its chain-rule \
+contribution is not group-aware yet"
+        )));
     }
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_count();
@@ -2937,7 +2931,7 @@ yet"
         };
         let endpoint_idx = record.prediction.endpoint;
         let endpoint = &model.endpoints[endpoint_idx];
-        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if crate::hidden_markov::is_subject_scored(&endpoint.residual) {
             continue;
         }
         let bindings: Vec<&CompiledResidualEffectBinding> = model
@@ -3682,7 +3676,7 @@ residual parameters (p + s = {})",
         .collect();
     for sensitivity in &sensitivities {
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
-        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if crate::hidden_markov::is_subject_scored(&endpoint.residual) {
             continue;
         }
         // Local structural width is `n_latent + 1` (latent + the trailing `w` column);
@@ -3855,7 +3849,7 @@ period-level random-effect block (issue #81 Stage 2a phase 4)"
         .collect();
     for sensitivity in &sensitivities {
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
-        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if crate::hidden_markov::is_subject_scored(&endpoint.residual) {
             continue;
         }
         let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);

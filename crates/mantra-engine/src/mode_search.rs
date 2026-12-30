@@ -763,7 +763,7 @@ pub(super) fn check_together(model: &ExecutableModelPlan, policy: &RuntimePolicy
     if model.population_mixture.is_some() {
         return refused("the plan is a population mixture, whose classes are searched one by one");
     }
-    if hidden_markov::has_units(model) {
+    if hidden_markov::has_chains(model) {
         return refused("a hidden chain's subjects are searched from several starts");
     }
     let solver = &policy.generic_ode_solver;

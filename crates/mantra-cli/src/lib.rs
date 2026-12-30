@@ -29,6 +29,7 @@ pub mod exchange_cli;
 pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
+mod geometric_residuals_cli;
 pub mod jobs_cli;
 mod macro_cli;
 mod mie_be_cli;
@@ -282,6 +283,7 @@ impl Command {
             Command::CausalEr { output, .. } => ("causal-er", output.is_none()),
             Command::MieBe { output, .. } => ("mie-be", output.is_none()),
             Command::AverageModels { output, .. } => ("average-models", output.is_none()),
+            Command::GeometricResiduals { output, .. } => ("geometric-residuals", output.is_none()),
             Command::DesignMieBe { output, .. } => ("design-mie-be", output.is_none()),
             Command::Classify { output, .. } => ("classify", output.is_none()),
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
@@ -2273,6 +2275,26 @@ enum Command {
         /// refused for another request, another input or another numerical policy.
         #[arg(long, conflicts_with = "dry_run")]
         checkpoint: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// How far each observed record of an endpoint lies from its subject's predicted curve, by the
+    /// shortest distance in declared units of time and response (issue #501, research,
+    /// `docs/geometric-residuals.md`): the nearest point, the vector to it, the signed distance and,
+    /// with a dispersion, the record under the normalized distance law. A request may also fit the
+    /// curve of least summed squared distance (`MinimumDistanceLoss`), which is no likelihood: it
+    /// has no standard error and no information criterion. A nearest point is a place on the
+    /// curve, never a corrected sampling time.
+    GeometricResiduals {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        /// The `mantra.geometric-residual-request/v1alpha1`.
+        request: PathBuf,
+        /// Measure at a fit's estimates: a fit result of this model, or its run bundle.
+        #[arg(long)]
+        fit: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -5134,7 +5156,16 @@ impl Ctx<'_> {
         let population =
             data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
         self.check_event_units(&package, &events.document)?;
-        Ok((package, population))
+        // A `geometric_distance` endpoint reads the predicted curve, whose knots are records of its
+        // own (issue #501); any other model's population is returned as it is.
+        let with_knots =
+            match engine::geometric::with_curve_knots(&package.scientific_model, &population)
+                .map_err(anyhow::Error::msg)?
+            {
+                std::borrow::Cow::Owned(with_knots) => Some(with_knots),
+                std::borrow::Cow::Borrowed(_) => None,
+            };
+        Ok((package, with_knots.unwrap_or(population)))
     }
 
     /// `--exclude-zero-variance-records` (issue #312): turns every observed record whose residual
@@ -8721,6 +8752,28 @@ fn run(
                 &fit,
                 &scenario,
                 uncertainty,
+                output.as_deref(),
+            )?;
+        }
+        Command::GeometricResiduals {
+            runtime,
+            model: source,
+            events,
+            request,
+            fit,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            geometric_residuals_cli::run(
+                ctx,
+                &policy,
+                &source,
+                &events,
+                &request,
+                fit.as_deref(),
                 output.as_deref(),
             )?;
         }

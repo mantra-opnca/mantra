@@ -63,8 +63,11 @@ pub(crate) fn compile(
                 score.definition.id.0, item.id, item.endpoint
             )))
         };
-        if crate::hidden_markov::is_hidden_markov(model.endpoint_residual(item.endpoint_index)) {
-            return refuse("a hidden-Markov endpoint's records share a latent path");
+        if crate::hidden_markov::is_subject_scored(model.endpoint_residual(item.endpoint_index)) {
+            return refuse(
+                "its records are scored with their subject (a hidden-Markov path or a distance to \
+the curve), not one by one",
+            );
         }
         if endpoint.reads_observed_lag {
             return refuse("an observed-lag likelihood reads the previous observation");

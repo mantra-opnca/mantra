@@ -531,7 +531,7 @@ does not factorize by endpoint (issue #386)",
         contributions.push(EndpointContribution {
             endpoint: endpoint.id.clone(),
             likelihood: model.endpoint_likelihood_kind(e).into(),
-            attribution: if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+            attribution: if crate::hidden_markov::is_subject_scored(&endpoint.residual) {
                 EndpointAttribution::ForwardMarginal
             } else {
                 EndpointAttribution::PerRecord
@@ -596,6 +596,9 @@ pub(crate) fn endpoint_record_counts(
 ) -> Result<Vec<EndpointRecordCounts>> {
     let mut counts = vec![EndpointRecordCounts::default(); model.endpoints.len()];
     for record in &subject.events {
+        if crate::geometric::is_knot(record.source_row) {
+            continue;
+        }
         let state = match record.event {
             EventKind::Observation { .. } => PredictionRecordState::Observed,
             EventKind::CensoredObservation { .. } => PredictionRecordState::Censored,
@@ -782,7 +785,7 @@ pub fn population_decomposition<'a>(
         .map(|(e, endpoint)| EndpointContribution {
             endpoint: endpoint.id.clone(),
             likelihood: model.endpoint_likelihood_kind(e).into(),
-            attribution: if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+            attribution: if crate::hidden_markov::is_subject_scored(&endpoint.residual) {
                 EndpointAttribution::ForwardMarginal
             } else {
                 EndpointAttribution::PerRecord

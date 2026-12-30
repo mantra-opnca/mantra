@@ -40,6 +40,7 @@ pub mod dense;
 mod explicit_flat;
 mod first_order_lanes;
 mod generic_ode_exponential;
+pub mod geometric;
 pub mod group_chain_execution;
 pub mod group_diagnostics;
 pub mod group_execution;
@@ -1513,14 +1514,8 @@ fn reject_unsupported_omega_sigma_reads(
                 Some("iov_lumped")
             } else if model.population_mixture.is_some() {
                 Some("a population_mixture")
-            } else if model
-                .endpoints
-                .iter()
-                .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
-            {
-                Some("a hidden_markov_likelihood endpoint")
             } else {
-                None
+                hidden_markov::subject_scored(model)
             };
         let Some(structure) = unsupported_structure else {
             return Ok(());
@@ -3671,7 +3666,7 @@ pub fn conditional_nll_directional_derivative(
     let mut directional_gradient = vec![0.0; directions.len()];
     for sensitivity in &sensitivities {
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
-        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if hidden_markov::is_subject_scored(&endpoint.residual) {
             continue;
         }
         if state_likelihood::reads_state(&sensitivity.prediction) {
@@ -3899,7 +3894,7 @@ subject's forward solve; the forward sensitivities do",
     let chain_seed = if model
         .endpoints
         .iter()
-        .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+        .any(|endpoint| hidden_markov::is_subject_scored(&endpoint.residual))
     {
         let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
         Some(hidden_markov::adjoint_seed(model, &predictions)?)
@@ -3923,8 +3918,8 @@ subject's forward solve; the forward sensitivities do",
                 prediction: value,
                 state: Vec::new(),
             };
-            if hidden_markov::is_hidden_markov(&endpoint.residual) {
-                let seed = chain_seed.as_ref().expect("a hidden-Markov seed exists");
+            if hidden_markov::is_subject_scored(&endpoint.residual) {
+                let seed = chain_seed.as_ref().expect("a subject-scored seed exists");
                 let key = (prediction.source_row, prediction.endpoint);
                 return Ok(ode::RecordCotangent {
                     prediction: seed.prediction_gradient.get(&key).copied().unwrap_or(0.0),
@@ -4123,7 +4118,7 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
     let mut cross = vec![0.0; q];
     for sensitivity in &sensitivities {
         let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
-        if hidden_markov::is_hidden_markov(residual) {
+        if hidden_markov::is_subject_scored(residual) {
             continue;
         }
         let Some((_, local_gradient, local_hessian, scale)) =
@@ -5495,7 +5490,7 @@ pub fn observation_nll_for_plan(
     let mut nll = 0.0;
     for row in predictions {
         let residual = model.endpoint_residual(row.endpoint);
-        if hidden_markov::is_hidden_markov(residual) {
+        if hidden_markov::is_subject_scored(residual) {
             continue;
         }
         nll += observation_nll(std::slice::from_ref(row), residual)?;
@@ -5523,7 +5518,7 @@ pub(crate) fn observation_nll_for_plan_with_eta(
     let mut nll = 0.0;
     for row in predictions {
         let residual = model.resolved_endpoint_residual(row.endpoint, eta, &[])?;
-        if hidden_markov::is_hidden_markov(&residual) {
+        if hidden_markov::is_subject_scored(&residual) {
             continue;
         }
         nll += observation_nll(std::slice::from_ref(row), &residual)?;
@@ -5550,7 +5545,7 @@ pub(crate) fn observation_nll_for_plan_with_eta_and_group(
     let mut nll = 0.0;
     for row in predictions {
         let residual = model.resolved_endpoint_residual(row.endpoint, eta, group)?;
-        if hidden_markov::is_hidden_markov(&residual) {
+        if hidden_markov::is_subject_scored(&residual) {
             continue;
         }
         nll += observation_nll(std::slice::from_ref(row), &residual)?;
@@ -6088,7 +6083,7 @@ fn observation_nll_gradient_hessian_of(
         // A hidden chain reads its expression logits from the state (issue #385), but its records
         // are scored by the forward recursion below, never one by one.
         if state_likelihood::reads_state(&sensitivity.prediction)
-            && !hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint_idx))
+            && !hidden_markov::is_subject_scored(model.endpoint_residual(endpoint_idx))
         {
             // The likelihood reads the state too (issue #197): the record's NLL as a dual in eta,
             // through the prediction and the state the pass carried.
@@ -6123,7 +6118,7 @@ fn observation_nll_gradient_hessian_of(
         }
         if bindings.is_empty() {
             let residual = model.endpoint_residual(endpoint_idx);
-            if hidden_markov::is_hidden_markov(residual) {
+            if hidden_markov::is_subject_scored(residual) {
                 continue;
             }
             let Some((record_nll, d1, d2, scale)) =
@@ -6145,7 +6140,7 @@ fn observation_nll_gradient_hessian_of(
             continue;
         }
         let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
-        if hidden_markov::is_hidden_markov(&residual) {
+        if hidden_markov::is_subject_scored(&residual) {
             continue;
         }
         let Some((record_nll, joint_gradient, joint_hessian, scale)) =
@@ -6610,15 +6605,11 @@ fn reject_hidden_markov_with_structural_sigma(
     model: &ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
-    if model
-        .endpoints
-        .iter()
-        .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
-    {
+    if let Some(kind) = hidden_markov::subject_scored(model) {
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not support a sigma leaf in an individual-parameter or component \
-expression together with a hidden_markov_likelihood endpoint (issue #97): the forward-algorithm \
-chain rule does not carry the sigma coordinate"
+expression together with a {kind} (issue #97): the chain rule of a likelihood scored with its \
+subject does not carry the sigma coordinate"
         )));
     }
     Ok(())
@@ -6941,7 +6932,7 @@ impl SecondOrderScore<'_, '_> {
         let coords: &[usize] = coords;
         let endpoint_idx = prediction.endpoint;
         let endpoint = &model.endpoints[endpoint_idx];
-        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if hidden_markov::is_subject_scored(&endpoint.residual) {
             return Ok(());
         }
         // Issue #81 axis 3 phase 4a: this endpoint's residual at `eta` and its Subject-level
@@ -7367,7 +7358,7 @@ impl FirstOrderScore<'_, '_> {
         let coords = &frame.coords;
         let endpoint_idx = prediction.endpoint;
         let endpoint = &model.endpoints[endpoint_idx];
-        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if hidden_markov::is_subject_scored(&endpoint.residual) {
             return Ok(());
         }
         let resolved = match &mut self.endpoints[endpoint_idx] {
@@ -7685,18 +7676,12 @@ fn observation_nll_with_group_joint_terms_over(
         model,
         "conditional_nll_with_group_joint_gradient_hessian",
     )?;
-    if model
-        .endpoints
-        .iter()
-        .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
-    {
-        return Err(MantraError::Unsupported(
-            "conditional_nll_with_group_joint_gradient_hessian does not support a \
-hidden_markov_likelihood endpoint together with a group-level random-effect block (issue #81 \
-axis 1 phase 4b-ii-A): hidden_markov::joint_second_order's chain-rule contribution is not \
-group-aware yet"
-                .into(),
-        ));
+    if let Some(kind) = hidden_markov::subject_scored(model) {
+        return Err(MantraError::Unsupported(format!(
+            "conditional_nll_with_group_joint_gradient_hessian does not support a {kind} together \
+with a group-level random-effect block (issue #81 axis 1 phase 4b-ii-A): its chain-rule \
+contribution is not group-aware yet"
+        )));
     }
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_count();
@@ -7776,7 +7761,7 @@ group-aware yet"
     for sensitivity in &sensitivities {
         let endpoint_idx = sensitivity.prediction.endpoint;
         let endpoint = &model.endpoints[endpoint_idx];
-        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if hidden_markov::is_subject_scored(&endpoint.residual) {
             continue;
         }
         let bindings: Vec<&CompiledResidualEffectBinding> = model
@@ -8475,7 +8460,7 @@ impl<'a> ConditionalJoint<'a> {
         let sigma_duals = self.residual_duals(eta, max_order, &total);
         for sensitivity in sensitivities {
             let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
-            if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            if hidden_markov::is_subject_scored(&endpoint.residual) {
                 continue;
             }
             let pred = widen_structural_folded(&sensitivity.dual, p, r, q, shadow_residuals);
@@ -8764,7 +8749,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
         // trailing position exactly as it maps every ordinary eta column, since `struct_index`
         // treats every position `>= p` uniformly.
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
-        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+        if hidden_markov::is_subject_scored(&endpoint.residual) {
             continue;
         }
         let pred = widen_structural_folded(&sensitivity.dual, p, r, q + 1, shadow_residuals);
@@ -8928,7 +8913,7 @@ pub(crate) fn observation_nll_gradient(
         // A hidden chain reads its expression logits from the state (issue #385), but its records
         // are scored by the forward recursion below, never one by one.
         if state_likelihood::reads_state(&sensitivity.prediction)
-            && !hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint_idx))
+            && !hidden_markov::is_subject_scored(model.endpoint_residual(endpoint_idx))
         {
             // The likelihood reads the state too (issue #197); the pass carried it over
             // `[fixed_log; eta]`, whose eta tail is this site's coordinate.
@@ -8959,7 +8944,7 @@ pub(crate) fn observation_nll_gradient(
         }
         if bindings.is_empty() {
             let residual = model.endpoint_residual(endpoint_idx);
-            if hidden_markov::is_hidden_markov(residual) {
+            if hidden_markov::is_subject_scored(residual) {
                 continue;
             }
             let Some((record_nll, d1, _, scale)) =
@@ -8977,7 +8962,7 @@ pub(crate) fn observation_nll_gradient(
             continue;
         }
         let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
-        if hidden_markov::is_hidden_markov(&residual) {
+        if hidden_markov::is_subject_scored(&residual) {
             continue;
         }
         let Some((record_nll, joint_gradient, joint_hessian, scale)) =
@@ -10636,7 +10621,7 @@ fn evaluate_subject_detailed_inner(
     let first = evaluate_subject_from_one_start(model, subject, policy, seed);
     if seed.is_some()
         || policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
-        || !hidden_markov::has_units(model)
+        || !hidden_markov::has_chains(model)
     {
         return first;
     }

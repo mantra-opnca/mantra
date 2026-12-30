@@ -524,7 +524,10 @@ pub fn chain_reference(
 ) -> Result<Vec<(usize, Vec<ChainReferenceRecord>)>> {
     let predictions = crate::simulate_subject(model, subject, eta, generic_ode_solver)?;
     let mut out = Vec::new();
-    for unit in crate::hidden_markov::units(model) {
+    for unit in crate::hidden_markov::units(model)
+        .into_iter()
+        .filter(|unit| unit.geometric.is_none())
+    {
         let key = match unit.shared {
             Some(index) => model.endpoints.len() + index,
             None => unit.members[0].0,
@@ -618,7 +621,10 @@ pub fn decode_subject(
 ) -> Result<Vec<(usize, SubjectDecoding)>> {
     let predictions = crate::simulate_subject(model, subject, eta, generic_ode_solver)?;
     let mut out = Vec::new();
-    for unit in crate::hidden_markov::units(model) {
+    for unit in crate::hidden_markov::units(model)
+        .into_iter()
+        .filter(|unit| unit.geometric.is_none())
+    {
         let key = match unit.shared {
             Some(index) => model.endpoints.len() + index,
             None => unit.members[0].0,

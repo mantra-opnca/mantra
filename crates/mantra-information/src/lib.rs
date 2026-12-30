@@ -930,6 +930,9 @@ where
         // An included record's matrix: every cell is written before it is read.
         let mut record_values = zero_matrix(p);
         for record in &subject.events {
+            if mantra_engine::geometric::is_knot(record.source_row) {
+                continue;
+            }
             let (record_state, included) = classify_record_state(&record.event);
             let treatment = match &record.event {
                     EventKind::Observation { .. } => labels.included_observed_treatment,
@@ -1309,6 +1312,7 @@ pub(crate) fn subject_only_record_contributions(
     subject
         .events
         .iter()
+        .filter(|record| !mantra_engine::geometric::is_knot(record.source_row))
         .map(|record| {
             let (record_state, included) = classify_record_state(&record.event);
             RecordInformationContribution {
@@ -5168,6 +5172,7 @@ mod tests {
                 observed_lag: None,
                 hidden_markov: None,
                 aggregate: None,
+                geometric: None,
             }),
             other => panic!("unexpected residual {other:?}"),
         };

@@ -56,6 +56,7 @@ pub fn observation_moments(
                     | LikelihoodFamily::ExponentialTte
                     | LikelihoodFamily::HiddenMarkovLikelihood
                     | LikelihoodFamily::HiddenMarkovMember
+                    | LikelihoodFamily::GeometricDistance
             ) && custom.aggregate.is_none() =>
         {
             match ObservationLaw::at_record(residual, prediction, record).variance() {

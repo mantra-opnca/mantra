@@ -1117,6 +1117,29 @@ fn check_likelihood(c: &mut Checker<'_>, likelihood: &ObservationLikelihood) -> 
             }
             c.subject = subject;
         }
+        L::GeometricDistance {
+            response_scale,
+            dispersion,
+            ..
+        } => {
+            c.require_role(&subject, "distance dispersion", dispersion, none)?;
+            let Ty::Known(endpoint) = c.endpoint_unit.clone() else {
+                return Err(c.err(
+                    "geometric_distance weighs a response against a time, so the endpoint \
+declares its unit (issue #501)",
+                ));
+            };
+            let scale = c
+                .reader
+                .parse(&response_scale.unit, &format!("{subject}, response scale"))?;
+            if !same_unit(&scale, &endpoint) {
+                return Err(c.err(format!(
+                    "the response scale has {} and the endpoint {}; no conversion is inserted",
+                    Checker::describe(&Ty::Known(scale)),
+                    Checker::describe(&Ty::Known(endpoint))
+                )));
+            }
+        }
         L::AggregateLikelihood { terms } => {
             for term in terms {
                 let outer = c.endpoint_unit.clone();

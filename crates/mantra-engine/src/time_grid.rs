@@ -111,6 +111,7 @@ pub fn add_time_grid(
         .subjects
         .iter()
         .flat_map(|s| s.events.iter().map(|r| r.source_row))
+        .filter(|row| !crate::geometric::is_knot(*row))
         .max()
         .map_or(0, |m| m + 1);
     let mut out = population.clone();

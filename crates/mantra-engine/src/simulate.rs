@@ -479,6 +479,11 @@ at a time"
                         .into(),
                 ))
             }
+            LikelihoodFamily::GeometricDistance => Err(MantraError::Unsupported(
+                "a geometric_distance record is drawn from its law around the subject's whole \
+predicted curve, not around one prediction (issue #501)"
+                    .into(),
+            )),
             // A plan with process noise draws its records from the declared measurement residual
             // at the Euler-Maruyama path (`sde_simulation`), never from the sentinel.
             LikelihoodFamily::KalmanInnovation => Err(MantraError::Unsupported(
@@ -1050,8 +1055,18 @@ fn add_residual_noise(
     // endpoint's chain and its position among the chain's members.
     let mut member_of: Vec<Option<(usize, usize)>> = vec![None; model.endpoint_count()];
     let mut chains: Vec<crate::hidden_markov::ChainSampler> = Vec::new();
+    let mut distances: Vec<Option<crate::geometric::Sampler>> =
+        (0..model.endpoint_count()).map(|_| None).collect();
     for unit in crate::hidden_markov::units(model) {
         let members: Vec<&crate::Prediction> = unit.select(&predictions, |p| p);
+        // A distance to the predicted curve is drawn record by record around the whole curve
+        // (issue #501).
+        if unit.geometric.is_some() {
+            if config.with_residual_noise {
+                distances[unit.members[0].0] = crate::geometric::Sampler::new(&unit, &members)?;
+            }
+            continue;
+        }
         // The subject's expression logits (issue #385), from its records' state.
         let logits =
             if crate::hidden_markov::logit_states(unit.tables).is_empty() || members.is_empty() {
@@ -1066,6 +1081,9 @@ fn add_residual_noise(
     }
     let mut records = Vec::with_capacity(predictions.len());
     for mut pred in predictions {
+        if crate::geometric::is_knot(pred.source_row) {
+            continue;
+        }
         let mut hidden_state = None;
         if per_record && config.with_residual_noise {
             residual_rng = Some(KeyedRng::new(
@@ -1110,6 +1128,11 @@ fn add_residual_noise(
                     } else {
                         (Some(value), PredictionRecordState::Observed)
                     }
+                } else if let (Some(rng), Some(sampler)) =
+                    (residual_rng.as_mut(), &distances[pred.endpoint])
+                {
+                    let value = sampler.draw(pred.time, rng.sample_uniform())?;
+                    (Some(value), PredictionRecordState::Observed)
                 } else if let Some(rng) = residual_rng.as_mut() {
                     let residual = model.resolved_endpoint_residual(pred.endpoint, eta, group)?;
                     // A supplied draw at this record replaces its own (issue #326).

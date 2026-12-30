@@ -1633,12 +1633,12 @@ fn run(
                     .into(),
             ));
         }
-        if crate::hidden_markov::is_hidden_markov(first_model.endpoint_residual(endpoint_index)) {
-            return Err(MantraError::Unsupported(
-                "observed_outcome does not support hidden-Markov endpoints: they draw a latent \
-                 path over a subject's records, not independent observations"
-                    .into(),
-            ));
+        if crate::hidden_markov::is_subject_scored(first_model.endpoint_residual(endpoint_index)) {
+            return Err(MantraError::Unsupported(format!(
+                "observed_outcome does not support a {}: its records are drawn from the subject's \
+                 latent path or whole curve, not from one prediction",
+                crate::hidden_markov::kind(first_model.endpoint_residual(endpoint_index))
+            )));
         }
     }
     let fixed_eta = match &request.population {

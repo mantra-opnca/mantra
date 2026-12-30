@@ -687,6 +687,18 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::averaging::MODEL_AVERAGING_REPORT_SCHEMA,
             "MANTRA model-averaging report",
         ),
+        reg::<mantra_api::geometric_residuals::GeometricResidualRequest>(
+            Role::Input,
+            "geometric-residual-request",
+            mantra_api::geometric_residuals::GEOMETRIC_RESIDUAL_REQUEST_SCHEMA,
+            "MANTRA geometric-residual request",
+        ),
+        reg::<mantra_api::geometric_residuals::GeometricResidualReport>(
+            Role::Output,
+            "geometric-residual-report",
+            mantra_api::geometric_residuals::GEOMETRIC_RESIDUAL_REPORT_SCHEMA,
+            "MANTRA geometric-residual report",
+        ),
         reg::<mantra_api::mmf::MmfRequest>(
             Role::Input,
             "mmf-request",
