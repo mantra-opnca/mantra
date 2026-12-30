@@ -60,7 +60,9 @@ AMICI = (f"https://raw.githubusercontent.com/AMICI-dev/AMICI/{AMICI_COMMIT}"
 AMICI_SHA256 = "4202325be0e26885222dab5eed6d0880bc3b015dd5c9c8b3155b524c37ae73d2"
 TOLERANCE = 1e-3
 LOOSE = ["--generic-ode-rtol", "1e-10", "--generic-ode-atol", "1e-12"]
-TIGHT = ["--generic-ode-rtol", "1e-12", "--generic-ode-atol", "1e-16"]
+# A tighter tolerance takes more steps, so the budget goes with it: it bounds a solve, never its accuracy.
+TIGHT = ["--generic-ode-rtol", "1e-12", "--generic-ode-atol", "1e-16",
+         "--generic-ode-step-budget", "200000"]
 LIMIT_S = 600
 WORKERS = 4
 # Of each worker's process.
