@@ -9,7 +9,7 @@ use mantra_fit::deterministic_calibration::{
 };
 use mantra_fit::{FitConfig, OptimizerKind};
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
-use mantra_qsp::fit::{fit, LedgerPoint, Outcome, RowStatus};
+use mantra_qsp::fit::{fit, fit_reporting, LedgerPoint, Outcome, RowStatus};
 use mantra_qsp::protocol::Split;
 use mantra_qsp::{QspCalibrationRequest, QspMeasurements, QspProtocol};
 
@@ -266,6 +266,31 @@ fn validation_records_never_enter_the_value() {
     let b = fit(&package(), &protocol(), &moved, &request(), &threads(1)).unwrap();
     assert_eq!(a.total.unwrap().to_bits(), b.total.unwrap().to_bits());
     assert_eq!(a.estimates, b.estimates);
+}
+
+/// Leaving the uncertainty out leaves the fit as it was.
+#[test]
+fn a_fit_without_its_uncertainty_differs_in_nothing_else() {
+    let run = |uncertainty| {
+        fit_reporting(
+            &package(),
+            &protocol(),
+            &measurements(),
+            &request(),
+            &threads(1),
+            uncertainty,
+        )
+        .unwrap()
+    };
+    let (mut with, without) = (run(true), run(false));
+    assert!(with.fit.as_ref().unwrap().uncertainty.is_some());
+    let left_out = without.fit.as_ref().unwrap();
+    assert!(left_out.uncertainty.is_none() && left_out.uncertainty_unavailable.is_none());
+    with.fit.as_mut().unwrap().uncertainty = None;
+    assert_eq!(
+        serde_json::to_value(&with).unwrap(),
+        serde_json::to_value(&without).unwrap()
+    );
 }
 
 /// The paths at which two JSON values differ.

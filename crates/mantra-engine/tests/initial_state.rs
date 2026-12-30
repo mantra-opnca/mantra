@@ -629,6 +629,24 @@ fn checkpointed_adjoint_matches_forward_gradient_for_a_parameter_valued_baseline
     );
 }
 
+/// A subject observed only at time zero is not solved, and neither is a chunk whose only record is
+/// at the boundary that opened it: the records read the starting state.
+#[test]
+fn checkpointed_adjoint_matches_forward_gradient_where_a_chunk_ends_at_its_start() {
+    let plan = ode_model(ode_baseline()).unwrap();
+    adjoint_matches_forward(&plan, &[observed(0, 0.0, 2.5)], &[0.15, -0.2]);
+    adjoint_matches_forward(
+        &plan,
+        &[
+            iv_dose(0, 0.0, Some(0), 40.0),
+            observed(1, 1.0, 3.0),
+            reset(2, 2.0, Some(0), &[]),
+            record(3, 2.0, Some(1), EventKind::Observation { value: 2.1 }),
+        ],
+        &[0.15, -0.2],
+    );
+}
+
 #[test]
 fn checkpointed_adjoint_matches_forward_gradient_across_a_reset_and_a_dose() {
     let plan = ode_model(ode_baseline()).unwrap();

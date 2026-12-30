@@ -9771,7 +9771,21 @@ const DAMPED_NEWTON_ARMIJO_C1: f64 = 1e-4;
 /// iterations: once damping this large still can't produce an accepted step, further escalation
 /// is not going to help, so the search bails out early rather than burning the remaining
 /// iterations — the same early-exit role `trust_region_eta_search`'s `delta <= DELTA_MIN` plays.
+/// In units of the curvature ([`damping_ceiling`]).
 const DAMPED_NEWTON_DAMPING_CEILING: f64 = 1e12;
+
+/// The damping past which a search on `curvature` ends. A proportional error at a trough the
+/// starting parameters put near zero gives a curvature of `1e14` and more; where that is also
+/// indefinite, the least damping that makes a step possible is past any fixed number, and a search
+/// held to one ended two short steps from its seed.
+fn damping_ceiling(curvature: &[Vec<f64>]) -> f64 {
+    let unit = curvature
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i].abs())
+        .fold(1.0, f64::max);
+    DAMPED_NEWTON_DAMPING_CEILING * unit
+}
 
 /// Initial/min/max step-length cap `damped_newton_eta_search` carries across iterations,
 /// reusing `trust_region_eta_search`'s exact already-validated constants for this same flat,
@@ -9979,7 +9993,7 @@ impl DampedNewtonSearch {
                 return Ok(());
             }
         }
-        if self.damping > DAMPED_NEWTON_DAMPING_CEILING || self.radius <= DAMPED_NEWTON_RADIUS_MIN {
+        if self.damping > damping_ceiling(&curvature) || self.radius <= DAMPED_NEWTON_RADIUS_MIN {
             return Ok(());
         }
 
@@ -12013,6 +12027,35 @@ mod tests {
         assert!(predicted > floor && predicted < 1e-14);
         let ratio = agreement_ratio(small, small - 1e-15, predicted, floor);
         assert!((ratio - 0.25).abs() < 0.03, "{ratio}");
+    }
+
+    /// The seed is where the objective is concave, so the first step needs a damping the size of
+    /// the curvature. A search whose ceiling is a fixed number ends there once the objective is
+    /// written in units `2^50` times smaller.
+    #[test]
+    fn a_search_from_a_concave_seed_does_not_depend_on_the_objectives_scale() {
+        let run = |scale: f64| {
+            damped_newton_eta_search(
+                |x: &[f64]| Ok(scale * 0.25 * (x[0] * x[0] - 1.0).powi(2)),
+                |_| 0.0,
+                |x: &[f64]| {
+                    let gradient = scale * x[0] * (x[0] * x[0] - 1.0);
+                    let curvature = scale * (3.0 * x[0] * x[0] - 1.0);
+                    Ok((vec![gradient], vec![vec![curvature]], None))
+                },
+                &[0.1],
+                1e-7 * scale,
+                200,
+                SearchNorms::EUCLIDEAN,
+            )
+            .ok()
+            .unwrap()
+        };
+        for scale in [1.0, 2f64.powi(50)] {
+            let end = run(scale);
+            assert!(end.converged, "scale {scale:e} ended at {:?}", end.point);
+            assert!((end.point[0] - 1.0).abs() < 1e-6, "{:?}", end.point);
+        }
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use mantra_fit::deterministic_calibration::WEIGHTED_RESIDUAL_COST_NAME;
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
-use mantra_qsp::fit::{fit, ObjectiveScale, Outcome, RowStatus};
+use mantra_qsp::fit::{fit, fit_reporting, ObjectiveScale, Outcome, RowStatus};
 use mantra_qsp::protocol::Split;
 use mantra_qsp::request::{ResidualTransform, VarianceMeaning};
 use mantra_qsp::wrc::{WeightedResidualCost, WrcUncertainty};
@@ -860,4 +860,23 @@ fn the_conventional_step_is_refused_where_it_cannot_be_taken() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("start_outside_box"), "{error}");
+}
+
+/// The cost's covariance is its own metric's, so there is no step to leave out.
+#[test]
+fn leaving_out_the_uncertainty_is_refused_by_name() {
+    let refusal = fit_reporting(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &wrc_request(),
+        &RuntimePolicy::default(),
+        false,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        refusal.contains("WeightedResidualCost") && refusal.contains("--no-uncertainty"),
+        "{refusal}"
+    );
 }

@@ -196,7 +196,7 @@ pub enum RowStatus {
     ValidationNotInObjective,
 }
 
-/// Fits the calibration split under the request's objective.
+/// Fits the calibration split under the request's objective, with its parameter uncertainty.
 pub fn fit(
     package: &ModelPackage,
     protocol: &QspProtocol,
@@ -204,7 +204,33 @@ pub fn fit(
     request: &QspCalibrationRequest,
     policy: &RuntimePolicy,
 ) -> Result<QspFitResult> {
+    fit_reporting(package, protocol, measurements, request, policy, true)
+}
+
+/// [`fit`], its parameter uncertainty left out unless `uncertainty`. The likelihood's is a second
+/// derivative in every pair of estimated parameters, which on a network with many of them costs far
+/// more than the fit. The residual cost's is read from the metric its steps form, so there is
+/// nothing to leave out and the choice is refused.
+pub fn fit_reporting(
+    package: &ModelPackage,
+    protocol: &QspProtocol,
+    measurements: &QspMeasurements,
+    request: &QspCalibrationRequest,
+    policy: &RuntimePolicy,
+    uncertainty: bool,
+) -> Result<QspFitResult> {
     refuse_captured_failures(policy)?;
+    if !uncertainty
+        && matches!(
+            request.objective,
+            ObjectiveDeclaration::WeightedResidualCost { .. }
+        )
+    {
+        return Err(MantraError::Validation(format!(
+            "{WEIGHTED_RESIDUAL_COST_NAME} reads its covariance from the metric its own steps form: \
+             there is no uncertainty step to leave out (`--no-uncertainty`)"
+        )));
+    }
     if matches!(
         request.objective,
         ObjectiveDeclaration::WeightedResidualCost { .. }
@@ -251,6 +277,7 @@ pub fn fit(
             policy,
             compiled,
             &calibration,
+            uncertainty,
         ),
         ObjectiveDeclaration::WeightedResidualCost {
             transform,
@@ -278,6 +305,7 @@ fn fit_likelihood(
     policy: &RuntimePolicy,
     compiled: Compiled,
     calibration: &SegmentedPopulation,
+    uncertainty: bool,
 ) -> Result<QspFitResult> {
     let optimizer: OptimizerKind = request.optimizer.parse()?;
     let header = Header {
@@ -324,15 +352,21 @@ fn fit_likelihood(
     });
     let mut fitted =
         mantra_fit::fit_with_optimizer(optimizer, &compiled.plan, calibration, policy, &config)?;
-    mantra_exec::progress::stage("uncertainty and ledger");
+    mantra_exec::progress::stage(if uncertainty {
+        "uncertainty and ledger"
+    } else {
+        "ledger"
+    });
     stamp(&mut fitted, package, &compiled, calibration)?;
-    mantra_fit::uncertainty::record_parameter_uncertainty(
-        package,
-        &mut fitted,
-        calibration,
-        policy,
-        &ParameterUncertaintyRequest::default(),
-    );
+    if uncertainty {
+        mantra_fit::uncertainty::record_parameter_uncertainty(
+            package,
+            &mut fitted,
+            calibration,
+            policy,
+            &ParameterUncertaintyRequest::default(),
+        );
+    }
     let (_, _, reported_plan) =
         mantra_fit::uncertainty::compile_fitted_plan(package, &fitted, calibration)?;
     let reported = ledger_at(

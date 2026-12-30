@@ -295,6 +295,12 @@ pub enum QspCommand {
         measurements: PathBuf,
         /// The `mantra.qsp-calibration-request/v1alpha1`.
         request: PathBuf,
+        /// Leave the parameter uncertainty out of the result: the fit's `uncertainty` is null. It is
+        /// a second derivative in every pair of estimated parameters, which on a large network costs
+        /// far more than the fit. Refused for `WeightedResidualCost`, whose covariance is read from
+        /// the metric its own steps form.
+        #[arg(long)]
+        no_uncertainty: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -588,6 +594,7 @@ pub(crate) fn run(
             protocol: protocol_path,
             measurements: measurements_path,
             request: request_path,
+            no_uncertainty,
             output,
         } => {
             let policy = runtime.policy(
@@ -610,8 +617,15 @@ pub(crate) fn run(
             };
             let result = {
                 let _phase = ctx.progress.phase("fit");
-                qsp::fit::fit(&package, &protocol, &measurements, &request, &policy)
-                    .map_err(anyhow::Error::msg)?
+                qsp::fit::fit_reporting(
+                    &package,
+                    &protocol,
+                    &measurements,
+                    &request,
+                    &policy,
+                    !no_uncertainty,
+                )
+                .map_err(anyhow::Error::msg)?
             };
             if let Some(fit) = result.fit.as_deref() {
                 ctx.warn_conditional_hessian_audit(fit.conditional_hessian_audit.as_ref());

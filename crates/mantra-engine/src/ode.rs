@@ -11335,6 +11335,10 @@ unsplit (issues #129, #261)"
             times.len() - 1
         }
     });
+    // Every record at the chunk's own start: nothing is solved, and a solver asked to stop where it
+    // starts refuses. The records read the starting state, and their seeds reach the coordinates
+    // through its derivatives alone.
+    let sens_at_start = (times.last() == Some(&0.0)).then(|| y0_sens.clone());
     // `dL/dy0` is read from `n` extra identity parameters on the initial condition.
     let extra_params = if link.carried_state.is_some() { n } else { 0 };
     // `dL/dr` is read from `n` more, each an inflow into its compartment (issue #197).
@@ -11768,15 +11772,25 @@ unsplit (issues #129, #261)"
         MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
     })?;
     let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-    let (checkpointer, forward_soln, reached) = recorded(
-        drive_checkpointed_forward_run(&mut s, solver.tolerances.step_budget, &times),
-        telemetry::SolveOrder::Adjoint,
-        n,
-        times.len(),
-        s.get_statistics(),
-        s.problem(),
-        construction_wall_time_ns,
-    )?;
+    let (checkpointer, forward_soln, reached) = if sens_at_start.is_some() {
+        let mut column: Vec<f64> = endpoint_compartments
+            .iter()
+            .map(|compartment| compartment.map_or(0.0, |c| y0[c]))
+            .collect();
+        column.extend_from_slice(&y0[..extra_outputs]);
+        (None, vec![column], 0.0)
+    } else {
+        let (checkpointer, columns, reached) = recorded(
+            drive_checkpointed_forward_run(&mut s, solver.tolerances.step_budget, &times),
+            telemetry::SolveOrder::Adjoint,
+            n,
+            times.len(),
+            s.get_statistics(),
+            s.problem(),
+            construction_wall_time_ns,
+        )?;
+        (Some(checkpointer), columns, reached)
+    };
 
     let terminal_state = terminal_column.map(|column| {
         (0..n)
@@ -11910,6 +11924,35 @@ unsplit (issues #129, #261)"
         }
     }
 
+    let Some(checkpointer) = checkpointer else {
+        let sens = sens_at_start.expect("a chunk with no forward solve keeps its start's");
+        let state_seed: Vec<f64> = (0..n)
+            .map(|i| {
+                let mut seed = 0.0;
+                for (e, compartment) in endpoint_compartments.iter().enumerate() {
+                    if *compartment == Some(i) {
+                        seed += dgdu_mat.get_index(e, 0);
+                    }
+                }
+                if extra_outputs > 0 {
+                    seed += dgdu_mat.get_index(endpoint_count + i, 0);
+                }
+                seed
+            })
+            .collect();
+        for (k, total) in output_gradient.iter_mut().enumerate() {
+            for (row, seed) in sens.iter().zip(&state_seed) {
+                *total += row[k] * seed;
+            }
+        }
+        return Ok(AdjointChunkResult {
+            predictions,
+            gradient: output_gradient,
+            terminal_state,
+            dy0: (extra_params > 0).then_some(state_seed),
+            rate_cotangent: (rate_params > 0).then(|| vec![0.0; n]),
+        });
+    };
     let adjoint_solver =
         bdf_adjoint_solver::<A, _, _>(&problem, checkpointer, s, 1).map_err(|e| {
             MantraError::Numerical(format!("generic_ode adjoint backward solve failed: {e}"))
@@ -12310,6 +12353,8 @@ impl<const N: usize> FixedWidthRhs<N> {
 
 /// One width's [`FixedWidthRhs`], chosen once per solve from the seeded jet width.
 enum FastSecondOrderRhs {
+    /// No coordinate: the solve of a plan with no random effect, a value at every slot (issue #476).
+    W0(FixedWidthRhs<0>),
     W1(FixedWidthRhs<1>),
     W2(FixedWidthRhs<2>),
     W3(FixedWidthRhs<3>),
@@ -12322,7 +12367,7 @@ enum FastSecondOrderRhs {
 
 /// What every call to the second-order augmented right-hand side shares for one solve: the plan,
 /// the compartments, the seeded `fixed` / `random` leaves, and either a fixed-width fast path (the
-/// seeded width is 1..=[`FIXED_WIDTH_RHS_MAX`]) or the dynamic `SecondOrderDual` scratch.
+/// seeded width is 0..=[`FIXED_WIDTH_RHS_MAX`]) or the dynamic `SecondOrderDual` scratch.
 struct SecondOrderRhsEvaluator {
     plan: Rc<ExecutableModelPlan>,
     compartments: Vec<SemanticId>,
@@ -12344,6 +12389,7 @@ impl SecondOrderRhsEvaluator {
             .next()
             .map_or(0, |value| value.gradient.len());
         let fast = match width {
+            0 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W0),
             1 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W1),
             2 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W2),
             3 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W3),
@@ -12387,6 +12433,7 @@ impl SecondOrderRhsEvaluator {
                 };
             }
             match &self.fast {
+                Some(FastSecondOrderRhs::W0(rhs)) => fast!(rhs),
                 Some(FastSecondOrderRhs::W1(rhs)) => fast!(rhs),
                 Some(FastSecondOrderRhs::W2(rhs)) => fast!(rhs),
                 Some(FastSecondOrderRhs::W3(rhs)) => fast!(rhs),
@@ -24057,13 +24104,21 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// dynamic path's bits for a one- and a two-compartment system, at several states and with a dose-compartment infusion rate.
     #[test]
     fn fixed_width_second_order_rhs_packs_the_dynamic_paths_bits() {
-        for plan in [
-            Rc::new(one_compartment_generic_ode_model_real_cl(4.0, 20.0)),
-            Rc::new(stiff_linear_generic_ode_model(30.0, 0.7)),
+        for (plan, seeded) in [
+            (one_compartment_generic_ode_model_real_cl(4.0, 20.0), true),
+            (stiff_linear_generic_ode_model(30.0, 0.7), true),
+            // No coordinate seeded, as a plan with no random effect solves (issue #476).
+            (stiff_linear_generic_ode_model(30.0, 0.7), false),
         ] {
+            let plan = Rc::new(plan);
             let eta = vec![0.0; plan.eta_ids.len()];
-            let (fixed, random) = plan.seed_eta_second_order(&eta, None, None, None, &[]);
-            let dimension = eta.len();
+            let (mut fixed, mut random) = plan.seed_eta_second_order(&eta, None, None, None, &[]);
+            let dimension = if seeded { eta.len() } else { 0 };
+            if !seeded {
+                for value in fixed.values_mut().chain(random.values_mut()) {
+                    *value = SecondOrderDual::constant(value.value, 0);
+                }
+            }
             let compartments: Vec<SemanticId> = plan
                 .kernel
                 .compartment_names()

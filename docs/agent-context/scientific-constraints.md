@@ -150,7 +150,9 @@ covariance in ten passes at any threshold near rounding) nor a promise of digits
 good to `eps` over its share of its diagonal entry). The damping a factorization falls back to is one
 schedule (`mantra_model::factor_with_damping_floor`, dense and arrow) with its margin in the matrix's
 own unit (one for a whitened Hessian, `diagonal_unit` for a matrix in raw units), and covariance cells
-agree within `1e-12 * sqrt(v_i v_j)`.
+agree within `1e-12 * sqrt(v_i v_j)`. A mode search's damping ceiling is `1e12` of the curvature it damps
+(`damping_ceiling`): as a fixed number it ended a search two steps from a concave seed wherever the
+curvature was past it, as at a trough predicted near zero under a proportional error (found under #476).
 The same holds for what a fitter compares a metric entry with (issue #278, third stage): every chart
 coordinate has a unit (`mantra-fit`'s `chart_units.rs`: one for a logged or logit coordinate, the
 row effect's prior standard deviation for a strict-lower log-Cholesky coordinate, none for a
