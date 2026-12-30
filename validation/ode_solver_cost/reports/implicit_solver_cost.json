@@ -286,33 +286,33 @@
    "arms": {
     "dense, forward": {
      "seconds": [
-      45.516933250000875,
-      44.319137334001425,
-      44.333578249999846
+      45.72124899999835,
+      45.00301945799947,
+      45.01911837499938
      ],
      "objective": 1681.6059821753158
     },
     "sparse, forward": {
      "seconds": [
-      45.306558625001344,
-      44.112814124997385,
-      44.18026466599986
+      46.363742584002466,
+      45.787901083996985,
+      43.970008000000234
      ],
      "objective": 1681.6059821753158
     },
     "dense, adjoint": {
      "seconds": [
-      42.000197875000595,
-      41.501761416999216,
-      41.70218875000137
+      46.00800724999863,
+      42.72106150000036,
+      41.906482624999626
      ],
      "objective": 1681.6059821753158
     },
     "sparse, adjoint": {
      "seconds": [
-      41.32255616699695,
-      41.137727375000395,
-      40.45578229199964
+      42.55389550000109,
+      41.973771125001804,
+      40.491175916999055
      ],
      "objective": 1681.6059821753158
     }
@@ -325,36 +325,45 @@
    "arms": {
     "dense, forward": {
      "seconds": [
-      28.1749215000018,
-      27.8046734999989,
-      27.611415667000983
+      28.94965004199912,
+      27.657520958000532,
+      27.998181332997774
      ],
      "objective": 367.18462745623265
     },
     "sparse, forward": {
      "seconds": [
-      27.786680582998088,
-      27.270258374999685,
-      27.4542503340017
+      27.306918415997643,
+      27.42353945799914,
+      27.256675958000415
      ],
      "objective": 367.18462745623265
     },
     "dense, adjoint": {
      "seconds": [
-      3.1617146659991704
+      21.09308195899939,
+      21.10158691700053,
+      22.001512916998763
      ],
-     "failure": "Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value`"
+     "objective": 367.18462745071696
     },
     "sparse, adjoint": {
      "seconds": [
-      4.951410249999753
+      21.285430291998637,
+      21.39802475000033,
+      21.279256207999424
      ],
-     "failure": "Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value`"
+     "objective": 367.18462745095354
     }
    }
   }
  ],
  "total_seconds": 4613.385553584001,
  "head": "0fd08acebcf697bdaa4fda851cf491360eae9664",
- "working_tree_dirty": false
+ "working_tree_dirty": false,
+ "networks_run": {
+  "total_seconds": 825.5641739579987,
+  "head": "c47456cbc97f33ef317f6bb903f67a493ad55568",
+  "working_tree_dirty": false
+ }
 }

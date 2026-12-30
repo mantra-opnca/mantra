@@ -334,7 +334,7 @@ A stiff fit keeps `bdf`, so what is left to gain there is a cheaper implicit sol
 options that already exist, measured; no default changes on them.
 
 <!-- implicit-provenance:start -->
-Run at `0fd08ace`, 77 minutes.
+Run at `0fd08ace`, 77 minutes. The networks were run again at `c47456cb`, 14 minutes.
 <!-- implicit-provenance:end -->
 
 `rodas4_jet` at every derivative order, with the factored joint pass, on the stiff models above:
@@ -361,14 +361,14 @@ Two iterations of `mantra qsp fit` on published reaction networks:
 <!-- implicit-networks:start -->
 | problem | states | estimated | arm | seconds | against dense, forward |
 |---|---:|---:|---|---:|---|
-| Lucarelli_CellSystems2018 | 33 | 84 | dense, forward | 44.33 |  |
-| Lucarelli_CellSystems2018 | 33 | 84 | sparse, forward | 44.18 | 1.00x |
-| Lucarelli_CellSystems2018 | 33 | 84 | dense, adjoint | 41.70 | 0.94x |
-| Lucarelli_CellSystems2018 | 33 | 84 | sparse, adjoint | 41.14 | 0.93x |
-| SalazarCavazos_MBoC2020 | 75 | 6 | dense, forward | 27.80 |  |
-| SalazarCavazos_MBoC2020 | 75 | 6 | sparse, forward | 27.45 | 0.99x |
-| SalazarCavazos_MBoC2020 | 75 | 6 | dense, adjoint |  | Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value` |
-| SalazarCavazos_MBoC2020 | 75 | 6 | sparse, adjoint |  | Error: validation error: the record_value leaf 'petab_noise_noiseParameter1_observable_pY1068_percent' was read on a record that does not carry it as a number (the record declared it missing, or the value is not declared for its endpoint); guard it with `select` on `has_record_value` |
+| Lucarelli_CellSystems2018 | 33 | 84 | dense, forward | 45.02 |  |
+| Lucarelli_CellSystems2018 | 33 | 84 | sparse, forward | 45.79 | 1.02x |
+| Lucarelli_CellSystems2018 | 33 | 84 | dense, adjoint | 42.72 | 0.95x |
+| Lucarelli_CellSystems2018 | 33 | 84 | sparse, adjoint | 41.97 | 0.93x |
+| SalazarCavazos_MBoC2020 | 75 | 6 | dense, forward | 28.00 |  |
+| SalazarCavazos_MBoC2020 | 75 | 6 | sparse, forward | 27.31 | 0.98x |
+| SalazarCavazos_MBoC2020 | 75 | 6 | dense, adjoint | 21.10 | 0.75x |
+| SalazarCavazos_MBoC2020 | 75 | 6 | sparse, adjoint | 21.29 | 0.76x |
 <!-- implicit-networks:end -->
 
 **What this shows.** Nothing here is a reason to change a default.
@@ -377,8 +377,9 @@ Two iterations of `mantra qsp fit` on published reaction networks:
   13 times as long as `bdf` on the fits it finished and did not finish the other seven in 300 s.
 - On these networks sparse and dense LU cost the same. The factorization is not where the time goes at
   33 to 75 states.
-- The checkpointed adjoint finds the forward sensitivities' objective. On the network with 84
-  estimated parameters it saved 6 to 7% over two iterations, which is no measure of a whole fit.
+- The checkpointed adjoint finds the forward sensitivities' objective. It saved 5 to 7% on the network of
+  33 states with 84 estimated parameters and 25% on the one of 75 states with 6. Each arm ran two
+  iterations at most, which is no measure of a whole fit.
 - The first run found a defect: the adjoint handed its records their observed lag and nothing else, so
   a likelihood that reads a declared record value (here each measurement's own noise) was refused.
   It now reads the same record data as every forward pass

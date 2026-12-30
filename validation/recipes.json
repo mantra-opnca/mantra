@@ -1251,6 +1251,13 @@
    ],
    "seconds": 114.1
   },
+  "implicit-solver-cost": {
+   "head": "c47456cbc97f33ef317f6bb903f67a493ad55568",
+   "reports": [
+    "validation/ode_solver_cost/reports/implicit_solver_cost.json"
+   ],
+   "seconds": 825.6
+  },
   "importance-em-nlmixr2": {
    "head": "ea458ea314ffca2e79328a6358791e1d019c74cd",
    "reports": [
