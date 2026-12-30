@@ -49,6 +49,21 @@ four). A thread count never changes a result. Two tests that compare `sin` bit f
 paths are skipped there (the instrumented build compiles them to a result one ulp apart; they pass in
 `just check` and in release builds).
 
+**Batch 29 (2026-12-30) was measured on Linux, not here.** Coverage and `just check-heavy` ran on a cloud
+machine to save time, so the table below is still the last macOS measurement. What that run covers:
+
+- **The commit:** `e3c36d9ea` plus the corrected and new tests of `02c2cb280` and `134fed143`. Every heavy test
+  that finished passed.
+- **Changed since, and tested on their own:** the checkpointed adjoint's record data (`d1d5de08e`), the
+  binder's hint for a covariate's missing code (`667fa678c`) and a check removed from the dose sensitivity
+  (`013a5ff3f`). The heavy tests were not run again after them.
+- **Under their floors in that run:** `mantra-data` (99.12%), `mantra-design` (95.07%) and `mantra-tui`
+  (97.92%). For `mantra-data`, two more refusals were tested and measured in that crate alone, which puts it
+  back above. For `mantra-design`, the 11 missed lines were the check since removed. For `mantra-tui`, 39
+  lines of `main.rs` are reached only by tests that run on macOS. None of the three was measured again over
+  the whole workspace.
+- **New crates:** the floors of `mantra-geometric-residuals` and `mantra-model-text` come from that run.
+
 ## Coverage by crate
 
 <!-- crates:start -->
