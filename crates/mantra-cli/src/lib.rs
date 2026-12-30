@@ -1048,9 +1048,6 @@ fn parse_state_atol(values: &[String]) -> Result<std::collections::BTreeMap<Stri
     Ok(tolerances)
 }
 
-/// Assembles the `GenericOdeSolverPolicy` this invocation should use from the four
-/// `--generic-ode-solver-*` overrides; an order with no flag keeps the policy default for that order
-/// (`bdf`, except `auto` at second order, issue #251).
 /// Whether the command names how its `generic_ode` solves step, rather than leaving that to the
 /// defaults or to the fit it runs or reads (issue #476). A tolerance is not a solver.
 fn names_a_solver(cli: &Cli) -> bool {
@@ -1095,6 +1092,9 @@ fn with_solver_choice(
 /// (`validation/ode_solver_cost/README.md`).
 const DEFAULT_ODE_SOLVER_CHOICE: types::OdeSolverChoice = types::OdeSolverChoice::Declared;
 
+/// Assembles the `GenericOdeSolverPolicy` this invocation should use from the four
+/// `--generic-ode-solver-*` overrides; an order with no flag keeps the policy default for that order
+/// (`bdf`, except `auto` at second order, issue #251).
 fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolverPolicy> {
     let defaults = model::GenericOdeSolverPolicy::default();
     let resolve = |value: &Option<String>,
