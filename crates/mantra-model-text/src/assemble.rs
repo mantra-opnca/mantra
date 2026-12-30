@@ -159,6 +159,21 @@ fn has_groups(section: Option<&Section>) -> bool {
     section.is_some_and(|s| matches!(s.line.heading, Heading::Observe | Heading::Declaration(_)))
 }
 
+/// Whether a section may declare states and say where a dose goes. A `Component` may turn out to
+/// be a closed form, which its own reader finds out.
+fn has_states(section: Option<&Section>) -> bool {
+    section.is_some_and(|s| {
+        matches!(
+            s.line.heading,
+            Heading::DifferentialEquations | Heading::Component
+        )
+    })
+}
+
+/// What a `State` or `Dose into` row is told where it cannot be read.
+const STATES_ELSEWHERE: &str =
+    "`State` and `Dose into` rows belong under `Differential equations NAME`";
+
 struct Section<'d> {
     line: &'d HeadingLine,
     id: Option<String>,
@@ -447,6 +462,11 @@ impl<'d> Assembler<'d> {
                         }
                     } else if row.key.start == row.key.end {
                         self.error("not_a_row", row.range, "a name goes before the `=`");
+                    } else if row.value.is_none()
+                        && (is_state_row(text) || is_dose_row(text))
+                        && !has_states(out.last())
+                    {
+                        self.error("not_a_row", row.range, STATES_ELSEWHERE);
                     } else if let Some(section) = out.last_mut() {
                         section.rows.push(row);
                     } else {
@@ -1817,6 +1837,9 @@ impl<'d> Assembler<'d> {
         let mut rest = Vec::new();
         for row in &section.rows {
             let (Some(value), None) = (row.value, &row.problem) else {
+                if row.problem.is_none() {
+                    self.error("not_a_row", row.range, STATES_ELSEWHERE);
+                }
                 continue;
             };
             if normal(row.key.text(self.clean)) != "type"

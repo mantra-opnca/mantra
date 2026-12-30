@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use mantra_model::{load_model_package, ModelPackage};
+use mantra_model_text::syntax::Item;
 use mantra_model_text::{analyze, export, format, Analysis, Diagnostic, Severity};
 
 fn example(slug: &str) -> ModelPackage {
@@ -880,6 +881,29 @@ fn survives(damage: impl Fn(&str, usize) -> String) {
             );
             // A formatted heading drops its optional colon and nothing else changes.
             assert_eq!(a, b, "{slug} at {at}: more than space moved");
+        }
+    }
+}
+
+#[test]
+fn a_row_no_section_takes_is_never_dropped_in_silence() {
+    for (name, text) in library() {
+        let document = analyze(&text, 1).document;
+        for item in &document.items {
+            let Item::Heading(line) = item else { continue };
+            for row in ["State ZZ", "Dose into ZZ", "Emissions ZZ", "ZZ", "ZZ = 1"] {
+                let end = line.range.end;
+                let strayed = format!("{}\n    {row}{}", &text[..end], &text[end..]);
+                let analysis = analyze(&strayed, 1);
+                let read = analysis
+                    .package
+                    .is_some_and(|package| serde_json::to_string(&package).unwrap().contains("ZZ"));
+                assert!(
+                    read || !errors(&analyze(&strayed, 1)).is_empty(),
+                    "{name}: `{row}` under `{}` says nothing",
+                    line.range.text(&text)
+                );
+            }
         }
     }
 }
