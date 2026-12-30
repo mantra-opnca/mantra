@@ -33,6 +33,10 @@ fn population() -> SegmentedPopulation {
 
 /// The oral package with a real-domain coefficient (which the group LASSO penalizes), edited.
 fn package(edit: impl FnOnce(&mut Value)) -> ModelPackage {
+    try_package(edit).unwrap()
+}
+
+fn try_package(edit: impl FnOnce(&mut Value)) -> mantra_types::Result<ModelPackage> {
     let mut document: Value = serde_json::from_slice(&read(MODEL)).unwrap();
     let model = &mut document["scientific_model"];
     model["parameters"].as_array_mut().unwrap().push(json!(
@@ -42,9 +46,7 @@ fn package(edit: impl FnOnce(&mut Value)) -> ModelPackage {
     *first = json!({"op": "multiply", "args": [first.clone(),
         {"op": "exp", "arg": {"op": "fixed", "id": "PROBE"}}]});
     edit(model);
-    load_model_package(&serde_json::to_vec(&document).unwrap())
-        .unwrap()
-        .package
+    Ok(load_model_package(&serde_json::to_vec(&document).unwrap())?.package)
 }
 
 fn hold(plan: &ExecutableModelPlan, effects: &[&str]) -> ExecutableModelPlan {
@@ -168,7 +170,7 @@ fn config(optimizer: OptimizerKind, plan: &ExecutableModelPlan) -> FitConfig {
                     serde_json::from_value(json!({
                         "box": {"lower": side(-1.0), "upper": side(1.0)},
                         "initial_points": 24, "probes": 4,
-                        "bootstrap": {"replicates": 2, "seed": 5},
+                        "bootstrap": {"replicates": 2, "seed": 5, "mode": "fixed_support"},
                     }))
                     .unwrap(),
                 ),
@@ -292,7 +294,10 @@ fn skipped_fields_are_the_packages_own(held: &Value, plain: &Value) {
     let mut waiting = vec![held];
     while let Some(value) = waiting.pop() {
         match value {
-            Value::Object(map) if map.contains_key("individual_parameters") => {
+            // A model, and not a subject's values under the same key.
+            Value::Object(map)
+                if map.contains_key("individual_parameters") && map.contains_key("components") =>
+            {
                 models += 1;
                 for key in ["individual_parameters", "bounded_variability"] {
                     assert_eq!(map.get(key), source.get(key), "{key}");
@@ -338,7 +343,8 @@ fn holds(optimizer: OptimizerKind) {
         "{}: the result does not say what it ran on",
         optimizer.name()
     );
-    assert!(!plain.to_string().contains("held at zero"));
+    // (A penalized fit says of its own groups that some are held at zero.)
+    assert!(!plain.to_string().contains("held at zero: ETA_V"));
     skipped_fields_are_the_packages_own(&held, &plain);
     // The package comes back in its own form.
     let reported = held["header"]["model"].take();
@@ -470,7 +476,8 @@ fn an_ode_plan_fits_without_the_effect() {
             "compartments": ["Depot", "Central"],
             "derivatives": [{"op": "negate", "arg": absorbed.clone()},
                 {"op": "add", "args": [absorbed, {"op": "negate", "arg": eliminated}]}],
-            "dosing": {"mode": "direct", "dose_compartment": "Depot"}}]);
+            "dosing": {"mode": "routes",
+                "extravascular": {"kind": "direct", "compartment": "Depot"}}}]);
         model["endpoints"][0]["prediction"] =
             json!({"compartment": {"id": "Central", "scale_by": "V_i"}});
     };
@@ -690,7 +697,7 @@ fn what_ties_the_effect_is_refused_by_name() {
 #[test]
 fn a_read_of_the_held_cells_is_zero_or_refused() {
     let reads = |form: &str| {
-        let plan = package(|model| {
+        let plan = try_package(|model| {
             model["random_effects"][0]["covariance"] =
                 json!([[0.055, 0.0, 0.01], [0.0, 0.0, 0.0], [0.01, 0.0, 0.075]]);
             model["individual_parameters"][2]["expression"] = json!({"op": "multiply", "args": [
@@ -699,16 +706,13 @@ fn a_read_of_the_held_cells_is_zero_or_refused() {
                 {"op": "random_effect", "id": "ETA_KA"},
                 {"op": "omega", "block": "IIV", "row": HELD, "col": "ETA_CL", "form": form}
             ]}}]});
-        })
+        })?
         .compile()?;
         HeldZeroForm::of(&try_hold(&plan, &[HELD])?).map(|form| form.is_some())
     };
     assert!(reads("variance").unwrap());
     let error = reads("sd").unwrap_err().to_string();
-    assert!(
-        error.contains(HELD) || error.contains("correlation"),
-        "{error}"
-    );
+    assert!(error.contains("requires a positive variance"), "{error}");
 }
 
 /// The uncertainty of such a fit is the hand-written model's: an effect held at zero has no

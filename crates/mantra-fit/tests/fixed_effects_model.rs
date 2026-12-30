@@ -16,6 +16,7 @@ use mantra_model::{
     load_model_package, ExecutableModelPlan, MarginalApproximation, ModelPackage, RuntimePolicy,
     FIXED_EFFECTS_LIKELIHOOD_NAME,
 };
+use mantra_types::math::{exp, ln};
 
 const LINEAR: &[u8] =
     include_bytes!("../../../validation/model_discrimination/fixtures/linear_a.model.json");
@@ -266,7 +267,7 @@ fn the_importance_evaluation_is_the_likelihood_itself() {
         .iter()
         .map(|(t, y)| {
             let r = (y - theta * t) / sigma;
-            0.5 * r * r + sigma.ln() + 0.5 * (2.0 * std::f64::consts::PI).ln()
+            0.5 * r * r + ln(sigma) + 0.5 * ln(2.0 * std::f64::consts::PI)
         })
         .sum();
     assert!((found.objective - direct).abs() < 1e-9 * direct.abs());
@@ -298,7 +299,7 @@ fn the_samplers_give_the_exact_posterior_of_the_population_coordinates() {
     let (theta_hat, sigma_hat, ..) = least_squares();
     // Off the maximum, so that the prior moves the posterior by about its own width.
     let (centre, spread) = (
-        [theta_hat * 1.05, sigma_hat.ln() + 0.2],
+        [theta_hat * 1.05, ln(sigma_hat) + 0.2],
         [0.05 * theta_hat, 0.15],
     );
     let prior = serde_json::json!({
@@ -314,17 +315,17 @@ fn the_samplers_give_the_exact_posterior_of_the_population_coordinates() {
     for i in 0..201 {
         for j in 0..201 {
             let theta = theta_hat * (1.0 + 0.3 * (f64::from(i) / 100.0 - 1.0));
-            let s = sigma_hat.ln() + 1.2 * (f64::from(j) / 100.0 - 1.0);
+            let s = ln(sigma_hat) + 1.2 * (f64::from(j) / 100.0 - 1.0);
             let squares: f64 = records.iter().map(|(t, y)| (y - theta * t).powi(2)).sum();
             let minus_log = n * s
-                + 0.5 * squares * (-2.0 * s).exp()
+                + 0.5 * squares * exp(-2.0 * s)
                 + 0.5 * ((theta - centre[0]) / spread[0]).powi(2)
                 + 0.5 * ((s - centre[1]) / spread[1]).powi(2);
             grid.push((theta, s, minus_log));
         }
     }
     let least = grid.iter().map(|g| g.2).fold(f64::INFINITY, f64::min);
-    let weight: Vec<f64> = grid.iter().map(|g| (least - g.2).exp()).collect();
+    let weight: Vec<f64> = grid.iter().map(|g| exp(least - g.2)).collect();
     let total: f64 = weight.iter().sum();
     let mean = |of: &dyn Fn(&(f64, f64, f64)) -> f64| -> f64 {
         grid.iter()
@@ -333,10 +334,10 @@ fn the_samplers_give_the_exact_posterior_of_the_population_coordinates() {
             .sum::<f64>()
             / total
     };
-    let (theta, sigma) = (mean(&|g| g.0), mean(&|g| g.1.exp()));
+    let (theta, sigma) = (mean(&|g| g.0), mean(&|g| exp(g.1)));
     let sds = [
         mean(&|g| (g.0 - theta).powi(2)).sqrt(),
-        mean(&|g| (g.1.exp() - sigma).powi(2)).sqrt(),
+        mean(&|g| (exp(g.1) - sigma).powi(2)).sqrt(),
     ];
 
     for kernel in [OptimizerKind::Nuts, OptimizerKind::MetropolisGibbs] {

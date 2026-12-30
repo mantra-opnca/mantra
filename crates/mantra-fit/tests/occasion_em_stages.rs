@@ -206,6 +206,7 @@ fn optimum(
 /// The marginal optimum is a fixed point of the stage's exact M-step only where the copies of one
 /// occasion block share their covariance and a subject's absent occasion adds its prior alone.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn the_exact_optimum_is_the_moment_steps_fixed_point() {
     let (subjects, population) = data(80);
     let plan = plan();
@@ -564,6 +565,7 @@ fn a_marginal_single_level_entry_still_refuses_an_occasion_plan() {
 /// quadrature of the exact marginal likelihood under the declared prior: a copy of an occasion
 /// effect with a covariance of its own, or a prior bound to another coordinate, moves it.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn the_samplers_give_the_exact_posterior_in_the_packages_own_coordinates() {
     use mantra_fit::posterior_sampling::{fit_posterior_sampling, PosteriorSamplingPolicy};
     use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};

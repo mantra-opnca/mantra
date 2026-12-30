@@ -15,15 +15,17 @@ const FREM: &str = "fixtures/frem/one_compartment_oral_frem.model.json";
 const LUMPED: &str = "fixtures/one_compartment_oral_iov_lumped.model.json";
 
 fn compiled(path: &str, edit: impl FnOnce(&mut Value)) -> ExecutableModelPlan {
+    attempted(path, edit).unwrap()
+}
+
+fn attempted(path: &str, edit: impl FnOnce(&mut Value)) -> Result<ExecutableModelPlan> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut document: Value =
         serde_json::from_slice(&std::fs::read(root.join(path)).unwrap()).unwrap();
     edit(&mut document["scientific_model"]);
-    load_model_package(&serde_json::to_vec(&document).unwrap())
-        .unwrap()
+    load_model_package(&serde_json::to_vec(&document).unwrap())?
         .package
         .compile()
-        .unwrap()
 }
 
 /// The subject block's row and column of `effect` set to zero.
@@ -104,7 +106,7 @@ fn a_bounded_variability_declaration_loses_the_effect() {
         .collect();
     assert_eq!(left, ["BV_CL", "BV_V"]);
     let values = form.plan().individual_values(&[0.3, -0.2]).unwrap();
-    assert!((values[&SemanticId("Ka_i".into())] - 1.2).abs() < 1e-14);
+    assert!((values.absorption_rate.unwrap().value - 1.2).abs() < 1e-14);
 }
 
 /// A mixture class's own covariance loses the row with the block's, and a class in which the
@@ -155,22 +157,16 @@ fn a_mixture_class_keeps_its_own_covariance() {
     assert!(error.contains("mixture class"), "{error}");
 }
 
-/// A FREM plan's response effect leaves the joint block, its covariates' rows stay.
+/// A FREM block carries its response effects and covariates in one joint factor, which has none
+/// with a row of zeros: the package is refused where it is read, before a form is asked for (issue #494).
 #[test]
-fn a_frem_response_effect_leaves_the_joint_block() {
-    let form = form(&compiled(FREM, |m| zero(m, "ETA_KA")), "ETA_KA").unwrap();
-    let effects: Vec<&str> = (form.plan().model.random_effects[0].effects.iter())
-        .map(|e| e.0.as_str())
-        .collect();
-    assert_eq!(effects, ["ETA_CL", "ETA_V", "Z_WT", "Z_AGE"]);
-    assert_eq!(
-        form.plan().eta_dimension() + 1,
-        form.source().eta_dimension()
-    );
-    let back = form.restored(&form.plan().model.clone()).unwrap();
-    assert_eq!(
-        back.model.random_effects[0].covariance,
-        form.source().model.random_effects[0].covariance
+fn a_frem_response_effect_at_zero_is_refused() {
+    let error = attempted(FREM, |m| zero(m, "ETA_KA"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("joint covariance") && error.contains("not numerically positive definite"),
+        "{error}"
     );
 }
 

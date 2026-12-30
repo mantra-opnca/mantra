@@ -9,10 +9,8 @@
 //! marginal over the effect is `record_families`' fixed Simpson rule.
 
 #[path = "support/draw_families.rs"]
-#[allow(dead_code)]
 mod draw_families;
 #[path = "support/record_families.rs"]
-#[allow(dead_code)]
 mod record_families;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
@@ -141,9 +139,9 @@ impl Point {
                 if i == j {
                     value += self.se * self.se;
                 }
-                for m in 0..j {
-                    value -= lower[i][m] * lower[j][m];
-                }
+                value -= (lower[i][..j].iter().zip(&lower[j][..j]))
+                    .map(|(a, b)| a * b)
+                    .sum::<f64>();
                 lower[i][j] = if i == j {
                     value.sqrt()
                 } else {
