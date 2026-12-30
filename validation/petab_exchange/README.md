@@ -40,16 +40,16 @@ table, refused, unevaluated or not, with its reason.
 ## Result
 
 <!-- generated:petab-test-suite:begin -->
-Recorded at `e4ff593c90` on the PEtab test suite at `ea4203023e38` (archive `a3c9dc67665d`, fetched and checked, never committed): 34 v2 SBML cases.
+Recorded at `5f932f3716` on the PEtab test suite at `ea4203023e38` (archive `a3c9dc67665d`, fetched and checked, never committed): 34 v2 SBML cases.
 
 | outcome | cases |
 |---|---:|
-| passed (llh and simulations within the case's own tolerances) | 23 |
-| refused by name at import | 10 |
+| passed (llh and simulations within the case's own tolerances) | 31 |
+| refused by name at import | 2 |
 | refused by name at evaluation | 1 |
 | imported and failed | 0 |
 
-No case that imported failed: every construct outside the subset was refused by name. The largest log-likelihood error of a passing case is 2e-13 and its largest single prediction error 2.1e-14.
+No case that imported failed: every construct outside the subset was refused by name. The largest log-likelihood error of a passing case is 2.6e-07 and its largest single prediction error 2e-07.
 
 | case | what it tests (the suite's words) | outcome | detail |
 |---|---|---|---|
@@ -68,25 +68,25 @@ No case that imported failed: every construct outside the subset was refused by 
 | 0013 | Simulation. Species with InitialAssignment overridden by parameter. | passed | llh error 1.3e-13; largest row error 9.8e-15 |
 | 0014 | Simulation. Multiple numeric noise parameter overrides. | passed | llh error 3.1e-15; largest row error 1.4e-15 |
 | 0015 | Simulation. Single parametric noise parameter override. | passed | llh error 8.9e-16; largest row error 1.4e-15 |
-| 0016 | Simultaneous state-dependent re-initialization of compartment size and contained species followed by event. | refused | a target value reading the state: the target value of S reads the species S: a value that reads the state is not read |
+| 0016 | Simultaneous state-dependent re-initialization of compartment size and contained species followed by event. | passed | llh error 1.5e-11; largest row error 8.5e-14 |
 | 0017 | Simulation. Pre-equilibration. One species reinitialized, one not.InitialAssignment to species overridden. | passed | llh error 1.8e-15; largest row error 1.6e-15 |
 | 0018 | Simulation. Preequilibration and RateRules. Non-zero simulation start time. InitialAssignment to species overridden. | refused at evaluation | an equilibrium whose conserved total no reaction declares: numerical failure: the state start's equilibration found no root (newton: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root; continuation: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root) |
 | 0020 | Simulation. Estimated initial value via conditions table. | passed | llh error 1.4e-13; largest row error 8e-15 |
 | 0021 | Observable-dependent noise formula. | passed | llh error 1.8e-15; largest row error 1.4e-15 |
-| 0022 | Simultaneous re-initialization of compartment size and contained species. | refused | a later period changing a parameter: experiment experiment1's period at 10 changes default_compartment: a QSP condition is one set of covariate values, so a later change of a parameter is not read |
-| 0023 | Events during steady-state simulations. | refused | SBML events: the SBML model _model.xml: SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand) |
-| 0024 | Truncated prior distributions. | refused | an estimated parameter only a prior reads: parameter p_cauchy is estimated and read by nothing: no model expression, observable, noise formula or condition reads it, so only a prior could inform it |
-| 0025 | Non-truncated prior distributions. | refused | an estimated parameter only a prior reads: parameter p_cauchy is estimated and read by nothing: no model expression, observable, noise formula or condition reads it, so only a prior could inform it |
-| 0026 | Simulation. Estimated initial value via math expressions in conditions table. | refused | a start outside its bounds: parameter initial_A1: nominalValue 0.5 lies outside [1, 10] |
+| 0022 | Simultaneous re-initialization of compartment size and contained species. | passed | llh error 2.6e-07; largest row error 9.8e-08 |
+| 0023 | Events during steady-state simulations. | refused | an event beside an equilibration: the model has events and experiment experiment1 starts from an equilibration: an event beside an equilibration is not read |
+| 0024 | Truncated prior distributions. | passed | llh error 2.8e-15; largest row error 0 |
+| 0025 | Non-truncated prior distributions. | passed | llh error 2.8e-15; largest row error 0 |
+| 0026 | Simulation. Estimated initial value via math expressions in conditions table. | passed | llh error 1.4e-13; largest row error 8e-15 |
 | 0027 | Simulation. Condition-specific parameters defined via math expressions in the parameter table. | passed | llh error 8.9e-16; largest row error 1.3e-15 |
-| 0028 | Simulation. None t0 condition applied at time-point without measurements. | refused | a target value reading the state: the target value of A reads the species A: a value that reads the state is not read |
+| 0028 | Simulation. None t0 condition applied at time-point without measurements. | passed | llh error 3.8e-08; largest row error 2e-07 |
 | 0029 | Simulation. Non-zero simulation start time | passed | llh error 6.2e-15; largest row error 1.3e-15 |
-| 0030 | Simultaneous trigger of PEtab condition and SBML event. | refused | a target value reading the state: the target value of S reads the species S: a value that reads the state is not read |
-| 0031 | Simulation. Two PEtab conditions applied at the same time point. | refused | a target value reading the state: the target value of A reads the species A: a value that reads the state is not read |
+| 0030 | Simultaneous trigger of PEtab condition and SBML event. | passed | llh error 1.5e-11; largest row error 8.5e-14 |
+| 0031 | Simulation. Two PEtab conditions applied at the same time point. | passed | llh error 2.5e-07; largest row error 3.4e-09 |
 | 0032 | Simulation. A parameter to estimate both sets initial value and appears in observable formulas | passed | llh error 2e-13; largest row error 8e-15 |
 | 0033 | Simulation. Single numeric noise parameter override in non-trivial noise formula. | passed | llh error 3.1e-15; largest row error 1.4e-15 |
 | 0044 | Simulation. Parameter table entries replace InitialAssignments to parameters. | passed | llh error 0; largest row error 2e-15 |
-| 0045 | Simulation. Initial assignments to a parameter and a species are evaluated once, after the first period's condition changes. Condition changes replace initial assignments. | refused | a later period changing a parameter: experiment e_override's period at 10 changes k: a QSP condition is one set of covariate values, so a later change of a parameter is not read |
+| 0045 | Simulation. Initial assignments to a parameter and a species are evaluated once, after the first period's condition changes. Condition changes replace initial assignments. | refused | an event beside an equilibration: experiment e_override's period at 10 changes a parameter or reads the state, which makes it an event of the model, and experiment e_preeq starts from an equilibration: an event beside an equilibration is not read |
 
 **Fujita through PEtab.** Fujita_SciSignal2010, converted from the collection's PEtab v1 by this script, imported and evaluated at its nominal values under `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-14`:
 
@@ -100,4 +100,54 @@ No case that imported failed: every construct outside the subset was refused by 
 ## The benchmark collection
 
 <!-- generated:petab-collection:begin -->
+Recorded at `5f932f3716` on the collection at `49900951a559` (archive `0acf9d5e21af`, fetched and checked, never committed) against AMICI's values at `3470cbae9a69`: 35 problems.
+
+| outcome | problems |
+|---|---:|
+| within 1e-3 nats of AMICI's value (`holds`) | 12 |
+| evaluated, and further than 1e-3 nats from AMICI's value (`differs`) | 1 |
+| evaluated, and AMICI records no value: not evidence (`unverified`) | 13 |
+| imported, and no value (`not_evaluated`) | 7 |
+| refused by name at import (`refused`) | 2 |
+| refused by name by the conversion from PEtab v1 (`not_converted`) | 0 |
+
+The largest error of a problem that holds is 0.00044 nats. "Solver" is the difference between the evaluations at `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-12` and `--generic-ode-rtol 1e-12 --generic-ode-atol 1e-16`; the error is the second's.
+
+| problem | outcome | records | log L | AMICI | error | solver | detail |
+|---|---|---:|---:|---:|---:|---:|---|
+| Alkan_SciSignal2018 | unverified | 1733 | -68.6507 |  |  | 4e-08 |  |
+| Armistead_CellDeathDis2024 | unverified | 58 | 301.916 |  |  | 0 |  |
+| Bachmann_MSB2011 | holds | 541 | 418.406 | 418.406 | 1.3e-05 | 3.3e-07 |  |
+| Beer_MolBioSystems2014 | holds | 27132 | 58622.9 | 58622.9 | 0.00044 | 4.2e-07 |  |
+| Bertozzi_PNAS2020 | unverified | 22 | -158.864 |  |  | 1.7e-10 |  |
+| Blasi_CellSystems2016 | unverified | 252 | 642.827 |  |  | 0 |  |
+| Boehm_JProteomeRes2014 | holds | 48 | -138.222 | -138.222 | 8.1e-07 | 6e-08 |  |
+| Borghans_BiophysChem1997 | not evaluated | 111 |  | 83.3237 |  |  | ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time |
+| Brannmark_JBC2010 | holds | 43 | -141.889 | -141.889 | 9.1e-05 | 7.6e-08 |  |
+| Bruno_JExpBot2016 | holds | 77 | 46.6882 | 46.6882 | 4.4e-06 | 0 |  |
+| Chen_MSB2009 | not evaluated | 120 |  | -115700 |  |  | ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time |
+| Crauste_CellSystems2017 | differs | 21 | -190.964 | -190.965 | 0.0012 | 1.6e-10 |  |
+| Elowitz_Nature2000 | not evaluated | 58 |  | 63.2028 |  |  | ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time |
+| Fiedler_BMCSystBiol2016 | holds | 72 | 58.5839 | 58.5839 | 3.1e-05 | 2.5e-09 |  |
+| Froehlich_CellSystems2018 | not evaluated | 9169 |  |  |  |  | stopped over 8 GiB |
+| Fujita_SciSignal2010 | holds | 144 | 53.0838 | 53.0838 | 1.1e-05 | 2.6e-05 |  |
+| Giordano_Nature2020 | not evaluated | 313 |  |  |  |  | unsupported feature: subject pred1#1: a switch of a generic_ode at a time that moves with the parameters falls at 4, together with another switch; its derivative there is one-sided (issue #303) |
+| Isensee_JCB2018 | not evaluated | 687 |  | -3949.38 |  |  | numerical failure: the state start's equilibration found no root (newton: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root; continuation: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root) |
+| Lang_PLOSComputBiol2024 | refused | 9600 |  |  |  |  | parameter kDpApc_1's start 0 is not positive, which its bounds [0.000000000000000000000001, 0.03] and the log chart need |
+| Laske_PLOSComputBiol2019 | unverified | 42 | -315.906 |  |  | 4.3e-10 |  |
+| Liu_IFACPapersOnLine2025 | unverified | 100 | -723.357 |  |  | 1.4e-10 |  |
+| Lucarelli_CellSystems2018 | holds | 1755 | -1681.61 | -1681.61 | 7.9e-06 | 9.7e-09 |  |
+| Okuonghae_ChaosSolitonsFractals2020 | unverified | 92 | -470491 |  |  | 2.7e-05 |  |
+| Oliveira_NatCommun2021 | unverified | 120 | -9.6234e+06 |  |  | 0.00033 |  |
+| Perelson_Science1996 | unverified | 16 | -432.039 |  |  | 0 |  |
+| Rahman_MBS2016 | unverified | 23 | -21.1535 |  |  | 1.6e-11 |  |
+| Raia_CancerResearch2011 | unverified | 205 | -346.09 |  |  | 3.2e-08 |  |
+| Raimundez_PCB2020 | not evaluated | 627 |  |  |  |  | numerical failure: the state start's equilibration found no root (newton: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root; continuation: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root) |
+| SalazarCavazos_MBoC2020 | unverified | 18 | -367.188 |  |  | 6e-09 |  |
+| Schwen_PONE2014 | holds | 286 | -943.999 | -943.999 | 1.9e-06 | 3.7e-10 |  |
+| Smith_BMCSystBiol2013 | refused |  |  | -888198 |  |  | the SBML model model.xml: reaction `R16f`: a piecewise condition that reads a species or other state (a switch the solver would have to locate) is not held |
+| Sneyd_PNAS2002 | holds | 135 | 319.792 | 319.792 | 1.1e-06 | 0 |  |
+| Weber_BMC2015 | holds | 135 | -296.202 | -296.202 | 7e-06 | 1.7e-09 |  |
+| Zhao_QuantBiol2020 | unverified | 82 | -777.344 |  |  | 6.6e-09 |  |
+| Zheng_PNAS2012 | holds | 60 | 278.334 | 278.334 | 1.1e-06 | 0 |  |
 <!-- generated:petab-collection:end -->

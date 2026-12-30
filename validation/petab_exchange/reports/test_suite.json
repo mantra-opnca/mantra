@@ -9,8 +9,8 @@
  "cases_directory": "petabtests/cases/v2.0.0/sbml",
  "criterion": "|llh - expected| < tol_llh and the mean absolute difference of the measurement rows' predictions from the suite's simulations < tol_simulations (each case's solution)",
  "counts": {
-  "passed": 23,
-  "refused": 10,
+  "passed": 31,
+  "refused": 2,
   "refused_at_evaluation": 1
  },
  "cases": [
@@ -257,9 +257,20 @@
   {
    "case": "0016",
    "description": "Simultaneous state-dependent re-initialization of compartment size and contained species followed by event.",
-   "outcome": "refused",
-   "reason": "the target value of S reads the species S: a value that reads the state is not read",
-   "construct": "a target value reading the state"
+   "lossy_entries": [
+    "SBML: units",
+    "mapping table",
+    "mapping table column `name`"
+   ],
+   "outcome": "passed",
+   "llh": -25929.02726239844,
+   "expected_llh": -25929.027262398453,
+   "llh_error": 1.4551915228366852e-11,
+   "tol_llh": 0.001,
+   "rows": 12,
+   "mean_simulation_error": 1.117624511455991e-14,
+   "max_simulation_error": 8.526512829121202e-14,
+   "tol_simulations": 0.001
   },
   {
    "case": "0017",
@@ -323,37 +334,99 @@
   {
    "case": "0022",
    "description": "Simultaneous re-initialization of compartment size and contained species.",
-   "outcome": "refused",
-   "reason": "experiment experiment1's period at 10 changes default_compartment: a QSP condition is one set of covariate values, so a later change of a parameter is not read",
-   "construct": "a later period changing a parameter"
+   "lossy_entries": [
+    "SBML: units",
+    "mapping table",
+    "mapping table column `name`"
+   ],
+   "outcome": "passed",
+   "llh": -331.4807558458042,
+   "expected_llh": -331.48075610526627,
+   "llh_error": 2.594620696072525e-07,
+   "tol_llh": 0.001,
+   "rows": 16,
+   "mean_simulation_error": 1.7013655720377052e-08,
+   "max_simulation_error": 9.8021226691003e-08,
+   "tol_simulations": 0.001
   },
   {
    "case": "0023",
    "description": "Events during steady-state simulations.",
    "outcome": "refused",
-   "reason": "the SBML model _model.xml: SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
-   "construct": "SBML events"
+   "reason": "the model has events and experiment experiment1 starts from an equilibration: an event beside an equilibration is not read",
+   "construct": "an event beside an equilibration"
   },
   {
    "case": "0024",
    "description": "Truncated prior distributions.",
-   "outcome": "refused",
-   "reason": "parameter p_cauchy is estimated and read by nothing: no model expression, observable, noise formula or condition reads it, so only a prior could inform it",
-   "construct": "an estimated parameter only a prior reads"
+   "lossy_entries": [
+    "SBML: units",
+    "parameter p_cauchy",
+    "parameter p_chisquare",
+    "parameter p_exponential",
+    "parameter p_gamma",
+    "parameter p_laplace",
+    "parameter p_log_laplace",
+    "parameter p_log_normal",
+    "parameter p_log_uniform",
+    "parameter p_normal",
+    "parameter p_rayleigh",
+    "parameter p_uniform",
+    "parameter table priors"
+   ],
+   "outcome": "passed",
+   "llh": -0.9189385332046728,
+   "expected_llh": -0.91893853320467,
+   "llh_error": 2.7755575615628914e-15,
+   "tol_llh": 0.001,
+   "rows": 1,
+   "mean_simulation_error": 0.0,
+   "max_simulation_error": 0.0,
+   "tol_simulations": 0.001
   },
   {
    "case": "0025",
    "description": "Non-truncated prior distributions.",
-   "outcome": "refused",
-   "reason": "parameter p_cauchy is estimated and read by nothing: no model expression, observable, noise formula or condition reads it, so only a prior could inform it",
-   "construct": "an estimated parameter only a prior reads"
+   "lossy_entries": [
+    "SBML: units",
+    "parameter p_cauchy",
+    "parameter p_chisquare",
+    "parameter p_exponential",
+    "parameter p_gamma",
+    "parameter p_laplace",
+    "parameter p_log_laplace",
+    "parameter p_log_normal",
+    "parameter p_log_uniform",
+    "parameter p_normal",
+    "parameter p_rayleigh",
+    "parameter p_uniform",
+    "parameter table priors"
+   ],
+   "outcome": "passed",
+   "llh": -0.9189385332046728,
+   "expected_llh": -0.91893853320467,
+   "llh_error": 2.7755575615628914e-15,
+   "tol_llh": 0.001,
+   "rows": 1,
+   "mean_simulation_error": 0.0,
+   "max_simulation_error": 0.0,
+   "tol_simulations": 0.001
   },
   {
    "case": "0026",
    "description": "Simulation. Estimated initial value via math expressions in conditions table.",
-   "outcome": "refused",
-   "reason": "parameter initial_A1: nominalValue 0.5 lies outside [1, 10]",
-   "construct": "a start outside its bounds"
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -38.413369831611234,
+   "expected_llh": -38.41336983161109,
+   "llh_error": 1.4210854715202004e-13,
+   "tol_llh": 0.001,
+   "rows": 4,
+   "mean_simulation_error": 3.6637359812630166e-15,
+   "max_simulation_error": 7.993605777301127e-15,
+   "tol_simulations": 0.001
   },
   {
    "case": "0027",
@@ -374,9 +447,20 @@
   {
    "case": "0028",
    "description": "Simulation. None t0 condition applied at time-point without measurements.",
-   "outcome": "refused",
-   "reason": "the target value of A reads the species A: a value that reads the state is not read",
-   "construct": "a target value reading the state"
+   "lossy_entries": [
+    "SBML: units",
+    "mapping table",
+    "mapping table column `name`"
+   ],
+   "outcome": "passed",
+   "llh": -17.952251705325324,
+   "expected_llh": -17.95225166719706,
+   "llh_error": 3.8128263213366154e-08,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 9.794045419120323e-08,
+   "max_simulation_error": 1.9588090838240646e-07,
+   "tol_simulations": 0.001
   },
   {
    "case": "0029",
@@ -397,16 +481,36 @@
   {
    "case": "0030",
    "description": "Simultaneous trigger of PEtab condition and SBML event.",
-   "outcome": "refused",
-   "reason": "the target value of S reads the species S: a value that reads the state is not read",
-   "construct": "a target value reading the state"
+   "lossy_entries": [
+    "SBML: units",
+    "mapping table",
+    "mapping table column `name`"
+   ],
+   "outcome": "passed",
+   "llh": -25929.02726239844,
+   "expected_llh": -25929.027262398453,
+   "llh_error": 1.4551915228366852e-11,
+   "tol_llh": 0.001,
+   "rows": 12,
+   "mean_simulation_error": 1.117624511455991e-14,
+   "max_simulation_error": 8.526512829121202e-14,
+   "tol_simulations": 0.001
   },
   {
    "case": "0031",
    "description": "Simulation. Two PEtab conditions applied at the same time point.",
-   "outcome": "refused",
-   "reason": "the target value of A reads the species A: a value that reads the state is not read",
-   "construct": "a target value reading the state"
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -764.6026149529067,
+   "expected_llh": -764.6026152068787,
+   "llh_error": 2.5397196168341907e-07,
+   "tol_llh": 0.001,
+   "rows": 4,
+   "mean_simulation_error": 1.6963701554573163e-09,
+   "max_simulation_error": 3.3927456399851508e-09,
+   "tol_simulations": 0.001
   },
   {
    "case": "0032",
@@ -460,8 +564,8 @@
    "case": "0045",
    "description": "Simulation. Initial assignments to a parameter and a species are evaluated once, after the first period's condition changes. Condition changes replace initial assignments.",
    "outcome": "refused",
-   "reason": "experiment e_override's period at 10 changes k: a QSP condition is one set of covariate values, so a later change of a parameter is not read",
-   "construct": "a later period changing a parameter"
+   "reason": "experiment e_override's period at 10 changes a parameter or reads the state, which makes it an event of the model, and experiment e_preeq starts from an equilibration: an event beside an equilibration is not read",
+   "construct": "an event beside an equilibration"
   }
  ],
  "fujita": {
@@ -508,6 +612,6 @@
   "holds_amici": true,
   "holds_hand_translation": true
  },
- "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
+ "head": "5f932f37169e54254e401cf9b51985990fed8776",
  "working_tree_dirty": false
 }

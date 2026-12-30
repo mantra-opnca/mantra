@@ -1921,12 +1921,19 @@
    ],
    "seconds": 1338.5
   },
+  "petab-collection": {
+   "head": "5f932f37169e54254e401cf9b51985990fed8776",
+   "reports": [
+    "validation/petab_exchange/reports/collection.json"
+   ],
+   "seconds": 759.6
+  },
   "petab-test-suite": {
-   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "head": "5f932f37169e54254e401cf9b51985990fed8776",
    "reports": [
     "validation/petab_exchange/reports/test_suite.json"
    ],
-   "seconds": 56.4
+   "seconds": 75.1
   },
   "plotting-plotters-spike": {
    "head": "91fd8fe3e6c216a0279ea88679bcfa71e30a612b",
@@ -2198,11 +2205,11 @@
    "seconds": 2680.7
   },
   "sbml-test-suite": {
-   "head": "94599c141025da499d302fee62ffb0a60be4720b",
+   "head": "5f932f37169e54254e401cf9b51985990fed8776",
    "reports": [
     "validation/sbml_exchange/reports/test_suite.json"
    ],
-   "seconds": 1058.6
+   "seconds": 1230.4
   },
   "segmented-iov-critical-care": {
    "head": "c4a632bcd8d6244384462e565b0c889b4549b508",
