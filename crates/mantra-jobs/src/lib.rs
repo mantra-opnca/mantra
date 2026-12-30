@@ -34,9 +34,9 @@ pub use record::{
     JOB_SUPERVISOR_SCHEMA,
 };
 pub use remote::{
-    last_observation, observations, record_observation, RemoteObservation, RemoteRecord,
-    RemoteState, SubmissionOutcome, SubmitAttempt, JOB_REMOTE_SCHEMA, REMOTE_FILE,
-    REMOTE_STATUS_FILE,
+    last_observation, observations, record_observation, JobResources, RemoteObservation,
+    RemoteRecord, RemoteState, SubmissionOutcome, SubmitAttempt, JOB_REMOTE_SCHEMA, REMOTE_FILE,
+    REMOTE_SCRIPT_FILE, REMOTE_STATUS_FILE, RESOLVED_PROFILE_FILE,
 };
 pub use root::{jobs_root, JobsRootSource, ResolvedJobsRoot};
 pub use state::{job_state, JobFiles, JobState};

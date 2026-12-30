@@ -1,0 +1,77 @@
+{
+  "schema": "mantra.contracted-adjoint-width-protocol/v1",
+  "issue": 502,
+  "declared": "2026-12-29",
+  "scope": "The contracted-adjoint gradient of single-level LaplaceContinuous (issue #455) at more than six subject random effects. A bounded extension of the existing pass: the same program, compiled at more widths. No new algorithm, no dynamic-width carrier, no device form. The observed Hessian by tangents runs the same program and is checked for agreement only; its cost is not decided here.",
+  "question": "What limits the contracted-adjoint gradient at 7, 8, 12 and 16 random effects: the compiled widths alone, or build time, binary size, stack, memory or run time? Which widths can be supported as they are?",
+  "state_before": {
+    "compiled_widths": [1, 2, 3, 4, 5, 6],
+    "refusal": "the plan has {q} random effects and the pass is compiled for at most 6 (mantra_engine::contracted_adjoint::refusal)",
+    "carrier": "forward 1 + q + q(q+1)/2 numbers a compartment, backward q + 2; const generics <Q, S, C> with S = (Q+1)(Q+2)/2 and C = Q + 2"
+  },
+  "extension": {
+    "widths_added": {"7": [7, 36, 9], "8": [8, 45, 10], "12": [12, 91, 14], "16": [16, 153, 18]},
+    "not_added": "9 to 11, 13 to 15 and every width over 16 keep the refusal by name; that is a compiled refusal and says nothing of a resource limit",
+    "bits": "widths 1 to 6 give the bytes they gave before, on the same inputs"
+  },
+  "workload": {
+    "network": {
+      "model": "fixtures/neural_hybrid_ode.model.json with FLUX replaced as in validation/contracted_adjoint/protocol.json (seeded Glorot weights, tanh hidden layers), and with q random effects: the first five on CL, Ka, V1, Q and V2 as lognormal effects, every further one a network input of its own (center 0, scale 1), which is how docs/neural-networks.md brings between-subject variability into a network",
+      "tiers": {
+        "w41": {"hidden": [10]},
+        "w125": {"hidden": [8, 10]},
+        "w394": {"hidden": [17, 18]}
+      },
+      "weights": "the tier names are the weight counts at two inputs; a wider first layer has more, and the report records the actual count of every cell",
+      "omega": {"correlated": "0.2 between every pair", "diagonal": "at 8 and 16 effects on w125"},
+      "subjects": 8,
+      "design": "that protocol's: an intravenous bolus at 0 h, an extravascular dose at 12 h, RENAL falling at 12 h, eight observations to 24 h; observations are the model's own prediction at drawn effects with drawn residuals"
+    },
+    "conventional": {
+      "model": "q/2 one-compartment disposition terms summed in one output, each with its own clearance and volume and a lognormal effect on both, as a generic_ode with declared initial states that read a volume and its random effect, so the start depends on the parameters",
+      "why": "it has a closed form at any q, for the oracle below, and exercises the declared-state path (#480) at width"
+    },
+    "widths": [6, 7, 8, 12, 16],
+    "grid": "every width on every tier, network size and width varied separately; diagonal Omega at two cells; the conventional model at every width"
+  },
+  "accuracy": {
+    "W1_same_stepper": "in every cell where network_forward on the same stepper ends within the caps, the contracted gradient is within 1e-8 of the gradient's largest entry of it",
+    "W2_oracle": "tests hold the conventional model's gradient at 7, 8, 12 and 16 effects, correlated and diagonal, to Richardson central differences of an objective written in the test in closed form, sharing no engine code, every mode solved again from the prior mean: within 2e-7 of the largest entry, as the two-effect test of #455 is",
+    "W3_cold_differences": "at 16 effects on the network model, where no forward route may fit the caps, a test holds the gradient to central differences of the engine's own objective with every mode solved again from the prior mean, within 1e-5 of the largest entry at tightened solver and mode tolerances",
+    "W4_threads": "the bytes of the gradient at 16 effects are equal at 1, 2 and 8 threads",
+    "W5_existing_widths": "at 1, 2, 4 and 6 effects the gradient's bytes on this study's cells are those of the build before the extension",
+    "W6_curvature": "at 8 effects a test holds one column of the contracted Hessian to central differences of the contracted gradient; agreement only"
+  },
+  "resources": {
+    "measured": [
+      "wall time of rebuilding mantra-engine and of linking the mantra binary in the heavy profile after touching contracted_adjoint.rs, before and after the extension, three times each",
+      "size of the mantra binary, heavy and release profiles, before and after",
+      "least thread stack on which one subject's pass ends, by bisection, at each width",
+      "peak resident set of a process running one route alone",
+      "wall and processor time of the population gradient from cached modes, every route in turn within a round, five rounds, order rotated",
+      "wall and processor time of whole lbfgs fits under --ode-gradient contracted_adjoint, 30 iterations at most, at 6, 8 and 16 effects on w125, with the route the result records",
+      "hardware, threads and load average before and after"
+    ],
+    "caps": {
+      "route_run_wall_seconds": 600,
+      "route_run_resident_gib": 8,
+      "binary_growth": "at most 5% of the mantra binary's size in either profile",
+      "engine_rebuild_growth": "at most 25% of the median rebuild time before",
+      "stack": "the pass ends on the stack mantra-exec gives its workers; no stack is raised for it"
+    },
+    "threads": 4,
+    "machine": "shared; times are read as ratios within a round"
+  },
+  "stops": {
+    "budget_stop": "a route run that passes a cap is stopped, recorded with the cap it met, and kept in the cell; it is no evidence about correctness",
+    "failed_run": "a run that ends in an error is recorded with its text and stays in the denominator",
+    "study": "if W2 or W5 fails the study stops and the extension is not merged"
+  },
+  "recommendation_rule": {
+    "supported": "a width is recommended for support if W1 (where it applies), W2, W3 (at 16), W4 and W5 hold, its pass ends on the workers' stack, every contracted run of it ends within the caps, and the binary and rebuild caps hold with it compiled",
+    "partial": "if the binary or rebuild cap fails with all four widths compiled, the widest prefix of 7, 8, 12, 16 that holds the caps is recommended and the rest are removed again",
+    "none": "if no added width qualifies the arms are removed, the refusal stays as it is, and the measured reason is the result",
+    "speed": "time against the existing routes is reported in every cell and decides nothing: a width that is correct and affordable is supported even where another route is as fast, since #500 needs the route to exist",
+    "not_claimed": "nothing here says the gradient is the best route at a width, and nothing is said about the Hessian's cost"
+  }
+}

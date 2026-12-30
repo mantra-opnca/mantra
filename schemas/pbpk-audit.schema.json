@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "FlowAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "balanced": {
+          "type": "boolean"
+        },
+        "cardiac_output": {
+          "format": "double",
+          "type": "number"
+        },
+        "organ_flow_total": {
+          "format": "double",
+          "type": "number"
+        },
+        "organ_flows": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "relative_imbalance": {
+          "format": "double",
+          "type": "number"
+        },
+        "tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "cardiac_output",
+        "organ_flow_total",
+        "relative_imbalance",
+        "tolerance",
+        "balanced",
+        "organ_flows"
+      ],
+      "type": "object"
+    },
+    "MassLedger": {
+      "additionalProperties": false,
+      "description": "The mass ledger of one compound along one subject's solution, in the model's amount unit and\nthe compound's own mass (metabolites in parent-equivalent mass).",
+      "properties": {
+        "amount_unit": {
+          "type": "string"
+        },
+        "compound": {
+          "type": "string"
+        },
+        "failed_rows": {
+          "description": "Rows whose states could not be read.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_relative_residual": {
+          "description": "The largest `|residual| / max(dosed, atol)` over the rows.",
+          "format": "double",
+          "type": "number"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/MassLedgerRow"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "compound",
+        "subject",
+        "amount_unit",
+        "rows",
+        "max_relative_residual",
+        "failed_rows"
+      ],
+      "type": "object"
+    },
+    "MassLedgerRow": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "format": "double",
+          "type": "number"
+        },
+        "dosed": {
+          "description": "The amount dosed by this time (an infusion's share delivered so far).",
+          "format": "double",
+          "type": "number"
+        },
+        "metabolites": {
+          "format": "double",
+          "type": "number"
+        },
+        "residual": {
+          "description": "`dosed - body - sinks - metabolites`.",
+          "format": "double",
+          "type": "number"
+        },
+        "sinks": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "dosed",
+        "body",
+        "sinks",
+        "metabolites",
+        "residual"
+      ],
+      "type": "object"
+    },
+    "ReactionAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "proved": {
+          "description": "The plan carries a verified reaction declaration (the compiler proved `N v`).",
+          "type": "boolean"
+        },
+        "reactions": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "states": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "states",
+        "reactions",
+        "proved"
+      ],
+      "type": "object"
+    },
+    "UnitAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "unverified": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "verified"
+      ],
+      "type": "object"
+    },
+    "VolumeAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "body_weight_kg": {
+          "format": "double",
+          "type": "number"
+        },
+        "litres_per_kilogram": {
+          "description": "Total organ volume per kilogram of body weight: a system whose organs weigh more than the\nbody is wrong, and one far under 0.5 L/kg leaves most of the body unaccounted for.",
+          "format": "double",
+          "type": "number"
+        },
+        "organ_volumes_l": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "total_volume_l": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "body_weight_kg",
+        "total_volume_l",
+        "litres_per_kilogram",
+        "organ_volumes_l"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-audit/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What `pbpk audit` writes.",
+  "properties": {
+    "flows": {
+      "$ref": "#/$defs/FlowAudit"
+    },
+    "mass_ledgers": {
+      "items": {
+        "$ref": "#/$defs/MassLedger"
+      },
+      "type": "array"
+    },
+    "model": {
+      "type": "string"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "reactions": {
+      "$ref": "#/$defs/ReactionAudit",
+      "description": "The reaction declaration the plan proved: `derivatives == N v`."
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-audit/v1alpha1"
+    },
+    "system": {
+      "type": "string"
+    },
+    "units": {
+      "$ref": "#/$defs/UnitAudit",
+      "description": "The plan's unit report: every quantity verified, or the ones that were not."
+    },
+    "volumes": {
+      "$ref": "#/$defs/VolumeAudit"
+    }
+  },
+  "required": [
+    "schema_version",
+    "system",
+    "model",
+    "model_semantic_hash",
+    "flows",
+    "volumes",
+    "units",
+    "reactions"
+  ],
+  "title": "MANTRA PBPK audit report",
+  "type": "object"
+}

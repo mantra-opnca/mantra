@@ -1152,6 +1152,12 @@ pub fn estimate_sir_uncertainty(
         compile_fitted_plan(package, fit, population)?;
     // Issue #494: an effect held at zero has no coordinate to sample.
     let (model, held_zero) = crate::held_zero_form::without_held_at_zero(model)?;
+    let population = &*crate::entry_selection::population_read_by(
+        fit,
+        &model,
+        population,
+        "estimate_sir_uncertainty",
+    )?;
     let (kind, operator, block_decouple_source) = match request.proposal_source {
         SirProposalSource::FittedBlockCovariance => (
             ExperimentalMetricKind::ObservedLaplaceHessian,

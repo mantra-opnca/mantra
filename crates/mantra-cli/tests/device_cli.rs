@@ -24,7 +24,16 @@ fn stderr(output: &Output) -> String {
 fn a_command_with_no_batch_refuses_the_device_by_name() {
     for args in [
         vec!["--device", "cuda", "inspect-model", MODEL],
-        vec!["--device", "cuda", "fit", MODEL, EVENTS],
+        // The one marginal optimizer with no mode search to hand over.
+        vec![
+            "--device",
+            "cuda",
+            "fit",
+            MODEL,
+            EVENTS,
+            "--optimizer",
+            "joint-simultaneous",
+        ],
         vec!["--device", "cuda", "information", MODEL, EVENTS],
         vec![
             "--device",

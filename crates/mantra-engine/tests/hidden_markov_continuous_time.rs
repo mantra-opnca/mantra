@@ -203,6 +203,7 @@ fn simulation_draws_states_consistent_with_the_stationary_split() {
     let plan = continuous_time_plan(0.6, 0.9, 0.8, -0.3);
     let template = subject_at(&[1.0; 40]);
     let config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: 11,
         replicates: 1,

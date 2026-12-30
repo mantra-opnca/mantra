@@ -1,0 +1,148 @@
+{
+ "schema_version": "mantra.event-process-vpc-summary/v1alpha1",
+ "request": {
+  "schema_version": "mantra.event-process-vpc-request/v1alpha1",
+  "times": [
+   1.0,
+   2.0,
+   3.0,
+   4.0,
+   5.0,
+   6.0,
+   7.0,
+   8.0,
+   9.0,
+   10.0,
+   11.0,
+   12.0,
+   13.0,
+   14.0,
+   15.0,
+   16.0,
+   17.0,
+   18.0,
+   19.0
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "entry, visits and end of follow-up as observed",
+  "failure_policy": "refuse"
+ },
+ "request_digest": "sha256:0eb15e92ce9938c602ee5f7122c46bd8ec36306b90e420bb2c4bdffc6734dc80",
+ "endpoint": "EVENT",
+ "quantity": "mean_cumulative_count",
+ "estimator": "mean_cumulative_count",
+ "time_unit": "h",
+ "replicates": 10,
+ "strata": [
+  {
+   "name": "all",
+   "subjects": 150,
+   "events": 428,
+   "event_free_subjects": 22,
+   "observed_last": 20.0,
+   "curves": [
+    {
+     "observed_steps": [
+      {
+       "time": 0.1844720794552268,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.006666666666666667
+      },
+      {
+       "time": 0.21861010622119315,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.013333333333333334
+      },
+      {
+       "time": 0.2561065731705736,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.02
+      },
+      {
+       "time": 0.3961673696894752,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.02666666666666667
+      },
+      {
+       "time": 0.4155885630584355,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.03333333333333333
+      },
+      {
+       "time": 0.41879652397025957,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.04
+      },
+      {
+       "time": 0.4202343701551903,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.04666666666666667
+      },
+      {
+       "time": 0.442521208240525,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.05333333333333334
+      }
+     ],
+     "points": [
+      {
+       "time": 1.0,
+       "observed": 0.1,
+       "at_risk": 150,
+       "median": 0.11666666666666667,
+       "lower": 0.08966666666666667,
+       "upper": 0.1636666666666666,
+       "defined_replicates": 10
+      },
+      {
+       "time": 7.0,
+       "observed": 0.9533333333333356,
+       "at_risk": 150,
+       "median": 0.9066666666666686,
+       "lower": 0.8363333333333348,
+       "upper": 1.1413333333333342,
+       "defined_replicates": 10
+      },
+      {
+       "time": 13.0,
+       "observed": 1.7599999999999947,
+       "at_risk": 150,
+       "median": 1.909999999999993,
+       "lower": 1.7859999999999945,
+       "upper": 2.219666666666664,
+       "defined_replicates": 10
+      },
+      {
+       "time": 19.0,
+       "observed": 2.713333333333342,
+       "at_risk": 150,
+       "median": 2.9366666666666803,
+       "lower": 2.6906666666666745,
+       "upper": 3.294000000000022,
+       "defined_replicates": 10
+      }
+     ]
+    }
+   ],
+   "simulated_absent": 0
+  }
+ ],
+ "unscored_subjects": 0,
+ "notes": [
+  "fixed-estimate check: every replicate simulates the package's own values"
+ ],
+ "sources": {
+  "events_fingerprint": "d6551f07d7cbea8090c7d80fa8082108054c068c061ae4920afe66236594664e",
+  "model_hash": "5ce093de71732590ff8d1f4a4c97a69dcff58e5ccc24b6df23d9d7d6cdb24d9f",
+  "simulation_seed": "401"
+ }
+}

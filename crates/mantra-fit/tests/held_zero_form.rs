@@ -427,8 +427,7 @@ fn an_ode_plan_fits_without_the_effect() {
     let ode = |model: &mut Value| {
         let state = |id: &str| json!({"op": "state", "id": id});
         let individual = |id: &str| json!({"op": "individual", "id": id});
-        let absorbed =
-            json!({"op": "multiply", "args": [individual("Ka_i"), state("Depot")]});
+        let absorbed = json!({"op": "multiply", "args": [individual("Ka_i"), state("Depot")]});
         let rate = json!({"op": "divide", "numerator": individual("CL_i"),
             "denominator": individual("V_i")});
         let eliminated = json!({"op": "multiply", "args": [rate, state("Central")]});
@@ -550,10 +549,7 @@ fn a_transformed_effect_is_read_at_the_transform_of_zero() {
         serde_json::from_slice(&read("fixtures/one_compartment_oral_shash.model.json")).unwrap();
     let block = &mut document["scientific_model"]["random_effects"][0];
     block["covariance"] = json!([[0.0, 0.0, 0.0], [0.0, 0.09, 0.0], [0.0, 0.0, 0.16]]);
-    let plan = hold(
-        &compiled(document["scientific_model"].take()),
-        &["ETA_CL"],
-    );
+    let plan = hold(&compiled(document["scientific_model"].take()), &["ETA_CL"]);
     let form = HeldZeroForm::of(&plan).unwrap().unwrap();
     assert!(form.plan().model.random_effect_transforms.is_empty());
     let eta = [0.2, -0.1];
@@ -582,8 +578,7 @@ fn what_ties_the_effect_is_refused_by_name() {
     // A prior on the held effect's variance has no coordinate to act on.
     let mut document = prior();
     document["factors"][6]["effects"] = json!([HELD]);
-    document["factors"][6]["input"] =
-        json!({"convention": "mode", "matrix": [[0.05]], "df": 5});
+    document["factors"][6]["input"] = json!({"convention": "mode", "matrix": [[0.05]], "df": 5});
     let config = FitConfig {
         population_prior: Some(Box::new(serde_json::from_value(document).unwrap())),
         ..FitConfig::default()
@@ -620,11 +615,11 @@ fn a_read_of_the_held_cells_is_zero_or_refused() {
             model["random_effects"][0]["covariance"] =
                 json!([[0.055, 0.0, 0.01], [0.0, 0.0, 0.0], [0.01, 0.0, 0.075]]);
             model["individual_parameters"][2]["expression"] = json!({"op": "multiply", "args": [
-                {"op": "fixed", "id": "Ka"},
-                {"op": "exp", "arg": {"op": "add", "args": [
-                    {"op": "random_effect", "id": "ETA_KA"},
-                    {"op": "omega", "block": "IIV", "row": HELD, "col": "ETA_CL", "form": form}
-                ]}}]});
+            {"op": "fixed", "id": "Ka"},
+            {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": "ETA_KA"},
+                {"op": "omega", "block": "IIV", "row": HELD, "col": "ETA_CL", "form": form}
+            ]}}]});
         })
         .compile()?;
         HeldZeroForm::of(&try_hold(&plan, &[HELD])?).map(|form| form.is_some())
@@ -644,8 +639,8 @@ fn the_uncertainty_is_that_of_the_model_without_the_effect() {
     let config = FitConfig::default();
     let policy = RuntimePolicy::default();
     let report = |package: &ModelPackage, plan: &ExecutableModelPlan| {
-        let fit = fit_with_optimizer(OptimizerKind::Rtr, plan, &population(), &policy, &config)
-            .unwrap();
+        let fit =
+            fit_with_optimizer(OptimizerKind::Rtr, plan, &population(), &policy, &config).unwrap();
         mantra_fit::estimate_parameter_uncertainty(
             package,
             &fit,

@@ -108,6 +108,11 @@ fn each_vpc_family_is_checked_against_its_model_and_events() {
             "validation/tte/fixtures/right_censored.events.json",
         ),
         (
+            "validation/tte_processes/fixtures/recurrent_gap.vpc-request.json",
+            "validation/tte_processes/fixtures/recurrent_gap.model.json",
+            "validation/tte_processes/fixtures/recurrent_gap.events.json",
+        ),
+        (
             "validation/vpc/fixtures/requests/derived_control.json",
             "validation/vpc/fixtures/derived_endpoints.model.json",
             "validation/vpc/fixtures/derived_endpoints.events.json",
@@ -355,6 +360,11 @@ fn a_continuous_request_names_the_check_an_endpoint_needs() {
             "validation/tte/fixtures/weibull_ph_right_censored.model.json",
             "validation/tte/fixtures/right_censored.events.json",
             "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`",
+        ),
+        (
+            "validation/tte_processes/fixtures/causes.model.json",
+            "validation/tte_processes/fixtures/causes.events.json",
+            "a check of its event process, `mantra.event-process-vpc-request/v1alpha1`",
         ),
         (
             "validation/mixed_likelihoods/fixtures/zero_inflated_poisson.model.json",

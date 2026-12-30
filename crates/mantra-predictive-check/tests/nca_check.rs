@@ -144,6 +144,7 @@ fn simulation(replicates: usize, absent: &[(&str, usize)]) -> SimulationReport {
                 continue;
             }
             records.push(SimulatedRecord {
+                cause: None,
                 replicate: rep,
                 subject: SubjectId(s.to_string()),
                 time: 0.0,
@@ -167,6 +168,7 @@ fn simulation(replicates: usize, absent: &[(&str, usize)]) -> SimulationReport {
         model_hash: "sha256:model".into(),
         provenance: SimulationProvenance {
             process_noise: None,
+            event_processes: None,
             rng_algorithm: "none".into(),
             seed: 87,
             replicates,

@@ -5318,6 +5318,7 @@ pub(crate) fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()>
         if endpoint.compartment_index.is_none()
             && endpoint.output.is_none()
             && model.spatial_field_of_endpoint(index).is_none()
+            && model.competing_causes(index).is_none()
         {
             return Err(central_concentration_unsupported());
         }
@@ -5330,6 +5331,7 @@ pub(crate) fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()>
 fn readout_unsupported(model: &ExecutableModelPlan, endpoint: usize, path: &str) -> MantraError {
     model
         .spatial_sensor_refusal(endpoint, path)
+        .or_else(|| model.competing_causes_refusal(endpoint, path))
         .unwrap_or_else(central_concentration_unsupported)
 }
 
@@ -5358,8 +5360,12 @@ pub(crate) fn endpoint_prediction_at_record<T: DualNumber>(
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
 ) -> Result<T> {
-    if model.spatial_fields.is_empty() {
+    if !model.records_select_outputs() {
         return endpoint_prediction(model, endpoint, compartments, fixed, random);
+    }
+    // An event of an endpoint with competing causes (issue #401) reads its cause's hazard.
+    if let Some(output) = crate::time_to_event::cause_output(model, endpoint, record)? {
+        return output_on_state(model, output, compartments, fixed, random);
     }
     let selector = record_selector(model, endpoint, record);
     match model.spatial_sensor_output(
@@ -7535,6 +7541,16 @@ pub(crate) struct RootPairs {
 }
 
 impl RootPairs {
+    /// Of a closed-form loop's stream (issue #332): each record's time, source row and pair, in
+    /// step order.
+    pub(crate) fn of_steps(steps: &[(f64, usize, (usize, usize))]) -> Self {
+        Self {
+            by_row: steps.iter().map(|(_, row, pair)| (*row, *pair)).collect(),
+            by_time: steps.iter().map(|(time, _, pair)| (*time, *pair)).collect(),
+            first: steps.first().map_or((0, 0), |(_, _, pair)| *pair),
+        }
+    }
+
     fn of(lowered: &crate::occasions::GroupedStream<'_>, periods: &[usize]) -> Self {
         let pairs: Vec<(f64, usize, (usize, usize))> = lowered
             .events
@@ -7553,7 +7569,7 @@ impl RootPairs {
         }
     }
 
-    fn pair(&self, root: crate::model_events::ChainRoot) -> (usize, usize) {
+    pub(crate) fn pair(&self, root: crate::model_events::ChainRoot) -> (usize, usize) {
         match root {
             crate::model_events::ChainRoot::Start => self.first,
             crate::model_events::ChainRoot::Row(row) => {

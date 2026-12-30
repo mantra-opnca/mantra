@@ -1,0 +1,2765 @@
+{
+  "$defs": {
+    "AnchorAdministration": {
+      "description": "A dose's route, as an anchor filter.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "AnchorSelect": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnchorSelectName"
+        },
+        {
+          "properties": {
+            "index": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "index"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Which matching anchor a clock selects. `last` (since) is the most recent anchor at or before\nthe evaluation and `next` (until) the soonest at or after it; `first` and `{index: n}` (from\n1, in canonical order) are fixed anchors of the subject."
+    },
+    "AnchorSelectName": {
+      "enum": [
+        "first",
+        "last",
+        "next"
+      ],
+      "type": "string"
+    },
+    "AnchorSide": {
+      "description": "Which side of an anchor at the evaluation's own instant the evaluation sits on: `after` counts\nthat anchor as passed (a dose's own clock reads 0 at it), `before` as still to come. Between\nanchor instants (every dynamics evaluation) the side changes nothing.",
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "CalendarProjection": {
+      "description": "What a calendar clock projects the subject's declared calendar origin to.",
+      "oneOf": [
+        {
+          "const": "time_of_day",
+          "description": "Civil time elapsed since local midnight, in the clock's unit: it restarts at each local\nmidnight and steps at each daylight-saving transition.",
+          "type": "string"
+        },
+        {
+          "const": "day_of_week",
+          "description": "ISO weekday, Monday 1 to Sunday 7.",
+          "type": "string"
+        },
+        {
+          "const": "day_of_year",
+          "description": "Day of the civil year, 1 to 366.",
+          "type": "string"
+        },
+        {
+          "const": "date_ordinal",
+          "description": "The civil date as days since 1970-01-01.",
+          "type": "string"
+        }
+      ]
+    },
+    "CategoricalComparison": {
+      "description": "The comparison [`Expression::CategoricalSelect`] applies between a categorical covariate's\nresolved label and a literal (issue #187, Stage 3). Only equality/inequality — a declared\nlabel set has no ordering, unlike [`SelectComparison`]'s numeric `gt`/`ge`.",
+      "enum": [
+        "eq",
+        "ne"
+      ],
+      "type": "string"
+    },
+    "Constraint": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/Expression"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "expression"
+      ],
+      "type": "object"
+    },
+    "DelayLag": {
+      "description": "A constant lag: a literal, or a fixed parameter (estimated or held).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseAnchorBasis": {
+      "description": "Which instant of a dose is its anchor.",
+      "oneOf": [
+        {
+          "const": "record",
+          "description": "The dose record's own time.",
+          "type": "string"
+        },
+        {
+          "const": "administration",
+          "description": "The record's time plus the dose's lag from its own data.",
+          "type": "string"
+        }
+      ]
+    },
+    "EveryCompartment": {
+      "enum": [
+        "all"
+      ],
+      "type": "string"
+    },
+    "Expression": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "constant",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "random_effect",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A compartment's amount, by name (a leaf reference, like `Fixed`/`RandomEffect`, never a\ndefinition walked by the individual-parameter cycle guard). Read by a `generic_ode`\ncomponent's `derivatives` (resolved against the state at each right-hand-side evaluation),\nby an output port, by an event-scoped individual parameter (the pre-dose amounts at a dose,\nissue #99), and by a custom likelihood (the amount at the record, issue #197).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A compartment's amount at an earlier time, `x_state(t - lag)` with a constant positive lag\n(issue #22, [`delays`]): legal only inside a `generic_ode` component's `derivatives`, and\nonly for a state the component declares a `history` for. It resolves through the runtime\n`fixed` map under [`delays::slot`], which only the method-of-steps driver fills.",
+          "properties": {
+            "lag": {
+              "$ref": "#/$defs/DelayLag",
+              "description": "The constant lag."
+            },
+            "op": {
+              "const": "delayed",
+              "type": "string"
+            },
+            "state": {
+              "description": "The compartment of the same `generic_ode` component whose past value is read.",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit",
+              "description": "UCUM, a time; must equal the events' declared time unit in scale (checked at binding, as\na `time` leaf's is), so a lag is never read in the wrong unit."
+            }
+          },
+          "required": [
+            "op",
+            "state",
+            "lag",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The structural model prediction at the observation time (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observed dependent variable value from the data record (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "observation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The lower limit of quantification / censoring threshold from the data record (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "lloq",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The upper limit of a right- or interval-censored record (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "uloq",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The previous observed value of the same subject and endpoint (issue #82, stage 6). Data, never\na function of the parameters. Defined only where `has_lag` is 1: reading it on a record with\nno lag is an explicit error, so an initial record must take a `select` branch that does not\nread it. Legal only inside likelihood expressions.",
+          "properties": {
+            "op": {
+              "const": "lag",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1 when the record has a lag (its immediately preceding record of the same subject and\nendpoint is an observation), else 0. Always defined inside a likelihood expression.",
+          "properties": {
+            "op": {
+              "const": "has_lag",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time elapsed since that previous observation (same definedness as `lag`).",
+          "properties": {
+            "op": {
+              "const": "dt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared summary statistic of an aggregate (MBMA) record — its sample size `n`, a\nreported SD or SE, a censored count, a reporting threshold (issue #206). Data, never a\nfunction of the parameters, so a record's eta derivatives stay per-record. Defined only\nwhere `has_summary` on the same `id` is 1: reading it on a record that does not report it\n— an ordinary observation, or an aggregate record that declared it missing — is an\nexplicit error, so a likelihood must take a `select` branch that does not read it. Legal\nonly inside likelihood expressions.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "summary",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1 when the record reports the named summary statistic as a number, else 0 (the record is\nnot an aggregate one, or declared that statistic missing). Always defined inside a\nlikelihood expression; the `has_lag` analogue.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_summary",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared record value of an observation-class record (issue #329): the known standard\ndeviation of its measurement, a per-record assay scale, any number the event document\ndeclares under `record_values` and the record carries beside its observation. Data, never\na function of the parameters, on the `summary`/`lag` contract: defined only where\n`has_record_value` on the same `id` is 1, and an unguarded read on a record that does not\ncarry it as a number is an explicit error, never zero. Legal only inside likelihood\nexpressions; the model names a value, the record holds it.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "record_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1 when the record carries the named record value as a number, else 0 (it declared it\nmissing, or the value does not apply to its endpoint or kind). Always defined inside a\nlikelihood expression; the `has_summary` analogue.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_record_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared per-subject covariate's value (issue #60, Stage 1): data, never a function of\nthe parameters, and — unlike `Lag`/`Summary` — subject-constant rather than record-derived,\nso it is legal everywhere an expression is legal (individual-parameter definitions,\n`generic_ode` `derivatives`, and likelihood expressions alike), not just inside likelihood\nexpressions. `id` is resolved against the bound event document's declared covariates, never\nchecked by `compile()` alone (model and data are separate artifacts, exactly like an\n`Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. A\nseries-backed (time-varying) covariate resolves through this same leaf, its declared\nimputation (`step_forward`/`step_backward`/`smooth`) deciding its value between declared\noccurrences (issue #60, Stages 2/3, all shipped).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "covariate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The subject's actual event time (issue #303): the same signed number a record's `time`\nfield carries, on the event document's time axis, never re-origined by a dose, reset,\noccasion, period, solver segment or adjoint chunk. Inside `generic_ode` derivatives it is\nthe absolute independent variable; in an output or likelihood it is the record's time; in a\ndose value it is the dose record's time; in an initial value it is the subject's state\nstart. `unit` is mandatory (UCUM, a time) and must equal the events' declared time unit in\nscale, checked at binding — a number is never read in the wrong unit. It resolves through\nthe runtime `fixed` map under [`TIME_LEAF_SYNTHETIC_ID`], filled by the engine wherever a\ntime is in scope; reading it where none is (a subject-level value) is an explicit error.",
+          "properties": {
+            "op": {
+              "const": "time",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Elapsed event time since a selected anchor (issue #303, `clocks.rs`): `time - anchor`,\nnever negative, undefined before the selected anchor. The anchor, the selection, the side\nof an anchor at the evaluation's own instant and the unit are all mandatory.",
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/TimeAnchor"
+            },
+            "op": {
+              "const": "time_since",
+              "type": "string"
+            },
+            "select": {
+              "$ref": "#/$defs/AnchorSelect"
+            },
+            "side": {
+              "$ref": "#/$defs/AnchorSide"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit",
+              "description": "UCUM, a time; must equal the events' declared time unit in scale (checked at binding)."
+            }
+          },
+          "required": [
+            "op",
+            "anchor",
+            "select",
+            "side",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Event time remaining until a selected anchor (issue #303): `anchor - time`, never negative,\nundefined after the selected anchor.",
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/TimeAnchor"
+            },
+            "op": {
+              "const": "time_until",
+              "type": "string"
+            },
+            "select": {
+              "$ref": "#/$defs/AnchorSelect"
+            },
+            "side": {
+              "$ref": "#/$defs/AnchorSide"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit",
+              "description": "UCUM, a time; must equal the events' declared time unit in scale (checked at binding)."
+            }
+          },
+          "required": [
+            "op",
+            "anchor",
+            "select",
+            "side",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1.0 where `clock` (a `time_since` or `time_until`) has a selected anchor and 0.0 where it\nhas none (issue #303); always defined. A clock read inside the branch of a `select` that\ncompares this leaf with a constant, on the side where it is 1, is guarded: it is never\nread where it has no value. Any other read is checked per subject before execution.",
+          "properties": {
+            "clock": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "has_time_anchor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "clock"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The declared factor converting a quantity in `from` to `to` (issue #240): a molar mass, a\npotency equivalence, or both, under the model's `unit_definitions`, or a plain UCUM ratio.\nIts unit is `to / from`. A definition is a fixed constant with no derivative: the leaf is\ntyped by the unit check and lowered to its literal value before anything else compiles\n(`unit_conversions.rs`), so no evaluator sees it.",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Unit"
+            },
+            "op": {
+              "const": "conversion_factor",
+              "type": "string"
+            },
+            "to": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1.0 once generated event `ordinal` of model event rule `rule` has been reached, 0.0 before\nit (issue #194, [`model_events`]): the readable form of a switch at a model-computed\ninstant. It is lowered at compile time to the anchored moving switch of that event's\ntrigger and cumulative delay (`select` on a `time_since` clock, issue #303), so no\nevaluator sees it, and the switch's instant is exact at every derivative order.",
+          "properties": {
+            "op": {
+              "const": "model_event_reached",
+              "type": "string"
+            },
+            "ordinal": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "rule",
+            "ordinal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The record's declared scheduled time (issue #303): the `nominal_time` its event record\ncarries, never synthesized from the actual time, a visit or a window. Defined only at a\nrecord that declares one (a dynamics read is refused); `unit` is the events' time unit.",
+          "properties": {
+            "op": {
+              "const": "nominal_time",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time within the current cycle of a declared regimen (issue #303): `series` names a numeric\nevent series whose value at each occurrence is the cycle period, in the events' time unit;\nthe clock is `time - (start + k * period)` from that occurrence until the next, and has no\nvalue before the first. Never `time mod tau` inferred from doses.",
+          "properties": {
+            "op": {
+              "const": "regimen_cycle_time",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "series",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A calendar projection of the subject's declared `calendar_origin` (issue #303): the civil\ntime of day (in `unit`, the events' time unit), the ISO weekday, the day of the year or\nthe date as days since 1970-01-01, in the zone the origin declares, from the bundled tz\ndatabase. Never derived from the bare event time; it has no value for a subject without a\ncalendar origin. Every local midnight (and, for the time of day, every daylight-saving\ntransition) is an instant the solve stops at.",
+          "properties": {
+            "op": {
+              "const": "calendar",
+              "type": "string"
+            },
+            "projection": {
+              "$ref": "#/$defs/CalendarProjection"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "projection",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The phase of a clock (issue #303): `turn * frac((clock - origin) / period)`, with `period`\nand `origin` in the clock's own unit and `range` `unit` (`turn = 1`) or `radians`\n(`turn = 2 pi`). `clock` is the literal `time` or one of the clocks above; the phase has a\nvalue exactly where that clock does. Every wrap is an instant the solve stops at.",
+          "properties": {
+            "clock": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "phase",
+              "type": "string"
+            },
+            "origin": {
+              "format": "double",
+              "type": "number"
+            },
+            "period": {
+              "format": "double",
+              "type": "number"
+            },
+            "range": {
+              "$ref": "#/$defs/PhaseRange"
+            }
+          },
+          "required": [
+            "op",
+            "clock",
+            "period",
+            "origin",
+            "range"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The value of the model's processed value `id` (issue #317, `processed_values.rs`): a\nsummary metric of a model signal over a declared finite window, held as a scalar. It\nresolves through the runtime `fixed` map under `processed_values::value_slot(id)`, which\nthe engine fills per subject with the value and the derivatives its computation gives it.\nWhere the value is not available (before its window closes) a read outside the branch of a\n`select` on its own `has_processed` is refused per subject by name, never given 0 or NaN.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "processed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1.0 where processed value `id` is available and 0.0 where it is not (issue #317); always\ndefined. A `processed` read inside the branch of a `select` that compares this leaf with a\nconstant, on the side where it is 1, is guarded.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_processed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The value of model event register `id` (issue #326, [`model_events`]): a number the rules\nremember, piecewise constant in time and changed only by a rule's `set` event, so it carries\nno derivative. Legal only where a rule reads it: a guard, a generated event's value, a `set`\nvalue, or a dose value (through an individual parameter that reads it). It resolves through\nthe runtime `fixed` map under [`model_events::register_slot`], filled by the engine with the\nvalue in force at the instant and place in the total order the value is read.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "register",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What endpoint `endpoint` observes at a rule's assessment (issue #326): its prediction from\nthe state as the trigger leaves it (or, in a simulation's measured mode, that prediction\nwith its residual draw). Legal only in a rule's guard. It resolves through the runtime\n`fixed` map under [`model_events::assessed_slot`].",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "op": {
+              "const": "assessed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0\nbefore it and for the whole subject if the series never occurs (issue #187 Stage 3's\nmarker item): unlike `categorical_select`, this is a genuine numeric leaf — it resolves\nthrough the exact same runtime `fixed` map as `Covariate`/`Fixed` (see `Covariate`'s own\ndoc comment for why that distinction is grammar-level only), evaluated, tape-lowered, and\nlegal everywhere `Covariate` is legal, with zero new evaluator machinery of its own. `id`\nis resolved against the bound event document's declared **marker** series, never checked by\n`compile()` alone, exactly like `Covariate`'s own id. A `Marker` covariate declaration\nitself stays rejected (`mantra_data::CovariateDeclaration`'s own doc comment: a\ntime-invariant marker is a contradiction) — only a marker *series* has occurrence semantics\nmeaningful enough to read.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_covariate_occurred",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1.0 when declared categorical covariate `id`'s currently-resolved label equals `value`,\n0.0 otherwise (issue #187, Stage 3's remaining item) — a genuine numeric leaf, unlike\n`categorical_select`: it resolves through the exact same runtime `fixed` map as\n`covariate`/`has_covariate_occurred`, keyed by a synthetic id deterministic in `(id,\nvalue)` (`categorical_covariate_equality_synthetic_id`), so it needs no new evaluator or\ntape-lowering machinery of its own and is legal everywhere `covariate` is legal. This is\nwhat makes a categorical condition tape-lowerable at all: `categorical_select`'s own\nsubstitution can never reach a `generic_ode` component's `derivatives` (built once, not\nre-substituted per subject) or an endpoint's likelihood, so `compile()`'s\n`desugar_categorical_selects_outside_individual_parameters` pass rewrites a\n`categorical_select`/`categorical_condition` found in either context into `select`\ncomparing this leaf against `1.0` instead — `individual_parameter_definitions` keep using\n`categorical_select`'s own substitution-based resolution unchanged. May also be authored\ndirectly, exactly like `has_covariate_occurred`. `id`/`value` are never checked by\n`compile()` alone (model and data are separate artifacts): existence, declared type, and\nthe literal's membership in the covariate's declared `levels` are a binding-time concern\n(`mantra_engine::covariates::classify_plan_categorical_covariates`/\n`validate_plan_categorical_covariates`), exactly like `categorical_select`'s own `covariate`/\n`value`. A series-backed (time-varying) categorical covariate resolves through this leaf\nvia the ordinary numeric series-covariate breakpoint queue (`merged_series_breakpoints`),\nlegal for `generic_ode`/`one_compartment_linear`/`mammillary_linear` alike, matching a\nseries-backed numeric covariate's own three-kernel scope — except inside a likelihood\nexpression, resolved once per record rather than once per solver segment, where a\nseries-backed id is rejected by name (`validate_plan_categorical_covariates`), mirroring\nthe existing restriction on a series-backed numeric covariate reaching a likelihood.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "categorical_covariate_equals",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Numeric leaf, `CategoricalCovariateEquals`'s sibling (issue #175): resolves to 1.0/0.0\nthrough the same per-evaluation `fixed`-like map the engine threads through\n`evaluate_subject_seeded`, keyed by `mixture_class_equality_synthetic_id(mixture, class)`\n— computed identically at evaluation time and by the engine's per-class evaluation sweep,\nwhich seeds exactly one class's synthetic id at 1.0 and every sibling class's at 0.0 for\neach pass. Unlike `CategoricalCovariateEquals`, \"which class is this pass\" is always an\nengine-driven sweep variable, never a per-subject data binding, so `compile()` desugars\nevery `MixtureSelect`/`MixtureCondition` into `select` compared against this leaf\nunconditionally, everywhere (`individual_parameters`, `generic_ode` derivatives,\nlikelihoods) — one desugar path, not the two contexts `categorical_select` needs.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "mixture": {
+              "type": "string"
+            },
+            "op": {
+              "const": "mixture_class_equals",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "mixture",
+            "class"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A random-effect covariance cell, read as a number (issue #97). `block` names a\nsubject-level `random_effects` block and `row`/`col` two of its effects (not indices).\n`form` is mandatory (no default): `variance` is `Omega_ij` (the variance on the diagonal,\nthe covariance off it); `sd` is `sqrt(Omega_ii)` on the diagonal and the correlation\n`Omega_ij / sqrt(Omega_ii * Omega_jj)` off it. Resolves through the runtime `fixed` map\nunder `omega_leaf_synthetic_id`, like `MixtureClassEquals`.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "col": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/OmegaForm"
+            },
+            "op": {
+              "const": "omega",
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "block",
+            "row",
+            "col",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A residual parameter read in an explicit form (issue #97): `scale` is the parameter as\ndeclared, `variance` its square. Sugar: `compile()` rewrites it to `fixed` (and\n`multiply` for `variance`) after validating that `id` is a residual parameter, so it never\nreaches an evaluator.",
+          "properties": {
+            "form": {
+              "$ref": "#/$defs/SigmaForm"
+            },
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "sigma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "add",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "subtract",
+              "type": "string"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "multiply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "denominator": {
+              "$ref": "#/$defs/Expression"
+            },
+            "numerator": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "divide",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "numerator",
+            "denominator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "exp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "sin",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "cos",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "tan",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "asin",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "acos",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "atan",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "sinh",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "cosh",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "tanh",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "asinh",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "acosh",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "atanh",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "logit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "expit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lgamma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "digamma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`psi'(x)`, the derivative of `digamma` (issue #82, stage 8a: closed-form Fisher weights for\nthe beta/gamma-family shape parameters need it). Requires `x > 0`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "trigamma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln(1 + x)`, exact near `x = 0`; requires `x > -1`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "log1p",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`exp(x) - 1`, exact near `x = 0`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "expm1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The error function.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "erf",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln Phi(x)` for the standard normal CDF `Phi`, stable in both tails (the lower tail does not\nunderflow or cancel, the upper tail does not round to `0`).",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "log_ndtr",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln B(left, right) = lgamma(left) + lgamma(right) - lgamma(left + right)`; both arguments\nmust be positive.",
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lbeta",
+              "type": "string"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The regularized lower incomplete gamma function `P(a, x) = gamma(a, x) / Gamma(a)` (issue\n#82, stage 8a). Requires `a > 0`, `x >= 0`. Legal only inside likelihood expressions (it has\nno elementary closed-form derivative with respect to `a`; the compiler evaluates it, and\npropagates its exact derivative, by running its defining series/continued-fraction algorithm\ndirectly over the dual-number carrier rather than composing a hand-derived closed form — see\n`regularized_gamma_p_dual`).",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lgamma_p",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The regularized upper incomplete gamma function `Q(a, x) = 1 - P(a, x)`, evaluated directly\n(not as `1 - lgamma_p`) so it stays accurate deep in its own tail. Same domain and\nderivative-propagation note as `LgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lgamma_q",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The regularized incomplete beta function `I_x(a, b)` (issue #82, stage 8a). Requires\n`a > 0`, `b > 0`, `0 <= x <= 1`. Same derivative-propagation note as `LgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "b": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lgamma_ix",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "x",
+            "a",
+            "b"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln P(a, x)`, computed directly in log space rather than as `lgamma_p(a, x).ln()` (issue #82,\nstage 8e), so it stays finite deep in `P`'s own vanishing tail, where the linear value\nunderflows to an exact `0.0` well before the true probability is anywhere near the smallest\nrepresentable `f64` — not a rare pathology: a family's observed value looking \"surprising\"\nunder a trial parameter is routine during a conditional-mode search or a genuinely mismatched\nfit. Same domain and derivative-propagation note as `LgammaP`; used by `Cdf` construction, not\ndirectly authored by a model.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_lgamma_p",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln Q(a, x)`; see `LnLgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_lgamma_q",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln I_x(a, b)`; see `LnLgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "b": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_lgamma_ix",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "x",
+            "a",
+            "b"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln F(z; alpha)`, the log CDF of the standard skew-normal `F(z; alpha) = Phi(z) - 2 T(z, alpha)`\n(issue #67), which gives the `skew_normal` distribution its left, right and interval\ncensoring; the survival function is the same operator at `(-z, -alpha)`. A leaf because the\naccurate evaluation switches formula across `(z, alpha)` to avoid the cancellation in\n`Phi - 2 T`, which a graph of elementary operators cannot do (a `select` may not read a\nparameter); the algorithm is differentiated as written, so it carries every derivative\norder. Requires finite arguments; a `F` that underflows (`< ~1e-300`) is a domain error.\nUsed by `Cdf` construction, not directly authored by a model.",
+          "properties": {
+            "alpha": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_skew_normal_cdf",
+              "type": "string"
+            },
+            "z": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "z",
+            "alpha"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln(sum_i exp(args_i))`, evaluated with the maximum subtracted so it neither overflows nor\nunderflows; its derivative is the softmax of the arguments. Requires at least one argument.",
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "logsumexp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A scalar function of a dense `n x n` matrix whose entries are expressions (issue #68):\n`solve`, `det`, `inverse_entry` or `quad_form`. Entries may be any scalar expression,\nincluding `omega` cells, so conditional slopes `Sigma_xx^-1 Sigma_xy` are expressible.\nBoxed to keep `Expression` small.",
+          "properties": {
+            "col": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "function": {
+              "$ref": "#/$defs/LinearAlgebraFunction"
+            },
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "matrix": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "n": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "op": {
+              "const": "linear_algebra",
+              "type": "string"
+            },
+            "row": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "vector": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "op",
+            "function",
+            "n",
+            "matrix"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One output of a declared network (issue #56, [`networks`]): `network` names an entry of\nthe model's `networks`, `inputs` binds its inputs in order, `output` names the output read.\nLowered before every other pass into reads of synthetic definitions, so no evaluator,\nderivative or kernel sees it. Boxed for the reason `LinearAlgebra` is.",
+          "properties": {
+            "inputs": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "network": {
+              "type": "string"
+            },
+            "op": {
+              "const": "network",
+              "type": "string"
+            },
+            "output": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "network",
+            "inputs",
+            "output"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided\non plain values, so it is not differentiated: only the chosen branch contributes derivatives.\nThat is exact — not a subgradient convention — because `lhs` and `rhs` may only read data\n(`observation`, `lloq`, and — issue #187 — a declared covariate) and constants, never a\nparameter, so the condition cannot change under a parameter perturbation. Legal inside\nlikelihood expressions and individual-parameter expressions (issue #187, Stage 1); not yet\nlegal inside a `generic_ode` component's `derivatives` (issue #187, Stage 2).",
+          "properties": {
+            "cmp": {
+              "$ref": "#/$defs/SelectComparison"
+            },
+            "lhs": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "select",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "rhs": {
+              "$ref": "#/$defs/Expression"
+            },
+            "smoothing": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SwitchSmoothing"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A declared smoothing of the switch (issue #303, Stage 5): the branches are blended by a\nramp over `width` of `lhs - rhs` instead of switched (see [`SwitchSmoothing`])."
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "cmp",
+            "lhs",
+            "rhs",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Structural, non-DSL sugar for a single-comparison if/else (issue #187): `test_value` is\ncompared against exactly one of the six threshold fields below — the comparison is encoded\nby which field is present, never by a DSL string embedded in a value (e.g. never\n`condition=\"lt(1)\"`). Validated and desugared into an equivalent `Select` by\n`ScientificModel::compile()`'s `desugar_condition_sugar` pass, which runs before any other\ncompiler pass — so this variant carries no evaluation, derivative, or tape-lowering code of\nits own, and never survives to appear in a compiled `ExecutableModelPlan`. Every leaf-\nlegality and domain restriction `Select`'s own `lhs`/`rhs` enforce apply identically to\n`test_value` once desugared.",
+          "properties": {
+            "equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "greater_than": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "greater_than_or_equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "less_than": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "less_than_or_equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "not_equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "op": {
+              "const": "condition",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "test_value": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "test_value",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compares a declared categorical covariate's resolved label against a literal, never a\nnested expression (issue #187, Stage 3) — structurally, a label can never occupy an\n`Expression` slot reachable by arithmetic, unlike a hypothetical freestanding categorical\nleaf, which would need defensive rejection from every arithmetic operator instead.\n`covariate`/`value` are data — never a function of the parameters. Inside an individual-\nparameter expression this node is resolved once per subject\n(`ExecutableModelPlan::with_categorical_covariates`), which eliminates it entirely by\nsubstituting whichever branch its comparison picks (`resolve_categorical_selects`) before\nany evaluator runs — so, unlike numeric `select`, it carries no derivative/tape-lowering\ncode of its own there and never appears in a per-subject-bound plan's individual-parameter\ndefinitions. Inside a `generic_ode` component's `derivatives` or an endpoint's likelihood —\ncontexts substitution can never reach, since neither is resolved once per subject the same\nway — `compile()` instead rewrites this node into `select` comparing a numeric\n`categorical_covariate_equals` leaf against `1.0` (issue #187, Stage 3's remaining item;\n`desugar_categorical_selects_outside_individual_parameters`), so a plan built from either\ncontext contains that leaf/`select` pair instead, never a surviving `CategoricalSelect`.",
+          "properties": {
+            "cmp": {
+              "$ref": "#/$defs/CategoricalComparison"
+            },
+            "covariate": {
+              "type": "string"
+            },
+            "op": {
+              "const": "categorical_select",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "covariate",
+            "cmp",
+            "value",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Structural, non-DSL sugar for [`Expression::CategoricalSelect`] (issue #187, Stage 3),\nexactly one of `equal_to`/`not_equal_to` present — the categorical analogue of\n`Expression::Condition`, desugared by the same `desugar_condition_sugar` pass and never\nsurviving to appear in a compiled `ExecutableModelPlan`.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "not_equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "op": {
+              "const": "categorical_condition",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "covariate",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compares which class of a declared `population_mixture` the current evaluation pass\nbelongs to (issue #175) — structurally `CategoricalSelect`'s sibling, except the \"label\"\nis decided by the engine's per-class evaluation sweep rather than resolved from a data\ncovariate binding. Always eliminated by `compile()` into `select` compared against\n`MixtureClassEquals` (see that leaf's doc comment) — never survives to appear in a\ncompiled `ExecutableModelPlan`, in any context, unlike `CategoricalSelect`.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "mixture": {
+              "type": "string"
+            },
+            "op": {
+              "const": "mixture_select",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "mixture",
+            "class",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Structural, non-DSL sugar for [`Expression::MixtureSelect`] (issue #175), exactly one of\n`equal_to`/`not_equal_to` present — the mixture analogue of `Expression::CategoricalCondition`,\ndesugared by the same `desugar_condition_sugar` pass and never surviving to appear in a\ncompiled `ExecutableModelPlan`.",
+          "properties": {
+            "equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mixture": {
+              "type": "string"
+            },
+            "not_equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "op": {
+              "const": "mixture_condition",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "mixture",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "sqrt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "abs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "negate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "softplus",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "relu",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/Expression"
+            },
+            "exponent": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "pow",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "base",
+            "exponent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "min",
+              "type": "string"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "max",
+              "type": "string"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Marks the output boundary of one declared random-effect transform (issue #110): behaves as\na pure passthrough to `transformed` in every ordinary evaluator (tree-walk, plain-f64, and\n`generic_ode` tape lowering, which unwraps this node entirely at lowering time rather than\ncarrying a runtime tape op for it). The one caller that treats it specially is\n`ExecutableModelPlan::with_transform_masked_definitions`, used by `iov_lumped`'s masking\npath: when `effect` is one of the etas masked to an inactive occasion group, the *whole*\nnode is replaced by an exact `Constant { value: 0.0 }` before evaluation, rather than\nmerely zeroing `effect`'s own raw leaf value inside `transformed`\n(\"transform-masked-to-zero\", not \"raw-input-masked-to-zero\") — necessary because a\ntransform's zero-point need not be zero itself (e.g. SHASH's `sinh(epsilon/delta)` at\n`z=0` is nonzero whenever `epsilon != 0`, and `epsilon` is a free fitted parameter that\nmasking cannot assume away). Never authored directly by a model; produced only by\n`ScientificModel::compile()`'s desugaring of a `random_effect_transforms` declaration.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "op": {
+              "const": "transformed_random_effect",
+              "type": "string"
+            },
+            "transformed": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "effect",
+            "transformed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(exp(lambda*arg) - 1) / lambda`, with the exact, numerically stable removable-singularity\nlimit `arg` as `lambda -> 0` (issue #110's Box-Cox random-effect transform, matching\nPharmpy's `transform_etas_boxcox`: `(exp(z)**lambda - 1)/lambda`). A dedicated primitive\nrather than composed from `Exp`/`Subtract`/`Divide`, because that naive composition\nsuffers catastrophic 0/0 cancellation as `lambda -> 0` even though the analytic limit\n(Taylor series `arg + lambda*arg^2/2 + ...`) is smooth — see `eval_box_cox`'s doc comment\nfor the stable direct-formula/Taylor-series hybrid this uses instead. Never authored\ndirectly by a model; produced only by `ScientificModel::compile()`'s desugaring of a\ndeclared `RandomEffectTransform::BoxCox`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "lambda": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "box_cox",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "lambda",
+            "arg"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LinearAlgebraFunction": {
+      "description": "Which matrix function an `Expression::LinearAlgebra` computes.",
+      "oneOf": [
+        {
+          "const": "solve",
+          "description": "Component `index` of `x` in `A x = vector`.",
+          "type": "string"
+        },
+        {
+          "const": "det",
+          "description": "`det(A)`.",
+          "type": "string"
+        },
+        {
+          "const": "inverse_entry",
+          "description": "Entry `(row, col)` of `A^-1`.",
+          "type": "string"
+        },
+        {
+          "const": "quad_form",
+          "description": "`vector' A vector`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Measure": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Log-normal about the compiled value with the declared coefficient of variation.",
+          "properties": {
+            "cv": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "log_normal_cv",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "cv"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Log-normal with a declared median and standard deviation of the logarithm.",
+          "properties": {
+            "kind": {
+              "const": "log_normal",
+              "type": "string"
+            },
+            "median": {
+              "format": "double",
+              "type": "number"
+            },
+            "sd_log": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "median",
+            "sd_log"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Uniform on `[lower, upper]` in the natural or the log chart.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/SamplingChart"
+            },
+            "kind": {
+              "const": "uniform",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chart"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OmegaForm": {
+      "description": "Form of an `Expression::Omega` read (issue #97). Mandatory: variance and SD forms are never\ninterchangeable defaults.",
+      "oneOf": [
+        {
+          "const": "variance",
+          "description": "`Omega_ij`: variance on the diagonal, covariance off it.",
+          "type": "string"
+        },
+        {
+          "const": "sd",
+          "description": "`sqrt(Omega_ii)` on the diagonal, correlation off it.",
+          "type": "string"
+        }
+      ]
+    },
+    "PhaseRange": {
+      "description": "The range of a `phase`: `unit` is `[0, 1)`, `radians` is `[0, 2 pi)`.",
+      "enum": [
+        "unit",
+        "radians"
+      ],
+      "type": "string"
+    },
+    "Plausibility": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observation": {
+          "type": "string"
+        },
+        "read": {
+          "$ref": "#/$defs/RuleRead"
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "arm",
+        "observation",
+        "read"
+      ],
+      "type": "object"
+    },
+    "ResetCompartments": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EveryCompartment"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "The compartments a `reset` anchor matches."
+    },
+    "RuleRead": {
+      "description": "What a rule reads; every time must be one of the experiment's declared output times.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The endpoint at one time.",
+          "properties": {
+            "kind": {
+              "const": "at",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The largest of the endpoint's values at the listed times (never the continuous maximum).",
+          "properties": {
+            "kind": {
+              "const": "maximum_over",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The smallest of the endpoint's values at the listed times.",
+          "properties": {
+            "kind": {
+              "const": "minimum_over",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SamplingChart": {
+      "enum": [
+        "natural",
+        "log"
+      ],
+      "type": "string"
+    },
+    "SelectComparison": {
+      "description": "A small estimator-independent expression grammar, never embedded executable text.\nThe comparison a [`Expression::Select`] applies to its `lhs` and `rhs`.",
+      "oneOf": [
+        {
+          "const": "eq",
+          "description": "`lhs == rhs` (exact floating-point equality; intended for integer-valued data).",
+          "type": "string"
+        },
+        {
+          "const": "gt",
+          "description": "`lhs > rhs`.",
+          "type": "string"
+        },
+        {
+          "const": "ge",
+          "description": "`lhs >= rhs`.",
+          "type": "string"
+        }
+      ]
+    },
+    "SigmaForm": {
+      "description": "Form of an `Expression::Sigma` read (issue #97).",
+      "oneOf": [
+        {
+          "const": "scale",
+          "description": "The residual parameter as declared.",
+          "type": "string"
+        },
+        {
+          "const": "variance",
+          "description": "The declared parameter squared.",
+          "type": "string"
+        }
+      ]
+    },
+    "SwitchSmoothing": {
+      "additionalProperties": false,
+      "description": "A declared smoothing of a `select` (issue #303, Stage 5): in place of the switch at\n`lhs - rhs = 0`, the branches are blended by the ramp `r = clamp((lhs - rhs) / width + 1/2, 0,\n1)`, `otherwise + (then - otherwise) r`, over the window `|lhs - rhs| < width / 2`. For a `gt`\nor `ge` comparison whose `lhs - rhs` moves at unit rate with time (a clock against an instant),\nthe ramp is the step averaged over instants spread uniformly across the window, so a\nright-hand side that would jump becomes continuous and every prediction continuously\ndifferentiable in the instant; it is the switch as `width -> 0`. `width` is in `unit`, which\nmust be the unit of `lhs - rhs` exactly. Both branches are evaluated.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "TimeAnchor": {
+      "description": "Which records start (`time_since`) or end (`time_until`) a clock. Every anchor is a record the\nevent document carries, or an instant computed from one record's own data or from a rule the\nmodel declares; none is inferred. A subject or domain origin (birth, enrollment, diagnosis,\nrandomization, a gestational origin) is an occurrence of a declared marker series, read through\n`marker`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A `dose` record, optionally of one route and with one declared tag at one level.\n`basis: record` is the record's own time; `administration` adds the dose's lag from its\nown data (a model-sourced lag moves with the parameters and is refused until\nparameter-dependent switches are supported).",
+          "properties": {
+            "administration": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnchorAdministration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "basis": {
+              "$ref": "#/$defs/DoseAnchorBasis"
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tag": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "basis"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The start of a dose given over a duration (`rate` or `duration` in its own data), at its\nadministration instant (record time plus the dose's own data lag).",
+          "properties": {
+            "administration": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnchorAdministration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "infusion_start",
+              "type": "string"
+            },
+            "level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tag": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The end of such a dose: its start plus its duration, both from its own data.",
+          "properties": {
+            "administration": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnchorAdministration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "infusion_end",
+              "type": "string"
+            },
+            "level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tag": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A `reset` record. `all` matches a reset of every compartment only (a partial reset never\nrestarts this clock); a list matches a reset whose compartments include every one named.",
+          "properties": {
+            "compartments": {
+              "$ref": "#/$defs/ResetCompartments"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartments"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An occurrence of a declared marker series.",
+          "properties": {
+            "kind": {
+              "const": "marker",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The subject's `state_start` (event time 0 for a subject that declares none).",
+          "properties": {
+            "kind": {
+              "const": "state_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The boundary of an occasion of the model's occasion-level block: the time of the record\nthat triggers it under the block's own rule. Records before the first boundary (however\nthe rule's `before_first_boundary` places them) have no occasion start before them.",
+          "properties": {
+            "kind": {
+              "const": "occasion_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The boundary of a period of the model's period-level block, nested in occasions as that\nblock's rule resolves them; never an occasion's boundary.",
+          "properties": {
+            "kind": {
+              "const": "period_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The record before the evaluated record, in canonical order. Records only: it has no value\nbetween records, so a dynamics read is refused.",
+          "properties": {
+            "kind": {
+              "const": "previous_record",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observation before the evaluated record, in canonical order, optionally on one\nendpoint. Records only, as `previous_record`.",
+          "properties": {
+            "endpoint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "previous_observation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observed events of a recurrent `time_to_event` endpoint (issue #401), read only by\nthat endpoint's own hazard and only from the left (`side: before`). Under `last` the\nprocess's origin counts as an anchor too (the state start, or the declared event before a\ndelayed entry), so the clock is the current gap; `first` and `{index: n}` count events\nalone, so `has_time_anchor` of the `n`-th says whether `n` events have happened.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "event",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "Variation": {
+      "additionalProperties": false,
+      "properties": {
+        "lower": {
+          "description": "Bounds in the parameter's own unit; a draw outside them is `impossible_bounds`.",
+          "format": "double",
+          "type": "number"
+        },
+        "measure": {
+          "$ref": "#/$defs/Measure"
+        },
+        "parameter": {
+          "description": "A compiled population parameter (`BW`, `<compound>_FU`, `<compound>_CLINT`, ...).",
+          "type": "string"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "measure",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-population/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "constraints": {
+      "description": "Joint constraints on the varied parameters' values, each an expression of the model\ngrammar over `fixed` leaves.",
+      "items": {
+        "$ref": "#/$defs/Constraint"
+      },
+      "type": "array"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "plausibility": {
+      "description": "Plausibility rules on the protocol's sampled observations.",
+      "items": {
+        "$ref": "#/$defs/Plausibility"
+      },
+      "type": "array"
+    },
+    "provenance": {
+      "description": "Where the variation came from.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-population/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "size": {
+      "description": "How many candidates are drawn.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "variation": {
+      "items": {
+        "$ref": "#/$defs/Variation"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "provenance",
+    "size",
+    "seed",
+    "variation"
+  ],
+  "title": "MANTRA PBPK virtual population",
+  "type": "object"
+}

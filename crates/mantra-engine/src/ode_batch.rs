@@ -25,6 +25,7 @@
 //! than the item's leaves, its start and a schedule every item of the subject shares.
 
 pub mod records;
+mod terms;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -39,11 +40,16 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::contracted_adjoint::batch::effects::{EffectsLanes, EffectsScore, EffectsSwept};
 use crate::contracted_adjoint::batch::{LaneSweep, RecordCotangents, SweepLanes, SweepProblem};
 pub use crate::explicit_flat::ExplicitTableau;
 use crate::explicit_flat::FlatJet;
 
+use crate::value_batch::{
+    ValueAnswer, ValueBatch, ValueBatchBackend, ValueItems, ValueProblem, ValueTables,
+};
 use records::{Call, Key, Known, LaneScore, OdeRecords, OdeScoring, ReadPlace, Table};
+use terms::TermBatch;
 
 /// Why a plan or a subject has no batched solve.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,6 +240,20 @@ pub trait OdeBatchBackend: Send + Sync {
     ) -> std::result::Result<Vec<LaneSweep>, String> {
         Err(format!("{} has no backward pass", self.name()))
     }
+    /// The contracted adjoint over the random effects (issue #480): each lane's forward solve on
+    /// their second-order jets and, after `score` has read its predictions, its contracted sweep
+    /// back. One result per lane, in order; `Err` as for [`Self::solve`].
+    fn sweep_effects(
+        &self,
+        _problem: &SweepProblem,
+        _lanes: &EffectsLanes,
+        _score: &EffectsScore<'_>,
+    ) -> std::result::Result<Vec<std::result::Result<EffectsSwept, String>>, String> {
+        Err(format!(
+            "{} has no pass over the random effects",
+            self.name()
+        ))
+    }
 }
 
 /// What a pass's solves meet on this thread.
@@ -245,6 +265,35 @@ enum Active {
     Scored(Scored),
     /// The engine's own pass, its observation term noted.
     Noted(Option<f64>),
+    /// The pass is stopped at its observation term, whose random effects are kept.
+    Term(TermCapture),
+    /// The pass is stopped where it asks for its subject's predictions, whose random effects are
+    /// kept.
+    Predict(TermCapture),
+    /// The predictions the pass asks for are these numbers.
+    Predicted(Predicted),
+    /// The engine's own pass, the predictions it asked for noted.
+    NotedPredictions(Option<Vec<f64>>),
+}
+
+/// A pass's predictions in hand.
+struct Predicted {
+    effects: Vec<f64>,
+    numbers: Vec<f64>,
+    taken: bool,
+    /// Whether the pass asked for anything more.
+    more: bool,
+}
+
+/// What a pass run to its observation term is asked for there ([`terms`]).
+struct TermCapture {
+    /// The addresses of the plan and the subject the item is of.
+    plan: usize,
+    subject: usize,
+    /// The random effects of the pass's first term, where it is the item's.
+    effects: Option<Vec<f64>>,
+    /// How many terms the pass asked for.
+    calls: usize,
 }
 
 struct Capture {
@@ -429,9 +478,14 @@ impl<T: BatchedJet> Solve<'_, T> {
     }
 }
 
-/// The observation term of `plan` at `effects` where the batch in force has it already. A pass
-/// to its first solve learns here that it is one.
-pub(crate) fn score(plan: &ExecutableModelPlan, effects: &[f64]) -> Option<f64> {
+/// The observation term of `subject` under `plan` at `effects` where the batch in force has it
+/// already. A pass to its first solve learns here that it is one, and a pass run to its term is
+/// stopped here by an error whose result is never read.
+pub(crate) fn score(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    effects: &[f64],
+) -> Option<Result<f64>> {
     ACTIVE.with(|active| match active.borrow_mut().as_mut()? {
         // A pass of another order is no term, whatever terms it reads on its way.
         Active::Capture(capture) if capture.problem.order != OdeBatchOrder::Value => None,
@@ -444,16 +498,77 @@ pub(crate) fn score(plan: &ExecutableModelPlan, effects: &[f64]) -> Option<f64> 
             });
             None
         }
+        Active::Term(capture) => {
+            capture.calls += 1;
+            let is_the_item_s = capture.plan == std::ptr::from_ref(plan) as usize
+                && capture.subject == std::ptr::from_ref(subject) as usize;
+            if capture.calls > 1 || !is_the_item_s {
+                return None;
+            }
+            capture.effects = Some(effects.to_vec());
+            Some(Err(MantraError::Numerical(
+                "the pass was stopped at its observation term".into(),
+            )))
+        }
         Active::Scored(scored) => {
             if scored.taken || !same(effects.iter().copied(), &scored.effects) {
                 scored.more = true;
                 return None;
             }
             scored.taken = true;
-            Some(scored.value)
+            Some(Ok(scored.value))
         }
-        Active::Replay(_) | Active::Noted(_) => None,
+        Active::Predicted(predicted) => {
+            predicted.more = true;
+            None
+        }
+        Active::Replay(_) | Active::Noted(_) | Active::Predict(_) | Active::NotedPredictions(_) => {
+            None
+        }
     })
+}
+
+/// The predictions of `subject` under `plan` at `effects`, one per record that has one in their
+/// order, where the batch in force has them already (issue #480). A pass run to them is stopped
+/// here by an error whose result is never read.
+pub(crate) fn predictions(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    effects: &[f64],
+) -> Option<Result<Vec<f64>>> {
+    ACTIVE.with(|active| match active.borrow_mut().as_mut()? {
+        Active::Predict(capture) => {
+            capture.calls += 1;
+            let is_the_item_s = capture.plan == std::ptr::from_ref(plan) as usize
+                && capture.subject == std::ptr::from_ref(subject) as usize;
+            if capture.calls > 1 || !is_the_item_s {
+                return None;
+            }
+            capture.effects = Some(effects.to_vec());
+            Some(Err(MantraError::Numerical(
+                "the pass was stopped at its predictions".into(),
+            )))
+        }
+        Active::Predicted(predicted) => {
+            if predicted.taken || !same(effects.iter().copied(), &predicted.effects) {
+                predicted.more = true;
+                return None;
+            }
+            predicted.taken = true;
+            Some(Ok(predicted.numbers.clone()))
+        }
+        _ => None,
+    })
+}
+
+/// Tells the batch in force the predictions the engine found itself where [`predictions`] had
+/// none.
+pub(crate) fn note_predictions(found: impl Iterator<Item = f64>) {
+    ACTIVE.with(|active| {
+        if let Some(Active::NotedPredictions(noted @ None)) = active.borrow_mut().as_mut() {
+            *noted = Some(found.collect());
+        }
+    });
 }
 
 /// Tells the batch in force the observation term the engine found itself.
@@ -513,7 +628,14 @@ pub(crate) fn solved<T: BatchedJet>(solve: &Solve<'_, T>) -> Option<Result<Vec<V
                 scored.more = true;
                 None
             }
-            Active::Noted(_) => None,
+            Active::Predicted(predicted) => {
+                predicted.more = true;
+                None
+            }
+            Active::Noted(_)
+            | Active::Term(_)
+            | Active::Predict(_)
+            | Active::NotedPredictions(_) => None,
         }
     })
 }
@@ -599,9 +721,7 @@ fn schedule(
     let refused = |why: &str| OdeBatchRefusal::Subject(why.into());
     let failed = |error: mantra_types::MantraError| OdeBatchRefusal::Subject(error.to_string());
     let CompiledComponent::GenericOde(ode) = &plan.kernel else {
-        return Err(OdeBatchRefusal::Plan(
-            "the plan has no generic_ode component".into(),
-        ));
+        return Err(OdeBatchRefusal::Plan(NO_ODE.into()));
     };
     if !crate::covariates::resolve_subject_smooth_covariates(plan, subject)
         .map_err(failed)?
@@ -812,7 +932,7 @@ pub(crate) fn problem(
 ) -> std::result::Result<OdeBatchProblem, OdeBatchRefusal> {
     let refused = |why: &str| Err(OdeBatchRefusal::Plan(why.into()));
     let CompiledComponent::GenericOde(ode) = &plan.kernel else {
-        return refused("the plan has no generic_ode component");
+        return refused(NO_ODE);
     };
     let method = order.method(solver);
     let Some(pair) = crate::tsit45_jet::ExplicitPair::of(method) else {
@@ -958,6 +1078,8 @@ struct BatchTable {
     /// Whether an item of it has been held against the engine.
     is_held: bool,
 }
+
+const NO_ODE: &str = "the plan has no generic_ode component";
 
 const NOT_HELD: &str = "the score of the subject's first item was not the engine's";
 
@@ -1665,12 +1787,50 @@ impl OdeBatchBackend for Clocked {
         let sweep = || self.backend.sweep(problem, lanes, records);
         self.clock.during(sweep)
     }
+
+    fn sweep_effects(
+        &self,
+        problem: &SweepProblem,
+        lanes: &EffectsLanes,
+        score: &EffectsScore<'_>,
+    ) -> std::result::Result<Vec<std::result::Result<EffectsSwept, String>>, String> {
+        let sweep = || self.backend.sweep_effects(problem, lanes, score);
+        self.clock.during(sweep)
+    }
+}
+
+/// A back end of whole terms on the clock of the run's back end.
+struct ClockedValues {
+    values: Arc<dyn ValueBatchBackend>,
+    clock: Arc<Clocked>,
+}
+
+impl ValueBatchBackend for ClockedValues {
+    fn name(&self) -> String {
+        self.values.name()
+    }
+
+    fn evaluate(
+        &self,
+        problem: &ValueProblem,
+        tables: &Arc<ValueTables>,
+        items: &ValueItems<'_>,
+    ) -> std::result::Result<ValueAnswer, String> {
+        let evaluate = || self.values.evaluate(problem, tables, items);
+        self.clock.clock.during(evaluate)
+    }
 }
 
 /// A back end installed for the work of a run, with what it was asked and did. Reached as task
 /// context, so the work's own code names no device.
 pub struct Installed {
     backend: Arc<Clocked>,
+    /// The back end of whole observation terms, where there is one ([`Self::with_values`]).
+    values: Option<Arc<dyn ValueBatchBackend>>,
+    /// One batch of whole terms per closed form and solver options: its tables are kept.
+    terms: Mutex<Vec<(GenericOdeSolverPolicy, Arc<TermBatch>)>>,
+    /// The same of predictions.
+    predictions: Mutex<Vec<(GenericOdeSolverPolicy, Arc<TermBatch>)>>,
     /// One batch per right-hand side, solver options and order: their arms are kept across calls.
     batches: Mutex<Vec<(BatchKey, Arc<OdeBatch>)>>,
     /// Each gradient problem asked (issue #484), before it had arms and with those met so far.
@@ -1680,11 +1840,37 @@ pub struct Installed {
 
 impl Installed {
     pub fn new(backend: Arc<dyn OdeBatchBackend>) -> Arc<Self> {
+        Self::with(backend, None)
+    }
+
+    /// [`Self::new`] with a back end of whole observation terms as well: a closed form's items
+    /// that are each one term go to it ([`batched_terms`]).
+    pub fn with_values(
+        backend: Arc<dyn OdeBatchBackend>,
+        values: Arc<dyn ValueBatchBackend>,
+    ) -> Arc<Self> {
+        Self::with(backend, Some(values))
+    }
+
+    fn with(
+        backend: Arc<dyn OdeBatchBackend>,
+        values: Option<Arc<dyn ValueBatchBackend>>,
+    ) -> Arc<Self> {
+        let backend = Arc::new(Clocked {
+            backend,
+            clock: BusyClock::default(),
+        });
+        let values = values.map(|values| {
+            Arc::new(ClockedValues {
+                values,
+                clock: Arc::clone(&backend),
+            }) as Arc<dyn ValueBatchBackend>
+        });
         Arc::new(Self {
-            backend: Arc::new(Clocked {
-                backend,
-                clock: BusyClock::default(),
-            }),
+            backend,
+            values,
+            terms: Mutex::default(),
+            predictions: Mutex::default(),
             batches: Mutex::default(),
             sweeps: Mutex::default(),
             report: Mutex::default(),
@@ -1764,6 +1950,164 @@ impl Installed {
     }
 }
 
+impl Installed {
+    /// The batch of whole observation terms `plan`'s items go to, or why it has none.
+    fn terms(
+        &self,
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+    ) -> Result<Arc<TermBatch>> {
+        self.whole(plan, solver, false)
+    }
+
+    /// [`Self::terms`], or with `predictions` the batch of a subject's predictions.
+    fn whole(
+        &self,
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+        predictions: bool,
+    ) -> Result<Arc<TermBatch>> {
+        let refused = |why: String| {
+            MantraError::Unsupported(format!("{} does not run this model: {why}", self.name()))
+        };
+        let Some(values) = &self.values else {
+            return Err(refused(OdeBatchRefusal::Plan(NO_ODE.into()).to_string()));
+        };
+        let kept = if predictions {
+            &self.predictions
+        } else {
+            &self.terms
+        };
+        let mut terms = kept.lock().expect("the batches of terms");
+        let known = terms
+            .iter()
+            .find(|(of, batch)| of == solver && batch.is_of(plan));
+        if let Some((_, batch)) = known {
+            return Ok(Arc::clone(batch));
+        }
+        let batch = if predictions {
+            ValueBatch::of_predictions(Arc::clone(values), plan, *solver)
+        } else {
+            ValueBatch::new(Arc::clone(values), plan, *solver)
+        };
+        let batch = batch.map_err(|why| refused(why.to_string()))?;
+        let batch = Arc::new(TermBatch::new(batch, predictions));
+        terms.push((*solver, Arc::clone(&batch)));
+        Ok(batch)
+    }
+}
+
+/// [`batched`] of items that are each one observation term of their subject, the random effects
+/// alone differing between a subject's items: a sampler's proposals, an importance sample's
+/// draws, a support's points. A plan with a `generic_ode` component goes as [`batched`] sends it.
+/// A closed form's items are evaluated whole by the installed back end where it has a form of the
+/// plan ([`crate::value_batch`], issue #480), bit for bit the engine's; a closed form it has no
+/// form of is refused by name.
+pub fn batched_terms<R: Send>(
+    axis: impl Into<mantra_exec::Axes>,
+    solver: &GenericOdeSolverPolicy,
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    items: &[usize],
+    work: impl Fn(usize) -> R + Sync + Send,
+) -> Result<Vec<R>> {
+    let installed = mantra_exec::context::<Installed>();
+    match (installed, subjects.first()) {
+        (Some(installed), Some((plan, _))) if !has_ode(plan) => {
+            let batch = installed.terms(plan, solver)?;
+            let (found, report) = batch.evaluate(subjects, items, work);
+            installed.count(&report);
+            Ok(found)
+        }
+        _ => batched(axis, solver, subjects, items, work),
+    }
+}
+
+/// [`batched`] of a simulation's items, each a subject's predictions at the random effects it
+/// drew. A plan with a `generic_ode` component goes as [`batched`] sends it. A closed form's
+/// predictions are the installed back end's where it has a form of the plan
+/// ([`crate::value_batch`], issue #480), bit for bit the engine's; a closed form it has no form
+/// of is refused by name.
+pub fn batched_predictions<R: Send>(
+    axis: impl Into<mantra_exec::Axes>,
+    solver: &GenericOdeSolverPolicy,
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    items: &[usize],
+    work: impl Fn(usize) -> R + Sync + Send,
+) -> Result<Vec<R>> {
+    let installed = mantra_exec::context::<Installed>();
+    match (installed, subjects.first()) {
+        (Some(installed), Some((plan, _))) if !has_ode(plan) => {
+            let batch = installed.whole(plan, solver, true)?;
+            let (found, report) = batch.evaluate(subjects, items, work);
+            installed.count(&report);
+            Ok(found)
+        }
+        _ => batched(axis, solver, subjects, items, work),
+    }
+}
+
+/// [`check`] for work whose items go through [`batched_terms`]: what it would say at its first
+/// batch.
+pub fn check_terms(plan: &ExecutableModelPlan, solver: &GenericOdeSolverPolicy) -> Result<()> {
+    match mantra_exec::context::<Installed>() {
+        Some(installed) if !has_ode(plan) => installed.terms(plan, solver).map(|_| ()),
+        _ => check(plan, solver),
+    }
+}
+
+/// Whether the installed back end evaluates `plan`'s observation terms whole and has no solve of
+/// it: a closed form's derivative passes are then the engine's, on the run's threads.
+pub fn takes_terms_alone(plan: &ExecutableModelPlan, solver: &GenericOdeSolverPolicy) -> bool {
+    !has_ode(plan) && is_installed() && check_terms(plan, solver).is_ok()
+}
+
+/// What the engine's derivative passes of a closed form are counted under.
+const PASSES_BESIDE_TERMS: &str = "a closed form's derivative passes have no batched form";
+
+/// [`batched_of_order`] for the derivative passes of work whose terms go through
+/// [`batched_terms`]. Where the installed back end takes the plan's terms alone
+/// ([`takes_terms_alone`]) the passes are the engine's, on the run's threads, and are counted as
+/// its own.
+pub fn batched_passes_beside_terms<R: Send>(
+    axis: impl Into<mantra_exec::Axes>,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    items: &[usize],
+    work: impl Fn(usize) -> R + Sync + Send,
+) -> Result<Vec<R>> {
+    let installed = mantra_exec::context::<Installed>();
+    match (installed, subjects.first()) {
+        (Some(installed), Some((plan, _))) if takes_terms_alone(plan, solver) => {
+            let indices: Vec<usize> = (0..items.len()).collect();
+            let found = mantra_exec::map(axis, &indices, |&item| work(item));
+            let mut report = OdeBatchReport::default();
+            report
+                .engine
+                .insert(PASSES_BESIDE_TERMS.into(), items.len());
+            installed.count(&report);
+            Ok(found)
+        }
+        _ => batched_of_order(axis, solver, order, subjects, items, work),
+    }
+}
+
+/// [`check_of_order`] for such passes: what [`batched_passes_beside_terms`] would say.
+pub fn check_passes_beside_terms(
+    plan: &ExecutableModelPlan,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+) -> Result<()> {
+    if takes_terms_alone(plan, solver) {
+        return Ok(());
+    }
+    check_of_order(plan, solver, order)
+}
+
+fn has_ode(plan: &ExecutableModelPlan) -> bool {
+    matches!(plan.kernel, CompiledComponent::GenericOde(_))
+}
+
 /// `work` of every item, a value pass each, in order (see [`OdeBatch::evaluate`]), at the back end of the run where
 /// one is installed and otherwise on the threads of the current region. A plan the installed
 /// back end has no form of is refused by name, never run elsewhere in silence.
@@ -1839,6 +2183,19 @@ pub fn takes(
     order: OdeBatchOrder,
 ) -> bool {
     is_installed() && check_of_order(plan, solver, order).is_ok()
+}
+
+/// Refuses by name a workload that has no batched form at all, where a back end is installed: a
+/// run that asked for a device and put nothing on it would otherwise end as if it had used one
+/// (issue #480). Nothing is refused where none is installed.
+pub fn refuse_unbatched(why: &str) -> Result<()> {
+    match mantra_exec::context::<Installed>() {
+        Some(installed) => Err(MantraError::Unsupported(format!(
+            "{} does not run this model: {why}",
+            installed.name()
+        ))),
+        None => Ok(()),
+    }
 }
 
 /// Whether a back end is installed for the running work.

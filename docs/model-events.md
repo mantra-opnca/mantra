@@ -248,14 +248,28 @@ with two) emits nothing for that subject.
 ## What is supported
 
 - Rules execute on the `generic_ode` event loops and, where every rule's schedule is known before
-  the solve, on four closed-form kernels themselves (issue #332): `one_compartment_linear`,
-  `one_compartment_michaelis_menten`, `matrix_exponential`, and `mammillary_linear` dosed into
-  central or into one whole depot. Such a plan keeps its kernel and has no notice. Its triggers are
+  the solve, on six closed-form kernels themselves (issue #332): `one_compartment_linear`,
+  `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`,
+  `matrix_exponential`, `mammillary_linear` dosed into central or into depots (a generated
+  dose is split by the depots' fractions and enters a depot's release window as a supplied dose
+  does) or into an absorption submodel, alone or beside depots (a generated dose joins the
+  submodel's dose history, its moving instant carried by the lag, and a reset empties the history of
+  the doses in flight), and `transit_absorption_linear` with a fixed integer stage count of at most 16, on its
+  explicit stage chain (the ordinary kernel keeps a dose history, which has no state a rule acts
+  on). A rule's reset of that kernel, or beside an absorption submodel, is of every compartment: one
+  that names compartments is refused at compile, because the absorption stages or history cannot be
+  partially reset. A rule's dose gives a submodel its amount alone: one whose amount or
+  bioavailability the submodel declares itself, or whose rate, duration or lag the submodel reads
+  from each dose's record, is refused at compile. Such a plan keeps its kernel and has no notice. Its triggers are
   `state_start`, `record` and `event`; its actions are all four; its values read parameters and
-  registers. Every derivative order the kernel has carries a generated instant that moves.
+  registers. Every derivative order the kernel has carries a generated instant that moves; the
+  zero-order clamp carries it exactly through `max` (every derivative past the depletion is zero).
   `crates/mantra-engine/tests/model_events_native.rs` holds each kernel to the `generic_ode` with
-  the same rules, to itself given the events as supplied records, and to written-out timing
-  derivatives.
+  the same rules where the lowering writes one, to itself given the events as supplied records, to
+  written-out timing derivatives (the one-compartment and the zero-order kernels), the transit
+  kernel to the stage chain written out as a `generic_ode` and, for a
+  release window opened at a moving instant, to central differences. A generated reset during a
+  release window is refused by name, as a supplied one is (issue #171).
 - Any other closed-form model with rules is compiled as the `generic_ode` it solves by
   composition's lowering (#34, held to the closed forms as its oracle) and integrated; the plan
   reports compilation notice `lowered_for_model_events`, whose reason names the feature (issue #326,
@@ -265,12 +279,27 @@ with two) emits nothing for that subject.
   group-level effect; `dose_values`; a declared covariate imputation; a cohort mixture, a `frem`
   section, a processed value, a hidden chain or a network; any read of the state, the event time, a
   clock, a marker or `model_event_reached`.
-- What the lowering cannot write exactly stays refused by name: zero-order elimination's clamp, a
-  dose split across depots, absorption submodels and transit dose values. Transit dosing and
-  `iov_lumped` are refused with rules.
+- What the lowering cannot write exactly stays refused by name where a rule needs the lowering:
+  zero-order elimination's clamp and a dose split across depots under a threshold, a guard or a
+  state read; absorption submodels (a dose kept as a history) under a rule that needs the lowering;
+  transit dose values under any rule. Transit dosing (a `generic_ode`'s, and a `transit_absorption_linear` whose stage count is
+  estimated, not an integer or above 16, or whose rules need the lowering) is refused with rules,
+  and so is `iov_lumped` wherever the kernel is a `generic_ode`, authored or lowered to, which has
+  no lumped loop (issue #183).
+- `iov_lumped` on the six closed-form kernels (issue #332). Each occasion group's effects act while
+  that group is in force, on the kernel's parameters and on the rules alike: an event's delay and
+  dose values read the effects of the group that holds the record at the root of its chain (a
+  `state_start` rule the first record's), the event is applied in the group in force where it falls
+  and opens no occasion, and a reset returns to the baseline of that group. So a reset timed by a
+  dose in occasion 1 may act in occasion 2, on occasion 2's baseline, at an instant that moves with
+  occasion 1's effects. `model_events_native.rs` holds each kernel to itself given the events as
+  records, every derivative order to central differences of the order below, and the score to the
+  occasion-level plan on the `generic_ode` occasion loop.
 - The lane passes, the recorded kernel programs (interpreted, compiled or on a device), the factored
-  joint pass, the log-space rerun, the occasion-aware closed-form loops and derived metrics refuse or
-  step aside for a plan with rules, so a native one takes the per-subject loop.
+  joint pass, the log-space rerun, the closed-form loops of an occasion- or period-level block and
+  derived metrics refuse or step aside for a plan with rules, so a native one takes the per-subject
+  loop. Issue #332 closed with these decided: a threshold, guard or state read on a closed form stays
+  on the integrator, whose trajectory decides it, and the batched paths keep stepping aside.
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
   (`switch_jumps.rs`): a delay that depends on a model
@@ -356,8 +385,8 @@ with two) emits nothing for that subject.
   beside rules. `crates/mantra-engine/tests/model_events_dose_values.rs` holds each case against
   closed forms, finite differences and the explicit table.
 
-Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped`, an
-individual parameter that reads the event time, a value that reads the state without `state_read`,
+Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped` on a
+`generic_ode` kernel, an individual parameter that reads the event time, a value that reads the state without `state_read`,
 and every command except
 `simulate`, `evaluate-population`, `fit`, `fit-pipeline`, `uncertainty`, `model-events` and `vpc`
 (`MODEL_EVENT_COMMANDS`). `vpc` (issue #393) compares the replicates' own generated events and reads

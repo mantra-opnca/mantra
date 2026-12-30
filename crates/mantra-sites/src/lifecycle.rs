@@ -4,6 +4,7 @@
 //! Retries are of observation and transfer only. A submission is never repeated on its own: an
 //! uncertain one is resolved by asking the manager for the job by its name.
 
+use crate::hooks::JobFacts;
 use crate::profile::{BatchManager, Manager};
 use crate::template::{fill, quote};
 use crate::transport::{one_line, Site, SiteError};
@@ -13,12 +14,12 @@ use mantra_jobs::record::{
 };
 use mantra_jobs::{
     job_state, record_observation, write_file_atomically, write_json_atomically, JobFiles,
-    JobState, RemoteObservation, RemoteRecord, RemoteState, SubmissionOutcome, SubmitAttempt,
-    JOB_REMOTE_SCHEMA, REMOTE_FILE,
+    JobResources, JobState, RemoteObservation, RemoteRecord, RemoteState, SubmissionOutcome,
+    SubmitAttempt, JOB_REMOTE_SCHEMA, REMOTE_FILE, REMOTE_SCRIPT_FILE, RESOLVED_PROFILE_FILE,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub const SITE_CHECK_SCHEMA: &str = "mantra.site-check/v1alpha1";
@@ -62,6 +63,9 @@ pub struct SiteCheck {
     pub profile_sha256: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hooks_sha256: Option<String>,
+    /// For a profile written in Lua: the settings it resolves to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_profile: Option<crate::ExecutionProfile>,
     pub adapter: String,
     pub site: String,
     pub manager: String,
@@ -210,8 +214,12 @@ pub fn check(site: &Site, local_version: &str) -> SiteCheck {
             outcome: CheckOutcome::Passed,
             detail: format!(
                 "loaded under API {}: {}",
-                crate::HOOKS_API_VERSION,
-                hooks.functions.join(", ")
+                hooks.api_version,
+                if hooks.functions.is_empty() {
+                    "a profile with no function".into()
+                } else {
+                    hooks.functions.join(", ")
+                }
             ),
         });
     }
@@ -220,6 +228,7 @@ pub fn check(site: &Site, local_version: &str) -> SiteCheck {
         profile: site.profile.name.clone(),
         profile_sha256: site.profile_sha256.clone(),
         hooks_sha256: site.hooks_sha256.clone(),
+        resolved_profile: site.written_in_lua.then(|| site.profile.clone()),
         adapter: crate::adapter(),
         site: site.profile.site_description(),
         manager: site.profile.manager.name().to_string(),
@@ -310,6 +319,8 @@ pub fn submit(site: &Site, job_dir: &Path) -> Result<RemoteRecord, SiteError> {
         profile_path: site.profile_path.display().to_string(),
         profile_sha256: site.profile_sha256.clone(),
         hooks_sha256: site.hooks_sha256.clone(),
+        resolved_profile_sha256: None,
+        resources: None,
         adapter: crate::adapter(),
         site: site.profile.site_description(),
         remote_dir: remote.clone(),
@@ -323,6 +334,13 @@ pub fn submit(site: &Site, job_dir: &Path) -> Result<RemoteRecord, SiteError> {
         next_attempt_unix: None,
         retry_until_unix: None,
     };
+    if site.written_in_lua {
+        let bytes = serde_json::to_vec_pretty(&site.profile)
+            .map_err(|e| SiteError::Profile(e.to_string()))?;
+        write_file_atomically(&job_dir.join(RESOLVED_PROFILE_FILE), &bytes)
+            .map_err(|e| SiteError::Transfer(format!("write {RESOLVED_PROFILE_FILE}: {e}")))?;
+        record.resolved_profile_sha256 = Some(mantra_interop::bundle::compute_sha256(&bytes));
+    }
     let refused = |mut record: RemoteRecord, why: String| -> Result<RemoteRecord, SiteError> {
         record.submission = SubmissionOutcome::Refused;
         record.detail = Some(why);
@@ -330,10 +348,20 @@ pub fn submit(site: &Site, job_dir: &Path) -> Result<RemoteRecord, SiteError> {
         Ok(record)
     };
     // Staging: nothing reaches the manager until every input is at the site, whole.
+    let mut resources = None;
     let staged = (|| -> Result<(), SiteError> {
         let result = remote_result(&remote, &request.result)?;
         let local_result = request.result.path();
         let mut argv = request.argv.clone();
+        // A model source names files beside it, which staging one argument would leave behind.
+        if argv
+            .iter()
+            .any(|token| token == "--model-source" || token.starts_with("--model-source="))
+        {
+            return Err(SiteError::Unsupported(
+                "--model-source names a document that reads files beside it, and a job's inputs are staged one file at a time; run the job without it".into(),
+            ));
+        }
         let mut staged_inputs: BTreeMap<PathBuf, String> = BTreeMap::new();
         for slot in argv.iter_mut().skip(2) {
             let token = slot.clone();
@@ -383,18 +411,35 @@ pub fn submit(site: &Site, job_dir: &Path) -> Result<RemoteRecord, SiteError> {
         let bytes = serde_json::to_vec_pretty(&staged_request)
             .map_err(|e| SiteError::Transfer(e.to_string()))?;
         site.put(&format!("{remote}/{REQUEST_FILE}"), &bytes)?;
+        let hook = |e: crate::HookError| SiteError::Hook(e.0);
+        let hooks_with = |name: &str| site.hooks.as_ref().filter(|h| h.has(name));
+        let mut facts = JobFacts {
+            job_id: job_id.clone(),
+            command: request.argv.get(1).cloned().unwrap_or_default(),
+            remote_dir: remote.clone(),
+            ..JobFacts::default()
+        };
+        if site.written_in_lua {
+            describe_job(&mut facts, &request.argv, staged_inputs.keys())?;
+        }
+        if let Some(hooks) = hooks_with("resources") {
+            facts.resources = Some(hooks.resources(&facts).map_err(hook)?);
+            resources.clone_from(&facts.resources);
+        }
         let mut script = vec!["#!/bin/sh".to_string()];
         if let Manager::Batch(batch) = &site.profile.manager {
+            // A template that names a resource this job was not given is refused here, before
+            // anything reaches the manager.
+            fill(&batch.submit, &submit_values(&remote, &job_id, &resources))
+                .map_err(|e| SiteError::Hook(format!("resources: {e}")))?;
             script.extend(batch.script_header.iter().cloned());
         }
+        if let Some(hooks) = hooks_with("header") {
+            script.extend(hooks.header(&facts).map_err(hook)?);
+        }
         script.extend(site.profile.site.environment.iter().cloned());
-        if let Some(hooks) = site.hooks.as_ref().filter(|h| h.has("environment")) {
-            let command = request.argv.get(1).cloned().unwrap_or_default();
-            script.extend(
-                hooks
-                    .environment(&job_id, &command, &remote)
-                    .map_err(|e| SiteError::Hook(e.0))?,
-            );
+        if let Some(hooks) = hooks_with("environment") {
+            script.extend(hooks.environment(&facts).map_err(hook)?);
         }
         script.push(format!("cd {}", quote(&remote)));
         script.push(format!(
@@ -404,6 +449,10 @@ pub fn submit(site: &Site, job_dir: &Path) -> Result<RemoteRecord, SiteError> {
         ));
         let mut text = script.join("\n");
         text.push('\n');
+        if site.written_in_lua {
+            write_file_atomically(&job_dir.join(REMOTE_SCRIPT_FILE), text.as_bytes())
+                .map_err(|e| SiteError::Transfer(format!("write {REMOTE_SCRIPT_FILE}: {e}")))?;
+        }
         site.put(&format!("{remote}/run.sh"), text.as_bytes())?;
         site.run_ok(
             &format!("chmod +x {}", quote(&format!("{remote}/run.sh"))),
@@ -411,6 +460,7 @@ pub fn submit(site: &Site, job_dir: &Path) -> Result<RemoteRecord, SiteError> {
         )?;
         Ok(())
     })();
+    record.resources = resources;
     if let Err(error) = staged {
         return match error {
             // Nothing was submitted: the manager was never asked.
@@ -467,6 +517,64 @@ pub fn submit(site: &Site, job_dir: &Path) -> Result<RemoteRecord, SiteError> {
     Ok(record)
 }
 
+/// What a submission template may name for this job.
+fn submit_values(
+    remote: &str,
+    job_id: &str,
+    resources: &Option<JobResources>,
+) -> BTreeMap<&'static str, String> {
+    let mut values = BTreeMap::from([
+        ("script", format!("{remote}/run.sh")),
+        ("job_id", job_id.to_string()),
+        ("remote_dir", remote.to_string()),
+    ]);
+    values.extend(resources.iter().flat_map(JobResources::values));
+    values
+}
+
+/// The facts of a job its command and inputs state: the whole command, its `--threads`, the
+/// inputs' number and size, and the subjects and records of the event documents among them.
+fn describe_job<'a>(
+    facts: &mut JobFacts,
+    argv: &[String],
+    inputs: impl Iterator<Item = &'a PathBuf>,
+) -> Result<(), SiteError> {
+    facts.argv = argv.to_vec();
+    facts.threads = argv.iter().enumerate().find_map(|(i, token)| {
+        let value = match token.strip_prefix("--threads") {
+            Some("") => argv.get(i + 1)?.as_str(),
+            Some(rest) => rest.strip_prefix('=')?,
+            None => return None,
+        };
+        value.parse().ok()
+    });
+    #[derive(Deserialize)]
+    struct Events {
+        schema_version: String,
+        records: Vec<EventSubject>,
+    }
+    #[derive(Deserialize)]
+    struct EventSubject {
+        subject: String,
+    }
+    for path in inputs {
+        let bytes = std::fs::read(path)
+            .map_err(|e| SiteError::Transfer(format!("read {}: {e}", path.display())))?;
+        facts.inputs += 1;
+        facts.input_bytes += bytes.len() as u64;
+        if let Some(events) = serde_json::from_slice::<Events>(&bytes)
+            .ok()
+            .filter(|events| events.schema_version.starts_with("mantra.events/"))
+        {
+            let subjects: BTreeSet<&str> =
+                events.records.iter().map(|r| r.subject.as_str()).collect();
+            *facts.subjects.get_or_insert(0) += subjects.len() as u64;
+            *facts.records.get_or_insert(0) += events.records.len() as u64;
+        }
+    }
+    Ok(())
+}
+
 /// The jobs the manager holds by the job's name, where the profile can ask.
 fn find_by_name(
     site: &Site,
@@ -502,12 +610,7 @@ fn offer(
     record: &mut RemoteRecord,
     job_id: &str,
 ) -> Result<(), SiteError> {
-    let script = format!("{}/run.sh", record.remote_dir);
-    let values = BTreeMap::from([
-        ("script", script),
-        ("job_id", job_id.to_string()),
-        ("remote_dir", record.remote_dir.clone()),
-    ]);
+    let values = submit_values(&record.remote_dir, job_id, &record.resources);
     let command = fill(&batch.submit, &values).map_err(SiteError::Profile)?;
     let mut attempt = SubmitAttempt {
         at: now(),

@@ -58,6 +58,8 @@ the exclusion flag with its reason. Every combination has one rule. The rules th
 | row | record | declared by |
 | --- | --- | --- |
 | dose, missing flag raised or not | dose | `events.codes` |
+| reset (`EVID = 3`), missing flag raised or not | a reset of every compartment | `events.codes`, `resets.to` |
+| reset then dose (`EVID = 4`) | a reset, then the row's dose: two records | `events.codes`, `resets.to` |
 | a number, no flag | observed | |
 | no value, missing flag raised, no other flag | missing | `observations.missing_flag` |
 | below-limit flag, valid lower limit | left-censored at the limit | `below_limit.on_flag: censor` |
@@ -77,6 +79,14 @@ Everything else is refused. In particular:
   while its example repeats it on every record. `dosing.on_observation_rows: annotation` drops the
   repeats and counts them, and still refuses an amount that no dose row of the subject gives.
 - **An excluded dose is refused.** Dropping it would change the exposure, and no disposition is defined.
+  The same holds for a reset row, which also carries no value, no flag and no dose field
+  (`dose_field_on_reset`: a reset that doses is `EVID = 4`).
+- **A reset says what it meant** (issue #495, `docs/reset-steady-state-conventions.md`). A request
+  that maps a code to `reset` or `reset_then_dose` declares `resets.to`: `zero` for NONMEM's reset,
+  `declared_initial` for one that restores the model's initial amounts. The resolved profile and
+  the bound document carry it, and the generic binding's refusals apply unchanged
+  (`docs/data-binding.md`, "Resets"). In `event_order.sequence` both classes are the kind `reset`;
+  a reset-then-dose row's dose takes the order right after its reset.
 
 `validation/adppk_binding/README.md` shows the table as a figure and holds all of it, under every
 policy, to an independent statement of the rules.
@@ -97,8 +107,9 @@ policy, to an independent statement of the rules.
 | §3.2, §5 | partial dates and times | refused | never completed; a retained date column may keep one as text |
 | §3.2 | collection intervals (`AENDTM` after `ADTM`) | refused | an interval collection has no reading |
 | §3.2 | `EVID` 0 and 1 | conditional | `events.codes` |
-| §3.2 | `EVID` 2, 3, 4 | refused | resets and other events have no reading in this revision |
-| §3.2 | `SS`, `RESET` | conditional | accepted only where every cell holds a declared inactive code |
+| §3.2 | `EVID` 3 and 4 | conditional | `events.codes` with `resets.to` (issue #495); refused inside an infusion, an unfinished `ADDL` or a model lag, and where time goes back |
+| §3.2 | `EVID` 2 | refused | other events have no reading in this revision |
+| §3.2 | `SS`, `RESET` | conditional | accepted only where every cell holds a declared inactive code; a steady-state dose has no reading yet (issue #495) |
 | §3.2 | `MDV`, `DV`, `AVAL` | supported | `DV` and `AVAL` together need a declared copy and tolerance |
 | §3.2 | `BLQFL`, `BLQFN`, `ALLOQ` | conditional | the state table; paired flags must agree on every row |
 | §3.2 | `ALQFL`, `ALQFN`, `AULOQ` | conditional | the same on the upper side |

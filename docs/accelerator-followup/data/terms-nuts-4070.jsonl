@@ -1,0 +1,33 @@
+{"what": "Issue #480: end-to-end runs of `mantra fit` for the closed form's commands (the one-compartment oral example: `SUBJECTSxRECORDS`, importance sampling at its default 1,000 draws a subject, SAEM at its defaults) and for `nuts` on the myelosuppression example (subjects repeated; 4 chains, 6 warm-up and 6 retained draws, tree depth at most 4). `threads` arms use the machine's 20 threads. `sha256` is of the result without its wall times; a posterior sample's draws file has its own. The `net125` rows are `nuts` on the width study's 125-weight network with two random effects (131 coordinates, its 8 subjects repeated; 4 chains, 4 warm-up and 4 retained draws, tree depth at most 3).", "machine": "RTX 4070 SUPER, i9-10850K, 20 threads, WSL 2, CUDA 12.9", "commit": "f5e75f7ed", "date": "2026-12-29", "not_run": "oral-1000x200-saem was stopped after 11 minutes on the threads, unmeasured."}
+{"case": "oral-24x200-is", "arm": "threads", "seconds": 0.11, "exit": 0, "said": [], "sha256": "e1cfd88d1a8929b6"}
+{"case": "oral-24x200-is", "arm": "cuda", "seconds": 0.51, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 24000 of 24000 items solved on the device, started and compiled in 0.390 s (NVRTC 12.9)"], "sha256": "e1cfd88d1a8929b6"}
+{"case": "oral-1000x8-is", "arm": "threads", "seconds": 0.17, "exit": 0, "said": [], "sha256": "b014d7aa61765470"}
+{"case": "oral-1000x8-is", "arm": "cuda", "seconds": 0.96, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 1000000 of 1000000 items solved on the device, started and compiled in 0.413 s (NVRTC 12.9)"], "sha256": "b014d7aa61765470"}
+{"case": "oral-1000x200-is", "arm": "threads", "seconds": 2.13, "exit": 0, "said": [], "sha256": "2e551fa3400b8120"}
+{"case": "oral-1000x200-is", "arm": "cuda", "seconds": 1.75, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 1000000 of 1000000 items solved on the device, started and compiled in 0.421 s (NVRTC 12.9)"], "sha256": "2e551fa3400b8120"}
+{"case": "oral-10000x8-is", "arm": "threads", "seconds": 1.67, "exit": 0, "said": [], "sha256": "e5065927a373ca37"}
+{"case": "oral-10000x8-is", "arm": "cuda", "seconds": 5.6, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 10000000 of 10000000 items solved on the device, started and compiled in 0.415 s (NVRTC 12.9)"], "sha256": "e5065927a373ca37"}
+{"case": "oral-1000x8-saem", "arm": "threads", "seconds": 48.83, "exit": 0, "said": [], "sha256": "b9ca21d58be07a94"}
+{"case": "oral-1000x8-saem", "arm": "cuda", "seconds": 84.55, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 6600000 of 7000000 items solved on the device, started and compiled in 0.422 s (NVRTC 12.9)"], "sha256": "b9ca21d58be07a94"}
+{"case": "friberg-24-nuts", "arm": "threads-forward", "seconds": 1.86, "exit": 0, "said": [], "sha256": "0269e91d78d67e3b"}
+{"case": "friberg-24-nuts", "arm": "threads-adjoint", "seconds": 2.37, "exit": 0, "said": [], "sha256": "407c88bbe2788f5c"}
+{"case": "friberg-24-nuts", "arm": "cuda-adjoint", "seconds": 16.87, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 5007 of 5280 items solved on the device, started and compiled in 1.527 s (NVRTC 12.9)"], "sha256": "407c88bbe2788f5c"}
+{"case": "friberg-96-nuts", "arm": "threads-forward", "seconds": 4.59, "exit": 0, "said": [], "sha256": "4d18df1c29f14522"}
+{"case": "friberg-96-nuts", "arm": "threads-adjoint", "seconds": 6.49, "exit": 0, "said": [], "sha256": "52872ee49698bae5"}
+{"case": "friberg-96-nuts", "arm": "cuda-adjoint", "seconds": 16.06, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 14922 of 16224 items solved on the device, started and compiled in 0.491 s (NVRTC 12.9)"], "sha256": "52872ee49698bae5"}
+{"case": "friberg-384-nuts", "arm": "threads-forward", "seconds": 14.36, "exit": 0, "said": [], "sha256": "3a234dfb1de7a4a0"}
+{"case": "friberg-384-nuts", "arm": "threads-adjoint", "seconds": 25.52, "exit": 0, "said": [], "sha256": "5cf51ce070bfc9d4"}
+{"case": "friberg-384-nuts", "arm": "cuda-adjoint", "seconds": 24.48, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 49673 of 56064 items solved on the device, started and compiled in 0.486 s (NVRTC 12.9)"], "sha256": "5cf51ce070bfc9d4"}
+{"case": "friberg-1536-nuts", "arm": "threads-adjoint", "seconds": 85.96, "exit": 0, "said": [], "sha256": "06996ac1689c1ca7"}
+{"case": "friberg-1536-nuts", "arm": "cuda-adjoint", "seconds": 55.28, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 158164 of 185856 items solved on the device, started and compiled in 0.505 s (NVRTC 12.9)"], "sha256": "06996ac1689c1ca7"}
+{"case": "friberg-1536-nuts", "arm": "threads-forward", "seconds": 48.86, "exit": 0, "said": [], "sha256": "5b04f565724d7710"}
+{"case": "net125-8-nuts", "arm": "cuda-adjoint", "seconds": 46.59, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 373 of 600 items solved on the device, started and compiled in 14.748 s (NVRTC 12.9)"], "sha256": "793087ba70b47825"}
+{"case": "net125-8-nuts", "arm": "threads-adjoint", "seconds": 1.34, "exit": 0, "said": [], "sha256": "793087ba70b47825"}
+{"case": "net125-8-nuts", "arm": "threads-forward", "seconds": 22.62, "exit": 0, "said": [], "sha256": "3e520625185f9a6b"}
+{"case": "net125-64-nuts", "arm": "cuda-adjoint", "seconds": 66.0, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 2599 of 4032 items solved on the device, started and compiled in 26.733 s (NVRTC 12.9)"], "sha256": "48683782f6d3f633"}
+{"case": "net125-64-nuts", "arm": "threads-adjoint", "seconds": 3.97, "exit": 0, "said": [], "sha256": "48683782f6d3f633"}
+{"case": "net125-64-nuts", "arm": "threads-forward", "seconds": 34.62, "exit": 0, "said": [], "sha256": "1fa3e841b959848f"}
+{"case": "net125-256-nuts", "arm": "cuda-adjoint", "seconds": 76.31, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 10111 of 14848 items solved on the device, started and compiled in 41.944 s (NVRTC 12.9)"], "sha256": "8e55c8ba9f598c25"}
+{"case": "net125-256-nuts", "arm": "threads-adjoint", "seconds": 9.49, "exit": 0, "said": [], "sha256": "8e55c8ba9f598c25"}
+{"case": "net125-1024-nuts", "arm": "cuda-adjoint", "seconds": 99.98, "exit": 0, "said": ["cuda (NVIDIA GeForce RTX 4070 SUPER): 35328 of 49152 items solved on the device, started and compiled in 34.488 s (NVRTC 12.9)"], "sha256": "14e335e2b916f3ad"}
+{"case": "net125-1024-nuts", "arm": "threads-adjoint", "seconds": 32.98, "exit": 0, "said": [], "sha256": "14e335e2b916f3ad"}

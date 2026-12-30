@@ -35,8 +35,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
-use crate::held_zero_form::HeldAtZero;
 use crate::expectation_maximization::SubjectUpdateFailure;
+use crate::held_zero_form::HeldAtZero;
 use crate::run_context::FitRunContext;
 use crate::{FitConfig, OptimizerKind};
 

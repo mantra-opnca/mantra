@@ -857,7 +857,7 @@ These are research-capability tiers, not claims of parity with general-purpose N
 | Simulation and simulation with uncertainty | ✓ | ✓ | ✓ | ✓ |
 | EBE, shrinkage, residual diagnostics |  | ✓ | ✓ | ✓ |
 | Simulation-estimation verification of designs |  | targeted | ✓ | ✓ |
-| Binary/ordinal/count/TTE geometry | registry design |  |  | X |
+| Binary/ordinal/count/TTE geometry | registry design |  |  | X (information delivered, #57: `validation/discrete_geometry`; curvature of the metric adds nothing) |
 | DAE/DDE/SDE models | adapter design |  |  | X |
 | VEM/full-Bayes variational geometry |  |  |  | X |
 | Neural covariate/structural/ODE components (#56/#103) |  |  |  | targeted (G3) |
@@ -1421,7 +1421,8 @@ Metric approximations and information loss under censoring, sparsity, IOV, and m
 - Mean-field and structured-covariance VEM.
 - Variational natural gradients and posterior-manifold diagnostics.
 - Neural-scale extensions beyond the G3 envelope (variational, amortized, or $10^4$–$10^5+$-weight inference).
-- Discrete/count/TTE information geometry.
+- Discrete/count/TTE information geometry (#57, closed: the exact information of an event time, and
+  which operators hold as events become sparse; [`validation/discrete_geometry`](../validation/discrete_geometry/README.md)).
 - Large-model matrix-free, low-rank, and accelerator metrics.
 - Accuracy-runtime frontier against importance, stochastic, or Bayesian references.
 

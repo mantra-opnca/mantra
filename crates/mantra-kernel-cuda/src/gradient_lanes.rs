@@ -45,7 +45,7 @@ impl SweepState {
 }
 
 /// `gradient_drive.h`'s status of a lane whose steps did not fit.
-const KEPT_FULL: i32 = 9;
+pub(crate) const KEPT_FULL: i32 = 9;
 /// Of a lane whose walk took another path than the recorded one.
 const WALK: i32 = 10;
 
@@ -462,6 +462,12 @@ impl Packed {
             column(&|record| record.unwrap_or(0.0)),
             column(&|record| f64::from(record.is_some())),
         )
+    }
+
+    /// `lane`, which stands at a reset the host has closed, goes on past `count` of them.
+    pub fn pass_resets(&mut self, lane: usize, count: usize) {
+        self.sweeps[lane].step = count as i32;
+        self.states[lane].resume();
     }
 
     /// The lanes' answers from what the runs left; `sums` where the lanes scored their own records.

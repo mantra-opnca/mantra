@@ -20,11 +20,11 @@ use super::{FailedSubjectPolicy, IterativeTwoStagePolicy, ITERATIVE_TWO_STAGE_OB
 use crate::episode::{EpisodeDriver, EpisodeEnd, EpisodeStop};
 use crate::expectation_maximization::classes;
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
-use crate::held_zero_form::HeldAtZero;
 use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SurrogatePoint,
     CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
+use crate::held_zero_form::HeldAtZero;
 use crate::run_context::FitRunContext;
 use crate::{FitConfig, OptimizerKind};
 

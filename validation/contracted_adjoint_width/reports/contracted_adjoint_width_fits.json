@@ -1,0 +1,127 @@
+{
+ "schema": "mantra.contracted-adjoint-width-fits/v1",
+ "issue": 502,
+ "head": "fe1fa80025535a2825cd7cde9169ece6636cc609",
+ "working_tree_dirty": false,
+ "build_profile": "heavy",
+ "threads": 4,
+ "cells_head": "ad1a9fa1747e9a9fca3dee2c1bedee584d351900",
+ "why": "The study's 8-effect fit ended in an error: a step was accepted, the derivatives at its point could not be computed, and the closing evaluation there failed too, which lost the fit. A fit now ends at the point before such a step and says so. The fits were run again after that change; the cells were not.",
+ "superseded": {
+  "6": {
+   "wall_seconds": 13.718085374683142,
+   "converged": false,
+   "objective": 94.30906676400397,
+   "iterations": 30
+  },
+  "8": {
+   "wall_seconds": 330.32305254228413,
+   "error": "Error: numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
+  },
+  "16": {
+   "wall_seconds": 640.4680117089301,
+   "converged": false,
+   "objective": 116.47501774275861,
+   "iterations": 17
+  }
+ },
+ "fits": {
+  "6": {
+   "wall_seconds": 13.575666207820177,
+   "processor_seconds": 47.076996,
+   "converged": false,
+   "objective": 94.30906676400397,
+   "iterations": 30,
+   "evaluations": {
+    "objective": 36,
+    "gradient": 30
+   },
+   "execution": {
+    "numerical_mode": "strict",
+    "reduction": "ordered_left_fold",
+    "ode_gradient": "contracted_adjoint"
+   },
+   "gradient_realization": "contracted_adjoint",
+   "last_iteration": {
+    "gradient_norm": 31.37818572644526,
+    "step": 1.0
+   },
+   "boundary_diagnostics": [
+    "Omega is near-singular: eigenvalue ratio 1.864e4 exceeds 1e4 (min 1.383e-4, max 2.577e0)",
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 21 free Omega log-Cholesky coordinates (eta dimension 6); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified"
+   ],
+   "said": [],
+   "declared_few_subjects": [
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 21 free Omega log-Cholesky coordinates (eta dimension 6); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified"
+   ]
+  },
+  "8": {
+   "wall_seconds": 333.2851929166354,
+   "processor_seconds": 563.90647,
+   "converged": false,
+   "objective": 113.46476072875843,
+   "iterations": 29,
+   "evaluations": {
+    "objective": 77,
+    "gradient": 29
+   },
+   "execution": {
+    "numerical_mode": "strict",
+    "reduction": "ordered_left_fold",
+    "ode_gradient": "contracted_adjoint"
+   },
+   "gradient_realization": "contracted_adjoint",
+   "last_iteration": {
+    "gradient_norm": 77547.61359732773,
+    "step": 1.52587890625e-05
+   },
+   "boundary_diagnostics": [
+    "4 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 36 free Omega log-Cholesky coordinates (eta dimension 8); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified",
+    "1 of 8 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s01 (smallest prior-whitened eigenvalue 0.00755: the approximating Gaussian has 133 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject",
+    "the fit stopped at the point before the last step it accepted: at that step's point the derivatives the optimizer continues from could not be computed (numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_fail...) and neither could its closing evaluation (numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_fail...), so the step is not kept; it is not converged"
+   ],
+   "said": [
+    "warning: 1 of 8 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s01 (smallest prior-whitened eigenvalue 0.00755: the approximating Gaussian has 133 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject"
+   ],
+   "declared_few_subjects": [
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 36 free Omega log-Cholesky coordinates (eta dimension 8); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified"
+   ]
+  },
+  "16": {
+   "wall_seconds": 638.8275525001809,
+   "processor_seconds": 1678.3955999999998,
+   "converged": false,
+   "objective": 116.47501774275861,
+   "iterations": 17,
+   "evaluations": {
+    "objective": 90,
+    "gradient": 17
+   },
+   "execution": {
+    "numerical_mode": "strict",
+    "reduction": "ordered_left_fold",
+    "ode_gradient": "contracted_adjoint"
+   },
+   "gradient_realization": "contracted_adjoint",
+   "last_iteration": {
+    "gradient_norm": 2493600.8165610116,
+    "step": 0.0
+   },
+   "boundary_diagnostics": [
+    "1 of 8 subjects' conditional mode stopped at the objective's numerical resolution (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the mode is as precise as the objective allows and is reported as converged",
+    "3 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 136 free Omega log-Cholesky coordinates (eta dimension 16); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified",
+    "whether a variance or a residual scale has collapsed could not be assessed at the fitted point: the expected information could not be assembled there (numerical failure: subject s08 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it))",
+    "2 of 8 subjects have a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s08 (smallest prior-whitened eigenvalue 0.000453: the approximating Gaussian has 2205 times the prior's variance along its widest direction), s05 (smallest prior-whitened eigenvalue 0.264: the approximating Gaussian has 3.78 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for those blocks and a fit may have followed them here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject",
+    "the line search accepted no step at the last iteration, with the gradient norm (2.494e6) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
+   ],
+   "said": [
+    "warning: 2 of 8 subjects have a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s08 (smallest prior-whitened eigenvalue 0.000453: the approximating Gaussian has 2205 times the prior's variance along its widest direction), s05 (smallest prior-whitened eigenvalue 0.264: the approximating Gaussian has 3.78 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for those blocks and a fit may have followed them here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject"
+   ],
+   "declared_few_subjects": [
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 136 free Omega log-Cholesky coordinates (eta dimension 16); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified"
+   ]
+  }
+ }
+}

@@ -1,0 +1,1502 @@
+{
+ "schema_version": "mantra.validation.discrete-geometry/v1alpha1",
+ "issue": 57,
+ "mode": "smoke",
+ "provenance": {
+  "head": "93b0ff04adb74a418bb8174d6058a0e836b40274",
+  "working_tree_dirty": false
+ },
+ "seed": 57,
+ "subjects": 200,
+ "replicates": 2,
+ "quadrature_nodes": 15,
+ "more_quadrature_nodes": 40,
+ "classes": {
+  "supported": 1.1,
+  "degraded": 1.5
+ },
+ "criteria": {
+  "conditional_relative": 1e-06,
+  "monte_carlo_z": 5.0,
+  "quadrature_factor": 1.02,
+  "conditional_scalar_curvature": 0.001
+ },
+ "curvature_adds": 0.2,
+ "cells": {
+  "binary_even": {
+   "design": {
+    "family": "binary",
+    "records": 8,
+    "B0": 0.0,
+    "B1": 0.7,
+    "OMEGA": 0.5
+   },
+   "singular": false,
+   "expected": {
+    "outcomes": 18,
+    "probability": 1.0000000000000004,
+    "exact_information": [
+     [
+      0.9191945241215675,
+      0.447179253008596,
+      -0.04916375511599073
+     ],
+     [
+      0.447179253008596,
+      0.447179253008596,
+      -0.04916375511599074
+     ],
+     [
+      -0.04916375511599074,
+      -0.04916375511599075,
+      0.32964271419378743
+     ]
+    ],
+    "smallest_unit_eigenvalue": 0.3014107667197393,
+    "operators": {
+     "conditional_at_zero": {
+      "information": [
+       [
+        1.8868514931724374,
+        0.8868514931724366
+       ],
+       [
+        0.8868514931724366,
+        0.8868514931724366
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.3144224450047946,
+      "factor": 2.118575523292046,
+      "class": "unsupported",
+      "rest_estimated_factor": 2.1185755232920456,
+      "standard_error_ratio": {
+       "B0": 0.6870336753849634,
+       "B1": 0.6959973531951392
+      }
+     },
+     "conditional_at_modes": {
+      "information": [
+       [
+        1.8083871026995848,
+        0.8595758874034497
+       ],
+       [
+        0.8595758874034497,
+        0.8595758874034497
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.310560103366363,
+      "factor": 2.0101282169513697,
+      "class": "unsupported",
+      "rest_estimated_factor": 2.0101282169513697,
+      "standard_error_ratio": {
+       "B0": 0.7053231201028658,
+       "B1": 0.7105225446036288
+      }
+     },
+     "laplace_score": {
+      "information": [
+       [
+        0.9216122470350359,
+        0.44835764584865273
+       ],
+       [
+        0.44835764584865273,
+        0.44835764584865273
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.3025097013231087,
+      "factor": 1.002635168854835,
+      "class": "supported",
+      "rest_estimated_factor": 1.019349463929432,
+      "standard_error_ratio": {
+       "B0": 0.9986897723711599,
+       "B1": 0.9944400001039847
+      }
+     },
+     "laplace_hessian": {
+      "information": [
+       [
+        0.9177935778244084,
+        0.44647427082490265,
+        -0.049287596432019215
+       ],
+       [
+        0.44647427082490265,
+        0.44647427082490265,
+        -0.049287596432019215
+       ],
+       [
+        -0.049287596432019215,
+        -0.049287596432019215,
+        0.3457485278259919
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1",
+       "OMEGA"
+      ],
+      "smallest_unit_eigenvalue": 0.30147421134079516,
+      "factor": 1.049568083600494,
+      "class": "supported",
+      "rest_estimated_factor": 1.049568083600494,
+      "standard_error_ratio": {
+       "B0": 1.0007380425247994,
+       "B1": 1.0005907708456283,
+       "OMEGA": 0.9761035250420336
+      }
+     }
+    },
+    "conditional_relative": 4.440892098500626e-16,
+    "monte_carlo": {
+     "samples": 100,
+     "information": [
+      [
+       1.5290716898137469,
+       0.7351929167171152
+      ],
+      [
+       0.7351929167171152,
+       0.7753468347181522
+      ]
+     ],
+     "largest_z": 1.5239771954416297
+    }
+   },
+   "fits": {
+    "laplace": {
+     "planned": 2,
+     "failed": 0,
+     "converged": 2,
+     "observed": {
+      "reported": 2,
+      "qualified": 2,
+      "compared": 2,
+      "median_factor": 1.0518811035242397,
+      "factor_90": 1.1516039566008223,
+      "class": "degraded",
+      "converged_factor_90": 1.1516039566008223,
+      "fit_diagnostics": {},
+      "coverage": {
+       "B0": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "B1": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "OMEGA": {
+        "covered": 1,
+        "of": 2,
+        "rate": 0.5,
+        "interval": [
+         0.01257911709342505,
+         0.9874208829065749
+        ]
+       }
+      }
+     },
+     "blocks": {
+      "reported": 2,
+      "qualified": 2,
+      "compared": 2,
+      "median_factor": 1.3734098211981285,
+      "factor_90": 1.4893213961481035,
+      "class": "degraded",
+      "converged_factor_90": 1.4893213961481035,
+      "fit_diagnostics": {},
+      "coverage": {
+       "B0": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "B1": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "OMEGA": {
+        "covered": 1,
+        "of": 2,
+        "rate": 0.5,
+        "interval": [
+         0.01257911709342505,
+         0.9874208829065749
+        ]
+       }
+      }
+     }
+    },
+    "quadrature": {
+     "planned": 2,
+     "failed": 0,
+     "converged": 2,
+     "observed": {
+      "reported": 2,
+      "qualified": 2,
+      "compared": 2,
+      "median_factor": 1.000000000003641,
+      "factor_90": 1.0000000022684863,
+      "class": "supported",
+      "converged_factor_90": 1.0000000022684863,
+      "fit_diagnostics": {},
+      "coverage": {
+       "B0": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "B1": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "OMEGA": {
+        "covered": 1,
+        "of": 2,
+        "rate": 0.5,
+        "interval": [
+         0.01257911709342505,
+         0.9874208829065749
+        ]
+       }
+      }
+     }
+    }
+   },
+   "data_sets": [
+    {
+     "replicate": 0,
+     "arms": {
+      "laplace": {
+       "converged": true,
+       "estimate": [
+        -0.11432610347627539,
+        0.6709651544009558,
+        -0.95659117951387
+       ],
+       "exact_smallest_unit_eigenvalue": 0.3003078500936682,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.3004131652089399,
+        "standard_error": [
+         0.08175597882123742,
+         0.11760197778995353,
+         0.24382256711321332
+        ],
+        "covers": [
+         true,
+         true,
+         false
+        ],
+        "factor": 1.1516039566008223
+       },
+       "blocks": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.3026011317388002,
+        "standard_error": [
+         0.08084483070405991,
+         0.1159233752495577,
+         0.22727321996968852
+        ],
+        "covers": [
+         true,
+         true,
+         false
+        ],
+        "factor": 1.3734098211981285
+       }
+      },
+      "quadrature": {
+       "converged": true,
+       "estimate": [
+        -0.11464008438730976,
+        0.672562812847295,
+        -0.9046328590321343
+       ],
+       "exact_smallest_unit_eigenvalue": 0.3002188717235206,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.30021887172349776,
+        "standard_error": [
+         0.08282105802079141,
+         0.11909151117035725,
+         0.23462422576252417
+        ],
+        "covers": [
+         true,
+         true,
+         false
+        ],
+        "factor": 1.000000000003641
+       }
+      }
+     }
+    },
+    {
+     "replicate": 1,
+     "arms": {
+      "laplace": {
+       "converged": true,
+       "estimate": [
+        0.05517481044225166,
+        0.5566211003632321,
+        -0.3702234096729236
+       ],
+       "exact_smallest_unit_eigenvalue": 0.2999381549711986,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.2999766044408117,
+        "standard_error": [
+         0.10172728169655203,
+         0.14598109716103214,
+         0.1252670836221361
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.0518811035242397
+       },
+       "blocks": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.30095729595415993,
+        "standard_error": [
+         0.10014065262932517,
+         0.14325398441288703,
+         0.10731836109597061
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.4893213961481035
+       }
+      },
+      "quadrature": {
+       "converged": true,
+       "estimate": [
+        0.05531726199019673,
+        0.5589884451214138,
+        -0.3301122427086293
+       ],
+       "exact_smallest_unit_eigenvalue": 0.2997968037615631,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.2997968037706547,
+        "standard_error": [
+         0.10377610207657824,
+         0.14887150404387892,
+         0.12293627356744495
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.0000000022684863
+       }
+      }
+     }
+    }
+   ],
+   "conditional_scalar_curvature": 1.001585860347878e-11,
+   "wald": {
+    "scalar_curvature_one_subject": -1.747879003287607,
+    "curvature_step_difference": 0.00012689276583408411,
+    "sizes": [
+     {
+      "subjects": 50,
+      "largest_standard_error": 0.29638131386462135,
+      "smallest_unit_eigenvalue": 0.3014107667197393,
+      "absolute_scalar_curvature": 0.03495758006575214,
+      "departure": [
+       [
+        0.9991168497343866,
+        0.9991168497343863
+       ],
+       [
+        1.0500152868870751,
+        0.950320869375157
+       ],
+       [
+        0.660764977660505,
+        1.3099633008579528
+       ]
+      ],
+      "largest_log_departure": 0.4143570580883502
+     },
+     {
+      "subjects": 200,
+      "largest_standard_error": 0.14819065693231068,
+      "smallest_unit_eigenvalue": 0.3014107667197393,
+      "absolute_scalar_curvature": 0.008739395016438035,
+      "departure": [
+       [
+        0.9997792200578053,
+        0.9997792200578047
+       ],
+       [
+        1.0249964120924935,
+        0.9750893985145552
+       ],
+       [
+        0.8253474270706246,
+        1.1671562487464557
+       ]
+      ],
+      "largest_log_departure": 0.19195085757319458
+     },
+     {
+      "subjects": 800,
+      "largest_standard_error": 0.07409532846615534,
+      "smallest_unit_eigenvalue": 0.3014107667197393,
+      "absolute_scalar_curvature": 0.002184848754109509,
+      "departure": [
+       [
+        0.9999448055161055,
+        0.9999448055161043
+       ],
+       [
+        1.0124912675604614,
+        0.9875302958806322
+       ],
+       [
+        0.9124546062856388,
+        1.085658681502806
+       ]
+      ],
+      "largest_log_departure": 0.09161694129917672
+     },
+     {
+      "subjects": 3200,
+      "largest_standard_error": 0.03704766423307767,
+      "smallest_unit_eigenvalue": 0.3014107667197393,
+      "absolute_scalar_curvature": 0.0005462121885273772,
+      "departure": [
+       [
+        0.999986201410776,
+        0.9999862014107741
+       ],
+       [
+        1.006243408200373,
+        0.9937619895852833
+       ],
+       [
+        0.9563165150003615,
+        1.043210990511887
+       ]
+      ],
+      "largest_log_departure": 0.04466633809013611
+     }
+    ]
+   }
+  },
+  "count_rare": {
+   "design": {
+    "family": "count",
+    "records": 4,
+    "B0": -2.5,
+    "B1": 0.4,
+    "OMEGA": 0.5
+   },
+   "singular": false,
+   "expected": {
+    "outcomes": 163,
+    "probability": 0.9999999999999245,
+    "exact_information": [
+     [
+      0.3914550578763988,
+      0.22528116505337792,
+      0.18059441782095237
+     ],
+     [
+      0.22528116505337792,
+      0.22528116505337792,
+      0.10214983037096573
+     ],
+     [
+      0.18059441782095237,
+      0.10214983037096571,
+      0.17906292400170193
+     ]
+    ],
+    "smallest_unit_eigenvalue": 0.1980792563088796,
+    "operators": {
+     "conditional_at_zero": {
+      "information": [
+       [
+        0.4090828537537292,
+        0.2449128565059415
+       ],
+       [
+        0.2449128565059415,
+        0.2449128565059415
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.22625090622835348,
+      "factor": 1.0871430660788357,
+      "class": "supported",
+      "rest_estimated_factor": 1.9563028840252668,
+      "standard_error_ratio": {
+       "B0": 0.854306080579036,
+       "B1": 0.9862352949783689
+      }
+     },
+     "conditional_at_modes": {
+      "information": [
+       [
+        0.4526350540848395,
+        0.2738990428232121
+       ],
+       [
+        0.2738990428232121,
+        0.2738990428232121
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.2221046687452103,
+      "factor": 1.215809776011744,
+      "class": "degraded",
+      "rest_estimated_factor": 2.166833721615413,
+      "standard_error_ratio": {
+       "B0": 0.8187557481787228,
+       "B1": 0.9401570212382786
+      }
+     },
+     "laplace_score": {
+      "information": [
+       [
+        0.3901856829844872,
+        0.22448942200998076
+       ],
+       [
+        0.22448942200998076,
+        0.22448942200998076
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.2414883142967138,
+      "factor": 1.0035268612494443,
+      "class": "supported",
+      "rest_estimated_factor": 1.8647686630738227,
+      "standard_error_ratio": {
+       "B0": 0.8503623799161798,
+       "B1": 1.00140316452436
+      }
+     },
+     "laplace_hessian": {
+      "information": [
+       [
+        0.39353344419126085,
+        0.2265437443289179,
+        0.1840818944735227
+       ],
+       [
+        0.2265437443289179,
+        0.2265437443289179,
+        0.10498093620377677
+       ],
+       [
+        0.1840818944735227,
+        0.10498093620377677,
+        0.16655963148936526
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1",
+       "OMEGA"
+      ],
+      "smallest_unit_eigenvalue": 0.18910437489440962,
+      "factor": 1.1915664704693911,
+      "class": "degraded",
+      "rest_estimated_factor": 1.1915664704693911,
+      "standard_error_ratio": {
+       "B0": 1.0255374022803747,
+       "B1": 0.997298079289501,
+       "OMEGA": 1.090802856233345
+      }
+     }
+    },
+    "conditional_relative": 9.092726571680032e-14,
+    "monte_carlo": {
+     "samples": 100,
+     "information": [
+      [
+       0.8076747251716543,
+       0.42437520036281645
+      ],
+      [
+       0.42437520036281645,
+       0.4207458114066811
+      ]
+     ],
+     "largest_z": 0.25463205422242
+    }
+   },
+   "fits": {
+    "laplace": {
+     "planned": 2,
+     "failed": 0,
+     "converged": 2,
+     "observed": {
+      "reported": 2,
+      "qualified": 1,
+      "compared": 1,
+      "median_factor": 1.1276128080763386,
+      "factor_90": 1.1276128080763386,
+      "class": "degraded",
+      "converged_factor_90": 1.1276128080763386,
+      "fit_diagnostics": {
+       "the trust region found no step the objective could resolve": 1
+      },
+      "coverage": {
+       "B0": {
+        "covered": 1,
+        "of": 1,
+        "rate": 1.0,
+        "interval": [
+         0.025,
+         1.0
+        ]
+       },
+       "B1": {
+        "covered": 1,
+        "of": 1,
+        "rate": 1.0,
+        "interval": [
+         0.025,
+         1.0
+        ]
+       },
+       "OMEGA": {
+        "covered": 1,
+        "of": 1,
+        "rate": 1.0,
+        "interval": [
+         0.025,
+         1.0
+        ]
+       }
+      }
+     },
+     "blocks": {
+      "reported": 2,
+      "qualified": 1,
+      "compared": 1,
+      "median_factor": 2.831984039331919,
+      "factor_90": 2.831984039331919,
+      "class": "unsupported",
+      "converged_factor_90": 2.831984039331919,
+      "fit_diagnostics": {
+       "the trust region found no step the objective could resolve": 1
+      },
+      "coverage": {
+       "B0": {
+        "covered": 1,
+        "of": 1,
+        "rate": 1.0,
+        "interval": [
+         0.025,
+         1.0
+        ]
+       },
+       "B1": {
+        "covered": 1,
+        "of": 1,
+        "rate": 1.0,
+        "interval": [
+         0.025,
+         1.0
+        ]
+       },
+       "OMEGA": {
+        "covered": 1,
+        "of": 1,
+        "rate": 1.0,
+        "interval": [
+         0.025,
+         1.0
+        ]
+       }
+      }
+     }
+    },
+    "quadrature": {
+     "planned": 2,
+     "failed": 0,
+     "converged": 2,
+     "observed": {
+      "reported": 2,
+      "qualified": 2,
+      "compared": 2,
+      "median_factor": 1.000000191924398,
+      "factor_90": 1.0000584779066741,
+      "class": "supported",
+      "converged_factor_90": 1.0000584779066741,
+      "fit_diagnostics": {},
+      "coverage": {
+       "B0": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "B1": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "OMEGA": {
+        "covered": 1,
+        "of": 2,
+        "rate": 0.5,
+        "interval": [
+         0.01257911709342505,
+         0.9874208829065749
+        ]
+       }
+      }
+     }
+    }
+   },
+   "data_sets": [
+    {
+     "replicate": 0,
+     "arms": {
+      "laplace": {
+       "converged": true,
+       "estimate": [
+        -2.4055787361670644,
+        0.3908644055122633,
+        -0.34283802876521985
+       ],
+       "exact_smallest_unit_eigenvalue": 0.201158788353633,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.19464028772536884,
+        "standard_error": [
+         0.1994780012344824,
+         0.22059748202598423,
+         0.23602903765379907
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.1276128080763386
+       },
+       "blocks": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.23835599574244745,
+        "standard_error": [
+         0.17610698715465045,
+         0.23121955424085408,
+         0.24534148986256088
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 2.831984039331919
+       }
+      },
+      "quadrature": {
+       "converged": true,
+       "estimate": [
+        -2.3446637198606193,
+        0.39166265513035464,
+        -0.5041575625896652
+       ],
+       "exact_smallest_unit_eigenvalue": 0.19563561563225249,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.19563562554606384,
+        "standard_error": [
+         0.19097916957845967,
+         0.2124414115217688,
+         0.29026551373127973
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.000000191924398
+       }
+      }
+     }
+    },
+    {
+     "replicate": 1,
+     "arms": {
+      "laplace": {
+       "converged": true,
+       "estimate": [
+        -2.7949635523999357,
+        0.38397601224854866,
+        0.11618555490868444
+       ],
+       "exact_smallest_unit_eigenvalue": 0.17165355663666404,
+       "observed": {
+        "qualified": false,
+        "metric": "positive_definite",
+        "fit_diagnostics": [
+         "the trust region found no step the objective could resolve"
+        ],
+        "smallest_unit_eigenvalue": 0.1694134263153284,
+        "standard_error": [
+         0.2640705817618207,
+         0.27492826619825744,
+         0.15767908289424604
+        ],
+        "covers": [
+         true,
+         true,
+         false
+        ],
+        "factor": 1.0549534462276289
+       },
+       "blocks": {
+        "qualified": false,
+        "metric": "positive_definite",
+        "fit_diagnostics": [
+         "the trust region found no step the objective could resolve"
+        ],
+        "smallest_unit_eigenvalue": 0.24884145445919087,
+        "standard_error": [
+         0.21613195025243587,
+         0.2877314669925349,
+         0.14513921257017415
+        ],
+        "covers": [
+         true,
+         true,
+         false
+        ],
+        "factor": 2.803542260825143
+       }
+      },
+      "quadrature": {
+       "converged": true,
+       "estimate": [
+        -2.721054676090678,
+        0.376577427627461,
+        0.04362501668031156
+       ],
+       "exact_smallest_unit_eigenvalue": 0.1722654582419458,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.17226073175165268,
+        "standard_error": [
+         0.2533411673713016,
+         0.2666995897262656,
+         0.1652990864861053
+        ],
+        "covers": [
+         true,
+         true,
+         false
+        ],
+        "factor": 1.0000584779066741
+       }
+      }
+     }
+    }
+   ],
+   "conditional_scalar_curvature": 2.419054050153359e-05,
+   "wald": {
+    "scalar_curvature_one_subject": -6.10225902998945,
+    "curvature_step_difference": 0.0005309844843972031,
+    "sizes": [
+     {
+      "subjects": 50,
+      "largest_standard_error": 0.45739078237013414,
+      "smallest_unit_eigenvalue": 0.1980792563088796,
+      "absolute_scalar_curvature": 0.122045180599789,
+      "departure": [
+       [
+        0.7494873525365839,
+        1.4513544832406526
+       ],
+       [
+        1.0479955120140871,
+        0.9604644689560699
+       ],
+       [
+        0.6228067436751615,
+        1.9799201336687595
+       ]
+      ],
+      "largest_log_departure": 0.6830565073619745
+     },
+     {
+      "subjects": 200,
+      "largest_standard_error": 0.22869539118506707,
+      "smallest_unit_eigenvalue": 0.1980792563088796,
+      "absolute_scalar_curvature": 0.03051129514994725,
+      "departure": [
+       [
+        0.8541207189393956,
+        1.1961037478863008
+       ],
+       [
+        1.022891073111913,
+        0.9792296021798098
+       ],
+       [
+        0.6831356892612855,
+        1.525857514080551
+       ]
+      ],
+      "largest_log_departure": 0.42255655634065825
+     },
+     {
+      "subjects": 800,
+      "largest_standard_error": 0.11434769559253354,
+      "smallest_unit_eigenvalue": 0.1980792563088796,
+      "absolute_scalar_curvature": 0.0076278237874868125,
+      "departure": [
+       [
+        0.9213484592078627,
+        1.0912112911118697
+       ],
+       [
+        1.0111740858422122,
+        0.9893564402235798
+       ],
+       [
+        0.8050647417853862,
+        1.2523692591834052
+       ]
+      ],
+      "largest_log_departure": 0.22503716464300108
+     },
+     {
+      "subjects": 3200,
+      "largest_standard_error": 0.05717384779626677,
+      "smallest_unit_eigenvalue": 0.1980792563088796,
+      "absolute_scalar_curvature": 0.0019069559468717031,
+      "departure": [
+       [
+        0.9591752023667753,
+        1.0439650085945609
+       ],
+       [
+        1.0055199189111932,
+        0.9946127349681707
+       ],
+       [
+        0.8937952760958395,
+        1.1209229715727724
+       ]
+      ],
+      "largest_log_departure": 0.11415242769946476
+     }
+    ]
+   }
+  },
+  "event_common": {
+   "design": {
+    "family": "event",
+    "records": 1,
+    "B0": -2.120263536200091,
+    "B1": 0.7,
+    "OMEGA": 0.5
+   },
+   "singular": false,
+   "expected": {
+    "outcomes": 162,
+    "probability": 1.0000000000000033,
+    "exact_information": [
+     [
+      0.5556831230827289,
+      0.2831490641640232,
+      -0.08097787190844835
+     ],
+     [
+      0.2831490641640232,
+      0.2831490641640232,
+      -0.04922627478361857
+     ],
+     [
+      -0.08097787190844835,
+      -0.04922627478361858,
+      0.15218084461860742
+     ]
+    ],
+    "smallest_unit_eigenvalue": 0.28479905492558794,
+    "operators": {
+     "conditional_at_zero": {
+      "information": [
+       [
+        0.9704182473865589,
+        0.4984856288036245
+       ],
+       [
+        0.4984856288036245,
+        0.4984856288036245
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.2832844221290393,
+      "factor": 1.7605060086473063,
+      "class": "unsupported",
+      "rest_estimated_factor": 1.9064038072678475,
+      "standard_error_ratio": {
+       "B0": 0.7500740623777038,
+       "B1": 0.7556312242125223
+      }
+     },
+     "conditional_at_modes": {
+      "class": "unavailable",
+      "failed_outcomes": 162,
+      "first_failure": "weight, which endpoint Y does not have: its likelihood reads the state at the record (issue #197), so its information is not a weight in the prediction, and its expected information is a Monte Carlo score outer product (the `monte_carlo_expected_fim` information kind) or, given the random effects, an integral over the event's time (the `event_time_expected_information_at_eta_zero` kind, issue #57)"
+     },
+     "laplace_score": {
+      "information": [
+       [
+        0.5583360163411122,
+        0.2844790312964373
+       ],
+       [
+        0.2844790312964373,
+        0.2844790312964373
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1"
+      ],
+      "smallest_unit_eigenvalue": 0.28619874298549314,
+      "factor": 1.0048541680669858,
+      "class": "supported",
+      "rest_estimated_factor": 1.0927605281400226,
+      "standard_error_ratio": {
+       "B0": 0.9846507912900238,
+       "B1": 0.9959958241572545
+      }
+     },
+     "laplace_hessian": {
+      "information": [
+       [
+        0.5570537048346349,
+        0.28379319425184657,
+        -0.07572190647239133
+       ],
+       [
+        0.28379319425184657,
+        0.28379319425184657,
+        -0.046688977282953854
+       ],
+       [
+        -0.07572190647239133,
+        -0.046688977282953854,
+        0.15374357095722252
+       ]
+      ],
+      "coordinates": [
+       "B0",
+       "B1",
+       "OMEGA"
+      ],
+      "smallest_unit_eigenvalue": 0.2852598835433293,
+      "factor": 1.0342684447405979,
+      "class": "supported",
+      "rest_estimated_factor": 1.0342684447405979,
+      "standard_error_ratio": {
+       "B0": 0.9963012678535782,
+       "B1": 0.9987863111472248,
+       "OMEGA": 0.9892613958689811
+      }
+     }
+    },
+    "conditional_relative": 8.881784197001252e-16,
+    "monte_carlo": {
+     "samples": 100,
+     "information": [
+      [
+       0.801408518231354,
+       0.3008917374987545
+      ],
+      [
+       0.3008917374987545,
+       0.4007600486407938
+      ]
+     ],
+     "largest_z": 2.362051242304159
+    }
+   },
+   "fits": {
+    "laplace": {
+     "planned": 2,
+     "failed": 0,
+     "converged": 2,
+     "observed": {
+      "reported": 2,
+      "qualified": 0,
+      "compared": 0,
+      "converged_factor_90": 1.085197111803657,
+      "fit_diagnostics": {
+       "the trust region found no step the objective could resolve": 2
+      }
+     },
+     "blocks": {
+      "reported": 0,
+      "qualified": 0,
+      "compared": 0,
+      "fit_diagnostics": {}
+     }
+    },
+    "quadrature": {
+     "planned": 2,
+     "failed": 0,
+     "converged": 2,
+     "observed": {
+      "reported": 2,
+      "qualified": 2,
+      "compared": 2,
+      "median_factor": 1.000001335218317,
+      "factor_90": 1.000001563246309,
+      "class": "supported",
+      "converged_factor_90": 1.000001563246309,
+      "fit_diagnostics": {},
+      "coverage": {
+       "B0": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "B1": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       },
+       "OMEGA": {
+        "covered": 2,
+        "of": 2,
+        "rate": 1.0,
+        "interval": [
+         0.15811388300841897,
+         1.0
+        ]
+       }
+      }
+     }
+    }
+   },
+   "data_sets": [
+    {
+     "replicate": 0,
+     "arms": {
+      "laplace": {
+       "converged": true,
+       "estimate": [
+        -2.1215678348242037,
+        0.812639928261703,
+        -0.2955819487183658
+       ],
+       "exact_smallest_unit_eigenvalue": 0.2941700034267249,
+       "blocks_failure": "Error: unsupported feature: the conditional-mode linearization needs a per-record expected-information weight, which endpoint Y does not have: its likelihood reads the state at the record (issue #197), so its information is not a weight in the prediction, and its expected information is a Monte Carlo score outer product (the `monte_carlo_expected_fim` information kind) or, given the random effects",
+       "observed": {
+        "qualified": false,
+        "metric": "positive_definite",
+        "fit_diagnostics": [
+         "the trust region found no step the objective could resolve"
+        ],
+        "smallest_unit_eigenvalue": 0.29395712430809573,
+        "standard_error": [
+         0.13562465180428981,
+         0.19368581903649842,
+         0.15506627284612845
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.0472608335233806
+       }
+      },
+      "quadrature": {
+       "converged": true,
+       "estimate": [
+        -2.121834837963867,
+        0.8056108685367889,
+        -0.3378207430973112
+       ],
+       "exact_smallest_unit_eigenvalue": 0.29442076863588845,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.29442076923112864,
+        "standard_error": [
+         0.13400844776979629,
+         0.19141278123409444,
+         0.16745913428986908
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.000001335218317
+       }
+      }
+     }
+    },
+    {
+     "replicate": 1,
+     "arms": {
+      "laplace": {
+       "converged": true,
+       "estimate": [
+        -2.1285162143514182,
+        0.8181294327121009,
+        -0.22993814925130512
+       ],
+       "exact_smallest_unit_eigenvalue": 0.28388255966430886,
+       "blocks_failure": "Error: unsupported feature: the conditional-mode linearization needs a per-record expected-information weight, which endpoint Y does not have: its likelihood reads the state at the record (issue #197), so its information is not a weight in the prediction, and its expected information is a Monte Carlo score outer product (the `monte_carlo_expected_fim` information kind) or, given the random effects",
+       "observed": {
+        "qualified": false,
+        "metric": "positive_definite",
+        "fit_diagnostics": [
+         "the trust region found no step the objective could resolve"
+        ],
+        "smallest_unit_eigenvalue": 0.2841236554849628,
+        "standard_error": [
+         0.14232775835123243,
+         0.19862084312892472,
+         0.15167633736532582
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.085197111803657
+       }
+      },
+      "quadrature": {
+       "converged": true,
+       "estimate": [
+        -2.129411287867865,
+        0.8153042868162471,
+        -0.2671930471413238
+       ],
+       "exact_smallest_unit_eigenvalue": 0.28353929144863615,
+       "observed": {
+        "qualified": true,
+        "metric": "positive_definite",
+        "fit_diagnostics": [],
+        "smallest_unit_eigenvalue": 0.28353928547501556,
+        "standard_error": [
+         0.14111482539411518,
+         0.19619885816262023,
+         0.16533905281807693
+        ],
+        "covers": [
+         true,
+         true,
+         true
+        ],
+        "factor": 1.000001563246309
+       }
+      }
+     }
+    }
+   ],
+   "conditional_scalar_curvature": 1.5213787197337316e-06,
+   "wald": {
+    "scalar_curvature_one_subject": -3.402701857239131,
+    "curvature_step_difference": 2.961801414406449e-05,
+    "sizes": [
+     {
+      "subjects": 50,
+      "largest_standard_error": 0.38011784680855354,
+      "smallest_unit_eigenvalue": 0.28479905492558794,
+      "absolute_scalar_curvature": 0.06805403714478263,
+      "departure": [
+       [
+        0.9857777885169406,
+        0.9843963564235269
+       ],
+       [
+        1.032021177706822,
+        0.9689308836362798
+       ],
+       [
+        0.4374946670903497,
+        1.8955209752085584
+       ]
+      ],
+      "largest_log_departure": 0.8266907627665327
+     },
+     {
+      "subjects": 200,
+      "largest_standard_error": 0.19005892340427677,
+      "smallest_unit_eigenvalue": 0.28479905492558794,
+      "absolute_scalar_curvature": 0.017013509286195657,
+      "departure": [
+       [
+        0.9965228867341599,
+        0.9959295858020328
+       ],
+       [
+        1.0158417212282222,
+        0.9843930150088965
+       ],
+       [
+        0.6682838107832345,
+        1.4244500225914978
+       ]
+      ],
+      "largest_log_departure": 0.40304232923371397
+     },
+     {
+      "subjects": 800,
+      "largest_standard_error": 0.09502946170213838,
+      "smallest_unit_eigenvalue": 0.28479905492558794,
+      "absolute_scalar_curvature": 0.004253377321548914,
+      "departure": [
+       [
+        0.9991960985356145,
+        0.9989112499092249
+       ],
+       [
+        1.0078853826430318,
+        0.9921730957490135
+       ],
+       [
+        0.8213262068479353,
+        1.2024518202811678
+       ]
+      ],
+      "largest_log_departure": 0.19683491976183082
+     },
+     {
+      "subjects": 3200,
+      "largest_standard_error": 0.04751473085106919,
+      "smallest_unit_eigenvalue": 0.28479905492558794,
+      "absolute_scalar_curvature": 0.0010633443303872286,
+      "departure": [
+       [
+        0.9998337183844858,
+        0.9996927568887222
+       ],
+       [
+        1.0039346207776638,
+        0.9960799859547956
+       ],
+       [
+        0.9075254811895103,
+        1.0984560583212903
+       ]
+      ],
+      "largest_log_departure": 0.09703363479158204
+     }
+    ]
+   }
+  }
+ },
+ "curvature": {
+  "verdict": "not_assessed",
+  "reason": "fewer than six cells"
+ },
+ "failed": []
+}

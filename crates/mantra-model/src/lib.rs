@@ -79,6 +79,7 @@ pub mod special {
     pub use crate::special_functions::{erf, ln_gamma, ln_ndtr, regularized_incomplete_beta};
 }
 mod tensor;
+pub mod time_to_event;
 mod unit_check;
 mod unit_conversions;
 pub use routes::{
@@ -131,8 +132,9 @@ pub use higher_order_dual::{
 pub use higher_order_fixed::HigherOrderFixed;
 pub use network_fusion::{FusedPattern, NetworkFusion};
 pub use tape_contracted::{
-    ContractedJet, ContractedTape, EtaJet, SmoothJet, SweepFunction, SweepOp, SweepProgram,
-    SweepScalar, Tangent, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+    AnyWidth, Compiled, ContractedJet, ContractedTape, Cotangent, EtaJet, SecondOrderJet,
+    SmoothJet, SweepFunction, SweepOp, SweepProgram, SweepScalar, SweepWidth, Tangent,
+    WideContracted, WideEta, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
 };
 pub use tape_loops::TapeWalk;
 pub use tensor::{
@@ -3087,14 +3089,37 @@ pub enum ObservationLikelihood {
     /// (an observation whose value is its time) by `H(t) - ln h(t)`, a right-censored record (its
     /// `uloq` its time) by `H(t)`. Simulation draws the event time by inverting `H` along the
     /// subject's solve and censors it at the end of follow-up: a censored record's own time, or
-    /// the subject's value of the covariate `end_of_follow_up` names. One such record per subject;
-    /// left truncation and repeated events are not expressed.
+    /// the subject's value of the covariate `end_of_follow_up` names. The optional fields declare
+    /// the process (issue #401, `docs/model-ir.md` "Event processes"): when the subject is at
+    /// risk, whether events recur, how they are assessed and which causes compete. One that
+    /// declares none is one event or censoring per subject, at risk from the state start.
     TimeToEvent {
         /// The covariate holding each subject's administrative end of follow-up, in the events'
         /// time unit: where a simulated event time is censored when the template record is an
         /// event. A censored template record is its own end of follow-up.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         end_of_follow_up: Option<SemanticId>,
+        /// The marker series whose one occurrence per subject starts risk (delayed entry). The
+        /// analysis then declares whose law the subjects follow: those who entered, or the
+        /// population they came from.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        entry: Option<String>,
+        /// Marker series that suspend and resume risk.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        risk_gaps: Option<time_to_event::RiskGaps>,
+        /// One event (the default) or a recurrent process, with its clock.
+        #[serde(
+            default,
+            skip_serializing_if = "time_to_event::EventProcess::is_single"
+        )]
+        process: time_to_event::EventProcess,
+        /// The marker series of the assessments an event is observed at: a record may then be
+        /// left- or interval-censored between them, and a simulated event is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        assessments: Option<String>,
+        /// Competing terminal causes; the prediction is then their total hazard.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        causes: Option<time_to_event::CompetingCauses>,
     },
     /// Convenience binary likelihood: Bernoulli logit with probability equal to expit(prediction).
     BernoulliLogit,
@@ -6246,19 +6271,7 @@ pub struct CompiledEndpoint {
     pub state_reads: Vec<usize>,
     /// For a `time_to_event` endpoint (issue #387): the compiled cumulative-hazard state and the
     /// end-of-follow-up covariate. `None` for every other endpoint.
-    pub time_to_event: Option<CompiledTimeToEvent>,
-}
-
-/// A compiled `time_to_event` endpoint (issue #387). The endpoint's prediction is the hazard;
-/// `cumulative_state` is the compartment compilation added, `H(t) = ∫ h` from the state start.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CompiledTimeToEvent {
-    /// The compiled compartment's name (`__time_to_event::<endpoint>`).
-    pub cumulative_state: SemanticId,
-    /// Its index in the `generic_ode` component's state.
-    pub cumulative_index: usize,
-    /// The covariate naming each subject's end of follow-up, if declared.
-    pub end_of_follow_up: Option<SemanticId>,
+    pub time_to_event: Option<time_to_event::CompiledTimeToEvent>,
 }
 
 /// The prefix of the compartment compilation adds for a `time_to_event` endpoint (issue #387).
@@ -8428,46 +8441,58 @@ was supplied to resolve it against",
     /// endpoint and the reason. Every expected-information consumer calls this first so an
     /// unsupported likelihood is an explicit rejection, never a silent default weight.
     pub fn require_expected_information(&self, context: &str) -> Result<()> {
-        for endpoint in &self.endpoints {
-            if endpoint.residual.expected_information_support()
-                == ExpectedInformationSupport::MonteCarloScore
-            {
-                let reason = if endpoint.state_reads.is_empty() {
-                    format!(
-                        "a {} is not a sum of independent records",
-                        self.endpoint_residual_family_name(&endpoint.id)
-                    )
-                } else {
-                    "its likelihood reads the state at the record (issue #197), so its \
+        (0..self.endpoints.len())
+            .try_for_each(|index| self.require_endpoint_expected_information(index, context))
+    }
+
+    /// [`Self::require_expected_information`] of endpoint `index` alone, for a reader that has
+    /// another route for some endpoints (an event time's, issue #57).
+    pub fn require_endpoint_expected_information(&self, index: usize, context: &str) -> Result<()> {
+        let endpoint = &self.endpoints[index];
+        if endpoint.residual.expected_information_support()
+            == ExpectedInformationSupport::MonteCarloScore
+        {
+            let reason = if endpoint.state_reads.is_empty() {
+                format!(
+                    "a {} is not a sum of independent records",
+                    self.endpoint_residual_family_name(&endpoint.id)
+                )
+            } else {
+                "its likelihood reads the state at the record (issue #197), so its \
 information is not a weight in the prediction"
-                        .to_string()
-                };
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs a per-record expected-information weight, which endpoint {} \
+                    .to_string()
+            };
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs a per-record expected-information weight, which endpoint {} \
 does not have: {reason}, and its expected information is a Monte Carlo score outer product (the \
-`monte_carlo_expected_fim` information kind)",
-                    endpoint.id.0,
-                )));
-            }
-            if endpoint.residual.expected_information_support()
-                == ExpectedInformationSupport::ExactSubjectLaw
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs a per-record expected-information weight, which endpoint {} \
+`monte_carlo_expected_fim` information kind){}",
+                endpoint.id.0,
+                if endpoint.time_to_event.is_some() {
+                    " or, given the random effects, an integral over the event's time (the \
+`event_time_expected_information_at_eta_zero` kind, issue #57)"
+                } else {
+                    ""
+                },
+            )));
+        }
+        if endpoint.residual.expected_information_support()
+            == ExpectedInformationSupport::ExactSubjectLaw
+        {
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs a per-record expected-information weight, which endpoint {} \
 does not have: its records are scored together by the subject-level Kalman innovation law (issue \
 #22), whose exact expected information is the law's own (`sde_kalman::expected_information`)",
-                    endpoint.id.0,
-                )));
-            }
-            if let ExpectedInformationSupport::Unsupported(reason) =
-                endpoint.residual.expected_information_support()
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs closed-form expected information, which endpoint {} does not \
+                endpoint.id.0,
+            )));
+        }
+        if let ExpectedInformationSupport::Unsupported(reason) =
+            endpoint.residual.expected_information_support()
+        {
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs closed-form expected information, which endpoint {} does not \
 have: {reason}. Use an observed-curvature or Monte Carlo path instead",
-                    endpoint.id.0
-                )));
-            }
+                endpoint.id.0
+            )));
         }
         Ok(())
     }
@@ -23648,87 +23673,6 @@ for n",
         Ok(model)
     }
 
-    /// Expands every `time_to_event` endpoint (issue #387): the endpoint's prediction is the
-    /// hazard, so its expression (the output port's, or the observed state) becomes the
-    /// derivative of a compartment appended to the `generic_ode` component, starting at zero, and
-    /// the likelihood a `custom` one reading that state at the record: `H - ln h` for an event,
-    /// `H` for a right-censored record. No left- or interval-censored branch is declared, so such
-    /// a record is refused where it is scored. A no-op clone when there are none.
-    fn desugar_time_to_event_likelihoods(&self) -> Result<ScientificModel> {
-        if !self.endpoints.iter().any(|endpoint| {
-            matches!(
-                endpoint.likelihood,
-                ObservationLikelihood::TimeToEvent { .. }
-            )
-        }) {
-            return Ok(self.clone());
-        }
-        let mut model = self.clone();
-        let outputs: BTreeMap<SemanticId, Expression> = self
-            .interface
-            .iter()
-            .flat_map(|interface| &interface.outputs)
-            .map(|port| (port.id.clone(), port.expression.clone()))
-            .collect();
-        let [StructuralComponent::GenericOde {
-            compartments,
-            derivatives,
-            ..
-        }] = model.components.as_mut_slice()
-        else {
-            return Err(MantraError::Unsupported(
-                "a time_to_event endpoint integrates its hazard as a state of the model's one generic_ode component (issue #387); this model has none"
-                    .into(),
-            ));
-        };
-        for endpoint in &mut model.endpoints {
-            let ObservationLikelihood::TimeToEvent { .. } = &endpoint.likelihood else {
-                continue;
-            };
-            let hazard = match &endpoint.prediction {
-                PredictionSource::Output { id } => outputs.get(id).cloned().ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "time_to_event endpoint {} reads output {}, which the model does not declare",
-                        endpoint.id.0, id.0
-                    ))
-                })?,
-                PredictionSource::Compartment { id } => Expression::State { id: id.clone() },
-                PredictionSource::CentralConcentration => {
-                    return Err(MantraError::Unsupported(format!(
-                        "time_to_event endpoint {}: its prediction is its hazard, which must be an output port or a state of the generic_ode (issue #387), not central_concentration",
-                        endpoint.id.0
-                    )));
-                }
-            };
-            let state = SemanticId(format!("{TIME_TO_EVENT_STATE_PREFIX}{}", endpoint.id.0));
-            if compartments.contains(&state) {
-                return Err(MantraError::Validation(format!(
-                    "compartment {} is reserved for time_to_event endpoint {}'s cumulative hazard",
-                    state.0, endpoint.id.0
-                )));
-            }
-            compartments.push(state.clone());
-            derivatives.push(hazard);
-            let cumulative = Expression::State { id: state };
-            endpoint.likelihood = ObservationLikelihood::Custom {
-                support: Default::default(),
-                parameters: Vec::new(),
-                observed_nll: Expression::Subtract {
-                    left: Box::new(cumulative.clone()),
-                    right: Box::new(Expression::Log {
-                        arg: Box::new(Expression::Prediction),
-                    }),
-                },
-                censored_nll: None,
-                right_censored_nll: Some(Box::new(cumulative)),
-                interval_censored_nll: None,
-                fisher_weight: None,
-                expected_observation: None,
-            };
-        }
-        Ok(model)
-    }
-
     /// Compiles `hidden_markov_chains` (issue #386) against the compiled endpoints: each chain's
     /// tables and own residual coordinates (from `offset`, after every endpoint's), its members in
     /// declared endpoint order with their emissions in the chain's state order, and its
@@ -24156,49 +24100,6 @@ metric, as one that reads the state does, and declares no fisher_weight",
             initial_state.insert(state, InitialValueSource::Individual { id });
         }
         Ok(model)
-    }
-
-    /// Marks every compiled endpoint whose authored likelihood is `time_to_event` (issue #387),
-    /// resolved against the restored model as the aggregate marking is: the family tag and the
-    /// compiled cumulative state, which simulation and the predictive checks dispatch on.
-    fn mark_time_to_event_endpoints(&self, plan: &mut ExecutableModelPlan) -> Result<()> {
-        for (index, endpoint) in self.endpoints.iter().enumerate() {
-            let ObservationLikelihood::TimeToEvent { end_of_follow_up } = &endpoint.likelihood
-            else {
-                continue;
-            };
-            let state = SemanticId(format!("{TIME_TO_EVENT_STATE_PREFIX}{}", endpoint.id.0));
-            let CompiledComponent::GenericOde(ode) = &plan.kernel else {
-                return Err(MantraError::Validation(format!(
-                    "time_to_event endpoint {} did not compile to a generic_ode",
-                    endpoint.id.0
-                )));
-            };
-            let cumulative_index = ode
-                .compartments
-                .iter()
-                .position(|id| *id == state)
-                .ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "time_to_event endpoint {} has no compiled cumulative-hazard state",
-                        endpoint.id.0
-                    ))
-                })?;
-            let compiled = &mut plan.endpoints[index];
-            let ResidualError::Custom(custom) = &mut compiled.residual else {
-                return Err(MantraError::Validation(format!(
-                    "time_to_event endpoint {} did not compile to a custom likelihood",
-                    endpoint.id.0
-                )));
-            };
-            custom.family = LikelihoodFamily::TimeToEvent;
-            compiled.time_to_event = Some(CompiledTimeToEvent {
-                cumulative_state: state,
-                cumulative_index,
-                end_of_follow_up: end_of_follow_up.clone(),
-            });
-        }
-        Ok(())
     }
 
     /// Validates and expands `bounded_variability` declarations (issue #109) into ordinary
@@ -28584,6 +28485,14 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
     fn walk(value: &serde_json::Value, out: &mut Vec<Unit>) {
         match value {
             serde_json::Value::Object(map) => {
+                // A risk window's own clock (issue #401) is a flag, read in no unit.
+                if map
+                    .get("anchor")
+                    .and_then(|anchor| anchor.get("kind"))
+                    .is_some_and(|kind| kind == "at_risk")
+                {
+                    return;
+                }
                 if matches!(
                     map.get("op").and_then(serde_json::Value::as_str),
                     Some(

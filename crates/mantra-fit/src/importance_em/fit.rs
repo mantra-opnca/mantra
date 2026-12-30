@@ -26,11 +26,11 @@ use super::{ConditionalMaximizationMethod, ImportanceEmPolicy, IMPORTANCE_EM_OBJ
 use crate::expectation_maximization::classes;
 use crate::expectation_maximization::first_order_maximization::WeightedDraw;
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
-use crate::held_zero_form::HeldAtZero;
 use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SurrogatePoint,
     CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
+use crate::held_zero_form::HeldAtZero;
 use crate::iterative_two_stage::FailedSubjectPolicy;
 use crate::run_context::FitRunContext;
 use crate::{read_coordinates, FitConfig, OptimizerKind, PopulationObjective};

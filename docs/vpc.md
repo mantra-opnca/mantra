@@ -393,6 +393,40 @@ template record may be an event with no limit of its own.
   the replicates' median and interval there, overall or per stratum.
 - **Summary:** `mantra.survival-vpc-summary/v1alpha1`.
 
+## Event processes: `mantra.event-process-vpc-request/v1alpha1`
+
+A `time_to_event` endpoint that declares an entry, risk gaps, a recurrent process, assessments or
+competing causes (issue #401, `docs/model-ir.md` "Event processes") is not one event time per subject.
+The survival check and the derived-metric check refuse it by name, and this one reads it. The endpoint
+decides what is estimated, and the summary names it:
+
+| Endpoint | `quantity` | `estimator` |
+| --- | --- | --- |
+| one event | `event_free` | `kaplan_meier` |
+| competing causes | `cumulative_incidence`, one curve per cause | `aalen_johansen` |
+| recurrent | `mean_cumulative_count` | `mean_cumulative_count` |
+| assessments | `event_free_by_assessment` | `turnbull` |
+
+- **Request:** `times` (where the curves are read), `quantile_type`, `interval`, `design_assumptions`,
+  `failure_policy`, and optionally `endpoint`, `stratify` and `select` (baseline covariates only).
+- **Risk sets:** a subject counts at risk only while it was seen at risk: after its entry, outside its
+  gaps, up to its event or the end of its follow-up. An early event of a late-entry study therefore has a
+  small risk set, reported at each time as `at_risk`.
+- **Causes:** a cause's incidence lets the others compete. It is never one minus the cause's own
+  Kaplan-Meier curve.
+- **Recurrent events:** each time's events over the number then at risk, summed. The unit is the subject;
+  the interval comes from replicates of whole subjects, never from pooled events.
+- **Assessed events:** Turnbull's estimate puts its mass on the innermost intervals and says nothing of
+  where inside one an event fell. The observed curve and the replicates are therefore reported as bounds
+  (`observed_bounds`, `lower`, `upper`) with no median where they differ. No event time is imputed: a
+  Kaplan-Meier curve at the upper visits would sit too high.
+- **The simulation:** `mantra simulate` draws whole histories (every recurrence, the cause, the visit that
+  finds the event) under the entry law it was given, which the summary repeats as `simulated_under`.
+- **Refused by name:** assessments together with an entry or risk gaps, for which no estimator is
+  implemented here.
+- **Summary:** `mantra.event-process-vpc-summary/v1alpha1`; `mantra plot vpc` draws it.
+  `validation/tte_processes/` is the evidence.
+
 ## Derived-metric checks: `mantra.derived-metric-vpc-request/v1alpha2`
 
 `v1alpha2` adds `scores`: composite item scores (`mantra.score-definition/v1alpha1`, issue #422),
@@ -446,6 +480,8 @@ reports run on an `observed_outcome` schedule.
   its own simulated dropout. An event a metric could no longer see is censored at the terminal event
   where every visit it read settles its condition, and at the terminal event where the endpoint had no
   visit before it.
+  A simulation that already ended follow-up there (`simulate --follow-up-ends-at`, issue #401) gives the
+  same summary; one that did is refused where the request does not name the same endpoint.
 - **The simulated design:** each simulated subject's visits are its own records in the simulation. A
   simulation of the observed design gives every replicate the observed visits; where dropout depends
   on what is compared, the observed visit schedule then carries it into every replicate (an observed

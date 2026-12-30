@@ -7712,6 +7712,414 @@
         "checked_on": "2026-12-26",
         "pending_reason": "paywalled: Springer (J Optim Theory Appl); the text was not read"
       }
+    },
+    {
+      "key": "pang1977",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Pang",
+          "given": "K. Sandy"
+        },
+        {
+          "family": "Rowland",
+          "given": "Malcolm"
+        }
+      ],
+      "title": "Hepatic clearance of drugs. I. Theoretical considerations of a \"well-stirred\" model and a \"parallel tube\" model. Influence of hepatic blood flow, plasma and blood cell binding, and the hepatocellular enzymatic activity on hepatic drug clearance",
+      "container": "Journal of Pharmacokinetics and Biopharmaceutics",
+      "year": 1977,
+      "volume": "5",
+      "issue": "6",
+      "pages": "625-653",
+      "doi": "10.1007/BF01059688",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Springer (J Pharmacokinet Biopharm); the text was not read"
+      }
+    },
+    {
+      "key": "yu1999",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Yu",
+          "given": "Lawrence X."
+        },
+        {
+          "family": "Amidon",
+          "given": "Gordon L."
+        }
+      ],
+      "title": "A compartmental absorption and transit model for estimating oral drug absorption",
+      "container": "International Journal of Pharmaceutics",
+      "year": 1999,
+      "volume": "186",
+      "issue": "2",
+      "pages": "119-125",
+      "doi": "10.1016/S0378-5173(99)00147-7",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Elsevier (Int J Pharm); the text was not read"
+      }
+    },
+    {
+      "key": "poulin2002",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Poulin",
+          "given": "Patrick"
+        },
+        {
+          "family": "Theil",
+          "given": "Frank-Peter"
+        }
+      ],
+      "title": "Prediction of pharmacokinetics prior to in vivo studies. 1. Mechanism-based prediction of volume of distribution",
+      "container": "Journal of Pharmaceutical Sciences",
+      "year": 2002,
+      "volume": "91",
+      "issue": "1",
+      "pages": "129-156",
+      "doi": "10.1002/jps.10005",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Wiley (J Pharm Sci); the text was not read"
+      }
+    },
+    {
+      "key": "rodgers2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rodgers",
+          "given": "Trudy"
+        },
+        {
+          "family": "Leahy",
+          "given": "David"
+        },
+        {
+          "family": "Rowland",
+          "given": "Malcolm"
+        }
+      ],
+      "title": "Physiologically based pharmacokinetic modeling 1: predicting the tissue distribution of moderate-to-strong bases",
+      "container": "Journal of Pharmaceutical Sciences",
+      "year": 2005,
+      "volume": "94",
+      "issue": "6",
+      "pages": "1259-1276",
+      "doi": "10.1002/jps.20322",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Wiley (J Pharm Sci); the text was not read"
+      }
+    },
+    {
+      "key": "rodgers2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rodgers",
+          "given": "Trudy"
+        },
+        {
+          "family": "Rowland",
+          "given": "Malcolm"
+        }
+      ],
+      "title": "Physiologically based pharmacokinetic modelling 2: predicting the tissue distribution of acids, very weak bases, neutrals and zwitterions",
+      "container": "Journal of Pharmaceutical Sciences",
+      "year": 2006,
+      "volume": "95",
+      "issue": "6",
+      "pages": "1238-1257",
+      "doi": "10.1002/jps.20502",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Wiley (J Pharm Sci); the text was not read"
+      }
+    },
+    {
+      "key": "goyal2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Goyal",
+          "given": "Rahul K."
+        },
+        {
+          "family": "Mensing",
+          "given": "Sven"
+        },
+        {
+          "family": "Fröhlich",
+          "given": "Holger"
+        },
+        {
+          "family": "Stodtmann",
+          "given": "Sven"
+        }
+      ],
+      "title": "Parallax: Population-Boosted Neural Amortized Inference for NLME Models",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2026,
+      "volume": "16",
+      "issue": "1",
+      "doi": "10.1002/psp4.70382",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "the publisher's page answered 403 to an automated read on 2026-12-27; the text was not read"
+      }
+    },
+    {
+      "key": "bang2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bang",
+          "given": "Heejung"
+        },
+        {
+          "family": "Robins",
+          "given": "James M."
+        }
+      ],
+      "title": "Doubly Robust Estimation in Missing Data and Causal Inference Models",
+      "container": "Biometrics",
+      "year": 2005,
+      "volume": "61",
+      "issue": "4",
+      "pages": "962-973",
+      "doi": "10.1111/j.1541-0420.2005.00377.x",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Wiley); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "diaz2023",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Díaz",
+          "given": "Iván"
+        },
+        {
+          "family": "Williams",
+          "given": "Nicholas"
+        },
+        {
+          "family": "Hoffman",
+          "given": "Katherine L."
+        },
+        {
+          "family": "Schenck",
+          "given": "Edward J."
+        }
+      ],
+      "title": "Nonparametric Causal Effects Based on Longitudinal Modified Treatment Policies",
+      "container": "Journal of the American Statistical Association",
+      "year": 2023,
+      "volume": "118",
+      "issue": "542",
+      "pages": "846-857",
+      "doi": "10.1080/01621459.2021.1955691",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Taylor & Francis); metadata from the DOI record, the text not read; the arXiv version (2006.01366) is to be read"
+      }
+    },
+    {
+      "key": "robins2000",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Robins",
+          "given": "James M."
+        },
+        {
+          "family": "Hernán",
+          "given": "Miguel Ángel"
+        },
+        {
+          "family": "Brumback",
+          "given": "Babette"
+        }
+      ],
+      "title": "Marginal Structural Models and Causal Inference in Epidemiology",
+      "container": "Epidemiology",
+      "year": 2000,
+      "volume": "11",
+      "issue": "5",
+      "pages": "550-560",
+      "doi": "10.1097/00001648-200009000-00011",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Wolters Kluwer); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "vanderlaan2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "van der Laan",
+          "given": "Mark J."
+        },
+        {
+          "family": "Rubin",
+          "given": "Daniel"
+        }
+      ],
+      "title": "Targeted Maximum Likelihood Learning",
+      "container": "The International Journal of Biostatistics",
+      "year": 2006,
+      "volume": "2",
+      "issue": "1",
+      "pages": "Article 11",
+      "doi": "10.2202/1557-4679.1043",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (De Gruyter); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "vanderlaan2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "van der Laan",
+          "given": "Mark J."
+        },
+        {
+          "family": "Gruber",
+          "given": "Susan"
+        }
+      ],
+      "title": "Targeted Minimum Loss Based Estimation of Causal Effects of Multiple Time Point Interventions",
+      "container": "The International Journal of Biostatistics",
+      "year": 2012,
+      "volume": "8",
+      "issue": "1",
+      "pages": "Article 9",
+      "doi": "10.1515/1557-4679.1370",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (De Gruyter); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "young2020",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Young",
+          "given": "Jessica G."
+        },
+        {
+          "family": "Stensrud",
+          "given": "Mats J."
+        },
+        {
+          "family": "Tchetgen Tchetgen",
+          "given": "Eric J."
+        },
+        {
+          "family": "Hernán",
+          "given": "Miguel A."
+        }
+      ],
+      "title": "A causal framework for classical statistical estimands in failure-time settings with competing events",
+      "container": "Statistics in Medicine",
+      "year": 2020,
+      "volume": "39",
+      "issue": "8",
+      "pages": "1199-1236",
+      "doi": "10.1002/sim.8471",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Wiley); metadata from the DOI record, the text not read; the PMC version (PMC7033010) is to be read"
+      }
+    },
+    {
+      "key": "turnbull1976",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Turnbull",
+          "given": "Bruce W."
+        }
+      ],
+      "title": "The Empirical Distribution Function with Arbitrarily Grouped, Censored and Truncated Data",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 1976,
+      "volume": "38",
+      "issue": "3",
+      "pages": "290-295",
+      "doi": "10.1111/j.2517-6161.1976.tb01597.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-28",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1111/j.2517-6161.1976.tb01597.x"
+        }
+      }
+    },
+    {
+      "key": "lawless1995",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Lawless",
+          "given": "J. F."
+        },
+        {
+          "family": "Nadeau",
+          "given": "C."
+        }
+      ],
+      "title": "Some Simple Robust Methods for the Analysis of Recurrent Events",
+      "container": "Technometrics",
+      "year": 1995,
+      "volume": "37",
+      "issue": "2",
+      "pages": "158-168",
+      "doi": "10.1080/00401706.1995.10484300",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-28",
+        "pending_reason": "paywalled: Taylor & Francis; need PDF"
+      }
     }
   ]
 }

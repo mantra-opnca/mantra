@@ -24,6 +24,7 @@ mod derivatives;
 mod descent;
 pub mod deterministic_calibration;
 mod dispatch;
+pub mod entry_selection;
 mod episode;
 pub mod expectation_maximization;
 mod finalize;

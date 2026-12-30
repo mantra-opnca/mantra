@@ -88,6 +88,11 @@ pub enum OperatorSpec {
     /// Fixed-effect expected FIM at the zero random effect of an eta-only plan
     /// (`IndividualExpectedFimAtEtaZero`).
     EtaZeroExpectedFim,
+    /// Fixed-effect expected information over each subject's event times at the zero random
+    /// effect, of a model with a `time_to_event` endpoint
+    /// (`EventTimeExpectedInformationAtEtaZero`, issue #57). Whether a record shows its event or
+    /// a censoring does not enter it, so an event time's censored record is no approximation.
+    EventTimeExpectedInformation,
     /// Fixed-effect expected FIM at the zero latent vector of an occasion/group-aware plan
     /// (`FixedEffectExpectedFimAtLatentZero`).
     LatentZeroExpectedFim,

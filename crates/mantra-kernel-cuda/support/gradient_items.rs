@@ -39,11 +39,13 @@ pub struct Outcome {
 
 /// Every package's gradients on `method` at `draws` latent vectors for each of up to `subjects`
 /// subjects, and one more so far out that the engine has to say why it fails.
+/// `each` is told of a package when it ends.
 pub fn outcomes(
     backend: &Arc<dyn OdeBatchBackend>,
     method: GenericOdeSolverMethod,
     subjects: usize,
     draws: usize,
+    mut each: impl FnMut(&Outcome),
 ) -> Vec<Outcome> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut sources: Vec<(PathBuf, PathBuf)> = std::fs::read_dir(root.join("examples/models"))
@@ -153,7 +155,7 @@ pub fn outcomes(
             let expected = bits(&expected[*item]);
             bits(&found[*item]) == expected && bits(&twice[*item]) == expected
         };
-        held.push(Outcome {
+        let outcome = Outcome {
             package: name,
             items: items.len(),
             solved: report.solved,
@@ -163,7 +165,9 @@ pub fn outcomes(
             again,
             engine,
             report: format!("{report:?}"),
-        });
+        };
+        each(&outcome);
+        held.push(outcome);
     }
     held
 }

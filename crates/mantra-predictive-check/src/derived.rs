@@ -799,11 +799,7 @@ impl Context<'_> {
             event_times,
             ..SubjectSide::default()
         };
-        if side.event_times.values().any(|v| *v == EventTime::Absent)
-            || visits
-                .values()
-                .any(|list| list.iter().any(|(_, _, v)| v.is_none()))
-        {
+        if side.event_times.values().any(|v| *v == EventTime::Absent) {
             side.absent = true;
             return side;
         }
@@ -816,6 +812,15 @@ impl Context<'_> {
                 _ => None,
             })
             .fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.min(t))));
+        // No visit after the end is read, so only one before it can be absent.
+        if visits
+            .values()
+            .flatten()
+            .any(|(t, _, v)| v.is_none() && side.end.is_none_or(|e| *t <= e))
+        {
+            side.absent = true;
+            return side;
+        }
         let mut rows: BTreeMap<String, Vec<(f64, usize, VisitValue)>> = BTreeMap::new();
         for (endpoint, list) in visits {
             let kept: Vec<(f64, usize, VisitValue)> = list
@@ -1575,6 +1580,32 @@ pub fn summarize(
                 .push((r, endpoint));
         }
     }
+    // A simulation may have ended its subjects' follow-up itself (`simulate --follow-up-ends-at`,
+    // issue #401): the visits it excluded after the event are the ones this check would not read.
+    let ended_by = inputs
+        .simulation
+        .provenance
+        .event_processes
+        .as_ref()
+        .and_then(|p| p.follow_up_ends_at.as_ref());
+    if let Some(e) = ended_by.filter(|e| !request.follow_up_ends_at.contains(&e.0)) {
+        return Err(format!(
+            "the simulation ended each subject's follow-up at its event of `{}` and the request \
+             does not: declare it in `follow_up_ends_at`, so both sides are read alike",
+            e.0
+        ));
+    }
+    let excluded_by_design: BTreeSet<(&str, usize, &str)> = inputs
+        .records
+        .iter()
+        .filter(|r| r.state == PredictionRecordState::Excluded)
+        .map(|r| (r.subject.as_str(), r.source_row, r.endpoint.as_str()))
+        .collect();
+    let after_its_event = |r: &SimulatedRecord, endpoint: &str| {
+        ended_by.is_some()
+            && r.record_state == PredictionRecordState::Excluded
+            && !excluded_by_design.contains(&(r.subject.0.as_str(), r.source_row, endpoint))
+    };
     let lloq_of: BTreeMap<&str, Option<f64>> = request
         .derived
         .iter()
@@ -1603,6 +1634,13 @@ pub fn summarize(
             return Ok((visits, times));
         };
         for (r, e) in records {
+            if after_its_event(r, e) {
+                visits
+                    .entry(e.clone())
+                    .or_default()
+                    .push((r.time, r.source_row, None));
+                continue;
+            }
             if !matches!(
                 r.record_state,
                 PredictionRecordState::Observed | PredictionRecordState::Censored
@@ -2238,10 +2276,11 @@ pub fn summarize(
             .flatten()
             .filter(|(r, e)| {
                 !endpoints.contains(&(e.clone(), true))
-                    && matches!(
-                        r.record_state,
-                        PredictionRecordState::Observed | PredictionRecordState::Censored
-                    )
+                    && (after_its_event(r, e)
+                        || matches!(
+                            r.record_state,
+                            PredictionRecordState::Observed | PredictionRecordState::Censored
+                        ))
             })
             .count(),
     };

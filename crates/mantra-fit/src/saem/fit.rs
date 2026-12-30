@@ -28,12 +28,12 @@ use super::result::{
 use super::{SaemPolicy, SAEM_OBJECTIVE};
 use crate::expectation_maximization::classes;
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
-use crate::held_zero_form::HeldAtZero;
 use crate::expectation_maximization::surrogate;
 use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
     SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
+use crate::held_zero_form::HeldAtZero;
 use crate::run_context::FitRunContext;
 use crate::{read_coordinates, FitConfig, OptimizerKind};
 
@@ -316,7 +316,8 @@ impl Driver<'_> {
                 self.derivatives(i, plan_of(i), chain, whitening, lower, precomputed)
             };
             let axis = Axis::Point;
-            let found = ode_batch::batched_of_order(axis, &solver, order, &plans, &items, work)?;
+            let found =
+                ode_batch::batched_passes_beside_terms(axis, &solver, order, &plans, &items, work)?;
             scored = Some(found.into_iter());
         }
         let mut chains = chains.into_iter();
@@ -1192,8 +1193,8 @@ fn fit_in_region(
     if ode_batch::is_installed() {
         // The sweeps' values and the M-step's second-order passes, refused before any work.
         let solver = &policy.generic_ode_solver;
-        ode_batch::check(initial, solver)?;
-        ode_batch::check_of_order(initial, solver, OdeBatchOrder::joint(initial))?;
+        ode_batch::check_terms(initial, solver)?;
+        ode_batch::check_passes_beside_terms(initial, solver, OdeBatchOrder::joint(initial))?;
     }
     let floor = config.covariance_pivot_floor()?;
     // The evaluations at the start and at the final iterate name every failed subject rather

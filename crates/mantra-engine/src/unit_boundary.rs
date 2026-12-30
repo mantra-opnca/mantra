@@ -80,6 +80,10 @@ pub fn validate_events_against_plan(
     document: &CanonicalEventDocument,
 ) -> Result<UnitBoundaryReport> {
     let definitions = boundary_definitions(plan, document.unit_definitions.as_ref())?;
+    // Issue #495: what the document's bound resets need of the plan.
+    crate::bound_resets::check(plan, document)?;
+    // Issue #401: the series and record values an event process reads.
+    crate::time_to_event::check_declarations(plan, document)?;
     let mut report = input_ports_with(plan, document, &definitions)?;
     let clocks = clock_units_with(plan, document.units.as_ref(), &definitions)?;
     report.verified.extend(clocks.verified);

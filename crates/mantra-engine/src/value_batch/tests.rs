@@ -26,35 +26,57 @@ enum Defect {
 
 struct Interpreter(Defect);
 
-fn run(program: &ScalarProgram, inputs: &[f64]) -> Option<Vec<f64>> {
-    let mut out = vec![0.0; program.outputs.len()];
-    program
-        .evaluate(inputs, &mut out, &mut ScalarScratch::default())
-        .then_some(out)
-}
-
 /// Whether the step scores a record, observed or below a limit.
 fn is_read(step: &ValueStep) -> bool {
     [ValueAction::Read as i32, ValueAction::ReadBelow as i32].contains(&step.action)
 }
 
 impl Interpreter {
-    fn item(&self, p: &ValueProblem, steps: &[ValueStep], inputs: &[f64], eta: &[f64]) -> ValueEnd {
-        let (fixed, scales) = inputs.split_at(p.fixed);
+    /// An item's carriers at its start, or how it ends with none.
+    fn seed(
+        p: &ValueProblem,
+        fixed: &[f64],
+        numbers: &[f64],
+    ) -> std::result::Result<Vec<f64>, ValueEnd> {
+        let seed = match &p.seed {
+            ValueSeed::Given => return Ok(numbers.to_vec()),
+            ValueSeed::Recorded(seed) => seed,
+        };
         let leaves: Vec<f64> = fixed
             .iter()
             .copied()
-            .chain(p.random.iter().map(|&at| eta[at]))
+            .chain(seed.random.iter().map(|&at| numbers[at]))
             .collect();
-        let Some(values) = p.individual.iter().find_map(|path| run(path, &leaves)) else {
-            return ValueEnd::NoArm;
+        let Some(values) = seed.individual.iter().find_map(|path| run(path, &leaves)) else {
+            return Err(ValueEnd::NoArm);
         };
         if values.iter().any(|v| !(v.is_finite() && *v > 0.0)) {
-            return ValueEnd::Unfinished;
+            return Err(ValueEnd::Unfinished);
         }
-        let mut at = run(&p.rates, &values).unwrap();
-        let rates = at.len();
-        at.extend([0.0; 4]);
+        Ok(run(&seed.carriers, &values).unwrap())
+    }
+
+    /// Writes what a step's or a dose's program returned: `false` where it reports an error.
+    fn write(kernel: &ValueKernel, at: &mut [f64], returned: &[f64]) -> bool {
+        for (&carrier, &value) in kernel.state.iter().zip(returned) {
+            at[carrier as usize] = value;
+        }
+        returned[kernel.state.len()] == 0.0
+    }
+
+    fn item(
+        &self,
+        p: &ValueProblem,
+        steps: &[ValueStep],
+        inputs: &[f64],
+        numbers: &[f64],
+    ) -> std::result::Result<Vec<f64>, ValueEnd> {
+        let (fixed, scales) = inputs.split_at(p.fixed());
+        let kernel = &p.kernel;
+        let count = kernel.carriers;
+        let mut at = Self::seed(p, fixed, numbers)?;
+        // The interval's place, after the carriers.
+        at.push(0.0);
         let mut terms = Vec::new();
         let mut order: Vec<ValueStep> = steps.to_vec();
         if self.0 == Defect::DoseAfterSample {
@@ -76,27 +98,40 @@ impl Interpreter {
         let mut before = 0.0;
         for step in &order {
             if step.interval != 0.0 {
-                at[rates] = step.interval;
-                at[rates + 3] = if self.0 == Defect::StaleInflow {
+                at[count] = step.interval;
+                let inflow = if self.0 == Defect::StaleInflow {
                     before
                 } else {
                     step.inflow
                 };
                 before = step.inflow;
-                let early = run(&p.step.early, &at);
-                let late = early.and_then(|early| run(&p.step.late, &[&at[..], &early].concat()));
-                let Some(late) = late else {
-                    return ValueEnd::Unfinished;
-                };
-                at[rates + 1..rates + 3].copy_from_slice(&late);
+                for (carrier, inflow) in [
+                    (kernel.inflow, inflow),
+                    (kernel.depot_inflow, step.depot_inflow),
+                ] {
+                    match carrier {
+                        Some(carrier) => at[carrier as usize] = inflow,
+                        None if inflow != 0.0 => return Err(ValueEnd::Unfinished),
+                        None => {}
+                    }
+                }
+                let stepped = kernel
+                    .steps
+                    .iter()
+                    .find_map(|arm| ValueKernel::stepped(arm, &at));
+                match stepped {
+                    Some(returned) if Self::write(kernel, &mut at, &returned) => {}
+                    None if kernel.one_path => return Err(ValueEnd::NoStep),
+                    _ => return Err(ValueEnd::Unfinished),
+                }
             }
-            if step.action == ValueAction::Central as i32 {
-                at[rates + 1] += step.number;
-            } else if step.action == ValueAction::Depot as i32 {
-                at[rates + 2] += step.number;
-            } else if is_read(step) {
-                let prediction = run(&p.read_out, &at).unwrap()[0];
+            if is_read(step) {
                 let endpoint = step.endpoint as usize;
+                let prediction = run(&kernel.read_outs[endpoint], &at[..count]).unwrap()[0];
+                if p.predictions {
+                    terms.push(prediction);
+                    continue;
+                }
                 let [first, second] = [scales[2 * endpoint], scales[2 * endpoint + 1]];
                 let below = step.action == ValueAction::ReadBelow as i32
                     && self.0 != Defect::LimitAsObservation;
@@ -106,9 +141,23 @@ impl Interpreter {
                 );
                 let term = term.unwrap();
                 if term[1] != 0.0 {
-                    return ValueEnd::Unfinished;
+                    return Err(ValueEnd::Unfinished);
                 }
                 terms.push(term[0]);
+            } else if step.action != ValueAction::Nothing as i32 {
+                let dose = kernel
+                    .doses
+                    .iter()
+                    .find(|(action, _)| *action == step.action);
+                let dosed = dose.and_then(|(_, dose)| {
+                    let mut inputs = at[..count].to_vec();
+                    inputs.push(step.number);
+                    run(dose, &inputs)
+                });
+                match dosed {
+                    Some(returned) if Self::write(kernel, &mut at, &returned) => {}
+                    _ => return Err(ValueEnd::Unfinished),
+                }
             }
         }
         if self.0 == Defect::SumOrder {
@@ -117,7 +166,10 @@ impl Interpreter {
         if self.0 == Defect::SkippedRead {
             terms.pop();
         }
-        ValueEnd::Value(terms.into_iter().fold(0.0, |sum, term| sum + term))
+        if p.predictions {
+            return Ok(terms);
+        }
+        Ok(vec![terms.into_iter().fold(0.0, |sum, term| sum + term)])
     }
 }
 
@@ -131,20 +183,29 @@ impl ValueBatchBackend for Interpreter {
         problem: &ValueProblem,
         tables: &Arc<ValueTables>,
         items: &ValueItems<'_>,
-    ) -> std::result::Result<Vec<ValueEnd>, String> {
-        let stride = problem.fixed + 2 * problem.terms.len();
+    ) -> std::result::Result<ValueAnswer, String> {
+        let (stride, width) = (problem.lane_width(), problem.item_width());
+        let mut numbers = vec![0.0; items.numbers];
         let ends = items.lane.iter().enumerate().map(|(item, &lane)| {
             let lane = lane as usize;
             let swapped = usize::from(self.0 == Defect::SwappedSubject);
             let (first, last) = items.ranges[(lane + swapped) % items.ranges.len()];
-            self.item(
+            let found = self.item(
                 problem,
                 &tables.steps[first as usize..last as usize],
                 &items.inputs[lane * stride..(lane + 1) * stride],
-                &items.effects[item * problem.effects..(item + 1) * problem.effects],
-            )
+                &items.per_item[item * width..(item + 1) * width],
+            );
+            match found {
+                Ok(found) => {
+                    numbers[items.first[item] as usize..][..found.len()].copy_from_slice(&found);
+                    ValueEnd::Value
+                }
+                Err(end) => end,
+            }
         });
-        Ok(ends.collect())
+        let ends = ends.collect();
+        Ok(ValueAnswer { ends, numbers })
     }
 }
 
@@ -301,6 +362,180 @@ fn a_record_at_zero_variance_is_the_engine_s_error() {
             assert_eq!((different, report.solved), (0, 0), "{law}: {report:?}");
         }
     }
+}
+
+/// A model and events of the repository, compiled, with its first `count` subjects.
+fn package(model: &str, events: &str, count: usize) -> (ExecutableModelPlan, Vec<SubjectEvents>) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let plan = mantra_model::load_model_package(&std::fs::read(root.join(model)).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let events = std::fs::read(root.join(events)).unwrap();
+    let events = mantra_data::load_event_document(&events).unwrap().document;
+    let events = mantra_data::compile_event_document(&events).unwrap();
+    let plan = crate::covariates::bind_series_backed_covariates(plan, &events.declarations);
+    let subjects = events.subjects.into_iter().take(count).collect();
+    (plan.unwrap(), subjects)
+}
+
+/// Every stepped kernel the engine seeds itself: an item starts from the carriers the value
+/// pass starts from and runs the kernel's own step, dose and read-out as recorded. Fails for a
+/// carrier the step writes and the programs do not return, a mode summed in another order, a
+/// dose into another compartment, and an inflow left on after its stop.
+#[test]
+fn a_kernel_the_engine_seeds_gives_the_engine_s_bits() {
+    let example = |name: &str| {
+        let directory = format!("examples/models/{name}");
+        (
+            format!("{directory}/model.json"),
+            format!("{directory}/events.json"),
+        )
+    };
+    let fixture = |name: &str| {
+        (
+            format!("fixtures/{name}.model.json"),
+            format!("fixtures/{name}.events.json"),
+        )
+    };
+    for (name, (model, events)) in [
+        ("two-compartment-iv", example("two-compartment-iv")),
+        ("two-compartment-oral", example("two-compartment-oral")),
+        (
+            "three-compartment-iv-infusion",
+            example("three-compartment-iv-infusion"),
+        ),
+        ("michaelis-menten", example("michaelis-menten-elimination")),
+        (
+            "zero-order",
+            fixture("one_compartment_zero_order_elimination_multi_dose"),
+        ),
+        (
+            "matrix exponential",
+            fixture("two_compartment_matrix_exponential"),
+        ),
+        (
+            "parent and metabolite",
+            fixture("parent_metabolite_enterohepatic"),
+        ),
+    ] {
+        let (plan, subjects) = package(&model, &events, 6);
+        let width = plan.eta_ids.len();
+        let count = 5 * subjects.len();
+        let effects = items::effects(count, width, 13);
+        let (different, report) = held(&plan, &subjects, &effects, Defect::None);
+        assert_eq!(different, 0, "{name}: {report:?}");
+        assert_eq!(report.solved, count, "{name}: {report:?}");
+        for (what, defect) in [
+            ("sum order", Defect::SumOrder),
+            ("skipped read", Defect::SkippedRead),
+            ("swapped subject", Defect::SwappedSubject),
+        ] {
+            // One subject has no other's records to read.
+            if defect == Defect::SwappedSubject && subjects.len() == 1 {
+                continue;
+            }
+            assert!(
+                held(&plan, &subjects, &effects, defect).0 > 0,
+                "{name}: {what}"
+            );
+        }
+    }
+}
+
+/// A simulation's items: the prediction of every record that has one, missing ones among them,
+/// is [`crate::simulate_subject_predictions`]' number. Fails for a read left out or scored, a
+/// record of another subject, and an item's numbers written over another's.
+#[test]
+fn a_batch_of_predictions_gives_the_engine_s_bits() {
+    let fixture = |name: &str| {
+        (
+            format!("fixtures/{name}.model.json"),
+            format!("fixtures/{name}.events.json"),
+        )
+    };
+    let example = |name: &str| {
+        let directory = format!("examples/models/{name}");
+        (
+            format!("{directory}/model.json"),
+            format!("{directory}/events.json"),
+        )
+    };
+    let mut swapped = 0;
+    for (name, (model, events)) in [
+        ("one-compartment oral", fixture("one_compartment_oral")),
+        ("two-compartment-oral", example("two-compartment-oral")),
+        (
+            "matrix exponential",
+            fixture("two_compartment_matrix_exponential"),
+        ),
+    ] {
+        let (plan, mut subjects) = package(&model, &events, 5);
+        // A record with no observation has a prediction all the same.
+        for (at, subject) in subjects.iter_mut().enumerate() {
+            let mut seen = 0;
+            for record in &mut subject.events {
+                // No two subjects of one design.
+                record.time *= 1.0 + 0.125 * at as f64;
+                if record.event.is_observation() {
+                    seen += 1;
+                    if seen % 2 == 0 {
+                        record.event = mantra_data::EventKind::MissingObservation;
+                    }
+                }
+            }
+        }
+        let solver = GenericOdeSolverPolicy::default();
+        let bound: Vec<_> = subjects
+            .iter()
+            .map(|subject| {
+                let bound = crate::covariates::bind_subject_covariates(&plan, subject).unwrap();
+                bound.unwrap_or_else(|| plan.clone())
+            })
+            .collect();
+        let pairs: Vec<_> = bound.iter().zip(&subjects).collect();
+        let width = plan.eta_ids.len();
+        let items: Vec<u32> = (0..4 * subjects.len())
+            .map(|i| (i % subjects.len()) as u32)
+            .collect();
+        let effects = items::effects(items.len(), width, 17);
+        let mut differing = Vec::new();
+        for defect in [Defect::None, Defect::SkippedRead, Defect::SwappedSubject] {
+            let backend = Arc::new(Interpreter(defect));
+            let batch = ValueBatch::of_predictions(backend, &plan, solver).unwrap();
+            let tables = batch.tables(&pairs);
+            let lane = |(table, &(plan, subject)): (usize, &(_, _))| ValueLane {
+                plan,
+                subject,
+                table,
+            };
+            let lanes = batch.lanes(&tables, pairs.iter().enumerate().map(lane).collect());
+            let (found, _) = batch.answers(&lanes, &items, &effects);
+            let different = found.iter().enumerate().filter(|(item, found)| {
+                let eta = &effects[item * width..(item + 1) * width];
+                let subject = &subjects[items[*item] as usize];
+                let engine = crate::simulate_subject_predictions(&plan, subject, eta, solver);
+                let engine: Vec<u64> = engine
+                    .unwrap()
+                    .iter()
+                    .map(|row| row.prediction.to_bits())
+                    .collect();
+                assert!(engine.len() > 2, "{name}: the subject has records");
+                let bits = |found: &Vec<f64>| found.iter().map(|n| n.to_bits()).collect();
+                found.as_ref().ok().map(bits) != Some(engine)
+            });
+            differing.push(different.count());
+        }
+        assert_eq!(differing[0], 0, "{name}");
+        assert!(differing[1] > 0, "{name}: {differing:?}");
+        // Subjects of one design have one table: another's records are then the subject's own.
+        swapped += differing[2];
+    }
+    assert!(
+        swapped > 0,
+        "another subject's records change no prediction"
+    );
 }
 
 /// The comparison above notices each defect a back end could plausibly have.

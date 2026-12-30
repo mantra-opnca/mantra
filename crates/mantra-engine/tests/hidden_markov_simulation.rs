@@ -22,6 +22,7 @@ const REPLICATES: usize = 3000;
 
 fn config() -> SimulationConfig {
     SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: 20_260_921,
         replicates: REPLICATES,

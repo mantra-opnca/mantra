@@ -129,9 +129,9 @@ fn the_structured_bound_is_tight_on_a_linear_gaussian_model() {
     // draws whose first two moments are the noise's own.
     let exact = exact_nll(&reference, &point);
     assert!(
-        (result.training_objective - exact).abs() < 1e-7 * exact.abs(),
+        (result.training_objective.unwrap() - exact).abs() < 1e-7 * exact.abs(),
         "{} against {exact}",
-        result.training_objective
+        result.training_objective.unwrap()
     );
     assert!(
         (result.objective.unwrap() - exact).abs()
@@ -214,7 +214,7 @@ fn under_a_population_prior_the_tight_bound_gives_the_marginal_map_estimate() {
     assert!(difference < 1e-5, "{difference:e}");
     // The prior moved the estimate, so an ignored prior would fail above.
     assert!(worst(&fitted(&fit(tight(), &population)), &expected) > 1e-2);
-    assert!((result.training_objective - marginal.objective).abs() < 1e-6);
+    assert!((result.training_objective.unwrap() - marginal.objective).abs() < 1e-6);
     let record = result.population_prior.unwrap();
     assert_eq!(record.objective, "map(GaussianVariationalBound)");
     assert_eq!(
@@ -353,7 +353,7 @@ fn the_mean_field_gap_is_its_closed_form() {
         gap += 0.5 * (math::ln(p[0][0] * p[1][1]) - math::ln(determinant));
     }
     let exact = exact_nll(&reference, &point);
-    let found = result.training_objective - exact;
+    let found = result.training_objective.unwrap() - exact;
     assert!(gap > 0.1, "the correlation must matter: {gap}");
     assert!(
         (found - gap).abs() < 1e-6 * exact.abs(),

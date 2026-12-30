@@ -19,6 +19,7 @@ use super::{
 };
 use crate::iov_lumped;
 use crate::observation_law::{ObservationLaw, Support};
+use crate::observation_moments::ObservationVariance;
 use crate::rng::KeyedRng;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ResidualError, RuntimePolicy};
@@ -635,9 +636,11 @@ impl UnavailableNotes {
 const ZERO_VARIANCE_NOTE: &str = "zero_residual_variance: the record's residual variance is zero \
 at this prediction, so it has no weighted residual (issue #312)";
 
-/// The variance of `Y | pred` for a record. Library, mixed, lag and user-defined likelihoods use the
-/// exact law's variance: the inverse Fisher weight is the variance only where the prediction binds a
-/// location parameter (a gamma bound by its rate is not one). The fallback is reported, not silent.
+/// The variance of `Y | pred` for a record, from the one observation-moment reader
+/// ([`crate::observation_moments::observation_moments`], issue #488). Library, mixed, lag and
+/// user-defined likelihoods use the exact law's variance: the inverse Fisher weight is the variance
+/// only where the prediction binds a location parameter (a gamma bound by its rate is not one). The
+/// fallback is reported, not silent.
 fn record_variance(
     residual: &ResidualError,
     pred: f64,
@@ -645,27 +648,17 @@ fn record_variance(
     endpoint: usize,
     notes: &mut UnavailableNotes,
 ) -> f64 {
-    if let ResidualError::Custom(custom) = residual {
-        use mantra_model::LikelihoodFamily as F;
-        if !matches!(
-            custom.family,
-            F::BernoulliLogit
-                | F::ExponentialTte
-                | F::HiddenMarkovLikelihood
-                | F::HiddenMarkovMember
-        ) && custom.aggregate.is_none()
-        {
-            match ObservationLaw::at_record(residual, pred, record).variance() {
-                Ok(v) => return v,
-                Err(reason) => notes.note(
-                    endpoint,
-                    "variance",
-                    format!("fell back to the inverse Fisher weight: {reason}"),
-                ),
-            }
+    match crate::observation_moments::observation_moments(residual, pred, record).variance {
+        ObservationVariance::Exact(v) => v,
+        ObservationVariance::Working { value, reason } => {
+            notes.note(
+                endpoint,
+                "variance",
+                format!("fell back to the inverse Fisher weight: {reason}"),
+            );
+            value
         }
     }
-    residual.variance_for_record(pred, record)
 }
 
 /// The generalized residuals of one observed record.
@@ -775,6 +768,7 @@ fn compute_subject_npde(
     }
 
     let sim_config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: base_seed,
         replicates,

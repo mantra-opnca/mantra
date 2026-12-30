@@ -108,6 +108,12 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
         .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
     {
         "an endpoint is behind a hidden chain, whose term is not a sum over records"
+    } else if model
+        .endpoints
+        .iter()
+        .any(|endpoint| !endpoint.state_reads.is_empty())
+    {
+        "a likelihood reads the state"
     } else {
         return None;
     };

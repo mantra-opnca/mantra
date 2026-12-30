@@ -156,6 +156,12 @@
     "runs": "`just on-demand contracted-adjoint`"
   },
   {
+    "dir": "contracted_adjoint_width",
+    "evidence": "The contracted-adjoint LaplaceContinuous gradient at 7, 8, 12 and 16 random effects (issue #502), under a protocol fixed before the code: agreement with the forward route on the same stepper, time, peak memory and stack by width and network size, the build's growth, whole fits on eight subjects under the declared small-population option, and the widths compiled before against the earlier build's bytes.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-information --test contracted_adjoint_width`); `just on-demand contracted-adjoint-width` (about 2 h)"
+  },
+  {
     "dir": "contracted_curvature",
     "evidence": "The observed Laplace Hessian by the contracted adjoint, run on tangents (issue #455), under a protocol fixed before the code: its agreement with the matrix-free operator, the dense closure and differences of the gradient, and its time and peak memory against each at 41, 125 and 394 weights, one, two and four random effects, and 8, 16 and 32 records a subject; and one trust-region iteration by it and by the forward closure.",
     "tier": "on demand",
@@ -372,6 +378,12 @@
     "runs": "`just directional-sensitivity-spike`, `just directional-sensitivity-spike-round2`; not in `just validation`"
   },
   {
+    "dir": "discrete_geometry",
+    "evidence": "Information for discrete, count and event-time data (issue #57): every information operator against the exact marginal information of twelve small designs whose outcomes are all listed, at the truth and at fitted points, with interval coverage, an exactly singular design, and whether the metric's curvature adds anything to its conditioning.",
+    "tier": "on demand",
+    "runs": "Smoke slice in `just validation`; the study by `just on-demand discrete-geometry`"
+  },
+  {
     "dir": "document_authoring",
     "evidence": "The `mantra document` builder (issue #384): ten committed documents (a data binding, the four VPC request families, a figure, a theme, a plotset, an MIE-BE request) rebuilt from typed commands with no handwritten JSON by one walk that reads only `document show`, each export held to its target kind for kind and read by its consumer; the same documents built from R values, byte-identical to the CLI's; a guided session in plain answers; sixteen refusals named and writing nothing; the coverage matrix over every registered contract and the keyword vocabulary. No moderated usability study was run (owner decision).",
     "tier": "every commit",
@@ -514,6 +526,12 @@
     "evidence": "Issue #439: `mantra plot goodness-of-fit` against PRED, IPRED and CPRED, drawn by the binary from the golden run bundle (a fit; linear and log axes, light and print themes) and from the diagnostics of a two-endpoint and a censored fixture at their own parameters; each figure's spec and PNG digests, its notes and its counts recorded, every second render byte-identical. A record of what the builder draws, not a test of the fits: the figure's records and CPRED are tested every commit.",
     "tier": "on demand",
     "runs": "`just on-demand goodness-of-fit-figures`"
+  },
+  {
+    "dir": "gp_flow_geometry",
+    "evidence": "Research (issue #337, tier X): one uncertain correction of an elimination rate shared by the population, under a finite-feature Gaussian-process, spline or network prior, fitted by a structured Gaussian bound: coverage, held-out doses, an omitted and an absent mechanism, information adjusted for the other parameters, natural against ordinary steps, and a go/no-go by protocol.json.",
+    "tier": "on demand",
+    "runs": "`just on-demand gp-flow-geometry`"
   },
   {
     "dir": "group_uncertainty",
@@ -822,6 +840,12 @@
     "runs": "`just validation` (`model_events_evidence` example and `model_events_evidence.py`); `just check` runs `crates/mantra-engine/tests/model_events_execution.rs`"
   },
   {
+    "dir": "model_macros",
+    "evidence": "Model-structure macros (issue #19): a base package and two Lua modules expanded to the model written by hand, equal in declarations, semantic hash and simulated bytes; a bundle that carries its source and expands it again; every refusal (changed files, arguments, namespaces, undeclared changes, the grammar, the sandbox, its budget).",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-macros` and `-p mantra-cli --test model_macros_cli` (in `just check`)"
+  },
+  {
     "dir": "model_map",
     "evidence": "Model map renderers and profiles (issue #334): every committed fixture's map read back to the same cells from its JSON, flat tables, ASCII and Unicode matrices, tiled and coordinate-list text, figure and SVG (by coordinates); the dependency matrix read back from the text; figures rendered twice as SVG and PNG; the package untouched.",
     "tier": "every commit",
@@ -883,9 +907,9 @@
   },
   {
     "dir": "neural_inference",
-    "evidence": "What each way of fitting a neural ODE with random effects buys for its cost (issues #55, #177): joint and alternating Laplace, importance EM, variational EM under three posterior families, a natural gradient and an amortized encoder, on simulated data with a known elimination at two network sizes, every last point scored by one importance-sampling evaluation under a predeclared gain rule (predeclared.json); and a latent neural ODE for theophylline with a learned, a fixed and no encoder prior at two training lengths. A second study measures what the LaplaceContinuous gradient loses when the conditional modes are held fixed, by parameter block and in the fits that use it (predeclared_frozen_mode.json).",
+    "evidence": "What each way of fitting a neural ODE with random effects buys for its cost (issues #55, #177, #488): joint and alternating Laplace, importance EM, variational EM under three posterior families, a natural gradient and an amortized encoder, on simulated data with a known elimination at two network sizes, every last point scored by one importance-sampling evaluation under a predeclared gain rule (predeclared.json); and a latent neural ODE for theophylline with a learned, a fixed and no encoder prior at two training lengths. A second study measures what the LaplaceContinuous gradient loses when the conditional modes are held fixed, by parameter block and in the fits that use it (predeclared_frozen_mode.json). A third study reads an amortized encoder frozen on new subjects under five observation inputs, against exact posteriors (issue #488, predeclared_parallax.json).",
     "tier": "on demand",
-    "runs": "`just on-demand neural-inference` (hours), `just on-demand neural-frozen-mode` (minutes)"
+    "runs": "`just on-demand neural-inference` (hours), `just on-demand neural-frozen-mode` (minutes), `just on-demand neural-parallax`"
   },
   {
     "dir": "neural_prediction",
@@ -1086,6 +1110,12 @@
     "runs": "Tests every commit (`-p mantra-model --lib parameter_relations`, `-p mantra-information --test parameter_relations`, `-p mantra-fit --test parameter_relations_report`); the smoke tier (`README.smoke.md`) in `just validation` (`just parameter-relations-smoke`); the full study (`README.md`) on demand (`just parameter-relations`, revision-stamped)"
   },
   {
+    "dir": "pbpk",
+    "evidence": "Issue #342 (slices 0 to 2): `mantra pbpk compile` and `pbpk trial` on the demo system, compounds and models under `fixtures/pbpk/` against a reference written in the study from the same documents (NumPy right-hand sides assembled from the organ table, scipy DOP853 at rtol 1e-12): the IV bolus and infusion concentrations in blood, plasma and tissues, the steady-state infusion against the well-stirred closed form, the mass ledger (dosed minus body minus sinks), dose linearity, the permeability limit (PS large against the perfusion-limited organ with `Kp' = BP f + Kp (1 - f)`), the zero dose, the oral CAT model's unabsorbed fraction against its closed form, the Poulin-Theil and Rodgers-Rowland partitions against hand calculation, the IVIVE scaling, the DDI exposure ratios against a coupled reference solve, and the trial report at 1 and 4 threads; tolerances stated before the first run.",
+    "tier": "on demand",
+    "runs": "`just on-demand pbpk-evidence` (a few minutes, no network); `cargo test -p mantra-pbpk` every commit"
+  },
+  {
     "dir": "pediatric_ads",
     "evidence": "Pediatric accurate dose selection on the decision layer (issue #66, stage 2): the method of Zou et al. (Clin Pharmacokinet 2025) on an openly authored analogue: six weight groups, per-group dose selection by `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the 60-140 % accuracy rule and study power, against an independent closed-form and Monte Carlo reference.",
     "tier": "every commit",
@@ -1249,7 +1279,7 @@
   },
   {
     "dir": "remote_execution",
-    "evidence": "Jobs run at another site through its own job manager (issue #189, Stage 4): the lifecycle, the Lua hooks' sandbox, an elastic site that refuses a job until its nodes are up, and every fault held against a stand-in site every commit; one fit through Slurm over ssh in a container under three profiles, with the faults a real site gives, on demand.",
+    "evidence": "Jobs run at another site through its own job manager (issue #189, Stage 4): the lifecycle, the Lua hooks' sandbox, an elastic site that refuses a job until its nodes are up, and every fault held against a stand-in site every commit; one fit through Slurm over ssh in a container under four profiles, one of them a single Lua file, with the faults a real site gives, on demand.",
     "tier": "on demand",
     "runs": "`cargo test -p mantra-cli --test remote_jobs` and `-p mantra-sites` (in `just check`); `just on-demand remote-slurm` (Docker) writes the report and renders this page"
   },
@@ -1372,6 +1402,12 @@
     "evidence": "Time-to-event families and censoring direction (issue #82, stage 4): hazard `f/S` from the production expressions vs closed forms, model survival vs Kaplan-Meier of production-simulated right-censored data (DKW bound, an inverted-direction control, two independent KM implementations), censored fraction vs `S(c)`, interval-censored contributions, and right-censored recovery; generated tables and figures.",
     "tier": "every commit",
     "runs": "Tests every commit (`cargo test -p mantra-fit --test tte_validation`); tables and figures in `just validation`"
+  },
+  {
+    "dir": "tte_processes",
+    "evidence": "Event processes of a `time_to_event` endpoint (issue #401): delayed entry under both entry laws, recurrence on total and gap time, assessed events and competing causes, each scored, fitted, simulated and checked against a SciPy reference with its own path simulator and estimates, with the plausible wrong likelihood beside it and R's `survival` for the curves.",
+    "tier": "on demand",
+    "runs": "Smoke slice in `just validation`; the recovery study and the R comparison by `just on-demand tte-processes`"
   },
   {
     "dir": "tui",

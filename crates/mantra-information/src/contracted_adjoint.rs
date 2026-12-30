@@ -164,43 +164,69 @@ pub(crate) struct Assembly<'a, T> {
     pub mode: bool,
 }
 
+/// `H = B' G B + I` and `V = L^-T` of its factor.
+pub type Factored<T> = (Vec<Vec<T>>, Vec<Vec<T>>);
+
 impl<T: SweepScalar> Assembly<'_, T> {
     /// The gradient from the pass `run` makes with the directions it is handed.
     pub fn gradient(
         &self,
         run: impl FnOnce(&mut Directions<'_, T>) -> Result<ContractedAdjointPass<T>>,
     ) -> Result<ContractedGradient<T>> {
-        let (b, w) = (self.b, self.w);
-        let k = self.basis.latent_dimension();
         let mut eta_hessian_damping = 0.0_f64;
         let mut factored = None;
         let pass = run(&mut |g: &[Vec<T>]| {
-            // `H = B' G B + I`.
-            let g_b = product(g, b);
-            let mut h: Vec<Vec<T>> = (0..k)
-                .map(|row| {
-                    (0..k)
-                        .map(|col| T::sum((0..b.len()).map(|a| b[a][row] * g_b[a][col])))
-                        .collect()
-                })
-                .collect();
-            for (i, row) in h.iter_mut().enumerate() {
-                row[i] += T::constant(1.0);
-            }
-            let lower = factor(&h, &mut eta_hessian_damping)?;
-            let v = inverse_transpose(&lower);
-            let mut directions = product(b, &v);
-            if self.hold_weight {
-                for entry in directions.iter_mut().flatten() {
-                    *entry = T::constant(entry.value());
-                }
-            }
-            factored = Some((h, v));
+            let (directions, kept) = self.directions(g, &mut eta_hessian_damping)?;
+            factored = Some(kept);
             Ok(directions)
         })?;
-        let (h, v) = factored.ok_or_else(|| {
+        let factored = factored.ok_or_else(|| {
             MantraError::Numerical("the contracted adjoint took no Hessian".into())
         })?;
+        self.finish(pass, factored, eta_hessian_damping)
+    }
+
+    /// The directions a pass is handed from the random effects' Hessian `g` of its observation
+    /// term, with `H = B' G B + I` and `V = L^-T` of its factor, which [`Self::finish`] takes.
+    pub fn directions(
+        &self,
+        g: &[Vec<T>],
+        eta_hessian_damping: &mut f64,
+    ) -> Result<(Vec<Vec<T>>, Factored<T>)> {
+        let b = self.b;
+        let k = self.basis.latent_dimension();
+        // `H = B' G B + I`.
+        let g_b = product(g, b);
+        let mut h: Vec<Vec<T>> = (0..k)
+            .map(|row| {
+                (0..k)
+                    .map(|col| T::sum((0..b.len()).map(|a| b[a][row] * g_b[a][col])))
+                    .collect()
+            })
+            .collect();
+        for (i, row) in h.iter_mut().enumerate() {
+            row[i] += T::constant(1.0);
+        }
+        let lower = factor(&h, eta_hessian_damping)?;
+        let v = inverse_transpose(&lower);
+        let mut directions = product(b, &v);
+        if self.hold_weight {
+            for entry in directions.iter_mut().flatten() {
+                *entry = T::constant(entry.value());
+            }
+        }
+        Ok((directions, (h, v)))
+    }
+
+    /// The gradient from a pass made with [`Self::directions`]' directions.
+    pub fn finish(
+        &self,
+        pass: ContractedAdjointPass<T>,
+        (h, v): Factored<T>,
+        eta_hessian_damping: f64,
+    ) -> Result<ContractedGradient<T>> {
+        let (b, w) = (self.b, self.w);
+        let k = self.basis.latent_dimension();
         let eta_at = |a: usize| self.theta_count + a;
 
         // `phi = B' (1/2 S_eta)`, `c = L^-1 phi`, `lambda = V c`.

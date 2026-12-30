@@ -4432,26 +4432,25 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_contracted(
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
-    let one = |subject: &SubjectEvents| -> Result<(SubjectLaplaceAdjointGradient, _, _)> {
+    // A subject's mode: its plan with its covariates bound, the mode and whether its search
+    // converged, and the mode in the moving basis' latent coordinates.
+    type AtMode = (Option<ExecutableModelPlan>, Vec<f64>, bool, Vec<f64>);
+    let mode = |subject: &SubjectEvents| -> Result<AtMode> {
         let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
-        let model = bound.as_ref().unwrap_or(model);
-        let (eta_hat, z_hat, converged) = adjoint_mode(model, subject, policy, cache)?;
+        let of = bound.as_ref().unwrap_or(model);
+        let (eta_hat, z_hat, converged) = adjoint_mode(of, subject, policy, cache)?;
         let whitening = precomputed.whitening()?;
         let basis = precomputed.moving_basis()?;
         let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
         let w = basis.latent_mode(&z)?;
-        let parts = crate::contracted_adjoint::contracted_gradient(
-            &prepared,
-            model,
-            subject,
-            &eta_hat,
-            &w,
-            theta_count,
-            &free_positions,
-            basis,
-            policy,
-            false,
-        )?;
+        Ok((bound, eta_hat, converged, w))
+    };
+    let assembled = |subject: &SubjectEvents,
+                     eta_hat: Vec<f64>,
+                     converged: bool,
+                     parts: crate::contracted_adjoint::ContractedGradient|
+     -> Result<(SubjectLaplaceAdjointGradient, _, _)> {
+        let basis = precomputed.moving_basis()?;
         if parts.stop.len() != theta_dim {
             return Err(MantraError::Validation(format!(
                 "the contracted adjoint gradient has {} coordinates where the plan has {theta_dim}",
@@ -4477,10 +4476,119 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_contracted(
         };
         Ok((gradient, parts.direct, parts.work))
     };
-    let results =
-        mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, one)
-        })?;
+    let one = |subject: &SubjectEvents| -> Result<(SubjectLaplaceAdjointGradient, _, _)> {
+        let (bound, eta_hat, converged, w) = mode(subject)?;
+        let parts = crate::contracted_adjoint::contracted_gradient(
+            &prepared,
+            bound.as_ref().unwrap_or(model),
+            subject,
+            &eta_hat,
+            &w,
+            theta_count,
+            &free_positions,
+            precomputed.moving_basis()?,
+            policy,
+            false,
+        )?;
+        assembled(subject, eta_hat, converged, parts)
+    };
+    // At an installed back end (issue #480) the subjects' passes are one batch: the modes on
+    // this machine's threads, the two halves of every pass at the back end with the directions
+    // formed between them, and each gradient assembled from its pass by the same code.
+    let together = || -> Option<Result<Vec<Result<_>>>> {
+        // A plan the back end has no pass for stays on the threads; a fit declared for the back
+        // end was refused by name before it began.
+        let solver = policy.generic_ode_solver;
+        if !mantra_engine::ode_batch::is_installed()
+            || mantra_engine::contracted_adjoint::batch::effects::check(model, solver).is_err()
+        {
+            return None;
+        }
+        let subjects = &population.subjects;
+        let modes = mantra_exec::map(mantra_exec::Axis::Subject, subjects, mode);
+        let basis = match precomputed.moving_basis() {
+            Ok(basis) => basis,
+            Err(error) => return Some(Err(error)),
+        };
+        let b = basis.factor();
+        let asked: Vec<usize> = (0..subjects.len())
+            .filter(|&at| modes[at].is_ok())
+            .collect();
+        let at_mode = |at: usize| modes[at].as_ref().expect("a subject with a mode");
+        let assembly = |at: usize| crate::contracted_adjoint::Assembly::<f64> {
+            basis,
+            b,
+            w: &at_mode(at).3,
+            chart: &[],
+            theta_count,
+            free_positions: &free_positions,
+            hold_weight: false,
+            mode: false,
+        };
+        let items: Vec<_> = asked
+            .iter()
+            .map(|&at| {
+                let (bound, eta, _, _) = at_mode(at);
+                (
+                    bound.as_ref().unwrap_or(model),
+                    &subjects[at],
+                    eta.as_slice(),
+                )
+            })
+            .collect();
+        let factored: Vec<std::sync::Mutex<Option<_>>> =
+            asked.iter().map(|_| std::sync::Mutex::new(None)).collect();
+        let directions = |item: usize, g: &[Vec<f64>]| {
+            let mut damping = 0.0;
+            let (directions, kept) = assembly(asked[item]).directions(g, &mut damping)?;
+            *factored[item].lock().expect("an item's factor") = Some((kept, damping));
+            Ok(directions)
+        };
+        let passes = mantra_engine::contracted_adjoint::batch::effects::passes(
+            model,
+            policy.generic_ode_solver,
+            &items,
+            &directions,
+        )?;
+        let passes = match passes {
+            Ok(passes) => passes,
+            Err(refusal) => return Some(Err(refusal)),
+        };
+        let mut found: Vec<Option<Result<_>>> = modes
+            .iter()
+            .map(|mode| mode.as_ref().err().cloned().map(Err))
+            .collect();
+        let finished = mantra_exec::map_indexed(mantra_exec::Axis::Subject, asked.len(), |item| {
+            let at = asked[item];
+            let pass = passes[item].clone()?;
+            let kept = factored[item].lock().expect("an item's factor").take();
+            let (kept, damping) = kept.ok_or_else(|| {
+                MantraError::Numerical("the contracted adjoint took no Hessian".into())
+            })?;
+            let parts = assembly(at).finish(pass, kept, damping)?;
+            let (_, eta, converged, _) = at_mode(at);
+            assembled(&subjects[at], eta.clone(), *converged, parts)
+        });
+        for (&at, finished) in asked.iter().zip(finished) {
+            found[at] = Some(finished);
+        }
+        Some(Ok(found
+            .into_iter()
+            .map(|found| found.expect("every subject has an outcome"))
+            .collect()))
+    };
+    let results = mantra_engine::prepared::region(
+        &population.subjects,
+        policy.num_threads,
+        || match together() {
+            Some(found) => found,
+            None => Ok(mantra_exec::map(
+                mantra_exec::Axis::Subject,
+                &population.subjects,
+                one,
+            )),
+        },
+    )??;
     let mut work = crate::contracted_adjoint::ContractedWork::default();
     let mut direct_terms = Vec::with_capacity(results.len());
     let results = population
@@ -5139,6 +5247,7 @@ mod tests {
         let document = CanonicalEventDocument {
             record_values: Default::default(),
             unit_definitions: None,
+            resets: None,
             timeline: None,
             measured_covariates: Vec::new(),
             schema_version: mantra_data::EVENTS_SCHEMA.into(),

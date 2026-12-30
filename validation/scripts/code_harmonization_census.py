@@ -14,7 +14,7 @@ The mechanical part is read from the source:
   tests);
 - string literals that are exactly an objective's name, outside the constant that owns it;
 - schema identifiers (`"mantra.<name>/v..."`) held by more than one `const`;
-- the crates CLAUDE.md's repo map does not name;
+- the crates neither CLAUDE.md's repo map nor its long form names;
 - change fan-out per issue, from the commits that name it (`git log --grep`).
 
 The hand-written part is `validation/code_harmonization/classification.json`: the contract
@@ -507,9 +507,12 @@ def workspace(root):
 
 
 def repo_map_crates(root):
+    """The crates CLAUDE.md's repo map names, and those its long form names: a crate may be
+    indexed in `docs/agent-context/repo-map.md` alone, which CLAUDE.md says where it does so."""
     text = (root / "CLAUDE.md").read_text()
     section = text.split("## Repo map", 1)[1].split("```", 2)[1]
-    return set(re.findall(r"^  (mantra-[a-z-]+)\b", section, re.M))
+    long_form = (root / "docs/agent-context/repo-map.md").read_text().split("```", 2)[1]
+    return set(re.findall(r"^  (mantra-[a-z-]+)\b", section + "\n" + long_form, re.M))
 
 
 def fan_out(root, issues):
@@ -694,7 +697,7 @@ def problems(report, classification):
             "catalog does not accept; take the list from optimizer_catalog.py or fix the name"
         )
     for crate in report["crates_missing_from_repo_map"]:
-        found.append(f"workspace crate `{crate}` is not in CLAUDE.md's repo map")
+        found.append(f"workspace crate `{crate}` is in neither CLAUDE.md's repo map nor docs/agent-context/repo-map.md")
     for crate in sorted(set(classification["not_in_repo_map"]) - set(report["crates_unmapped_by_reason"])):
         found.append(f"{CLASSIFICATION}: `not_in_repo_map` entry `{crate}` is in the map now; remove it")
     return found

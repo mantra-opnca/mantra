@@ -114,7 +114,10 @@ fn a_mixture_class_keeps_its_own_covariance() {
     let class = |own: Value| {
         compiled(MIXTURE, |model| {
             zero(model, "ETA_KA");
-            let block = model["random_effects"][0]["id"].as_str().unwrap().to_owned();
+            let block = model["random_effects"][0]["id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
             model["population_mixture"]["classes"][1]["random_effect_covariance_overrides"] =
                 json!({ block: own });
         })
@@ -128,6 +131,24 @@ fn a_mixture_class_keeps_its_own_covariance() {
         .next()
         .unwrap();
     assert_eq!(own, &[[0.2, 0.0], [0.0, 0.3]]);
+    // A fit's estimate of the class's covariance comes back with the row, and is not its start.
+    let mut fitted = form.plan().model.clone();
+    let class_of = |model: &mut mantra_model::ScientificModel, value: Vec<Vec<f64>>| {
+        let class = &mut model.population_mixture.as_mut().unwrap().classes[1];
+        *class
+            .random_effect_covariance_overrides
+            .values_mut()
+            .next()
+            .unwrap() = value;
+    };
+    class_of(&mut fitted, vec![vec![0.5, 0.0], vec![0.0, 0.6]]);
+    let restored = form.restored(&fitted).unwrap();
+    let own = restored.model.population_mixture.as_ref().unwrap().classes[1]
+        .random_effect_covariance_overrides
+        .values()
+        .next()
+        .unwrap();
+    assert_eq!(own, &[[0.5, 0.0, 0.0], [0.0, 0.6, 0.0], [0.0, 0.0, 0.0]]);
 
     let varies = class(json!([[0.2, 0.0, 0.0], [0.0, 0.3, 0.0], [0.0, 0.0, 0.1]]));
     let error = self::form(&varies, "ETA_KA").unwrap_err().to_string();
@@ -142,7 +163,10 @@ fn a_frem_response_effect_leaves_the_joint_block() {
         .map(|e| e.0.as_str())
         .collect();
     assert_eq!(effects, ["ETA_CL", "ETA_V", "Z_WT", "Z_AGE"]);
-    assert_eq!(form.plan().eta_dimension() + 1, form.source().eta_dimension());
+    assert_eq!(
+        form.plan().eta_dimension() + 1,
+        form.source().eta_dimension()
+    );
     let back = form.restored(&form.plan().model.clone()).unwrap();
     assert_eq!(
         back.model.random_effects[0].covariance,

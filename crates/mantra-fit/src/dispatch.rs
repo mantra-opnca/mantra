@@ -181,7 +181,7 @@ pub(crate) fn derivative_reader(
 /// Refuses a declared adjoint ODE gradient (`OdeGradientRealization`) wherever it would not be read,
 /// before anything runs. The checkpointed adjoint (issue #329, slice 5) is the gradient of a plan with no random effect, integrated by `bdf`, under an
 /// optimizer that steps on a gradient alone, or a population search (which takes no gradient)
-/// polished by one. The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
+/// polished by one; the variational stage and `nuts` read it at given latent vectors, so with random effects too (issues #55, #480). The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
 /// plan with random effects under the same optimizers, `rbfgs` and `rtr`. Every other fit, stage and structure would
 /// ignore either.
 pub fn refuse_ode_gradient_unless_read(
@@ -190,22 +190,65 @@ pub fn refuse_ode_gradient_unless_read(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<()> {
+    let entry_point = optimizer.spec().entry_point;
+    if mantra_engine::ode_batch::is_installed() {
+        match optimizer {
+            OptimizerKind::Bfgs | OptimizerKind::Lbfgs => {
+                refuse_installed_unless_batched(entry_point, plan, policy)?
+            }
+            // Under the declared contracted adjoint their gradient is the back end's too; under
+            // the forward gradient, which a population search's polish also reads, their mode
+            // searches alone are.
+            OptimizerKind::Rbfgs | OptimizerKind::Rtr
+                if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint =>
+            {
+                refuse_installed_unless_batched(entry_point, plan, policy)?
+            }
+            OptimizerKind::Rbfgs | OptimizerKind::Rtr => {
+                mantra_engine::check_populations_together(plan, policy)?
+            }
+            // They read the forward gradient alone: their mode searches are the back end's.
+            OptimizerKind::NaturalGradient | OptimizerKind::Fisher | OptimizerKind::Euclidean => {
+                mantra_engine::check_populations_together(plan, policy)?
+            }
+            // Each asks its own batches where it has any, or searches no mode.
+            OptimizerKind::JointSimultaneous
+            | OptimizerKind::Gage
+            | OptimizerKind::CmaEs
+            | OptimizerKind::Multistart
+            | OptimizerKind::Ess
+            | OptimizerKind::GroupLasso
+            | OptimizerKind::FullFisherRaoTrustRegion
+            | OptimizerKind::IterativeTwoStage
+            | OptimizerKind::Saem
+            | OptimizerKind::ImportanceSampling
+            | OptimizerKind::ImportanceEm
+            | OptimizerKind::Variational
+            | OptimizerKind::Nuts
+            | OptimizerKind::MetropolisGibbs
+            | OptimizerKind::Npag => {}
+        }
+    }
     if policy.execution.ode_gradient.is_forward() {
         return Ok(());
     }
-    let entry_point = optimizer.spec().entry_point;
     let reader = derivative_reader(optimizer, config);
     if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
         return refuse_contracted_adjoint(entry_point, optimizer, reader, plan, policy, config);
     }
-    // The variational stage (issue #55) reads each subject's joint gradient at given latent
-    // vectors, never a conditional mode's derivatives, so its plan may declare random effects.
-    let variational = reader == Some(OptimizerKind::Variational);
+    // The variational stage (issue #55) and the NUTS sampler (issue #480) read each subject's
+    // joint gradient at given latent vectors, never a conditional mode's derivatives, so their
+    // plans may declare random effects.
+    let variational = matches!(
+        reader,
+        Some(OptimizerKind::Variational | OptimizerKind::Nuts)
+    );
     if !variational && !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
         return Err(mantra_types::MantraError::Validation(format!(
             "{entry_point}: the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`, issue \
              #329) gives a gradient and no curvature, so only bfgs and lbfgs, which step on a \
-             gradient alone, read it (a population search reads it in a polish by one); {} \
+             gradient alone, the variational stage and nuts read it (a population search reads it in \
+             a polish by one); {} \
              would ignore it",
             optimizer.name()
         )));
@@ -214,6 +257,25 @@ pub fn refuse_ode_gradient_unless_read(
         mantra_information::checkpointed_adjoint::refuse_unless_fixed_effects(plan, entry_point)?;
     }
     refuse_checkpointed_adjoint_plan(entry_point, plan, policy)
+}
+
+/// A fit at an installed back end by an optimizer that reads the contracted adjoint (`bfgs`,
+/// `lbfgs`, `rbfgs`, `rtr`; issue #480) runs its mode searches and its gradient's passes there,
+/// so it is refused by name, before anything runs, where either has no batched form: the
+/// gradient is the contracted adjoint's, declared, and the plan one whose searches and passes
+/// the back end takes. A metric, and `rtr`'s Hessian, are this machine's threads' either way.
+fn refuse_installed_unless_batched(
+    entry_point: &str,
+    plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    if policy.execution.ode_gradient != OdeGradientRealization::ContractedAdjoint {
+        return Err(mantra_types::MantraError::Unsupported(format!(
+            "{entry_point}: at a device back end a Laplace fit's gradient is the contracted              adjoint's, which is declared: add `--ode-gradient contracted_adjoint` (the forward              gradient has no batched form)"
+        )));
+    }
+    mantra_engine::check_populations_together(plan, policy)?;
+    mantra_engine::contracted_adjoint::batch::effects::check(plan, policy.generic_ode_solver)
 }
 
 /// Refuses a plan or solver the checkpointed adjoint does not differentiate.
@@ -337,6 +399,18 @@ pub fn fit_with_optimizer(
         )));
     }
     crate::first_order::validate_population_objective(optimizer, config)?;
+    // Issue #401: the subjects of a delayed entry are marked with the declared law once, and
+    // everything below, a polish fit included, reads the marked population.
+    if let Some(under) = crate::entry_selection::apply(optimizer, initial, population, config)? {
+        let mut fit = fit_with_optimizer(optimizer, initial, &under.scored, policy, &under.config)?;
+        if fit.entry_law.is_none() {
+            fit.entry_law = Some(crate::entry_selection::unselected_record(
+                under.law,
+                &fit.population_evaluation.objective_name,
+            ));
+        }
+        return Ok(fit);
+    }
     crate::model_events_support::check_model_events_fit_on(
         optimizer,
         initial,

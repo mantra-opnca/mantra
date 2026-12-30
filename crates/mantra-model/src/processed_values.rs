@@ -419,6 +419,18 @@ fn check_anchor(
             ),
         ));
     }
+    // Issue #401: a subject's observed events belong to the hazard that reads them. A window cut at
+    // one would make a structural value of the outcome being scored.
+    if matches!(anchor, TimeAnchor::Event { .. } | TimeAnchor::AtRisk { .. }) {
+        return Err(refuse(
+            label,
+            format!(
+                "a window cannot be anchored on `{}`: only a time_to_event endpoint's own hazard \
+                 reads its events",
+                anchor.kind()
+            ),
+        ));
+    }
     match select {
         AnchorSelect::Named(AnchorSelectName::First) => Ok(()),
         // The most recent window: re-cut at every matching anchor, the value of the latest closed

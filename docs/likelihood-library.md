@@ -804,7 +804,7 @@ every time along the subject's solve rather than at one record; `central_concent
 name. The hazard is declared once. The compiler adds the cumulative hazard as a state of the component,
 `__time_to_event::<endpoint>` with `dH/dt = h(t)` and `H = 0` at the start of the subject's state, and
 compiles the likelihood to a `custom` one over it (`desugar_time_to_event_likelihoods`,
-`crates/mantra-model/src/lib.rs`): an event at `T` scores `H(T) - ln h(T)`, a record right-censored at
+`crates/mantra-model/src/time_to_event.rs`): an event at `T` scores `H(T) - ln h(T)`, a record right-censored at
 `F` scores `H(F)`. Every derivative path is the state-reading likelihood's above, with no code of its
 own, and the information is `ExpectedInformationSupport::MonteCarloScore`; the compiled endpoint's
 family is `LikelihoodFamily::TimeToEvent` and its plan carries `CompiledEndpoint::time_to_event`.
@@ -819,7 +819,9 @@ family is `LikelihoodFamily::TimeToEvent` and its plan carries `CompiledEndpoint
 Refused by name: two scored records of one endpoint in a subject ("repeated events are not
 expressed"), an event whose value is not its time, a right censoring whose limit is not its time, a
 left- or interval-censored record, an aggregate record, and a `reset` event in a subject with such
-an endpoint (it would clear the cumulative hazard). Left truncation (delayed entry) is not expressed.
+an endpoint (it would clear the cumulative hazard). Delayed entry, risk gaps, repeated events, assessed
+events and competing causes are declared by the optional fields of
+[`docs/model-ir.md`, "Event processes"](model-ir.md#event-processes-issue-401).
 
 **Simulation.** The simulator draws `U` on the subject's keyed stream `time_to_event/<endpoint>`
 (`mantra-engine`'s `time_to_event.rs`) and solves the subject with the record moved to its end of
@@ -829,8 +831,9 @@ by the model-event Illinois search and the solve stops. The record is placed the
 refused by name. `F` is the record's own time where the template record is a censoring; where it is an
 event, it is the subject's covariate named by `end_of_follow_up`, refused by name when the likelihood
 declares none or the subject has no value. Draws are bitwise thread-invariant. The placed record can
-move past the subject's other records, which are kept: the simulator does not stop other endpoints'
-records after an event (no dropout). Simulation of an occasion-, group- or FREM-level plan, and of
+move past the subject's other records, which are kept: the simulator stops other endpoints' records after
+an event only where `simulate --follow-up-ends-at ENDPOINT` declares it terminal, and then keeps each one
+as excluded with that reason (issue #401). Simulation of an occasion-, group- or FREM-level plan, and of
 the per-record observation law, refuses the kind by name; so does a draw-based M-step (SAEM,
 importance EM, ITS).
 
@@ -838,7 +841,31 @@ The Monte Carlo score metric's replicates take each placed record's time, so `rt
 A Kaplan-Meier VPC reads the endpoint as an event time (`docs/vpc.md`).
 `validation/tte/README.md` ("A hazard driven by the trajectory") is the evidence: event times against
 an independent SciPy oracle, the Kaplan-Meier estimate against the marginal survival, and recovery
-through `rtr` against a constant-hazard control.
+through `rtr` against a constant-hazard control. `validation/tte_processes/README.md` is the evidence for
+the event processes.
+
+## Information for discrete, count and event-time data
+
+Issue #57; the evidence and the verdict are in
+[`validation/discrete_geometry`](../validation/discrete_geometry/README.md).
+
+| Question | Use |
+|---|---|
+| what a design of binary, ordinal or count records tells about the population | the Laplace score outer product (`--kind monte_carlo_expected_fim`), not a conditional kind |
+| what an event-time design tells, quickly and exactly, given the random effects | `--kind event_time_expected_information_at_eta_zero` |
+| standard errors of a fit to common events | the fit's own report |
+| standard errors of a fit to rare events, or to one or two records a subject | the same model fitted with `--agq-nodes 15` or more |
+| whether one categorical record a subject gives a variance | it does not; if a report says so, raise the nodes and look again |
+
+- **`event_time_expected_information_at_eta_zero`** is `int S h (d ln h)(d ln h)'` for one exact event, with `h`
+  the hazard along the solve and `S` the chance of being event-free. Competing causes sum it over the
+  causes, repeated events on the total clock drop the `S`, and an assessed event takes the multinomial
+  information of its assessment cells. It respects delayed entry and risk gaps. It is conditional on
+  a random effect of zero, so it says more than the marginal data do.
+- It is refused by name for repeated events on the gap clock, whose expectation is over histories, and
+  for a delayed entry under the origin law. `mantra information` takes no `--entry-law`, so a delayed
+  entry is refused there; the library takes the declared law.
+- A report on such endpoints says what its conditional expectation leaves out.
 
 ## Simulation
 

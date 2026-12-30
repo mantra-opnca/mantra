@@ -1,0 +1,63 @@
+//! `.mantra` documents (issue #503): one readable file that says a whole model, translated to and
+//! from an ordinary `mantra.model-package/v1alpha5`. `docs/model-text.md` is the language, for a
+//! person who writes one.
+//!
+//! The document is a source, never a second model object. A package built from it is the ordinary
+//! typed graph, compiled by the production compiler, and nothing in it says it came from text.
+//!
+//! - [`analyze`] is the one entry point over a text that may be unfinished: tree, declarations,
+//!   diagnostics with ranges and, where the text is complete, the compiled result.
+//! - [`export`] writes a package as a document, and refuses rather than lose a field.
+//! - [`format()`] lays a document out again; it never goes through the package.
+//! - [`reference()`] is every readable row and diagnostic code as a page, `docs/model-text-reference.md`.
+//!
+//! # From a line to the model, and back
+//!
+//! `Clearance = CL_i` under `Component PK` is followed through the crate like this:
+//!
+//! 1. [`syntax`] finds the lines: headings, rows and comments, each with its bytes in the file. A
+//!    lost bracket costs its own row and no more. The headings are in [`vocabulary`].
+//! 2. `assemble` collects every name in a first pass, and in a second reads each section into the
+//!    package's JSON, noting where each path of it was written.
+//! 3. A row is read by one of two routes. `spellings` is a table whose lines put a row's text
+//!    beside the fragment of the package it means; `forms` fits a row to a line and `kinds` reads
+//!    the values in it. A row the table does not have is a field of the grammar's schema by its
+//!    name in words, read by `mantra-authoring`'s `grammar_text` (`rows`). `Clearance` is one of
+//!    those: the schema has the field `clearance`. `Transfer = A -> B at K` is one of the table's.
+//!    Every expression is read by `mantra-authoring`'s `expression_text`.
+//! 4. `analysis` checks the names against what each field may hold, runs the compiler, and places
+//!    what it refuses at the row that gave it.
+//!
+//! `export` goes the other way over the same table, so a spelling is written once and cannot be
+//! read as something else. It reads its own text back before returning it.
+//!
+//! # Changing the language
+//!
+//! A new field of the grammar needs nothing here: it is written and read in the systematic form
+//! at once. To give it a readable row, add a line to `spellings`; the tests there hold every line
+//! to the schema and to its own reading. A new section needs a line in
+//! [`vocabulary::DECLARATIONS`], and the exporter refuses a package with one it does not know.
+
+mod analysis;
+mod assemble;
+mod diagnostic;
+mod export;
+mod format;
+mod forms;
+mod kinds;
+mod reference;
+mod rows;
+mod spellings;
+pub mod syntax;
+pub mod vocabulary;
+
+pub use analysis::{analyze, Analysis, Compiled};
+pub use assemble::Declared;
+pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
+pub use export::{export, export_in, ExportError};
+pub use format::{format, Formatted};
+pub use reference::reference;
+
+/// The version of the language this crate reads and writes. A document may state it
+/// (`Language = 1`, under its `Model` heading); one that does not is read as this version.
+pub const LANGUAGE_VERSION: &str = "1";

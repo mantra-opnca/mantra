@@ -309,6 +309,7 @@ pub fn compile(
                 },
             }),
         unit_definitions: None,
+        resets: None,
         records: Vec::new(),
     };
     // Through the ordinary loader: every record's own validation and every event refusal.

@@ -810,7 +810,38 @@ pub struct CanonicalEventDocument {
     /// declare a substance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit_definitions: Option<UnitDefinitions>,
+    /// What the document's `reset` records meant in the data they were bound from (issue #495),
+    /// written by a binding whose profile declares it. Absent, the resets were authored and mean
+    /// what `reset` means. Read where the events meet a model (`mantra_engine::unit_boundary`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resets: Option<ResetDeclaration>,
     pub records: Vec<EventRecord>,
+}
+
+/// What a reset lowered from another tool's data went to (issue #495, decision 2 of
+/// `docs/reset-steady-state-conventions.md`). NONMEM's `EVID = 3` sets every amount to zero;
+/// rxode2's, and MANTRA's own `reset`, set every compartment to its declared initial amount. The
+/// two agree only where the model declares no initial amount, so the difference is stated, never
+/// hidden: a binding writes the meaning its source had, and a reader that meets a model refuses
+/// `zero` against a model with a declared initial amount by name, because the model has no such
+/// reset. A bound reset after a dose the model delays by a lag is refused too: whether that dose
+/// had arrived is the model's to say, and no source read says what its reset did with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ResetDeclaration {
+    pub to: ResetTarget,
+}
+
+/// Where a bound reset sets every compartment (issue #495).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResetTarget {
+    /// To its declared initial amount, evaluated at the reset time; zero where none is declared.
+    /// What MANTRA's `reset` does, and rxode2's reading.
+    DeclaredInitial,
+    /// To zero, NONMEM's reading. The same state as `declared_initial` only for a model that
+    /// declares no initial amount; refused by name against one that does.
+    Zero,
 }
 
 /// The event document's time axis (issue #303): what its zero is. Times before the origin are
@@ -1095,6 +1126,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
             let document = CanonicalEventDocument {
                 record_values: Default::default(),
                 unit_definitions: None,
+                resets: None,
                 timeline: None,
                 schema_version: EVENTS_SCHEMA.into(),
                 units: None,
@@ -1769,8 +1801,8 @@ pub struct BindingColumns {
     /// The event time column, in `units.time`'s source unit (a local reading under `calendar`).
     /// A negative TIME requires a declared `timeline`.
     pub time: String,
-    /// The column whose code classes each row, through `event_codes`, as a dose, an observation
-    /// or a state start.
+    /// The column whose code classes each row, through `event_codes`, as a dose, an observation,
+    /// a state start, a reset or a reset followed by a dose.
     pub evid: String,
     /// The dose amount column, in `units.amount`'s source unit; a value must be positive. A blank
     /// cell leaves the amount to the model. Dose rows need it or both `rate` and `dur`.
@@ -1883,6 +1915,15 @@ pub enum BindingRowClass {
     Observation,
     /// The subject's state start (issue #303): the row's TIME is where its state begins.
     StateStart,
+    /// A reset of every compartment at the row's TIME (NONMEM's `EVID = 3`, issue #495), to what
+    /// the profile's `resets.to` says the source meant. The row carries no dose field and no
+    /// value; its order is the row's order cell, else `event_priorities.reset`.
+    Reset,
+    /// A reset and then a dose from one row (NONMEM's `EVID = 4`, issue #495): two records that
+    /// keep the row's lineage, the reset at the row's order (or `event_priorities.reset`, one of
+    /// which the row needs) and the dose at the next order, so reset-then-dose is the state. The
+    /// dose part is read exactly as a `dose` row, `ADDL` repeats included (they are doses only).
+    ResetThenDose,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2050,6 +2091,12 @@ pub struct EventPriorities {
     /// order cell is blank. Absent, such a record has no order; `dose` never stands in for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub infusion: Option<i32>,
+    /// The order given to a `reset` row's record, and to the reset of a `reset_then_dose` row
+    /// (whose dose takes the next order), when the row's order cell is blank (issue #495).
+    /// Absent, such a record has no order, and a `reset_then_dose` row without an order cell is
+    /// refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reset: Option<i32>,
     // The per-kind priorities of `mantra.data-binding/v1alpha1`. A v1alpha2 profile that carries
     // one is refused by name (issue #406). They are written where they are set, so a profile read
     // and written again, or hashed, keeps the orders it declares.
@@ -2114,8 +2161,8 @@ impl EventPriorities {
             // Covariate values lowered from a row carry no order at all (issue #60, Stage 1):
             // ordering has no effect on a subject-constant value.
             EventKind::CovariateValue { .. } => None,
-            // CSV binding never produces a reset (`RESET` is an unsupported semantic column).
-            EventKind::Reset { .. } => None,
+            // A reset bound from a `reset` or `reset_then_dose` EVID row (issue #495).
+            EventKind::Reset { .. } => self.reset,
             // A state start sorts ahead of every record at its time by kind, never by order.
             EventKind::StateStart { .. } => None,
             // Written by the binding itself, once per subject, never from a row's EVID.
@@ -2744,8 +2791,8 @@ pub struct DataBindingProfile {
     pub id: String,
     /// The source columns that carry each standard role.
     pub columns: BindingColumns,
-    /// Source EVID code to the class of row it marks (`dose`, `observation` or `state_start`).
-    /// Nonempty; a row whose code is not mapped fails the binding.
+    /// Source EVID code to the class of row it marks (`dose`, `observation`, `state_start`,
+    /// `reset` or `reset_then_dose`). Nonempty; a row whose code is not mapped fails the binding.
     pub event_codes: BTreeMap<String, BindingRowClass>,
     /// The codes of `columns.mdv` that mark an observation row missing; declared together with
     /// that column. Absent, no row is missing by MDV.
@@ -2833,6 +2880,12 @@ pub struct DataBindingProfile {
     /// or at zero.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state_start: Option<StateStartRule>,
+    /// What the source's reset rows meant (issue #495): required with a `reset` or
+    /// `reset_then_dose` EVID class, refused without one, and written into the bound document.
+    /// `{"to": "zero"}` is NONMEM's reading and `{"to": "declared_initial"}` rxode2's; a reader
+    /// that meets a model refuses `zero` against a declared initial amount by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resets: Option<ResetDeclaration>,
 }
 
 /// Where a subject's state begins when the source has no state-start row (issue #428).
@@ -3023,6 +3076,20 @@ bound together or not at all (issue #318)"
                 if self.event_priorities.infusion.is_some() {
                     return Err(MantraError::Validation(format!(
                         "event_priorities.infusion requires {DATA_BINDING_SCHEMA} (issue #406)"
+                    )));
+                }
+                if self.event_priorities.reset.is_some()
+                    || self.resets.is_some()
+                    || self.event_codes.values().any(|class| {
+                        matches!(
+                            class,
+                            BindingRowClass::Reset | BindingRowClass::ResetThenDose
+                        )
+                    })
+                {
+                    return Err(MantraError::Validation(format!(
+                        "reset and reset_then_dose EVID classes, `resets` and \
+event_priorities.reset require {DATA_BINDING_SCHEMA} (issue #495)"
                     )));
                 }
                 if !self.series_columns.is_empty()
@@ -3319,11 +3386,36 @@ zero is (issue #303)"
                 StateStartRule::Fixed { .. } => {}
             }
         }
-        if self
-            .event_codes
-            .values()
-            .any(|class| *class == BindingRowClass::Dose)
-            && self.columns.amt.is_none()
+        let binds_resets = self.event_codes.values().any(|class| {
+            matches!(
+                class,
+                BindingRowClass::Reset | BindingRowClass::ResetThenDose
+            )
+        });
+        match (&self.resets, binds_resets) {
+            (None, true) => {
+                return Err(MantraError::Validation(
+                    "a reset or reset_then_dose EVID class needs `resets.to` to say what the \
+source's reset meant: `declared_initial` (every compartment to its declared initial amount, \
+rxode2's reading) or `zero` (NONMEM's reading) (issue #495)"
+                        .into(),
+                ))
+            }
+            (Some(_), false) => {
+                return Err(MantraError::Validation(
+                    "`resets` is declared and no EVID class is a reset or reset_then_dose \
+(issue #495)"
+                        .into(),
+                ))
+            }
+            _ => {}
+        }
+        if self.event_codes.values().any(|class| {
+            matches!(
+                class,
+                BindingRowClass::Dose | BindingRowClass::ResetThenDose
+            )
+        }) && self.columns.amt.is_none()
             && (self.columns.rate.is_none() || self.columns.dur.is_none())
         {
             return Err(MantraError::Validation(
@@ -3436,6 +3528,108 @@ pub fn canonical_hash<T: Serialize>(value: &T) -> Result<String> {
     serde_json_canonicalizer::to_vec(value)
         .map(|bytes| sha256(&bytes))
         .map_err(|error| MantraError::Serialization(error.to_string()))
+}
+
+/// The derivation note a dose row whose infusion fields the model resolves carries.
+const MODEL_RESOLVED_DOSE_FIELDS: &str = "missing dose fields are resolved by the scientific model";
+
+/// Decisions 3 and 4 of `docs/reset-steady-state-conventions.md` (issue #495) for the resets a
+/// binding lowered: no source read says what another tool's reset does to an infusion in force,
+/// to the repeats of an earlier `ADDL` or to a lagged dose, so a reset that falls while one is
+/// running is refused with its rows, and the analyst writes the meaning in the data. A row whose
+/// time goes back after a reset is refused too: MANTRA has one event time per subject.
+fn refuse_unstated_resets(
+    records: &[EventRecord],
+    repeat_parents: &BTreeMap<usize, usize>,
+    derivations: &BTreeMap<usize, Vec<String>>,
+) -> Result<()> {
+    let mut by_subject: BTreeMap<&SubjectId, Vec<&EventRecord>> = BTreeMap::new();
+    for record in records {
+        by_subject.entry(&record.subject).or_default().push(record);
+    }
+    let ordered_before = |record: &EventRecord, reset: &EventRecord| {
+        record.time < reset.time
+            || (record.time == reset.time
+                && matches!((record.order, reset.order), (Some(a), Some(b)) if a < b))
+    };
+    for (subject, events) in by_subject {
+        let resets: Vec<&EventRecord> = events
+            .iter()
+            .copied()
+            .filter(|record| matches!(record.event, EventKind::Reset { .. }))
+            .collect();
+        if resets.is_empty() {
+            continue;
+        }
+        // Each dose row's own record, for the repeats expanded from it.
+        let parents: BTreeMap<usize, &EventRecord> = events
+            .iter()
+            .copied()
+            .filter(|record| {
+                matches!(record.event, EventKind::Dose { .. })
+                    && !repeat_parents.contains_key(&record.source_row)
+            })
+            .map(|record| (record.source_row, record))
+            .collect();
+        for reset in &resets {
+            for record in &events {
+                let EventKind::Dose { duration, .. } = &record.event else {
+                    continue;
+                };
+                let parent_row = repeat_parents.get(&record.source_row).copied();
+                let row = parent_row.unwrap_or(record.source_row);
+                if ordered_before(record, reset) {
+                    if let Some(duration) = duration {
+                        if record.time + duration > reset.time {
+                            return Err(MantraError::Validation(format!(
+                                "subject {}: the reset on row {} at time {} falls while the \
+infusion of row {row} (started at {}, {duration} long) is in force; no source read says what \
+its reset does to one, so the meaning is written in the data: an infusion that ended at the \
+reset is one of a shorter duration (issue #495, decision 3)",
+                                subject.0, reset.source_row, reset.time, record.time
+                            )));
+                        }
+                    } else if derivations.get(&row).is_some_and(|notes| {
+                        notes.iter().any(|note| note == MODEL_RESOLVED_DOSE_FIELDS)
+                    }) {
+                        return Err(MantraError::Validation(format!(
+                            "subject {}: the reset on row {} at time {} follows the infusion of \
+row {row} whose rate and duration the model gives, so whether it is in force at the reset \
+cannot be decided by the data; state RATE or DUR on the row (issue #495, decision 3)",
+                            subject.0, reset.source_row, reset.time
+                        )));
+                    }
+                } else if let Some(parent) = parent_row.and_then(|row| parents.get(&row)) {
+                    if ordered_before(parent, reset) {
+                        return Err(MantraError::Validation(format!(
+                            "subject {}: the reset on row {} at time {} falls before the last \
+repeat of row {row}'s ADDL (a repeat at time {}); cancelled repeats are not listed, so list the \
+doses given after the reset as rows of their own (issue #495, decision 3)",
+                            subject.0, reset.source_row, reset.time, record.time
+                        )));
+                    }
+                }
+            }
+            for record in &events {
+                if repeat_parents.contains_key(&record.source_row)
+                    || record.event.is_declared_value_only()
+                    || matches!(record.event, EventKind::CovariateMeasurement { .. })
+                {
+                    continue;
+                }
+                if record.source_row > reset.source_row && record.time < reset.time {
+                    return Err(MantraError::Validation(format!(
+                        "subject {}: row {} at time {} follows the reset on row {} at time {} and \
+goes back in time; MANTRA has one event time per subject, read by its clocks, occasions and \
+series. Either a time column that increases, or a separate subject identifier per period where \
+the periods share no random effect (issue #495, decision 4)",
+                        subject.0, record.source_row, record.time, reset.source_row, reset.time
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn failed_outcome(
@@ -4018,7 +4212,10 @@ pub fn bind_csv_with_definitions(
                 false,
             )?;
             if additional > 0 {
-                if *class != BindingRowClass::Dose {
+                if !matches!(
+                    class,
+                    BindingRowClass::Dose | BindingRowClass::ResetThenDose
+                ) {
                     return Err(MantraError::Validation(format!(
                         "ADDL {additional} on a row that is not a dose (issue #318)"
                     )));
@@ -4044,7 +4241,91 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                 ));
             }
             let mut output = Vec::new();
+            // A reset row (issue #495): every compartment set back, to what `resets.to` says the
+            // source meant. A `reset_then_dose` row's reset takes the row's order and its dose the
+            // next one, so the two records from one row are reset-then-dose and nothing else.
+            let mut order = order;
+            if matches!(
+                class,
+                BindingRowClass::Reset | BindingRowClass::ResetThenDose
+            ) {
+                if cens || !reason.is_empty() {
+                    return Err(MantraError::Validation(
+                        "a reset row cannot be censored or carry an observation exclusion reason \
+(issue #495)"
+                            .into(),
+                    ));
+                }
+                if !optional_value(&record, &indices, &profile.columns.dv)?
+                    .trim()
+                    .is_empty()
+                {
+                    return Err(MantraError::Validation(
+                        "a reset row carries DV; a reset and an observation are two rows \
+(issue #495)"
+                            .into(),
+                    ));
+                }
+                let meaning = match profile.resets.map(|declared| declared.to) {
+                    Some(ResetTarget::Zero) => "zero",
+                    Some(ResetTarget::DeclaredInitial) | None => "declared_initial",
+                };
+                let reset_order = match class {
+                    BindingRowClass::Reset => order.or(profile.event_priorities.reset),
+                    _ => Some(order.or(profile.event_priorities.reset).ok_or_else(|| {
+                        MantraError::Validation(
+                            "a reset_then_dose row needs an order so its reset comes before its \
+dose: fill the row's order cell or declare event_priorities.reset (issue #495)"
+                                .into(),
+                        )
+                    })?),
+                };
+                if *class == BindingRowClass::Reset {
+                    for (column, name) in [
+                        (&profile.columns.amt, "AMT"),
+                        (&profile.columns.rate, "RATE"),
+                        (&profile.columns.dur, "DUR"),
+                    ] {
+                        if !optional_value(&record, &indices, column)?.trim().is_empty() {
+                            return Err(MantraError::Validation(format!(
+                                "a reset row carries {name}; a reset that also doses is a \
+reset_then_dose row (issue #495)"
+                            )));
+                        }
+                    }
+                }
+                output.push((
+                    EventKind::Reset {
+                        compartments: Vec::new(),
+                        assignment: None,
+                    },
+                    time,
+                    reset_order,
+                    Some(format!(
+                        "EVID {} bound as a reset of every compartment (resets.to = {meaning})",
+                        match class {
+                            BindingRowClass::Reset => "reset",
+                            _ => "reset_then_dose",
+                        }
+                    )),
+                ));
+                if let Some(reset_order) = reset_order.filter(|_| *class != BindingRowClass::Reset)
+                {
+                    order = Some(reset_order.checked_add(1).ok_or_else(|| {
+                        MantraError::Validation(
+                            "a reset_then_dose row's order leaves no next order for its dose \
+(issue #495)"
+                                .into(),
+                        )
+                    })?);
+                    derivations.entry(source_row).or_default().push(format!(
+                        "reset_then_dose: the reset at order {reset_order}, the dose at order {}",
+                        reset_order + 1
+                    ));
+                }
+            }
             match class {
+                BindingRowClass::Reset => {}
                 BindingRowClass::StateStart => {
                     output.push((
                         EventKind::StateStart { equilibrate: None },
@@ -4156,7 +4437,7 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                     let order = order.or_else(|| profile.event_priorities.for_event(&event));
                     output.push((event, time, order, None));
                 }
-                BindingRowClass::Dose => {
+                BindingRowClass::Dose | BindingRowClass::ResetThenDose => {
                     let tags = profile
                         .dose_tag_columns
                         .iter()
@@ -4227,7 +4508,7 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                             },
                             time,
                             order.or(profile.event_priorities.for_infusion()),
-                            Some("missing dose fields are resolved by the scientific model".into()),
+                            Some(MODEL_RESOLVED_DOSE_FIELDS.into()),
                         ));
                     } else if is_infusion_route || rate.is_some() || duration.is_some() {
                         if !is_infusion_route {
@@ -4533,6 +4814,15 @@ dose records"
         });
     }
 
+    // Bound resets (issue #495, decisions 3 and 4 of `docs/reset-steady-state-conventions.md`):
+    // what is still running at a reset, and a time that goes back after one, are refused by name
+    // with their rows, never guessed.
+    if profile.resets.is_some() {
+        if let Err(error) = refuse_unstated_resets(&records, &repeat_parents, &derivations) {
+            return failed_outcome(profile_hash, source_hash, source_count, error);
+        }
+    }
+
     // A declared state start (issue #428): one record per subject the rule places, on the row the
     // rule reads.
     if let Some(rule) = &profile.state_start {
@@ -4812,6 +5102,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         record_values: population_declarations.record_values,
         timeline: profile.timeline.clone(),
         unit_definitions: unit_definitions.cloned(),
+        resets: profile.resets,
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -7712,6 +8003,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
         let document = CanonicalEventDocument {
             record_values: Default::default(),
             unit_definitions: None,
+            resets: None,
             timeline: None,
             schema_version: "mantra.events/v1alpha4".into(),
             units: None,
@@ -7975,6 +8267,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
         let priorities = EventPriorities {
             dose: Some(1),
             infusion: None,
+            reset: None,
             bolus_dose: Some(2),
             extravascular_dose: Some(3),
             infusion_start: Some(4),
@@ -8418,6 +8711,7 @@ s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
         let priorities = EventPriorities {
             dose: None,
             infusion: None,
+            reset: None,
             bolus_dose: Some(1),
             extravascular_dose: Some(2),
             infusion_start: Some(3),

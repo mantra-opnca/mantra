@@ -1232,8 +1232,8 @@ pub enum PlotCommand {
     /// interval and median against the observed percentile, strata in panels or overlaid in
     /// colours; with `--censored-fraction` the fraction below the limit per bin instead.
     Vpc {
-        /// A `mantra.vpc-summary/v1alpha1`, or a categorical, Kaplan-Meier or derived-metric
-        /// check's summary.
+        /// A `mantra.vpc-summary/v1alpha1`, or a categorical, Kaplan-Meier, event-process or
+        /// derived-metric check's summary.
         source: PathBuf,
         /// The compared records themselves, beneath the statistics.
         #[arg(long)]
@@ -1250,7 +1250,7 @@ pub enum PlotCommand {
         /// The y axis of a continuous check (issue #395): `log10` draws a concentration on a log
         /// scale; a percentile, interval bound or record at or below zero is then not drawn and is
         /// counted in a note, never clipped. Refused with `--censored-fraction` and for a
-        /// categorical, Kaplan-Meier or derived-metric check.
+        /// categorical, Kaplan-Meier, event-process or derived-metric check.
         #[arg(long, value_enum, default_value_t = YScaleArg::Linear)]
         y_scale: YScaleArg,
         /// For a derived-metric check, the view drawn, by name (the first where absent).
@@ -3775,7 +3775,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 })
                 .unwrap_or_default();
             let layout: plot::GroupLayout = layout.into();
-            use mantra_api::predictive_check::{categorical, derived, survival};
+            use mantra_api::predictive_check::{categorical, derived, event_process, survival};
             if against.is_some() && schema != mantra_api::predictive_check::vpc::VPC_SUMMARY_SCHEMA
             {
                 bail!("--against draws a matched pair of continuous VPC summaries; this summary is {schema}");
@@ -3840,6 +3840,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             }
             if schema == categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA
                 || schema == survival::SURVIVAL_VPC_SUMMARY_SCHEMA
+                || schema == event_process::EVENT_PROCESS_VPC_SUMMARY_SCHEMA
             {
                 if points || censored_fraction || unit.is_some() {
                     bail!("--points, --censored-fraction and --unit draw a continuous VPC; this summary is {schema}");
@@ -3850,6 +3851,12 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                             format!("{} is not a categorical VPC summary", source.display())
                         })?;
                     plot::vpc_discrete::categorical_figure(&summary, layout)
+                } else if schema == event_process::EVENT_PROCESS_VPC_SUMMARY_SCHEMA {
+                    let summary: event_process::EventProcessVpcSummary =
+                        serde_json::from_slice(&read.bytes).with_context(|| {
+                            format!("{} is not an event-process VPC summary", source.display())
+                        })?;
+                    plot::event_process::event_process_figure(&summary, layout)
                 } else {
                     let summary: survival::SurvivalVpcSummary = serde_json::from_slice(&read.bytes)
                         .with_context(|| {

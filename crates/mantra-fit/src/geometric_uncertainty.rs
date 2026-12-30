@@ -287,6 +287,9 @@ pub struct PopulationMetricField<'a> {
     ridge: f64,
     /// The declared limits the expected metric is read under (issue #51).
     limits: Option<&'a crate::observation_limits::LimitMetric>,
+    /// Each subject's survival to entry, whose own field this one's objective, gradient and
+    /// Hessian subtract (issue #401).
+    survival_to_entry: Option<&'a SegmentedPopulation>,
 }
 
 /// Whether a weight of one of the plan's networks is a coordinate, and not held.
@@ -1400,6 +1403,7 @@ impl<'a> PopulationMetricField<'a> {
             finite_difference_step,
             ridge,
             limits: None,
+            survival_to_entry: None,
         })
     }
 
@@ -1409,6 +1413,40 @@ impl<'a> PopulationMetricField<'a> {
     ) -> Self {
         self.limits = limits;
         self
+    }
+
+    /// This field for a survival-selected fit (issue #401), whose objective divides by each
+    /// subject's marginal survival to entry. Only an observed Hessian is of that objective: an
+    /// expected or complete-data information is of the scored records alone and is refused.
+    pub(crate) fn with_survival_to_entry(
+        mut self,
+        survival_to_entry: Option<&'a SegmentedPopulation>,
+    ) -> Result<Self> {
+        if survival_to_entry.is_some()
+            && matches!(
+                self.kind,
+                ExperimentalMetricKind::ExpectedBlockProduct
+                    | ExperimentalMetricKind::CompleteDataLouis { .. }
+            )
+        {
+            return Err(MantraError::Unsupported(format!(
+                "the {} is of the scored records alone and would leave out the survival-to-entry \
+                 term of a survival-selected fit; use the full observed Laplace Hessian (issue \
+                 #401)",
+                self.operator_label()
+            )));
+        }
+        self.survival_to_entry = survival_to_entry;
+        Ok(self)
+    }
+
+    /// The field of the survival to entry alone.
+    fn survival_field(&self) -> Option<Self> {
+        self.survival_to_entry.map(|population| Self {
+            population,
+            survival_to_entry: None,
+            ..*self
+        })
     }
 
     /// Coordinate order is fixed effects, residual parameters, Omega log-Cholesky entries, then —
@@ -1588,6 +1626,23 @@ impl<'a> PopulationMetricField<'a> {
         candidate: &ExecutableModelPlan,
         policy: &RuntimePolicy,
     ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        let (mut gradient, mut hessian) = self.scored_gradient_and_hessian(candidate, policy)?;
+        if let Some(survival) = self.survival_field() {
+            let (g, h) = survival.scored_gradient_and_hessian(candidate, policy)?;
+            let values = gradient.iter_mut().chain(hessian.iter_mut().flatten());
+            for (value, at_entry) in values.zip(g.iter().chain(h.iter().flatten())) {
+                *value -= at_entry;
+            }
+        }
+        Ok((gradient, hessian))
+    }
+
+    /// [`Self::observed_gradient_and_hessian`] of this field's own records.
+    fn scored_gradient_and_hessian(
+        &self,
+        candidate: &ExecutableModelPlan,
+        policy: &RuntimePolicy,
+    ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
         Ok(match self.kind {
             ExperimentalMetricKind::ObservedLaplaceHessian
             | ExperimentalMetricKind::ObservedAgqHessian
@@ -1754,15 +1809,9 @@ impl<'a> PopulationMetricField<'a> {
             ..self.policy.clone()
         };
         let objective = |policy: &RuntimePolicy| -> Result<f64> {
-            mantra_engine::evaluate_population_with_approximation(
-                &self.apply_coordinates(coordinates)?,
-                self.population,
-                policy,
-                self.approximation,
-                None,
-                None,
-            )?
-            .objective_value()
+            Ok(self
+                .laplace_evaluation_under(coordinates, None, policy)?
+                .objective)
         };
         let measured = (|| {
             let objective_evaluation_error =
@@ -1967,16 +2016,36 @@ impl<'a> PopulationMetricField<'a> {
         coordinates: &[f64],
         starts: Option<&crate::fitted_modes::FittedModes>,
     ) -> Result<mantra_information::ObjectiveEvaluation> {
+        self.laplace_evaluation_under(coordinates, starts, self.policy)
+    }
+
+    fn laplace_evaluation_under(
+        &self,
+        coordinates: &[f64],
+        starts: Option<&crate::fitted_modes::FittedModes>,
+        policy: &RuntimePolicy,
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
+        let candidate = self.apply_coordinates(coordinates)?;
         let evaluation = mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
-            &self.apply_coordinates(coordinates)?,
+            &candidate,
             self.population,
-            self.policy,
+            policy,
             self.approximation,
             starts.map(|starts| &starts.subjects),
             None,
             starts.map(|starts| &starts.classes),
         )?;
-        Self::objective_of(&evaluation)
+        let mut scored = Self::objective_of(&evaluation)?;
+        if let Some(population) = self.survival_to_entry {
+            crate::entry_selection::require_every_subject(&evaluation, "the scored records")?;
+            scored.objective += crate::entry_selection::added_value(
+                &candidate,
+                population,
+                policy,
+                self.approximation,
+            )?;
+        }
+        Ok(scored)
     }
 
     fn objective_of(
@@ -1991,6 +2060,12 @@ impl<'a> PopulationMetricField<'a> {
     /// Refuses by name a field whose points [`Self::laplace_evaluations_from`] does not evaluate
     /// together, or whose solves the installed back end has no form of (issue #480).
     pub(crate) fn check_together(&self) -> Result<()> {
+        if self.survival_to_entry.is_some() {
+            return Err(MantraError::Unsupported(format!(
+                "points of {} are not evaluated together (issue #401)",
+                self.approximation_label()
+            )));
+        }
         if !matches!(
             self.approximation.kind(),
             mantra_model::ApproximationKind::Laplace

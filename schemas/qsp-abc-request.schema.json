@@ -2682,6 +2682,24 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observed events of a recurrent `time_to_event` endpoint (issue #401), read only by\nthat endpoint's own hazard and only from the left (`side: before`). Under `last` the\nprocess's origin counts as an anchor too (the state start, or the declared event before a\ndelayed entry), so the clock is the current gap; `first` and `{index: n}` count events\nalone, so `has_time_anchor` of the `n`-th says whether `n` events have happened.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "event",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
         }
       ]
     },

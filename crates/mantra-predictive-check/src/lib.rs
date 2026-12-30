@@ -8,6 +8,7 @@ pub mod categorical;
 pub mod comparison;
 mod composite;
 pub mod derived;
+pub mod event_process;
 pub mod frem;
 pub mod incidence;
 pub mod multinomial_spline;
@@ -256,6 +257,9 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
             endpoint.id.0,
             custom.family.name(),
             match custom.family {
+                F::TimeToEvent if declares_event_process(endpoint) => {
+                    "a check of its event process, `mantra.event-process-vpc-request/v1alpha1`"
+                }
                 F::ExponentialTte | F::TimeToEvent => {
                     "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`"
                 }
@@ -495,12 +499,13 @@ fn derived_head(
     Ok(())
 }
 
-/// A request of one of the five check families, for [`check_design`].
+/// A request of one of the six check families, for [`check_design`].
 #[derive(Debug, Clone, Copy)]
 pub enum DesignRequest<'a> {
     Continuous(&'a VpcRequest),
     Categorical(&'a categorical::CategoricalVpcRequest),
     Survival(&'a survival::SurvivalVpcRequest),
+    EventProcess(&'a event_process::EventProcessVpcRequest),
     Derived(&'a derived::DerivedMetricVpcRequest),
     StateOccupancy(&'a state_occupancy::StateOccupancyVpcRequest),
 }
@@ -560,6 +565,11 @@ pub fn check_design(
                 r.select.as_ref(),
             )
         }
+        DesignRequest::EventProcess(r) => (
+            vec![event_process_head(plan, r)?.0],
+            r.stratify.as_ref(),
+            r.select.as_ref(),
+        ),
         DesignRequest::StateOccupancy(r) => {
             let problems = r.problems();
             if !problems.is_empty() {
@@ -1018,10 +1028,28 @@ pub fn nca_check(
     })
 }
 
+/// Whether an endpoint declares an event process of its own (issue #401): its records alone do not
+/// say who was at risk, how many events a subject may have or which cause each had.
+fn declares_event_process(endpoint: &mantra_model::CompiledEndpoint) -> bool {
+    endpoint
+        .time_to_event
+        .as_ref()
+        .is_some_and(|t| t.reads_records() || t.causes.is_some())
+}
+
 /// The time-to-event families a Kaplan–Meier check reads event times from.
 fn event_time_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), String> {
     use mantra_model::{DistributionFamily as D, LikelihoodFamily as F, ResidualError};
     let endpoint = &plan.endpoints[index];
+    if declares_event_process(endpoint) {
+        return Err(format!(
+            "endpoint `{}` declares an event process (a delayed entry, risk gaps, recurrence, \
+             assessments or competing causes), which one event time per subject does not \
+             describe: check it by `{}`",
+            endpoint.id.0,
+            event_process::EVENT_PROCESS_VPC_REQUEST_SCHEMA
+        ));
+    }
     let family = match &endpoint.residual {
         ResidualError::Custom(custom) => custom.family,
         _ => {
@@ -1377,6 +1405,153 @@ pub fn survival_vpc(
     summary.selection = prepared.selection.clone();
     summary.sources = source_identities(&sources);
     summary.frem = frem_check;
+    Ok(summary)
+}
+
+/// What an event-process check decides from its request and the model alone: the endpoint, its
+/// index and the quantity its histories estimate.
+fn event_process_head(
+    plan: &ExecutableModelPlan,
+    request: &event_process::EventProcessVpcRequest,
+) -> Result<(String, usize, event_process::EventQuantity), String> {
+    let problems = request.problems();
+    if !problems.is_empty() {
+        return Err(format!(
+            "the event-process VPC request is invalid: {}",
+            problems.join("; ")
+        ));
+    }
+    let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    let endpoint = resolve_endpoint(request.endpoint.as_ref(), &endpoints)?;
+    let index = endpoints
+        .iter()
+        .position(|e| *e == endpoint)
+        .expect("resolved above");
+    let Some(compiled) = &plan.endpoints[index].time_to_event else {
+        return Err(format!(
+            "endpoint `{endpoint}` is not a `time_to_event` endpoint: an event-process check reads \
+             the histories one declares"
+        ));
+    };
+    let quantity = event_process::EventQuantity::of(compiled)
+        .map_err(|e| format!("endpoint `{endpoint}`: {e}"))?;
+    Ok((endpoint, index, quantity))
+}
+
+/// The event-process VPC of `sources` under `request` (issue #401).
+pub fn event_process_vpc(
+    sources: VpcSources,
+    request: &event_process::EventProcessVpcRequest,
+) -> Result<event_process::EventProcessVpcSummary, String> {
+    use mantra_engine::time_to_event::{event_history, with_simulated_events};
+    let VpcSources {
+        plan,
+        population,
+        simulation,
+        ..
+    } = sources;
+    if simulation.model_hash != sources.model_hash {
+        return Err(format!(
+            "the simulation is of the model with semantic hash {}, not the fitted model ({}): \
+             simulate the fitted model (`mantra simulate --fit`)",
+            simulation.model_hash, sources.model_hash
+        ));
+    }
+    let (endpoint, index, quantity) = event_process_head(plan, request)?;
+    records::predictive(simulation)?;
+    let replicates = simulation.provenance.replicates;
+    if replicates < 2 {
+        return Err(format!(
+            "a VPC needs at least two simulated replicates ({replicates} given)"
+        ));
+    }
+    // Each subject's drawn records by replicate; a subject of other events is refused.
+    let mut drawn: BTreeMap<&str, Vec<Vec<&mantra_engine::SimulatedRecord>>> = population
+        .subjects
+        .iter()
+        .map(|s| (s.subject.0.as_str(), vec![Vec::new(); replicates]))
+        .collect();
+    let mut grid_records = 0;
+    for record in &simulation.records {
+        if record.grid {
+            grid_records += 1;
+            continue;
+        }
+        drawn
+            .get_mut(record.subject.0.as_str())
+            .and_then(|by_replicate| by_replicate.get_mut(record.replicate))
+            .ok_or_else(|| {
+                format!(
+                    "the simulation has a record of subject {}, replicate {}, which the design or \
+                     the declared replicates do not: the simulation is not of these events",
+                    record.subject.0, record.replicate
+                )
+            })?
+            .push(record);
+    }
+    let (kept, selection) = select(
+        request.select.as_ref(),
+        population,
+        &endpoint,
+        observed_records(plan, population)?,
+    )?;
+    let kept: std::collections::BTreeSet<&str> = kept
+        .iter()
+        .filter(|r| r.endpoint == endpoint)
+        .map(|r| r.subject.as_str())
+        .collect();
+    let mut subjects = Vec::new();
+    let mut unscored = 0;
+    for subject in &population.subjects {
+        let Some(observed) = event_history(plan, subject, index).map_err(|e| e.to_string())? else {
+            unscored += 1;
+            continue;
+        };
+        if !kept.contains(subject.subject.0.as_str()) {
+            continue;
+        }
+        let stratum = match &request.stratify {
+            Some(stratify) => stratum_of(stratify, subject)?,
+            None => "all".into(),
+        };
+        let simulated = drawn[subject.subject.0.as_str()]
+            .iter()
+            .map(
+                |records| match with_simulated_events(plan, subject, index, records)? {
+                    Some(replicate) => event_history(plan, &replicate, index),
+                    None => Ok(None),
+                },
+            )
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("a simulated history: {e}"))?;
+        subjects.push(event_process::ComparedSubject {
+            stratum,
+            observed,
+            simulated,
+        });
+    }
+    let causes: Vec<String> = plan
+        .competing_causes(index)
+        .map(|c| c.causes.iter().map(|cause| cause.id.0.clone()).collect())
+        .unwrap_or_default();
+    let mut summary =
+        event_process::summarize(request, &endpoint, quantity, &causes, &subjects, replicates)?;
+    summary.time_unit = sources.time_unit.clone();
+    summary.simulated_under = simulation.provenance.event_processes.clone();
+    summary.unscored_subjects = unscored;
+    if unscored > 0 {
+        summary.notes.push(format!(
+            "{unscored} subjects have no scored record of the endpoint and are left out"
+        ));
+    }
+    summary
+        .notes
+        .extend(failure_notes(simulation, grid_records));
+    if let Some(s) = &selection {
+        summary.notes.push(s.note());
+    }
+    summary.selection = selection;
+    summary.sources = source_identities(&sources);
     Ok(summary)
 }
 

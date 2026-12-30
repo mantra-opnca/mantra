@@ -330,6 +330,20 @@
         },
         {
           "additionalProperties": false,
+          "description": "Fixed-effect expected information over each subject's event times at the zero random\neffect, of a model with a `time_to_event` endpoint\n(`EventTimeExpectedInformationAtEtaZero`, issue #57). Whether a record shows its event or\na censoring does not enter it, so an event time's censored record is no approximation.",
+          "properties": {
+            "kind": {
+              "const": "event_time_expected_information",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Fixed-effect expected FIM at the zero latent vector of an occasion/group-aware plan\n(`FixedEffectExpectedFimAtLatentZero`).",
           "properties": {
             "kind": {

@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "Construct": {
+      "properties": {
+        "construct": {
+          "description": "`organ:liver`, `absorption:transit`, `partition:rodgers_rowland_2005`, ...",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reactions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "states": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "construct",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ConstructMap": {
+      "description": "Where each compiled state, parameter, reaction and output came from.",
+      "properties": {
+        "constructs": {
+          "items": {
+            "$ref": "#/$defs/Construct"
+          },
+          "type": "array"
+        },
+        "endpoints": {
+          "description": "The observation each endpoint compiles to.",
+          "items": {
+            "$ref": "#/$defs/EndpointMap"
+          },
+          "type": "array"
+        },
+        "mass_ledger": {
+          "description": "Each compound's states, in parent-equivalent mass: what the mass ledger sums.",
+          "items": {
+            "$ref": "#/$defs/MassLedgerEntry"
+          },
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceDigests"
+        }
+      },
+      "required": [
+        "source",
+        "constructs",
+        "mass_ledger",
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "Digested": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "EndpointMap": {
+      "properties": {
+        "analyte": {
+          "type": "string"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "matrix": {
+          "type": "string"
+        },
+        "observation": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "observation",
+        "endpoint",
+        "output",
+        "analyte",
+        "matrix",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "MassLedgerEntry": {
+      "properties": {
+        "balance_output": {
+          "description": "The output that sums all of it: equal to the cumulative dose when mass is conserved.",
+          "type": "string"
+        },
+        "body_states": {
+          "description": "The compound's body states (blood, tissues, lumen), each worth one unit of its own mass.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "compound": {
+          "type": "string"
+        },
+        "metabolite_states": {
+          "description": "Metabolite states and the parent-equivalent weight of each (parent molar mass over the\nmetabolite's).",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "sinks": {
+          "description": "The sink states and what each holds.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "compound",
+        "body_states",
+        "sinks",
+        "metabolite_states",
+        "balance_output"
+      ],
+      "type": "object"
+    },
+    "SourceDigests": {
+      "properties": {
+        "compounds": {
+          "items": {
+            "$ref": "#/$defs/Digested"
+          },
+          "type": "array"
+        },
+        "model": {
+          "$ref": "#/$defs/Digested"
+        },
+        "system": {
+          "$ref": "#/$defs/Digested"
+        }
+      },
+      "required": [
+        "system",
+        "model",
+        "compounds"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-certificate/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The same, written beside the package (`pbpk compile --certificate`).",
+  "properties": {
+    "certificate": true,
+    "construct_map": {
+      "$ref": "#/$defs/ConstructMap"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-certificate/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "certificate",
+    "construct_map"
+  ],
+  "title": "MANTRA PBPK translation certificate and construct map",
+  "type": "object"
+}

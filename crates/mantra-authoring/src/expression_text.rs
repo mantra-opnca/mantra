@@ -29,7 +29,7 @@
 //! parentheses by precedence, a same-operator child of an n-ary node always parenthesised (so a
 //! nested `add` stays nested), and numbers written as serde_json writes them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use mantra_model::Expression;
@@ -504,6 +504,10 @@ pub struct Declarations {
     /// (`central`, `depot`, `peripheral_1`, ...: the `generic_ode` it solves, issue #396), which
     /// an output port reads.
     pub states: BTreeSet<String>,
+    /// Mixtures a class choice may be written over by name, each with its classes in order:
+    /// `PHENOTYPE(EM = CL_EM, PM = CL_PM)` for `mixture_select` (issue #503). None unless a front
+    /// end names them, so `mantra model` writes the node itself.
+    pub mixtures: BTreeMap<String, Vec<String>>,
 }
 
 impl Declarations {
@@ -771,16 +775,17 @@ fn lex(text: &str) -> Result<Vec<Token>, TextError> {
                         break;
                     }
                     Some(b'\\') => {
-                        let next = *bytes.get(i + 1).ok_or(TextError {
+                        let next = text[i + 1..].chars().next().ok_or(TextError {
                             column: i + 1,
                             message: "unterminated escape".into(),
                         })?;
-                        s.push(next as char);
-                        i += 2;
+                        s.push(next);
+                        i += 1 + next.len_utf8();
                     }
-                    Some(&b) => {
-                        s.push(b as char);
-                        i += 1;
+                    Some(_) => {
+                        let next = text[i..].chars().next().expect("a character starts here");
+                        s.push(next);
+                        i += next.len_utf8();
                     }
                 }
             }
@@ -795,6 +800,7 @@ fn lex(text: &str) -> Result<Vec<Token>, TextError> {
             });
             i += 1;
         } else {
+            let c = text[start..].chars().next().unwrap_or(c);
             return Err(TextError {
                 column: start + 1,
                 message: format!("unexpected character `{c}`"),
@@ -957,6 +963,9 @@ impl<'a> Parser<'a> {
                 self.next();
                 if self.is_punct('(') {
                     self.next();
+                    if let Some(classes) = self.declarations.mixtures.get(&name) {
+                        return self.by_class(&name, classes, column);
+                    }
                     return self.call(&name, column);
                 }
                 if KEYWORDS.contains(&name.as_str()) {
@@ -968,6 +977,79 @@ impl<'a> Parser<'a> {
             }
             _ => Err(self.error(format!("expected an expression, found {}", self.describe()))),
         }
+    }
+
+    /// `EM = a, PM = b)` after `MIXTURE(`: each class's value, the last one standing for every class
+    /// not named before it. It is the last class left, or `otherwise`.
+    fn by_class(
+        &mut self,
+        mixture: &str,
+        classes: &[String],
+        column: usize,
+    ) -> Result<Value, TextError> {
+        let mut branches: Vec<(String, Value)> = Vec::new();
+        loop {
+            let at = self.column();
+            let class = match self.peek().clone() {
+                Tok::Ident(word) | Tok::Str(word) => word,
+                _ => {
+                    return Err(self.error(format!(
+                        "expected `CLASS = value` for a class of `{mixture}`, found {}",
+                        self.describe()
+                    )))
+                }
+            };
+            self.next();
+            self.expect('=')?;
+            let refuse = |message: String| TextError {
+                column: at,
+                message,
+            };
+            if branches.iter().any(|(c, _)| *c == class) {
+                return Err(refuse(format!("`{class}` is given twice")));
+            }
+            if class != "otherwise" && !classes.contains(&class) {
+                return Err(refuse(format!(
+                    "`{class}` is no class of `{mixture}`; its classes are {}",
+                    classes.join(", ")
+                )));
+            }
+            branches.push((class, self.sum()?));
+            if !self.is_punct(',') {
+                break;
+            }
+            self.next();
+        }
+        self.expect(')')?;
+        let (last, mut value) = branches.pop().expect("one branch was read");
+        let named = |class: &String| branches.iter().any(|(c, _)| c == class);
+        let missing: Vec<&str> = classes
+            .iter()
+            .filter(|c| **c != last && !named(c))
+            .map(String::as_str)
+            .collect();
+        if branches.is_empty() || named(&"otherwise".to_string()) {
+            return Err(TextError {
+                column,
+                message: format!(
+                    "`{mixture}` needs a value for each class, `otherwise` last if at all"
+                ),
+            });
+        }
+        if last != "otherwise" && !missing.is_empty() {
+            return Err(TextError {
+                column,
+                message: format!(
+                    "`{mixture}` has no value for {}; add it, or end with `otherwise = ...`",
+                    missing.join(", ")
+                ),
+            });
+        }
+        for (class, then) in branches.into_iter().rev() {
+            value = json!({"op": "mixture_select", "mixture": mixture, "class": class,
+                           "then": then, "otherwise": value});
+        }
+        Ok(value)
     }
 
     /// The arguments of `name(`, the `(` consumed.
@@ -1379,8 +1461,51 @@ fn write_child(value: &Value, d: &Declarations, out: &mut String, parenthesize: 
     }
 }
 
+/// A choice by class over a mixture the declarations name, as [`Parser::by_class`] reads it.
+fn write_by_class(value: &Value, d: &Declarations, out: &mut String) -> bool {
+    let Some(mixture) = value["mixture"].as_str() else {
+        return false;
+    };
+    let Some(classes) = d.mixtures.get(mixture).filter(|_| is_word(mixture)) else {
+        return false;
+    };
+    let mut branches = Vec::new();
+    let mut rest = value;
+    while op_of(rest) == "mixture_select" && rest["mixture"] == mixture {
+        let class = rest["class"].as_str().unwrap_or_default().to_string();
+        if class == "otherwise" || !classes.contains(&class) || branches.contains(&class) {
+            break;
+        }
+        out.push_str(if branches.is_empty() { mixture } else { ", " });
+        if branches.is_empty() {
+            out.push('(');
+        }
+        write_scalar(&json!(class), out);
+        out.push_str(" = ");
+        write(&rest["then"], d, out);
+        branches.push(class);
+        rest = &rest["otherwise"];
+    }
+    if branches.is_empty() {
+        return false;
+    }
+    let left: Vec<&String> = classes.iter().filter(|c| !branches.contains(c)).collect();
+    out.push_str(", ");
+    match left.as_slice() {
+        [last] => write_scalar(&json!(last), out),
+        _ => out.push_str("otherwise"),
+    }
+    out.push_str(" = ");
+    write(rest, d, out);
+    out.push(')');
+    true
+}
+
 fn write_call(value: &Value, d: &Declarations, out: &mut String) {
     let op = op_of(value);
+    if op == "mixture_select" && write_by_class(value, d, out) {
+        return;
+    }
     let Some(node) = node(op) else {
         // Not a node of the grammar: the raw object, so nothing is lost and the parser refuses it.
         out.push_str(&value.to_string());
@@ -1525,11 +1650,40 @@ mod tests {
             individuals: ["CL_i", "X"].iter().map(|s| s.to_string()).collect(),
             covariates: ["WT", "SEX"].iter().map(|s| s.to_string()).collect(),
             states: ["Central"].iter().map(|s| s.to_string()).collect(),
+            mixtures: BTreeMap::new(),
         }
     }
 
     fn fixed(id: &str) -> Value {
         json!({"op": "fixed", "id": id})
+    }
+
+    /// A choice by class is written over the mixture's name only where a front end names it, and
+    /// reads back to the nested `mixture_select` it stands for.
+    #[test]
+    fn a_choice_by_class_is_the_nested_node() {
+        let mut d = decls();
+        let two = json!({"op": "mixture_select", "mixture": "M", "class": "A",
+                         "then": fixed("CL"), "otherwise": fixed("V")});
+        assert!(print_value(&two, &d).starts_with("mixture_select("));
+        d.mixtures.insert("M".into(), vec!["A".into(), "B".into()]);
+        assert_eq!(print_value(&two, &d), "M(A = CL, B = V)");
+        assert_eq!(parse_value("M(A = CL, otherwise = V)", &d).unwrap(), two);
+        for wrong in [
+            "M(A = CL)",
+            "M(A = CL, C = V)",
+            "M(A = CL, A = V)",
+            "M(otherwise = V)",
+        ] {
+            assert!(parse_value(wrong, &d).is_err(), "{wrong}");
+        }
+        d.mixtures.get_mut("M").unwrap().push("C".into());
+        assert!(parse_value("M(A = CL, B = V)", &d).is_err());
+        let three = json!({"op": "mixture_select", "mixture": "M", "class": "B",
+                           "then": fixed("CL"), "otherwise": two});
+        let text = print_value(&three, &d);
+        assert_eq!(text, "M(B = CL, A = CL, C = V)");
+        assert_eq!(parse_value(&text, &d).unwrap(), three);
     }
 
     fn cov(id: &str) -> Value {

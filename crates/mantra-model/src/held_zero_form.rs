@@ -376,6 +376,32 @@ impl HeldZeroForm {
             (&mut model.population_mixture, &fitted.population_mixture)
         {
             mixture.weights = found.weights.clone();
+            // A class's own covariance of the block, as the block's.
+            for (class, found) in mixture.classes.iter_mut().zip(&found.classes) {
+                for (own, fitted) in [
+                    (
+                        &mut class.random_effect_covariance_cholesky_overrides,
+                        &found.random_effect_covariance_cholesky_overrides,
+                    ),
+                    (
+                        &mut class.random_effect_covariance_overrides,
+                        &found.random_effect_covariance_overrides,
+                    ),
+                ] {
+                    for (block, matrix) in own {
+                        let effects = self
+                            .source
+                            .model
+                            .random_effects
+                            .iter()
+                            .find(|b| b.id == *block);
+                        if let (Some(effects), Some(fitted)) = (effects, fitted.get(block)) {
+                            let kept = kept_of(effects, &removed);
+                            *matrix = scattered(fitted, &kept, effects.effects.len());
+                        }
+                    }
+                }
+            }
         }
         self.source.with_model_values(model)
     }

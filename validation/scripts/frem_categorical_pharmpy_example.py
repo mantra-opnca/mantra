@@ -21,7 +21,7 @@ with MANTRA:
 * **the tutorials' surrogate**: SEX as a 0/1 numeric column, a continuous FREM covariate with an
   identity transform at 0; drawn from 500 times (`uncertainty --draws 500`), and the same joint
   block and draws handed to Pharmpy's `calculate_results_from_samples` with `categorical=['SEX']`
-  (`pharmpy-core` 2.2.0, `rescale=False`).
+  (`pharmpy-core` 2.4.0, `rescale=False`).
 
 It reports both beside the truth, with Pharmpy's effect beside the same quantity computed here from
 the same draws (so the comparison is of conventions, not arithmetic), and the differences:

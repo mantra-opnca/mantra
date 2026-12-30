@@ -437,7 +437,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.388510333,
+              "seconds": 0.605335875,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -879,7 +879,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.408527167,
+              "seconds": 0.426690375,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -1321,7 +1321,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.385819875,
+              "seconds": 0.382673666,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -1769,7 +1769,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.39569075,
+              "seconds": 0.355821666,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -2211,7 +2211,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.40628275,
+              "seconds": 0.396331792,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -2653,7 +2653,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.430179541,
+              "seconds": 0.393128,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -3101,7 +3101,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.398474833,
+              "seconds": 0.390886292,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -3543,7 +3543,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.40988,
+              "seconds": 0.395075917,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -3985,7 +3985,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.478959292,
+              "seconds": 0.382153958,
               "seed": 20262930,
               "status": "warning",
               "stopping": {
@@ -4433,7 +4433,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.375860541,
+              "seconds": 0.386712417,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -4875,7 +4875,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.404275083,
+              "seconds": 0.386697916,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -5317,7 +5317,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.395011542,
+              "seconds": 0.37304625,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -5765,7 +5765,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.356724209,
+              "seconds": 0.364328541,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -6207,7 +6207,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.348374959,
+              "seconds": 0.358633,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -6649,7 +6649,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.371593666,
+              "seconds": 0.351250208,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -7097,7 +7097,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.436694667,
+              "seconds": 0.393731375,
               "seed": 20260930,
               "status": "warning",
               "stopping": {
@@ -7539,7 +7539,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.427093667,
+              "seconds": 0.38405225,
               "seed": 20261930,
               "status": "warning",
               "stopping": {
@@ -7981,7 +7981,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.462374458,
+              "seconds": 0.387620542,
               "seed": 20262930,
               "status": "warning",
               "stopping": {
@@ -8429,7 +8429,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.38596975,
+              "seconds": 0.389606708,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -8871,7 +8871,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.400255625,
+              "seconds": 0.39294375,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -9313,7 +9313,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.380832667,
+              "seconds": 0.450593041,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -9801,7 +9801,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.736360166,
+              "seconds": 0.7507265,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -10283,7 +10283,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.752116083,
+              "seconds": 0.70165725,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -10778,7 +10778,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.923846916,
+              "seconds": 0.8913305,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -11226,7 +11226,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.394677083,
+              "seconds": 0.366235042,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -11668,7 +11668,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.396514583,
+              "seconds": 0.417497083,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -12110,7 +12110,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.384444667,
+              "seconds": 0.388665667,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -12606,7 +12606,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.37152025,
+              "seconds": 0.397171959,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -13048,7 +13048,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.397679125,
+              "seconds": 0.413520417,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -13490,7 +13490,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.363458209,
+              "seconds": 0.4107155,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -13938,7 +13938,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.388905167,
+              "seconds": 0.443645917,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -14380,7 +14380,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.396534542,
+              "seconds": 0.406018417,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -14822,7 +14822,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.348489166,
+              "seconds": 0.444729292,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -15270,7 +15270,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.359710292,
+              "seconds": 0.395264292,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -15712,7 +15712,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.455677417,
+              "seconds": 0.360206125,
               "seed": 20261930,
               "status": "warning",
               "stopping": {
@@ -16154,7 +16154,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.383088084,
+              "seconds": 0.40884625,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -16602,7 +16602,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.472192375,
+              "seconds": 0.374299292,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -17044,7 +17044,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.397185041,
+              "seconds": 0.397188375,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -17486,7 +17486,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.41025875,
+              "seconds": 0.373890208,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -17934,7 +17934,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.350123208,
+              "seconds": 0.364664333,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -18376,7 +18376,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.341125542,
+              "seconds": 0.36583675,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -18818,7 +18818,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.336928917,
+              "seconds": 0.383588333,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -19266,7 +19266,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.365955958,
+              "seconds": 0.431286834,
               "seed": 20260930,
               "status": "warning",
               "stopping": {
@@ -19708,7 +19708,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.406071208,
+              "seconds": 0.433288459,
               "seed": 20261930,
               "status": "warning",
               "stopping": {
@@ -20150,7 +20150,7 @@
                 }
               ],
               "qualified": false,
-              "seconds": 0.358612041,
+              "seconds": 0.358330292,
               "seed": 20262930,
               "status": "warning",
               "stopping": {
@@ -20598,7 +20598,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.383173459,
+              "seconds": 0.427767083,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -21040,7 +21040,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.422784167,
+              "seconds": 0.390985375,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -21482,7 +21482,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.422391709,
+              "seconds": 0.400833458,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -21970,7 +21970,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.825982792,
+              "seconds": 0.796034417,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -22452,7 +22452,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.871104541,
+              "seconds": 0.804220958,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -22947,7 +22947,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 1.023176625,
+              "seconds": 1.091275,
               "seed": 20262930,
               "status": "ok",
               "stopping": {
@@ -23395,7 +23395,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.44035575,
+              "seconds": 0.390585916,
               "seed": 20260930,
               "status": "ok",
               "stopping": {
@@ -23837,7 +23837,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.451240334,
+              "seconds": 0.354613709,
               "seed": 20261930,
               "status": "ok",
               "stopping": {
@@ -24279,7 +24279,7 @@
                 }
               ],
               "qualified": true,
-              "seconds": 0.521988792,
+              "seconds": 0.425307125,
               "seed": 20262930,
               "status": "ok",
               "stopping": {

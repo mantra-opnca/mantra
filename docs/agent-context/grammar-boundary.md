@@ -128,8 +128,19 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   as a hazard along the solve: the compiler adds the cumulative-hazard state and compiles it to a
   state-reading `custom` (`LikelihoodFamily::TimeToEvent`), one event or right-censored record per subject,
   and the simulator places the record at its drawn event time or at the end of follow-up (a censored
-  template's time or the declared `end_of_follow_up` covariate, refused by name when absent); repeated
-  events, left truncation, resets and non-single-level simulation are refused by name. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
+  template's time or the declared `end_of_follow_up` covariate, refused by name when absent). Issue #401 adds optional fields, absent from a
+  package that declares none (its bytes, hash and streams do not move): `entry`, `risk_gaps`, `process`
+  (`single`, or `recurrent` on a `total` or `gap` clock), `assessments` and `causes`. The model names marker
+  series and the events carry the times. The cumulative hazard is accumulated only inside the subject's risk
+  windows, through a compiler-only clock anchor (`at_risk`), never as a difference of two totals; an assessed
+  event reads a second state over its own window. The gap clock is the `event` anchor, legal only in that
+  endpoint's own hazard with `side: before`. A cause is read from the record's coded `record_value` and scored by
+  its own hazard; the hazards must sum to the prediction, by structure. A delayed entry needs a declared entry law
+  (`mantra-engine`'s `time_to_event::declare_entry_law`: `entrant_population` or `origin_population`), and a
+  subject scored without one is refused. Refused by name: recurrence with causes or assessments, causes with
+  assessments, an event outside its risk windows or found after the declared end of follow-up, an unknown cause, resets, non-single-level simulation, a
+  processed value's window anchored on an `event`, a causal joint route over an event process, and a prospective FREM
+  prediction whose risk markers lie after its cutoff. `validation/tte_processes` is the evidence. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
   |pred|^power`) and `combined_sd_normal` (SD-additive `sigma = sigma_add + sigma_prop*|pred|`, vs.
   `combined_normal`'s variance-additive form) as native `ResidualError` variants, and adds
   `transform_both_sides` (dTBS): the residual is `g(y) - g(pred)` on a fitted transform's scale (`box_cox`,
@@ -296,6 +307,21 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `removal`). `v1alpha1` maps and tables are read-only migration inputs (`model_map::read`, schemas
   kept; a document that does not say which quantity reads what is refused by name), read by `mantra
   plot model-map`; `validation/model_map` is the evidence.
+- Models as text (#503, `docs/model-text.md`, `mantra-model-text`): a `.mantra` document is a source
+  for a package and never a second model object; no field of a package says it was text. Expressions
+  and nested records are `expression_text`'s and `grammar_text`'s own forms, and field names and
+  words are computed from the schema, so a new kind or field needs no edit there. The readable rows
+  (occasions, mixtures, hidden chains, model events and the rest) are one table, `spellings.rs`, each
+  line a row's text beside the package fragment it means, read and written by the same line; what no
+  line says falls back to the systematic form, so a readable row for a new field is optional and a
+  wrong one fails a test and never an export. A new row or diagnostic code changes the generated
+  `docs/model-text-reference.md` (`tests/guide.rs` fails until it is written again). A new **section**
+  of `ScientificModel` does need one: add it to `vocabulary::DECLARATIONS`, or `export` refuses it by path.
+  Never lost or assumed: declaration order, a declared Cholesky factor, a free covariance at zero
+  against a fixed one (`Structure` is required from two effects up), an unverified unit, and an
+  undeclared name, which is an error and never a covariate. An export is read back to the same
+  canonical digest before it is returned. Not built: compositions, Lua extensions, `--watch`, the
+  command.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a
@@ -396,12 +422,16 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
   a non-positive delay, an instant that moves differently from another at the same time, a closed-form
-  kernel the lowering cannot write (issue #332: `one_compartment_linear`, Michaelis-Menten, `matrix_exponential` and
-  a mammillary dosed into central or one whole depot run `state_start`, `record` and `event` rules themselves through
+  kernel the lowering cannot write (issue #332: `one_compartment_linear`, Michaelis-Menten, zero-order elimination,
+  `matrix_exponential`, a mammillary dosed into central, into depots or into an absorption submodel, split fractions and release windows
+  included (a generated dose joins the submodel's history and only a full reset, which empties it, is taken), and a transit kernel with a fixed integer stage count (on `staged_absorption`'s stage chain, a
+  partial reset refused at compile) run `state_start`, `record` and `event` rules themselves through
   `EventScheduler`; `model_events::lowering_reason`, exhaustive over the model's fields, says structurally what
   compiles the model as the `generic_ode` it solves instead, notice `lowered_for_model_events`: a threshold, a guard, a
   state read, any level but the subject, `dose_values` and the rest of that list; a new fast path must refuse
-  a plan with rules, `kernel_program/model_event_gates.rs`), `iov_lumped`, an event applied after its root occasion left a truncated
+  a plan with rules, `kernel_program/model_event_gates.rs`), `iov_lumped` on a `generic_ode` (on those kernels
+  a chain reads the effects of its root's group and an event acts in the group in force,
+  `OccasionFeed::for_lumped`), an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`,
   `fit`, `fit-pipeline`, `uncertainty` and `model-events` (every marginal optimizer, approximation and population objective on a
@@ -519,6 +549,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   (`None` where the arithmetic overflows: not determined, never guessed). A package without
   reactions keeps its bytes and semantic hash. The model map draws declared reactions as
   `declared_reaction` flows, and still infers none for a `generic_ode` without them.
+- Bound resets (#495, `docs/data-binding.md` "Resets", decision record
+  `docs/reset-steady-state-conventions.md`): a binding profile's `reset` and `reset_then_dose`
+  EVID classes (and the ADPPK request's event classes of the same names) bind a reset row to a
+  canonical reset of every compartment and a reset-then-dose row to two ordered records of one row.
+  `resets.to` (`zero` or `declared_initial`) is required with either class and is carried by the
+  bound document (`CanonicalEventDocument::resets`). The binder (`refuse_unstated_resets`) refuses
+  by name a reset inside an infusion, before the last repeat of an `ADDL`, after an infusion the
+  model resolves, and a row whose time goes back; `mantra-engine`'s `bound_resets.rs`, called from
+  `validate_events_against_plan`, refuses `zero` against a declared initial state and a reset
+  inside a model lag (a parameter-valued lag refuses every reset after a dose). A document with no
+  `resets` is not read, and an authored reset keeps its meaning. `SS` stays refused; no kernel
+  changed.
 - Declared state assignments (#329 slice 3, `docs/model-ir.md` "State assignments"): a
   `generic_ode` component's optional `assignments` (an id and a map from states to `initial_state`-
   shaped values), applied by a reset event that names one (`{"kind": "reset", "assignment": id}`):
@@ -593,6 +635,19 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   rename moves both), the table output as an output and the coordinate as an individual. The model
   map draws the cells as states and each sensor port as a readout the endpoint observes; status
   counts a field as the model's component.
-- Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
-  unsupported cases. Do not add partial shortcuts: implement the full capability and
-  derivative contract or preserve the rejection.
+- Model-structure macros (#19, `docs/model-macros.md`, `mantra-macros`, `mantra model expand`): a
+  `mantra.model-source/v1alpha1` names a base package and calls of Lua modules, every file by its
+  SHA-256, and expands to an ordinary package before anything is compiled for work.
+  - A module's `expand(context, arguments)` returns `TransformOperation`s (never `json_patch`),
+    applied one at a time under `Gate::Load`; the result must compile. The grammar did not change:
+    no field of a package says it was expanded, and its semantic hash is the hand-written model's.
+  - An id a call adds carries the call's namespace, and an existing declaration is changed only
+    where the call lists it under `changes` (`expand.rs`, `declared`, compares every declaration by
+    label, so a new model section is covered without an edit there).
+  - The source is expanded twice in fresh states and refused if the answers differ. `mantra-lua` is
+    the one sandbox, shared with `mantra-sites`; no numerical crate may reach it (a test holds it).
+  - `--model-source` puts the source, base, modules and report into a run's bundle after checking
+    that they give MODEL's semantic hash; a remote job refuses it.
+- Arbitrary user-supplied code in a package remains an explicit unsupported case. Do not add
+  partial shortcuts: implement the full capability and derivative contract or preserve the
+  rejection.

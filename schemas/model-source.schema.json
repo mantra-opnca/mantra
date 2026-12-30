@@ -1,0 +1,119 @@
+{
+  "$defs": {
+    "ModuleCall": {
+      "additionalProperties": false,
+      "description": "One use of a module.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": true,
+          "description": "The module's arguments by name; a number is `{\"value\": 1.5, \"unit\": \"h\"}`.",
+          "type": "object"
+        },
+        "changes": {
+          "description": "The existing declarations the call may change or remove, by id. A call that touches any\nother is refused.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "module": {
+          "description": "The id of one of `modules`.",
+          "type": "string"
+        },
+        "namespace": {
+          "description": "Names the call. Every id the call adds is this name, an underscore and the module's own\nword (`ABS_D1`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "module"
+      ],
+      "type": "object"
+    },
+    "ModuleRef": {
+      "additionalProperties": false,
+      "description": "A Lua module, by its own id and version and by its bytes.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "description": "Relative to the source document, inside its directory.",
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "PinnedFile": {
+      "additionalProperties": false,
+      "description": "A file beside the source document, by its bytes.",
+      "properties": {
+        "path": {
+          "description": "Relative to the source document, inside its directory.",
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-source/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A model as it is authored with macros: a base package, the modules, and their calls.",
+  "properties": {
+    "base": {
+      "$ref": "#/$defs/PinnedFile",
+      "description": "The model package the calls start from. It need not compile; the expanded one must."
+    },
+    "calls": {
+      "description": "Applied in this order, each to what the one before it left.",
+      "items": {
+        "$ref": "#/$defs/ModuleCall"
+      },
+      "type": "array"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/ModuleRef"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-source/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "base",
+    "modules",
+    "calls"
+  ],
+  "title": "MANTRA model source",
+  "type": "object"
+}

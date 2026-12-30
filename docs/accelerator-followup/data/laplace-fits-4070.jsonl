@@ -1,0 +1,8 @@
+{"what": "whole LaplaceContinuous fits, `mantra fit --ode-gradient contracted_adjoint --max-iterations 5 --no-uncertainty`, tsit45_jet at every order, myelosuppression model with its 24 subjects repeated; one run each, whole process", "machine": "RTX 4070 SUPER, i9-10850K (20 threads), Linux in WSL 2, NVRTC 12.9", "commit": "2f4926ac1", "date": "2026-12-29", "same_bytes": "the lbfgs pair of each size compared once wall times, thread counts and the device record are removed; the bfgs pairs were compared at 300, 1,000 and 3,000"}
+{"subjects": 300, "optimizer": "lbfgs", "threads_seconds": 11.1, "device_seconds": 38.47, "same_bytes": true}
+{"subjects": 300, "optimizer": "bfgs", "threads_seconds": 11.16, "device_seconds": 38.5, "same_bytes": true}
+{"subjects": 1000, "optimizer": "lbfgs", "threads_seconds": 37.08, "device_seconds": 54.56, "same_bytes": true}
+{"subjects": 1000, "optimizer": "bfgs", "threads_seconds": 39.6, "device_seconds": 55.6, "same_bytes": true}
+{"subjects": 3000, "optimizer": "lbfgs", "threads_seconds": 121.26, "device_seconds": 100.14, "same_bytes": true}
+{"subjects": 3000, "optimizer": "bfgs", "threads_seconds": 121.37, "device_seconds": 100.89, "same_bytes": true}
+{"subjects": 9000, "optimizer": "lbfgs", "threads_seconds": 364.4, "device_seconds": 254.61, "same_bytes": true}

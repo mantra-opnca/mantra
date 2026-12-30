@@ -1239,6 +1239,15 @@ impl<'a> RtrProblem<'a> {
         mut gradient: Vec<f64>,
         hessian_action: RtrHessianAction,
     ) -> Result<(Vec<f64>, RtrHessianAction)> {
+        if let Some(selection) = &self.run.selection {
+            // The survival to entry (issue #401), subtracted as a dense term like the prior's.
+            let (added, hessian) =
+                selection.derivatives(&self.run.model, &self.coordinates, self.run.policy)?;
+            for (value, add) in gradient.iter_mut().zip(&added) {
+                *value += add;
+            }
+            return Ok((gradient, hessian_action.plus_prior(hessian)));
+        }
         let Some(prior) = &self.run.prior else {
             return Ok((gradient, hessian_action));
         };

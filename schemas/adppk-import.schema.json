@@ -61,12 +61,26 @@
       "type": "object"
     },
     "AdppkEventClass": {
-      "description": "The event classes this revision reads. Resets and other events have none.",
-      "enum": [
-        "observation",
-        "dose"
-      ],
-      "type": "string"
+      "description": "The event classes this revision reads. `EVID = 2` and every other event have none.",
+      "oneOf": [
+        {
+          "enum": [
+            "observation",
+            "dose"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "reset",
+          "description": "A reset of every compartment (`EVID = 3`, issue #495): no value and no dose field.",
+          "type": "string"
+        },
+        {
+          "const": "reset_then_dose",
+          "description": "A reset and then a dose from one row (`EVID = 4`, issue #495): the row's dose fields are\nread as a dose row's, and the bound row gives two records, the reset ordered first.",
+          "type": "string"
+        }
+      ]
     },
     "AdppkRoute": {
       "oneOf": [
@@ -1193,6 +1207,11 @@
           "const": "infusion",
           "description": "A dose given over a duration.",
           "type": "string"
+        },
+        {
+          "const": "reset",
+          "description": "A reset, or a reset followed by a dose (issue #495); the dose takes the order right after\nits reset's.",
+          "type": "string"
         }
       ]
     },
@@ -1313,6 +1332,34 @@
         "missingness"
       ],
       "type": "object"
+    },
+    "ResetDeclaration": {
+      "additionalProperties": false,
+      "description": "What a reset lowered from another tool's data went to (issue #495, decision 2 of\n`docs/reset-steady-state-conventions.md`). NONMEM's `EVID = 3` sets every amount to zero;\nrxode2's, and MANTRA's own `reset`, set every compartment to its declared initial amount. The\ntwo agree only where the model declares no initial amount, so the difference is stated, never\nhidden: a binding writes the meaning its source had, and a reader that meets a model refuses\n`zero` against a model with a declared initial amount by name, because the model has no such\nreset. A bound reset after a dose the model delays by a lag is refused too: whether that dose\nhad arrived is the model's to say, and no source read says what its reset did with it.",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/ResetTarget"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
+    },
+    "ResetTarget": {
+      "description": "Where a bound reset sets every compartment (issue #495).",
+      "oneOf": [
+        {
+          "const": "declared_initial",
+          "description": "To its declared initial amount, evaluated at the reset time; zero where none is declared.\nWhat MANTRA's `reset` does, and rxode2's reading.",
+          "type": "string"
+        },
+        {
+          "const": "zero",
+          "description": "To zero, NONMEM's reading. The same state as `declared_initial` only for a model that\ndeclares no initial amount; refused by name against one that does.",
+          "type": "string"
+        }
+      ]
     },
     "RetainedColumn": {
       "additionalProperties": false,
@@ -1933,6 +1980,17 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "resets": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResetDeclaration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the source's reset rows meant (issue #495): NONMEM's `EVID = 3` sets every amount to\n`zero`, rxode2's and MANTRA's own reset set every compartment to its `declared_initial`\namount. Required with a `reset` or `reset_then_dose` event class, refused without one, and\nwritten into the bound document, where a model with a declared initial amount refuses\n`zero` by name."
     },
     "retained_columns": {
       "description": "Columns kept in the import report beside each row, and read by nothing.",

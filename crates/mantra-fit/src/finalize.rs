@@ -801,6 +801,9 @@ pub(crate) fn finalize_result(
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         config.covariance_pivot_floor()?,
     ));
+    boundary_diagnostics.extend(crate::run_context::fewer_subjects_diagnostic(
+        &model, population, config,
+    )?);
     let closure_unconverged = closure_unconverged_subjects();
     if !closure_unconverged.is_empty() {
         boundary_diagnostics.push(format!(
@@ -1066,8 +1069,22 @@ pub(crate) fn finalize_result(
     let likelihood = population_evaluation.objective_value()?;
     // A maximum a posteriori fit (issue #202): the objective it minimized is the likelihood plus
     // the declared prior, recorded with its parts.
+    let entry_law = crate::entry_selection::closing_record(
+        config,
+        &model,
+        policy,
+        &population_evaluation,
+        likelihood,
+    )?;
     let (objective, metric, population_prior) = match population_prior {
-        None => (likelihood, metric, None),
+        None => match entry_law.as_ref().and_then(|law| law.selection.as_ref()) {
+            Some(parts) => (
+                parts.scored - parts.survival_to_entry,
+                format!("{metric}{}", crate::entry_selection::METRIC_NOTE),
+                None,
+            ),
+            None => (likelihood, metric, None),
+        },
         Some(prior) => {
             let values = prior.factor_values_at_plan(&model)?;
             let record = prior.record(&population_evaluation.objective_name, likelihood, &values);
@@ -1110,6 +1127,7 @@ pub(crate) fn finalize_result(
         saddle_audit: None,
         global_search: None,
         population_prior,
+        entry_law,
         group_lasso: None,
         objective_decomposition: None,
         process_noise_confounding,

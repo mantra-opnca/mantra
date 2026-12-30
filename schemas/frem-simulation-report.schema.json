@@ -1,5 +1,45 @@
 {
   "$defs": {
+    "EntryLaw": {
+      "description": "Whose law a delayed-entry endpoint's subjects follow (issue #401).",
+      "oneOf": [
+        {
+          "const": "entrant_population",
+          "description": "The random effects' law is that of the subjects who entered: the likelihood is each\nsubject's conditional on its effects and on survival to entry.",
+          "type": "string"
+        },
+        {
+          "const": "origin_population",
+          "description": "The random effects' law is that of the population the subjects came from, of whom only\nthose event-free at entry are seen: the likelihood is divided by the marginal probability\nof that.",
+          "type": "string"
+        }
+      ]
+    },
+    "EventProcessProvenance": {
+      "additionalProperties": false,
+      "description": "What a simulation of `time_to_event` endpoints was declared to do (issue #401).",
+      "properties": {
+        "entry_law": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntryLaw"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whose random effects the subjects of a delayed entry were drawn with."
+        },
+        "follow_up_ends_at": {
+          "description": "The endpoint whose event ended a subject's follow-up.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ExecutionProvenance": {
       "additionalProperties": false,
       "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
@@ -544,6 +584,13 @@
     "SimulatedRecord": {
       "additionalProperties": false,
       "properties": {
+        "cause": {
+          "description": "The cause of a drawn event of a `time_to_event` endpoint with competing causes (issue\n#401); absent for every other record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "endpoint": {
           "description": "The endpoint this record was observed on. Populated only for multi-endpoint models\n(issue #46); a single-endpoint model's records omit it, so existing output is unchanged.",
           "type": [
@@ -717,6 +764,17 @@
     "SimulationProvenance": {
       "additionalProperties": false,
       "properties": {
+        "event_processes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EventProcessProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The declarations a simulation of event processes was made under (issue #401); absent where\nneither was declared."
+        },
         "execution": {
           "$ref": "#/$defs/ExecutionProvenance",
           "description": "The numerical mode and reduction order the records were computed under (issue #17)."

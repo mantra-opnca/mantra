@@ -219,9 +219,13 @@ pub(crate) fn monte_carlo_metric(
     } else {
         monte_carlo_score_information
     };
+    // Under an origin-population entry law a draw is kept only if it survives to entry, which a
+    // trial point can make rare without bound; the metric is read from the same subjects drawn as
+    // entrants, of whom none is refused (issue #401).
+    let entrants = mantra_engine::time_to_event::as_entrants(model, population);
     let information = estimate(
         model,
-        population,
+        &entrants,
         policy,
         MONTE_CARLO_METRIC_SAMPLES,
         MONTE_CARLO_METRIC_SEED,

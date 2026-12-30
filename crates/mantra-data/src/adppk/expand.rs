@@ -41,6 +41,8 @@ pub(super) mod names {
 
 pub(super) const DOSE: &str = "dose";
 pub(super) const OBSERVATION: &str = "observation";
+pub(super) const RESET: &str = "reset";
+pub(super) const RESET_THEN_DOSE: &str = "reset_then_dose";
 pub(super) const LEFT: &str = "left";
 pub(super) const RIGHT: &str = "right";
 pub(super) const YES: &str = "yes";
@@ -186,6 +188,27 @@ the planned one under time.nominal",
         }
         if self.events.codes.is_empty() {
             return fail("events.codes maps no code");
+        }
+        let maps_resets = self.events.codes.values().any(|class| {
+            matches!(
+                class,
+                AdppkEventClass::Reset | AdppkEventClass::ResetThenDose
+            )
+        });
+        match (&self.resets, maps_resets) {
+            (None, true) => {
+                return fail(
+                    "events.codes maps a reset or reset_then_dose class and `resets.to` does not \
+say what the source's reset meant: `zero` (NONMEM's EVID 3) or `declared_initial` (issue #495)",
+                )
+            }
+            (Some(_), false) => {
+                return fail(
+                    "`resets` is declared and events.codes maps no reset or reset_then_dose class \
+(issue #495)",
+                )
+            }
+            _ => {}
         }
         let endpoints: BTreeSet<&str> = self
             .analytes
@@ -650,6 +673,10 @@ table's own"
                     AdppkEventClass::Observation => {
                         (OBSERVATION.to_owned(), BindingRowClass::Observation)
                     }
+                    AdppkEventClass::Reset => (RESET.to_owned(), BindingRowClass::Reset),
+                    AdppkEventClass::ResetThenDose => {
+                        (RESET_THEN_DOSE.to_owned(), BindingRowClass::ResetThenDose)
+                    }
                 })
                 .collect(),
             mdv_mapping: Some(BooleanStateMapping {
@@ -706,6 +733,7 @@ table's own"
             unit_definitions: self.unit_definitions.clone(),
             observation_units,
             state_start: self.state_start.clone(),
+            resets: self.resets,
         };
         profile
             .validate_with(definitions)

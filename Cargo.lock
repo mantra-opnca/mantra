@@ -1969,6 +1969,7 @@ dependencies = [
  "mantra-manifolds",
  "mantra-mmf",
  "mantra-model",
+ "mantra-pbpk",
  "mantra-plot",
  "mantra-plot-render",
  "mantra-postre",
@@ -2061,6 +2062,7 @@ dependencies = [
  "mantra-engine",
  "mantra-kernel-cuda",
  "mantra-kernel-jit",
+ "mantra-macros",
  "mantra-reference",
  "mantra-sites",
  "mantra-types",
@@ -2408,6 +2410,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "mantra-lua"
+version = "0.1.0"
+dependencies = [
+ "mlua",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-macros"
+version = "0.1.0"
+dependencies = [
+ "mantra-authoring",
+ "mantra-interop",
+ "mantra-lua",
+ "mantra-model",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mantra-manifolds"
 version = "0.1.0"
 dependencies = [
@@ -2442,6 +2466,36 @@ version = "0.1.0"
 dependencies = [
  "mantra-types",
  "nalgebra 0.33.3",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_json_canonicalizer",
+ "sha2",
+]
+
+[[package]]
+name = "mantra-model-text"
+version = "0.1.0"
+dependencies = [
+ "mantra-authoring",
+ "mantra-model",
+ "mantra-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-pbpk"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-interop",
+ "mantra-model",
+ "mantra-qsp",
+ "mantra-types",
  "schemars",
  "serde",
  "serde_json",
@@ -2626,7 +2680,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-interop",
  "mantra-jobs",
- "mlua",
+ "mantra-lua",
  "regex",
  "schemars",
  "serde",

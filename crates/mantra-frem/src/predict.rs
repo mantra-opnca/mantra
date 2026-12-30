@@ -167,7 +167,8 @@ struct Conditioned {
     outside_window: usize,
 }
 
-/// The marker series a clock of the plan is anchored on, directly or as a phase's clock.
+/// The marker series a clock of the plan is anchored on, directly or as a phase's clock, or an
+/// event process of an endpoint reads (its entry, risk gaps, origin and assessments, issue #401).
 fn clock_marker_series(plan: &ExecutableModelPlan) -> BTreeSet<&str> {
     fn visit<'a>(leaf: &'a ClockLeaf, out: &mut BTreeSet<&'a str>) {
         match leaf {
@@ -183,6 +184,13 @@ fn clock_marker_series(plan: &ExecutableModelPlan) -> BTreeSet<&str> {
     let mut out = BTreeSet::new();
     for clock in &plan.clocks {
         visit(&clock.leaf, &mut out);
+    }
+    for event in plan
+        .endpoints
+        .iter()
+        .filter_map(|e| e.time_to_event.as_ref())
+    {
+        out.extend(event.marker_series());
     }
     out
 }
@@ -205,7 +213,7 @@ fn refuse_markers_after_cutoff(
             if record.time > cutoff && markers.contains(series.as_str()) {
                 return Err(MantraError::Validation(format!(
                     "a prospective prediction for subject {} at cutoff {cutoff} would read the \
-marker `{series}` at event time {}: a clock of the model is anchored on that series, and an \
+marker `{series}` at event time {}: a clock or an event process of the model reads that series, and an \
 occurrence after the cutoff was not known at it; remove that occurrence from the events or \
 predict retrospectively (issue #303)",
                     subject.subject.0, record.time
@@ -801,6 +809,35 @@ mod tests {
     const EVENTS: &[u8] = include_bytes!(
         "../../../validation/frem/longitudinal/fixtures/linear_trajectory.events.json"
     );
+
+    #[test]
+    fn a_delayed_entry_s_marker_is_one_a_prospective_prediction_may_not_read_ahead() {
+        let package = mantra_model::load_model_package(include_bytes!(
+            "../../../validation/tte_processes/fixtures/entrant.model.json"
+        ))
+        .unwrap()
+        .package;
+        let plan = package.compile().unwrap();
+        assert!(clock_marker_series(&plan).contains("ENTRY"));
+        let events = load_event_document(include_bytes!(
+            "../../../validation/tte_processes/fixtures/entrant.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = population_from(&events);
+        let subject = &population.subjects[0];
+        let entry = subject
+            .events
+            .iter()
+            .find(|r| matches!(r.event, EventKind::SeriesEvent { .. }))
+            .unwrap()
+            .time;
+        refuse_markers_after_cutoff(subject, &plan, entry).unwrap();
+        let error = refuse_markers_after_cutoff(subject, &plan, 0.5 * entry)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("marker `ENTRY`"), "{error}");
+    }
 
     fn oracle_model() -> ReferenceTrajectoryModel {
         ReferenceTrajectoryModel {

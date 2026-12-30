@@ -93,3 +93,46 @@ fn a_riemannian_quasi_newton_fit_ends_at_the_point_it_accepted_when_its_metric_f
     let stopped = fit(OptimizerKind::Rbfgs).unwrap();
     ended_after_its_first_step(&stopped, &clean, OptimizerKind::Rbfgs);
 }
+
+/// Issue #502: a step kept without its derivatives is kept only while its point can be evaluated
+/// again. Where the closing evaluation fails there too, the fit ends at the point before the
+/// step, with both reasons, where it was once lost whole. Fails for a fit that returns the
+/// closing evaluation's error, and for one reported at the step's point.
+#[test]
+fn a_kept_step_whose_point_cannot_be_evaluated_again_is_not_kept() {
+    for optimizer in [
+        OptimizerKind::Bfgs,
+        OptimizerKind::Lbfgs,
+        OptimizerKind::Rbfgs,
+    ] {
+        let clean = fit(optimizer).unwrap();
+        refresh_fault::arm_after(Stage::Derivatives, 1);
+        refresh_fault::arm_closing();
+        let stopped = fit(optimizer).unwrap();
+        assert!(
+            !refresh_fault::armed() && !refresh_fault::closing_armed(),
+            "{optimizer:?}: a fault was not met"
+        );
+        assert!(!stopped.converged, "{optimizer:?}");
+        assert_eq!(stopped.iterations.len(), 1, "{optimizer:?}");
+        // The start's objective to the modes' tolerance (its searches start elsewhere now), not
+        // the one after the first step.
+        let (start, after) = (clean.iterations[0].objective, clean.iterations[1].objective);
+        assert!(after < start - 1e-3, "{optimizer:?}");
+        assert!(
+            (stopped.objective - start).abs() < 1e-6,
+            "{optimizer:?}: {} against {start}",
+            stopped.objective
+        );
+        assert!(
+            stopped.boundary_diagnostics.iter().any(|line| {
+                line.contains("stopped at the point before the last step it accepted")
+                    && line.contains("injected refresh fault")
+                    && line.contains("injected closing fault")
+            }),
+            "{optimizer:?}: {:?}",
+            stopped.boundary_diagnostics
+        );
+        assert!(!says_it_stopped(&stopped), "{optimizer:?}");
+    }
+}

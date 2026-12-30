@@ -112,6 +112,9 @@
   "categorical-covariates": {
    "class": "core"
   },
+  "discrete-geometry": {
+   "class": "core"
+  },
   "model-averaging": {
     "class": "core"
   },
@@ -157,6 +160,10 @@
   },
   "contours-evidence": {
    "class": "core"
+  },
+  "tte-processes": {
+   "class": "core",
+   "external": "R with the survival and jsonlite packages"
   },
   "vectors-evidence": {
    "class": "core"
@@ -209,6 +216,22 @@
   "causal-er-gformula": {
    "class": "record",
    "external": "R with the gfoRmula, nlme and data.table packages"
+  },
+  "causal-er-followups": {
+   "class": "record"
+  },
+  "causal-er-followups-smoke": {
+   "class": "core"
+  },
+  "causal-er-followups-coverage-pilot": {
+   "class": "record"
+  },
+  "causal-er-followups-coverage-standard": {
+   "class": "record"
+  },
+  "causal-er-lmtp": {
+   "class": "record",
+   "external": "R with the lmtp, SuperLearner, origami and nnls packages"
   },
   "causal-er-smoke": {
    "class": "core"
@@ -546,6 +569,12 @@
   "global-start-wide": {
    "class": "record"
   },
+  "gp-flow-geometry": {
+   "class": "heavy"
+  },
+  "gp-flow-geometry-smoke": {
+   "class": "record"
+  },
   "group-hub-mbma-recovery-full": {
    "class": "core"
   },
@@ -765,6 +794,13 @@
   "contracted-adjoint": {
    "class": "heavy"
   },
+  "contracted-adjoint-width": {
+   "class": "heavy",
+   "external": "target/contracted_adjoint_width/before and after, made by validation/scripts/contracted_adjoint_width_build.sh"
+  },
+  "contracted-adjoint-width-fits": {
+   "class": "heavy"
+  },
   "contracted-curvature": {
    "class": "heavy"
   },
@@ -796,6 +832,12 @@
    "class": "heavy"
   },
   "neural-inference-smoke": {
+   "class": "record"
+  },
+  "neural-parallax": {
+   "class": "heavy"
+  },
+  "neural-parallax-smoke": {
    "class": "record"
   },
   "neural-prediction": {
@@ -1350,6 +1392,9 @@
    "external": "network access to pypi.org for the reader's pinned environment and to github.com for Fujita's pinned PEtab files (never committed)"
   },
   "qsp-dynamics": {
+   "class": "record"
+  },
+  "pbpk-evidence": {
    "class": "record"
   },
   "qsp-posterior": {

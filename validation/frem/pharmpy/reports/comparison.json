@@ -1,167 +1,167 @@
 {
  "schema_version": "mantra.frem-pharmpy-comparison/v1alpha1",
- "pharmpy_core": "2.2.0",
+ "pharmpy_core": "2.4.0",
  "subjects": 200,
  "draws": 500,
  "fit_converged": true,
  "point": [
   {
    "quantity": "coefficient each CL~WT",
-   "mantra": 0.013695233650997557,
-   "pharmpy": 0.013695233650997557,
-   "difference": 0.0
+   "mantra": 0.014345958225024382,
+   "pharmpy": 0.014345958225024383,
+   "difference": -1.734723475976807e-18
   },
   {
    "quantity": "coefficient each CL~AGE",
-   "mantra": -0.01142128203787126,
-   "pharmpy": -0.01142128203787126,
+   "mantra": -0.008749648370149658,
+   "pharmpy": -0.008749648370149658,
    "difference": 0.0
   },
   {
    "quantity": "coefficient each V~WT",
-   "mantra": 0.009706690014904918,
-   "pharmpy": 0.009706690014904918,
-   "difference": 0.0
+   "mantra": 0.009181266446477558,
+   "pharmpy": 0.00918126644647756,
+   "difference": -1.734723475976807e-18
   },
   {
    "quantity": "coefficient each V~AGE",
-   "mantra": 0.0010916600844788275,
-   "pharmpy": 0.0010916600844788277,
-   "difference": -2.168404344971009e-19
+   "mantra": -0.002699485997991976,
+   "pharmpy": -0.0026994859979919757,
+   "difference": -4.336808689942018e-19
   },
   {
    "quantity": "coefficient all CL~WT",
-   "mantra": 0.016837246571894678,
-   "pharmpy": 0.016837246571894678,
-   "difference": 0.0
+   "mantra": 0.01700565356177789,
+   "pharmpy": 0.017005653561777894,
+   "difference": -3.469446951953614e-18
   },
   {
    "quantity": "coefficient all CL~AGE",
-   "mantra": -0.017037897784796446,
-   "pharmpy": -0.01703789778479645,
-   "difference": 3.469446951953614e-18
+   "mantra": -0.014422315097456175,
+   "pharmpy": -0.014422315097456173,
+   "difference": -1.734723475976807e-18
   },
   {
    "quantity": "coefficient all V~WT",
-   "mantra": 0.010128445751555724,
-   "pharmpy": 0.010128445751555722,
-   "difference": 1.734723475976807e-18
+   "mantra": 0.010313544998239723,
+   "pharmpy": 0.010313544998239724,
+   "difference": -1.734723475976807e-18
   },
   {
    "quantity": "coefficient all V~AGE",
-   "mantra": -0.002287015143513863,
-   "pharmpy": -0.002287015143513863,
-   "difference": 0.0
+   "mantra": -0.00613983031287266,
+   "pharmpy": -0.006139830312872659,
+   "difference": -8.673617379884035e-19
   },
   {
    "quantity": "unexplained sd CL given none",
-   "mantra": 0.29712944234276073,
-   "pharmpy": 0.29712944234276073,
+   "mantra": 0.3046952956767469,
+   "pharmpy": 0.3046952956767469,
    "difference": 0.0
   },
   {
    "quantity": "unexplained sd CL given WT",
-   "mantra": 0.23895973862817474,
-   "pharmpy": 0.23895973862817474,
+   "mantra": 0.2421179933667011,
+   "pharmpy": 0.2421179933667011,
    "difference": 0.0
   },
   {
    "quantity": "unexplained sd CL given AGE",
-   "mantra": 0.27621744213273813,
-   "pharmpy": 0.27621744213273813,
+   "mantra": 0.29292034798273453,
+   "pharmpy": 0.29292034798273453,
    "difference": 0.0
   },
   {
    "quantity": "unexplained sd CL given all",
-   "mantra": 0.1790567800434188,
-   "pharmpy": 0.17905678004341877,
+   "mantra": 0.20168804484832162,
+   "pharmpy": 0.2016880448483216,
    "difference": 2.7755575615628914e-17
   },
   {
    "quantity": "unexplained sd V given none",
-   "mantra": 0.2517175800606499,
-   "pharmpy": 0.2517175800606499,
+   "mantra": 0.2439006006660141,
+   "pharmpy": 0.2439006006660141,
    "difference": 0.0
   },
   {
    "quantity": "unexplained sd V given WT",
-   "mantra": 0.2183952617469404,
-   "pharmpy": 0.2183952617469404,
+   "mantra": 0.21324215643817096,
+   "pharmpy": 0.21324215643817096,
    "difference": 0.0
   },
   {
    "quantity": "unexplained sd V given AGE",
-   "mantra": 0.2514999081167832,
-   "pharmpy": 0.2514999081167832,
+   "mantra": 0.24252356000524145,
+   "pharmpy": 0.24252356000524145,
    "difference": 0.0
   },
   {
    "quantity": "unexplained sd V given all",
-   "mantra": 0.2173598686354123,
-   "pharmpy": 0.2173598686354123,
-   "difference": 0.0
+   "mantra": 0.20547579510803388,
+   "pharmpy": 0.20547579510803385,
+   "difference": 2.7755575615628914e-17
   }
  ],
  "effects": [
   {
    "quantity": "CL at WT 5th (55.01)",
-   "pharmpy_draw_mean": 0.7619091068925804,
-   "formula_draw_mean": 0.7619091068925804,
-   "at_estimate": 0.7601933418877203,
-   "difference": 0.0
+   "pharmpy_draw_mean": 0.7521045840380572,
+   "formula_draw_mean": 0.752104584038057,
+   "at_estimate": 0.7503541701315581,
+   "difference": 2.220446049250313e-16
   },
   {
    "quantity": "CL at WT 95th (96.81)",
-   "pharmpy_draw_mean": 1.345489654899483,
-   "formula_draw_mean": 1.3454896548994817,
-   "at_estimate": 1.3477028397241668,
-   "difference": 1.3322676295501878e-15
+   "pharmpy_draw_mean": 1.364617493619535,
+   "formula_draw_mean": 1.3646174936195354,
+   "at_estimate": 1.3669475801291415,
+   "difference": -4.440892098500626e-16
   },
   {
    "quantity": "CL at AGE 5th (27.81)",
-   "pharmpy_draw_mean": 1.1718647467591756,
-   "formula_draw_mean": 1.171864746759176,
-   "at_estimate": 1.1748866877747215,
-   "difference": -4.440892098500626e-16
+   "pharmpy_draw_mean": 1.1286800329479862,
+   "formula_draw_mean": 1.1286800329479865,
+   "at_estimate": 1.1314192865298394,
+   "difference": -2.220446049250313e-16
   },
   {
    "quantity": "CL at AGE 95th (59.3)",
-   "pharmpy_draw_mean": 0.8235561015359849,
-   "formula_draw_mean": 0.8235561015359849,
-   "at_estimate": 0.8199350497431392,
-   "difference": 0.0
+   "pharmpy_draw_mean": 0.8626133075508712,
+   "formula_draw_mean": 0.8626133075508716,
+   "at_estimate": 0.8589121988955332,
+   "difference": -4.440892098500626e-16
   },
   {
    "quantity": "V at WT 5th (55.01)",
-   "pharmpy_draw_mean": 0.8244359759959478,
-   "formula_draw_mean": 0.8244359759959484,
-   "at_estimate": 0.8233855652174591,
-   "difference": -6.661338147750939e-16
+   "pharmpy_draw_mean": 0.8332105120792985,
+   "formula_draw_mean": 0.8332105120792983,
+   "at_estimate": 0.8320926940903367,
+   "difference": 2.220446049250313e-16
   },
   {
    "quantity": "V at WT 95th (96.81)",
-   "pharmpy_draw_mean": 1.2347328278013323,
-   "formula_draw_mean": 1.2347328278013316,
-   "at_estimate": 1.2355253970527222,
-   "difference": 6.661338147750939e-16
+   "pharmpy_draw_mean": 1.2205538366220048,
+   "formula_draw_mean": 1.2205538366220048,
+   "at_estimate": 1.2214615526035413,
+   "difference": 0.0
   },
   {
    "quantity": "V at AGE 5th (27.81)",
-   "pharmpy_draw_mean": 0.9854120340768271,
-   "formula_draw_mean": 0.9854120340768274,
-   "at_estimate": 0.9847130612998112,
-   "difference": -3.3306690738754696e-16
+   "pharmpy_draw_mean": 1.0393012812849156,
+   "formula_draw_mean": 1.039301281284916,
+   "at_estimate": 1.0388293680449903,
+   "difference": -4.440892098500626e-16
   },
   {
    "quantity": "V at AGE 95th (59.3)",
-   "pharmpy_draw_mean": 1.0194614214947022,
-   "formula_draw_mean": 1.0194614214947026,
-   "at_estimate": 1.0191569379681087,
-   "difference": -4.440892098500626e-16
+   "pharmpy_draw_mean": 0.9547194068815954,
+   "formula_draw_mean": 0.9547194068815952,
+   "at_estimate": 0.9541607310997394,
+   "difference": 2.220446049250313e-16
   }
  ],
  "largest_point_difference": 2.7755575615628914e-17,
- "largest_effect_difference": 1.3322676295501878e-15,
- "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
+ "largest_effect_difference": 4.440892098500626e-16,
+ "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
  "working_tree_dirty": false
 }

@@ -96,7 +96,7 @@ fn every_kernel_program_refuses_a_plan_with_model_events() {
 fn a_device_batch_refuses_a_plan_with_model_events() {
     let (plan, _) = accepted().remove(0);
     gated("the value batch", &plan, |plan| {
-        crate::value_batch::problem(plan, GenericOdeSolverPolicy::default()).is_ok()
+        crate::value_batch::problem(plan, GenericOdeSolverPolicy::default(), false).is_ok()
     });
 }
 

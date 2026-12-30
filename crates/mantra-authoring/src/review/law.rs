@@ -15,6 +15,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use mantra_model::distributions::hidden_markov::GapTerm;
+use mantra_model::time_to_event::{
+    CompetingCauses, EventCause, EventProcess, RecurrenceClock, RiskGaps,
+};
 use mantra_model::{
     CustomSupport, DistributionFamily, HiddenEmission, HiddenLogit, HiddenMarkovChain,
     HiddenTarget, LagBranch, LagSource, LagTerm, LagTransform, MixedComponent, MixedWeight,
@@ -205,6 +208,73 @@ impl Builder<'_> {
             value: stored.map(|(v, _)| *v),
             unit: stored.map(|(_, u)| u.clone()),
         });
+    }
+
+    /// What a `time_to_event` endpoint declares of its process (issue #401): when risk runs,
+    /// whether events recur, how they are assessed and which causes compete.
+    fn event_process(
+        &mut self,
+        entry: Option<&str>,
+        risk_gaps: Option<&RiskGaps>,
+        process: &EventProcess,
+        assessments: Option<&str>,
+        causes: Option<&CompetingCauses>,
+        pointer: &str,
+    ) {
+        if let Some(series) = entry {
+            self.claim(format!("{pointer}/entry"));
+            self.lines.push(format!(
+                "risk starts at the subject's `{series}` (delayed entry); the analysis declares \
+                 whether the random effects are those of the entrants or of their origin population"
+            ));
+        }
+        if let Some(RiskGaps { suspend, resume }) = risk_gaps {
+            self.claim(format!("{pointer}/risk_gaps/suspend"));
+            self.claim(format!("{pointer}/risk_gaps/resume"));
+            self.lines.push(format!(
+                "no hazard accumulates from a `{suspend}` to the next `{resume}`"
+            ));
+        }
+        if let EventProcess::Recurrent { clock, origin } = process {
+            self.claim(format!("{pointer}/process/kind"));
+            self.claim(format!("{pointer}/process/clock"));
+            self.lines.push(format!(
+                "events recur; the hazard is the intensity of the next one given the past, on {}, \
+                 and one right-censored record ends follow-up",
+                match clock {
+                    RecurrenceClock::Total => "total time (an event does not restart it)",
+                    RecurrenceClock::Gap => "gap time (it restarts at each event)",
+                }
+            ));
+            if let Some(series) = origin {
+                self.claim(format!("{pointer}/process/origin"));
+                self.lines
+                    .push(format!("the first gap runs from the subject's `{series}`"));
+            }
+        }
+        if let Some(series) = assessments {
+            self.claim(format!("{pointer}/assessments"));
+            self.lines.push(format!(
+                "an event may be known only to lie between two of the subject's `{series}`; a \
+                 simulated one always is"
+            ));
+        }
+        if let Some(CompetingCauses {
+            record_value,
+            causes,
+        }) = causes
+        {
+            self.claim(format!("{pointer}/causes/record_value"));
+            for (index, EventCause { id, code, hazard }) in causes.iter().enumerate() {
+                for field in ["id", "code", "hazard"] {
+                    self.claim(format!("{pointer}/causes/causes/{index}/{field}"));
+                }
+                self.lines.push(format!(
+                    "competing cause {} ({} = {code}): hazard {}",
+                    id.0, record_value.0, hazard.0
+                ));
+            }
+        }
     }
 
     /// The kind's own fields, read with `explain`'s notes (a residual scale per field).
@@ -597,8 +667,23 @@ impl Builder<'_> {
             | ObservationLikelihood::BernoulliLogit => {
                 self.lines.extend(definition);
             }
-            ObservationLikelihood::TimeToEvent { end_of_follow_up } => {
+            ObservationLikelihood::TimeToEvent {
+                end_of_follow_up,
+                entry,
+                risk_gaps,
+                process,
+                assessments,
+                causes,
+            } => {
                 self.lines.extend(definition);
+                self.event_process(
+                    entry.as_deref(),
+                    risk_gaps.as_ref(),
+                    process,
+                    assessments.as_deref(),
+                    causes.as_ref(),
+                    pointer,
+                );
                 if let Some(covariate) = end_of_follow_up {
                     self.claim(format!("{pointer}/end_of_follow_up"));
                     self.lines.push(format!(

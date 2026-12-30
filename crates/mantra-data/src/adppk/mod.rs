@@ -555,8 +555,12 @@ fn guide_observations(
     let undosed = by_subject
         .values()
         .filter(|rows| {
-            rows.iter()
-                .all(|row| row.state != Some(ResolvedState::Dose))
+            rows.iter().all(|row| {
+                !matches!(
+                    row.state,
+                    Some(ResolvedState::Dose | ResolvedState::ResetThenDose)
+                )
+            })
         })
         .count();
     note(
@@ -586,7 +590,12 @@ fn guide_observations(
             .values()
             .filter(|rows| {
                 rows.iter()
-                    .filter(|row| row.state == Some(ResolvedState::Dose))
+                    .filter(|row| {
+                        matches!(
+                            row.state,
+                            Some(ResolvedState::Dose | ResolvedState::ResetThenDose)
+                        )
+                    })
                     .filter_map(|row| table.cell(row.row, column).trim().parse::<f64>().ok())
                     .min_by(f64::total_cmp)
                     .is_some_and(|first| first != 0.0)
@@ -614,6 +623,8 @@ fn guide_observations(
 fn agrees(state: ResolvedState, event: &EventKind) -> bool {
     match (state, event) {
         (ResolvedState::Dose, EventKind::Dose { .. })
+        | (ResolvedState::Reset, EventKind::Reset { .. })
+        | (ResolvedState::ResetThenDose, EventKind::Reset { .. } | EventKind::Dose { .. })
         | (ResolvedState::Observation, EventKind::Observation { .. })
         | (ResolvedState::MissingObservation, EventKind::MissingObservation)
         | (ResolvedState::ExcludedObservation, EventKind::ExcludedObservation { .. }) => true,
@@ -662,8 +673,10 @@ fn reconcile(
             Origin::AdditionalDose
         } else if record.event.is_state_start() || record.event.is_calendar_origin() {
             Origin::SubjectFrame
-        } else if matches!(record.event, EventKind::Dose { .. })
-            || (record.event.is_observation() && !measured)
+        } else if matches!(
+            record.event,
+            EventKind::Dose { .. } | EventKind::Reset { .. }
+        ) || (record.event.is_observation() && !measured)
         {
             Origin::Row
         } else {
@@ -695,7 +708,16 @@ fn reconcile(
             additional_dose,
         });
     }
-    match own.iter().position(|count| *count != 1) {
+    // A reset-then-dose row is two records of its own, the reset and the dose (issue #495).
+    let expected = |row: usize| match rows[row].state {
+        Some(ResolvedState::ResetThenDose) => 2,
+        _ => 1,
+    };
+    match own
+        .iter()
+        .enumerate()
+        .position(|(row, count)| *count != expected(row))
+    {
         Some(row) => Err(format!(
             "data row {row} gave {} records of its own",
             own[row]

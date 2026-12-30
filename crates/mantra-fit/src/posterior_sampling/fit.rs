@@ -23,10 +23,10 @@ use super::result::{
     SamplingPriorRecord, StartRecord, WalkScale, POSTERIOR_DRAWS_SCHEMA,
 };
 use super::target::{PosteriorTarget, PotentialParts};
-use crate::held_zero_form::HeldAtZero;
 use crate::geometric_uncertainty::{
     apply_coordinates_of, natural_parameter_descriptors_of, parameter_point_at_of,
 };
+use crate::held_zero_form::HeldAtZero;
 use crate::population_prior::{PopulationPriorDocument, ResolvedPopulationPrior};
 use crate::{FitConfig, OptimizerKind};
 
@@ -58,8 +58,7 @@ pub fn fit_posterior_sampling(
     // Issue #494: a plan with effects held at zero runs without them.
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     if let Some(held) = HeldAtZero::of_stage(&bound, config, kernel.name())? {
-        let result =
-            fit_posterior_sampling(kernel, held.plan(), population, policy, &held.config)?;
+        let result = fit_posterior_sampling(kernel, held.plan(), population, policy, &held.config)?;
         return held.posterior_sample(result);
     }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
@@ -185,6 +184,7 @@ fn sample(
     // Metropolis-within-Gibbs.
     let nuts = kernel == OptimizerKind::Nuts;
     let (rows, chains, counts, mut reasons, mut diagnostics) = if nuts {
+        target.check_gradients(name)?;
         let settings = rules.nuts_settings();
         rules.nuts = Some(settings.clone());
         let runs = run_chains(&target, &settings, &schedule, &starts, threads)?;

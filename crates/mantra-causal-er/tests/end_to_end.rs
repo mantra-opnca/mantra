@@ -130,10 +130,14 @@ fn the_report_is_the_same_at_every_thread_count() {
 fn a_transition_that_reads_its_own_intervals_exposure_is_refused_by_name() {
     let study = support::study("dose");
     let mut request = study.request.clone();
-    let text = serde_json::to_string(&request.factorization.mediators[0].transition.predictor)
+    let transition = request.factorization.mediators[0]
+        .transition
+        .as_mut()
+        .unwrap();
+    let text = serde_json::to_string(&transition.predictor)
         .unwrap()
         .replace("exposure_lag1", "exposure");
-    request.factorization.mediators[0].transition.predictor = serde_json::from_str(&text).unwrap();
+    transition.predictor = serde_json::from_str(&text).unwrap();
     let policy = RuntimePolicy::default();
     let error = run(&study.inputs(&policy), &request)
         .unwrap_err()
@@ -225,7 +229,7 @@ fn a_second_grid_is_the_same_analysis_and_its_shift_is_reported() {
         .iter()
         .zip(report.grids[0].curve.iter().zip(&report.grids[1].curve))
     {
-        assert_eq!(*level, primary.level);
+        assert_eq!(Some(*level), primary.level);
         assert_eq!(*value, other.acerc - primary.acerc);
     }
     let rows = report.grids[0].rows.as_ref().unwrap();
@@ -374,7 +378,7 @@ fn supplied_nuisance_values_are_used_as_given() {
     use mantra_causal_er::NuisanceSource;
     let study = support::study("dose");
     let mut request = study.request.clone();
-    request.factorization.hazard.source = NuisanceSource::Supplied {
+    request.factorization.hazard.as_mut().unwrap().source = NuisanceSource::Supplied {
         values: BTreeMap::from([
             ("A0".into(), -1.0),
             ("AE".into(), 0.25),

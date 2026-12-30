@@ -156,8 +156,10 @@ fn hold(what: &str, cases: &[Case]) -> (usize, Vec<String>, usize, usize) {
 fn every_ported_function_has_the_engines_bits() {
     let (emitted, refused, equal, stopped) = hold("functions", &programs::functions(60_000));
     println!("{emitted} functions, {equal} points equal, {stopped} stopped; refused: {refused:#?}");
+    // Every function and test of the engine has a form (issue #480): none is refused.
+    assert!(refused.is_empty(), "{refused:?}");
     assert!(
-        emitted >= 30 && equal > 1_800_000,
+        emitted >= 58 && equal > 3_400_000,
         "{emitted} functions, {equal} points"
     );
 }

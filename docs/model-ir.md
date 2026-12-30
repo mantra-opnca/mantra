@@ -3,7 +3,9 @@
 `mantra.model-package/v1alpha5` is the stable JSON representation of the current
 scientific model. It is a typed graph rather than source code embedded in an
 estimator. Dataset bindings, analysis requests, and runtime policy remain separate
-artifacts and are excluded from the scientific-model hash.
+artifacts and are excluded from the scientific-model hash. A person can read and write the same
+model as a `.mantra` document ([`model-text.md`](model-text.md)), which is translated to and from
+this JSON and is not a second representation of it.
 
 The grammar names fixed parameters, random effects and their covariance order,
 individual-parameter expressions, structural components, endpoints, and likelihoods.
@@ -412,8 +414,8 @@ compiler appends the cumulative hazard state `__time_to_event::<endpoint>` (`dH/
 compiles the likelihood to a state-reading `custom` (`H(T) - ln h(T)` for an event, `H(F)` for a
 right censoring), with `LikelihoodFamily::TimeToEvent` and `CompiledEndpoint::time_to_event` naming the
 state. An event record is an observation at its time with that time as its value; a censoring is
-right-censored at its time with `uloq` that time; one scored record per subject; left and interval
-censoring, aggregate records, repeated events and resets are refused by name. The simulator draws the
+right-censored at its time with `uloq` that time; one scored record per subject, unless the fields of
+"Event processes" below declare otherwise; aggregate records and resets are refused by name. The simulator draws the
 event time along the solve and right-censors at the end of follow-up: a censored template's own time,
 or the subject's `end_of_follow_up` covariate. `docs/likelihood-library.md` has the contract.
 
@@ -925,7 +927,10 @@ while a reset naming specific compartments leaves it in place; `transit_absorpti
 superposition with no persistent state, so it supports only the empty-list (full) reset and rejects a
 named partial reset explicitly. A reset sharing a timestamp with any other state action requires an
 explicit `order` on every such record — reset-then-dose and dose-then-reset are different states —
-and CSV binding still rejects a `RESET` column (`docs/data-binding.md`).
+and CSV binding still rejects a `RESET` column, while a declared `EVID` code binds a reset row
+(issue #495, `docs/data-binding.md` "Resets"): the bound document's `resets.to` says what the
+source's reset meant, and one bound as `zero` is refused against a model that declares an initial
+state.
 
 **State assignments (issue #329, slice 3).** A `generic_ode` component may declare named
 `assignments`, each a map from states to values in the `initial_state` shape (a `literal` or an
@@ -2104,8 +2109,9 @@ actionable unsupported-feature error; executable CSV bindings use the standalone
 from the scientific-model semantic hash.
 
 This is not a textual DSL. `generic_ode` gives a typed, non-textual way to declare an
-arbitrary-ODE structural component, but the grammar still does not execute Lua,
-arbitrary user-supplied callbacks, or user-defined likelihood code. Those features
+arbitrary-ODE structural component, but a package never holds or executes Lua,
+arbitrary user-supplied callbacks, or user-defined likelihood code. Lua modules (issue #19,
+[`model-macros.md`](model-macros.md)) run before a package exists and write an ordinary one. Those features
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
 
@@ -2538,6 +2544,65 @@ record's time wherever the engine scores a whole record (the objective, its deri
 weight of a record, simulation of a user-defined density); a library likelihood family's bindings
 and the diagnostics' laws do not yet carry it and fail with the named "no value here" error.
 
+## Event processes (issue #401)
+
+A `time_to_event` likelihood may declare more than one exactly observed event from the state start. Every
+field is optional; a package that declares none keeps its bytes, hash and simulation streams. The model
+names marker series, and the event document carries each subject's times.
+
+| Field | Meaning |
+| --- | --- |
+| `entry` | the series whose one occurrence per subject starts risk (delayed entry) |
+| `risk_gaps {suspend, resume}` | series that take the subject out of the risk set and put it back |
+| `process` | `{"kind": "single"}` (default), or `{"kind": "recurrent", "clock": "total"}` or `"gap"`, with an `origin` series |
+| `assessments` | the series of visits at which an event is found; the event itself is never observed exactly |
+| `causes {record_value, causes: [{id, code, hazard}]}` | competing terminal causes, each with its own hazard output |
+
+With `G` the hazard accumulated while the subject was at risk, up to the record, and `h` the hazard there:
+
+| Record | Negative log-likelihood |
+| --- | --- |
+| an event | `G - ln h` |
+| a right-censored record, also the one that closes a recurrent history | `G` |
+| an event of a recurrent process | `-ln h`; the closing record carries all of `G` |
+| an event found between two assessments, `I` the hazard between them | `G - ln(1 - exp(-I))`, `G` to the earlier one |
+| an event of cause `k` | `G - ln h_k`, `G` accumulating the total |
+
+`G` is integrated only inside the risk windows, so a window's hazard is never the difference of two totals.
+
+- **Gap clock.** The hazard reads `time_since` the anchor `{"kind": "event", "endpoint": <its own>}` with
+  `select: last` and `side: before`: at an event the clock still reads the gap that ends there. The first gap
+  runs from the state start, or from `origin` under a delayed `entry`, which must then be declared. Under
+  `total` the hazard may not read that anchor. No other endpoint, state or dose may read it at all.
+- **Causes.** The endpoint's prediction must be an `add` of exactly the causes' outputs. An event record's
+  declared record value holds its cause's `code`; a censored record names none.
+- **Entry law.** A delayed entry leaves a choice the data cannot make: whether the random effects are those of
+  the subjects who entered (`entrant_population`) or of the population they survived from
+  (`origin_population`, whose likelihood is divided by the marginal probability of surviving to entry). It
+  belongs to the analysis, not the model, and a subject scored without one is refused.
+  - `--entry-law` on `simulate`, `evaluate-population`, `diagnostics` and `fit`, or a pipeline stage's
+    `entry_law`, declares it. `simulate --fit` takes the fit's law and refuses another.
+  - Under `origin_population` the objective is `survival_selected(<objective>)`: the scored negative
+    log-likelihood less that of every subject being event-free at its entry, each by the same approximation.
+    The result's `entry_law.selection` holds both parts, their difference and each subject's share.
+  - `rtr`, `rbfgs`, `bfgs`, `lbfgs`, `natural-gradient`, `fisher` and `euclidean` fit it. Every other
+    optimizer, a population prior and a saddle audit refuse it by name. Its uncertainty is read from the
+    observed Hessian alone.
+- **Simulation.** A recurrent event is drawn where `G` reaches a running sum of keyed exponential draws; an
+  assessed event is drawn exactly, then reported as the interval between the visits around it; a cause is
+  drawn by the hazards at the event's own time.
+  - Under `origin_population` a subject's random effects are drawn again until it survives to its entry, at
+    most 10,000 times, and a subject that never does is a named failure.
+  - `simulate --follow-up-ends-at ENDPOINT` keeps every other endpoint's record after that endpoint's
+    terminal event as excluded, with the reason.
+
+Refused by name: causes or assessments of a recurrent process; causes with assessments; an event before
+entry or inside a gap; an event found at an assessment after the declared `end_of_follow_up`; two events at one time; a recurrent history with no closing record; a missing or
+undeclared cause; a reset; and simulation of a plan that is not single-level.
+
+`mantra vpc` checks each process by its own curve (`docs/vpc.md`, "Event processes"), and
+[`validation/tte_processes`](../validation/tte_processes/README.md) is the evidence.
+
 ## Model events (issue #194)
 
 `scientific_model.model_events` declares rules that emit events at times the model computes; see
@@ -2551,8 +2616,9 @@ the anchored moving switch (a `select` on a `time_since` clock, guarded by `has_
 event's trigger and cumulative delay, so its instant is exact at every derivative order and no
 evaluator sees it. Rules execute on the `generic_ode` event loops, with group-, occasion- and
 period-level random effects at the full and the truncated derivative scopes, and natively on the
-one-compartment, Michaelis-Menten, matrix-exponential and mammillary (central or one whole depot)
-closed forms of a single-level model whose rules need no trajectory (issue #332). Any other closed-form
+one-compartment, Michaelis-Menten, zero-order elimination, matrix-exponential, mammillary (central
+or depots, split fractions, release windows and absorption submodels included) and integer-stage transit closed forms of a
+single-level model, `iov_lumped` ones included, whose rules need no trajectory (issue #332). Any other closed-form
 component in a model with rules compiles as the `generic_ode` it solves (compilation notice
 `lowered_for_model_events`, whose reason names the feature, issue #326). Every other combination is
 refused by name.

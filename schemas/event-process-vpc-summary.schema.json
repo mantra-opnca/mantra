@@ -1,0 +1,830 @@
+{
+  "$defs": {
+    "CovariateCondition": {
+      "description": "A subject's baseline value of a covariate: one of the listed levels of a categorical\ncovariate, or `[from, to)` of a numeric one. A subject with no baseline value is refused by\nname, never left out unannounced.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The subjects whose categorical baseline value is one of `levels`.",
+          "properties": {
+            "covariate": {
+              "description": "The categorical baseline covariate read; one condition per covariate.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "levels",
+              "type": "string"
+            },
+            "levels": {
+              "description": "The levels kept, one or more; a level no subject has is refused by name.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The subjects whose numeric baseline value lies in `[from, to)`.",
+          "properties": {
+            "covariate": {
+              "description": "The numeric baseline covariate read; one condition per covariate.",
+              "type": "string"
+            },
+            "from": {
+              "description": "The lower bound, included; absent, open below. `from` or `to` is required.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "to": {
+              "description": "The upper bound, excluded; absent, open above.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseNumber": {
+      "description": "A record's dose number is the number of distinct dose times at or before it (doses at one\ntime are one dose); a record before the first dose has number 0.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Numbers `from` to `to`, both included; `to` left open keeps every later dose.",
+          "properties": {
+            "from": {
+              "description": "The first dose number kept (0 keeps the records before the first dose).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "to": {
+              "description": "The last dose number kept, included; absent, every later dose is kept.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The records after each subject's last dose.",
+          "properties": {
+            "kind": {
+              "const": "last",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EntryLaw": {
+      "description": "Whose law a delayed-entry endpoint's subjects follow (issue #401).",
+      "oneOf": [
+        {
+          "const": "entrant_population",
+          "description": "The random effects' law is that of the subjects who entered: the likelihood is each\nsubject's conditional on its effects and on survival to entry.",
+          "type": "string"
+        },
+        {
+          "const": "origin_population",
+          "description": "The random effects' law is that of the population the subjects came from, of whom only\nthose event-free at entry are seen: the likelihood is divided by the marginal probability\nof that.",
+          "type": "string"
+        }
+      ]
+    },
+    "EventCurveStep": {
+      "additionalProperties": false,
+      "description": "One step of a curve: a distinct event time, the number at risk just before it, the curve's own\nevents there and its value after it.",
+      "properties": {
+        "at_risk": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "events": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "at_risk",
+        "events",
+        "value"
+      ],
+      "type": "object"
+    },
+    "EventProcessCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "cause": {
+          "description": "The competing cause, for a cumulative incidence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observed_intervals": {
+          "description": "The observed masses of Turnbull's estimate.",
+          "items": {
+            "$ref": "#/$defs/TurnbullInterval"
+          },
+          "type": "array"
+        },
+        "observed_steps": {
+          "description": "The observed curve's steps.",
+          "items": {
+            "$ref": "#/$defs/EventCurveStep"
+          },
+          "type": "array"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/EventProcessPoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "type": "object"
+    },
+    "EventProcessPoint": {
+      "additionalProperties": false,
+      "description": "One time of one curve: the observed value and the replicates' median and interval.",
+      "properties": {
+        "at_risk": {
+          "description": "Observed subjects seen at risk just before the time.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "defined_replicates": {
+          "description": "Replicates whose curve is defined at the time.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lower": {
+          "description": "The interval's ends: of the replicates' values, or of their lower and upper bounds.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "description": "Absent where assessments leave the replicates' curves between bounds.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed": {
+          "description": "The observed value, where the records determine it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed_bounds": {
+          "description": "The observed curve's lower and upper bound, where assessments leave it between them.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "time",
+        "at_risk",
+        "defined_replicates"
+      ],
+      "type": "object"
+    },
+    "EventProcessProvenance": {
+      "additionalProperties": false,
+      "description": "What a simulation of `time_to_event` endpoints was declared to do (issue #401).",
+      "properties": {
+        "entry_law": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntryLaw"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whose random effects the subjects of a delayed entry were drawn with."
+        },
+        "follow_up_ends_at": {
+          "description": "The endpoint whose event ended a subject's follow-up.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "EventProcessStratum": {
+      "additionalProperties": false,
+      "properties": {
+        "curves": {
+          "items": {
+            "$ref": "#/$defs/EventProcessCurve"
+          },
+          "type": "array"
+        },
+        "event_free_subjects": {
+          "description": "Observed subjects whose follow-up ended with no event.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "events": {
+          "description": "Observed events, exact and assessed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "observed_last": {
+          "description": "The end of the longest observed follow-up.",
+          "format": "double",
+          "type": "number"
+        },
+        "simulated_absent": {
+          "description": "Subject simulations absent over every replicate (failed ones), left out and counted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "subjects",
+        "events",
+        "event_free_subjects",
+        "observed_last",
+        "curves",
+        "simulated_absent"
+      ],
+      "type": "object"
+    },
+    "EventProcessVpcRequest": {
+      "additionalProperties": false,
+      "description": "`mantra.event-process-vpc-request/v1alpha1`.",
+      "properties": {
+        "design_assumptions": {
+          "description": "What the simulations assume of entry, follow-up and dropout, printed on the figure.\nRequired.",
+          "type": "string"
+        },
+        "endpoint": {
+          "description": "The `time_to_event` endpoint checked; required where the model has more than one endpoint.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure_policy": {
+          "$ref": "#/$defs/FailurePolicy",
+          "description": "What a subject a replicate failed to simulate does: `keep_in_denominator` counts it,\n`refuse` refuses the check."
+        },
+        "interval": {
+          "description": "The level of the interval of the replicates' values at each time, in (0, 1).",
+          "format": "double",
+          "type": "number"
+        },
+        "quantile_type": {
+          "$ref": "#/$defs/QuantileType"
+        },
+        "schema_version": {
+          "description": "Always `mantra.event-process-vpc-request/v1alpha1`.",
+          "type": "string"
+        },
+        "select": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The subjects compared, by baseline covariate conditions alone."
+        },
+        "stratify": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stratify"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Strata by a subject's baseline covariate; absent, every subject is in one stratum."
+        },
+        "times": {
+          "description": "The times the curves are read at, ascending, in the events' time unit.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "times",
+        "quantile_type",
+        "interval",
+        "design_assumptions",
+        "failure_policy"
+      ],
+      "title": "mantra event-process VPC request",
+      "type": "object"
+    },
+    "EventQuantity": {
+      "description": "What an endpoint's histories estimate.",
+      "oneOf": [
+        {
+          "const": "event_free",
+          "description": "The probability of no event by a time, given event-free at the first time at risk.",
+          "type": "string"
+        },
+        {
+          "const": "cumulative_incidence",
+          "description": "The probability of an event of the cause by a time, the other causes competing.",
+          "type": "string"
+        },
+        {
+          "const": "mean_cumulative_count",
+          "description": "The expected number of events by a time.",
+          "type": "string"
+        },
+        {
+          "const": "event_free_by_assessment",
+          "description": "The probability of no event by a time, from events known only to an assessment interval.",
+          "type": "string"
+        }
+      ]
+    },
+    "FailurePolicy": {
+      "oneOf": [
+        {
+          "const": "keep_in_denominator",
+          "description": "A failed replicate's absent values stay in the denominator, counted; its statistics are\nformed from the values it has.",
+          "type": "string"
+        },
+        {
+          "const": "refuse",
+          "description": "Any absent simulated value refuses the check.",
+          "type": "string"
+        }
+      ]
+    },
+    "LeftOut": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/LeftOutReason"
+        },
+        "records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "description": "Subjects with no record left.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "records",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "LeftOutReason": {
+      "description": "Why a record was left out. A record failing several parts is counted under the first in this\norder: covariate, dose number, time window.",
+      "oneOf": [
+        {
+          "enum": [
+            "covariate",
+            "dose_number"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "time_window",
+          "description": "Outside the time window.",
+          "type": "string"
+        },
+        {
+          "const": "before_first_dose",
+          "description": "A window on time after dose, and the record precedes every dose.",
+          "type": "string"
+        }
+      ]
+    },
+    "MissingStratum": {
+      "enum": [
+        "refuse",
+        "stratum"
+      ],
+      "type": "string"
+    },
+    "QuantileType": {
+      "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
+      "enum": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "type": "string"
+    },
+    "RecordSelection": {
+      "additionalProperties": false,
+      "description": "The records a check compares; every part is optional and the parts combine (a record is kept\nwhere it meets each part declared).",
+      "properties": {
+        "covariates": {
+          "description": "Baseline covariate conditions, each met by the subjects kept.",
+          "items": {
+            "$ref": "#/$defs/CovariateCondition"
+          },
+          "type": "array"
+        },
+        "doses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseNumber"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The doses whose records are kept, by the number of the most recent dose."
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A window of time, or of time after the most recent dose."
+        }
+      },
+      "type": "object"
+    },
+    "SelectionRecord": {
+      "additionalProperties": false,
+      "description": "What a selection kept and left out, recorded on the summary.",
+      "properties": {
+        "kept": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kept_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "left_out": {
+          "items": {
+            "$ref": "#/$defs/LeftOut"
+          },
+          "type": "array"
+        },
+        "records": {
+          "description": "The design's records of the endpoint before the selection.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "records",
+        "kept",
+        "subjects",
+        "kept_subjects",
+        "left_out"
+      ],
+      "type": "object"
+    },
+    "Stratify": {
+      "additionalProperties": false,
+      "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
+      "properties": {
+        "breaks": {
+          "description": "For a numeric covariate: ascending breaks; strata are `< b1`, `[b1, b2)`, ..., `>= bk`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "covariate": {
+          "description": "The baseline covariate a subject's stratum is read from: its level, or with `breaks` the\ninterval its value falls in.",
+          "type": "string"
+        },
+        "levels": {
+          "description": "For a categorical covariate: its levels in the order the strata are reported (issue\n#380). A subject at a level not listed is refused by name. Absent: the order the levels\nare first met in the records.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingStratum",
+          "description": "What a subject with no baseline value of the covariate is (issue #380): refused, or a\nstratum of its own, named as missing and reported last. Nothing is imputed."
+        }
+      },
+      "required": [
+        "covariate"
+      ],
+      "type": "object"
+    },
+    "TimeWindow": {
+      "additionalProperties": false,
+      "description": "`[from, to]` on the time axis named, both ends included; either end may be left open.",
+      "properties": {
+        "from": {
+          "description": "The window's start, included; absent, the window is open below. `from` or `to` is\nrequired.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "on": {
+          "$ref": "#/$defs/XVariable",
+          "description": "The axis the window is on: `time`, or `time_after_dose`, on which a record before every\ndose is left out."
+        },
+        "to": {
+          "description": "The window's end, included; absent, the window is open above.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "type": "object"
+    },
+    "TurnbullInterval": {
+      "additionalProperties": false,
+      "description": "Turnbull's mass on one innermost interval `(after, by]`; `by` absent where it is unbounded.",
+      "properties": {
+        "after": {
+          "format": "double",
+          "type": "number"
+        },
+        "by": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mass": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "after",
+        "mass"
+      ],
+      "type": "object"
+    },
+    "XVariable": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's event time.",
+          "properties": {
+            "kind": {
+              "const": "time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time since the most recent dose at or before the record (a record with none is excluded\nby name).",
+          "properties": {
+            "kind": {
+              "const": "time_after_dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.event-process-vpc-summary/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.event-process-vpc-summary/v1alpha1`.",
+  "properties": {
+    "endpoint": {
+      "type": "string"
+    },
+    "estimator": {
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "quantity": {
+      "$ref": "#/$defs/EventQuantity"
+    },
+    "replicates": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "request": {
+      "$ref": "#/$defs/EventProcessVpcRequest"
+    },
+    "request_digest": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.event-process-vpc-summary/v1alpha1"
+    },
+    "selection": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SelectionRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "simulated_under": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EventProcessProvenance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The declarations the simulation was made under."
+    },
+    "sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "strata": {
+      "items": {
+        "$ref": "#/$defs/EventProcessStratum"
+      },
+      "type": "array"
+    },
+    "time_unit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unscored_subjects": {
+      "default": 0,
+      "description": "Subjects with no scored record of the endpoint, left out on both sides.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request",
+    "request_digest",
+    "endpoint",
+    "quantity",
+    "estimator",
+    "replicates",
+    "strata"
+  ],
+  "title": "MANTRA event-process visual predictive check summary",
+  "type": "object"
+}

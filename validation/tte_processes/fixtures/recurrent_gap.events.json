@@ -1,0 +1,6724 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "mg",
+  "concentration": "mg/L"
+ },
+ "covariates": [
+  {
+   "id": "FU",
+   "value": {
+    "type": "numeric",
+    "unit": "h"
+   },
+   "missingness": {
+    "policy": "forbidden"
+   }
+  }
+ ],
+ "records": [
+  {
+   "subject": "S0001",
+   "source_row": 0,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0001",
+   "source_row": 1,
+   "time": 4.3072715361360165,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.3072715361360165
+  },
+  {
+   "subject": "S0001",
+   "source_row": 2,
+   "time": 6.7992546270102086,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.7992546270102086
+  },
+  {
+   "subject": "S0001",
+   "source_row": 3,
+   "time": 13.967097197630086,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.967097197630086
+  },
+  {
+   "subject": "S0001",
+   "source_row": 4,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0002",
+   "source_row": 5,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0002",
+   "source_row": 6,
+   "time": 2.127267848380674,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.127267848380674
+  },
+  {
+   "subject": "S0002",
+   "source_row": 7,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0003",
+   "source_row": 8,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0003",
+   "source_row": 9,
+   "time": 6.0142588305358835,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.0142588305358835
+  },
+  {
+   "subject": "S0003",
+   "source_row": 10,
+   "time": 10.623635013468387,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.623635013468387
+  },
+  {
+   "subject": "S0003",
+   "source_row": 11,
+   "time": 11.229755857456091,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.229755857456091
+  },
+  {
+   "subject": "S0003",
+   "source_row": 12,
+   "time": 15.027042817723444,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.027042817723444
+  },
+  {
+   "subject": "S0003",
+   "source_row": 13,
+   "time": 16.72588351690602,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.72588351690602
+  },
+  {
+   "subject": "S0003",
+   "source_row": 14,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0004",
+   "source_row": 15,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0004",
+   "source_row": 16,
+   "time": 1.1135057550707517,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.1135057550707517
+  },
+  {
+   "subject": "S0004",
+   "source_row": 17,
+   "time": 1.5788055733433604,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.5788055733433604
+  },
+  {
+   "subject": "S0004",
+   "source_row": 18,
+   "time": 4.588144113311325,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.588144113311325
+  },
+  {
+   "subject": "S0004",
+   "source_row": 19,
+   "time": 4.65022366371417,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.65022366371417
+  },
+  {
+   "subject": "S0004",
+   "source_row": 20,
+   "time": 7.561291486408077,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.561291486408077
+  },
+  {
+   "subject": "S0004",
+   "source_row": 21,
+   "time": 9.896898414064275,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.896898414064275
+  },
+  {
+   "subject": "S0004",
+   "source_row": 22,
+   "time": 10.225899699143383,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.225899699143383
+  },
+  {
+   "subject": "S0004",
+   "source_row": 23,
+   "time": 11.137935459342401,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.137935459342401
+  },
+  {
+   "subject": "S0004",
+   "source_row": 24,
+   "time": 13.113560683539914,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.113560683539914
+  },
+  {
+   "subject": "S0004",
+   "source_row": 25,
+   "time": 14.363340195246861,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.363340195246861
+  },
+  {
+   "subject": "S0004",
+   "source_row": 26,
+   "time": 15.525669632207878,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.525669632207878
+  },
+  {
+   "subject": "S0004",
+   "source_row": 27,
+   "time": 15.526582313639942,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.526582313639942
+  },
+  {
+   "subject": "S0004",
+   "source_row": 28,
+   "time": 16.49106522473986,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.49106522473986
+  },
+  {
+   "subject": "S0004",
+   "source_row": 29,
+   "time": 18.590931516306927,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.590931516306927
+  },
+  {
+   "subject": "S0004",
+   "source_row": 30,
+   "time": 19.79442146629629,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.79442146629629
+  },
+  {
+   "subject": "S0004",
+   "source_row": 31,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0005",
+   "source_row": 32,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0005",
+   "source_row": 33,
+   "time": 5.868214728250618,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.868214728250618
+  },
+  {
+   "subject": "S0005",
+   "source_row": 34,
+   "time": 12.267890416136964,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.267890416136964
+  },
+  {
+   "subject": "S0005",
+   "source_row": 35,
+   "time": 12.46005460533489,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.46005460533489
+  },
+  {
+   "subject": "S0005",
+   "source_row": 36,
+   "time": 16.44139466192977,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.44139466192977
+  },
+  {
+   "subject": "S0005",
+   "source_row": 37,
+   "time": 19.555218634916532,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.555218634916532
+  },
+  {
+   "subject": "S0005",
+   "source_row": 38,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0006",
+   "source_row": 39,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0006",
+   "source_row": 40,
+   "time": 6.467872869158257,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.467872869158257
+  },
+  {
+   "subject": "S0006",
+   "source_row": 41,
+   "time": 9.19609774671316,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.19609774671316
+  },
+  {
+   "subject": "S0006",
+   "source_row": 42,
+   "time": 17.299324028969053,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.299324028969053
+  },
+  {
+   "subject": "S0006",
+   "source_row": 43,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0007",
+   "source_row": 44,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0007",
+   "source_row": 45,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0008",
+   "source_row": 46,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0008",
+   "source_row": 47,
+   "time": 1.7589951425919237,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.7589951425919237
+  },
+  {
+   "subject": "S0008",
+   "source_row": 48,
+   "time": 6.991654444558537,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.991654444558537
+  },
+  {
+   "subject": "S0008",
+   "source_row": 49,
+   "time": 9.511303286974995,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.511303286974995
+  },
+  {
+   "subject": "S0008",
+   "source_row": 50,
+   "time": 16.098833946161015,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.098833946161015
+  },
+  {
+   "subject": "S0008",
+   "source_row": 51,
+   "time": 17.457084894003977,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.457084894003977
+  },
+  {
+   "subject": "S0008",
+   "source_row": 52,
+   "time": 19.93056738481434,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.93056738481434
+  },
+  {
+   "subject": "S0008",
+   "source_row": 53,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0009",
+   "source_row": 54,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0009",
+   "source_row": 55,
+   "time": 0.4155885630584355,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.4155885630584355
+  },
+  {
+   "subject": "S0009",
+   "source_row": 56,
+   "time": 15.831733388046679,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.831733388046679
+  },
+  {
+   "subject": "S0009",
+   "source_row": 57,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0010",
+   "source_row": 58,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0010",
+   "source_row": 59,
+   "time": 9.008629830517282,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.008629830517282
+  },
+  {
+   "subject": "S0010",
+   "source_row": 60,
+   "time": 15.066183801850446,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.066183801850446
+  },
+  {
+   "subject": "S0010",
+   "source_row": 61,
+   "time": 19.78261410623223,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.78261410623223
+  },
+  {
+   "subject": "S0010",
+   "source_row": 62,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0011",
+   "source_row": 63,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0011",
+   "source_row": 64,
+   "time": 11.855146598551038,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.855146598551038
+  },
+  {
+   "subject": "S0011",
+   "source_row": 65,
+   "time": 15.227291097692564,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.227291097692564
+  },
+  {
+   "subject": "S0011",
+   "source_row": 66,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0012",
+   "source_row": 67,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0012",
+   "source_row": 68,
+   "time": 1.1337359424600657,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.1337359424600657
+  },
+  {
+   "subject": "S0012",
+   "source_row": 69,
+   "time": 3.8463141434870973,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.8463141434870973
+  },
+  {
+   "subject": "S0012",
+   "source_row": 70,
+   "time": 7.198266301257075,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.198266301257075
+  },
+  {
+   "subject": "S0012",
+   "source_row": 71,
+   "time": 18.659286448145743,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.659286448145743
+  },
+  {
+   "subject": "S0012",
+   "source_row": 72,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0013",
+   "source_row": 73,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0013",
+   "source_row": 74,
+   "time": 4.077877935186531,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.077877935186531
+  },
+  {
+   "subject": "S0013",
+   "source_row": 75,
+   "time": 5.613558131347973,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.613558131347973
+  },
+  {
+   "subject": "S0013",
+   "source_row": 76,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0014",
+   "source_row": 77,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0014",
+   "source_row": 78,
+   "time": 2.1469405912666173,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.1469405912666173
+  },
+  {
+   "subject": "S0014",
+   "source_row": 79,
+   "time": 4.879196812975904,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.879196812975904
+  },
+  {
+   "subject": "S0014",
+   "source_row": 80,
+   "time": 7.923302219989813,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.923302219989813
+  },
+  {
+   "subject": "S0014",
+   "source_row": 81,
+   "time": 8.322267523601722,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.322267523601722
+  },
+  {
+   "subject": "S0014",
+   "source_row": 82,
+   "time": 14.181356257007568,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.181356257007568
+  },
+  {
+   "subject": "S0014",
+   "source_row": 83,
+   "time": 15.769882487725512,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.769882487725512
+  },
+  {
+   "subject": "S0014",
+   "source_row": 84,
+   "time": 17.69001939224072,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.69001939224072
+  },
+  {
+   "subject": "S0014",
+   "source_row": 85,
+   "time": 18.477501065850966,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.477501065850966
+  },
+  {
+   "subject": "S0014",
+   "source_row": 86,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0015",
+   "source_row": 87,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0015",
+   "source_row": 88,
+   "time": 2.331376588058971,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.331376588058971
+  },
+  {
+   "subject": "S0015",
+   "source_row": 89,
+   "time": 7.846367706619719,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.846367706619719
+  },
+  {
+   "subject": "S0015",
+   "source_row": 90,
+   "time": 10.234019140719909,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.234019140719909
+  },
+  {
+   "subject": "S0015",
+   "source_row": 91,
+   "time": 11.025341340683998,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.025341340683998
+  },
+  {
+   "subject": "S0015",
+   "source_row": 92,
+   "time": 12.82321090812675,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.82321090812675
+  },
+  {
+   "subject": "S0015",
+   "source_row": 93,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0016",
+   "source_row": 94,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0016",
+   "source_row": 95,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0017",
+   "source_row": 96,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0017",
+   "source_row": 97,
+   "time": 12.161847660286682,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.161847660286682
+  },
+  {
+   "subject": "S0017",
+   "source_row": 98,
+   "time": 16.098129074912897,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.098129074912897
+  },
+  {
+   "subject": "S0017",
+   "source_row": 99,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0018",
+   "source_row": 100,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0018",
+   "source_row": 101,
+   "time": 17.52204268064256,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.52204268064256
+  },
+  {
+   "subject": "S0018",
+   "source_row": 102,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0019",
+   "source_row": 103,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0019",
+   "source_row": 104,
+   "time": 16.792503098090585,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.792503098090585
+  },
+  {
+   "subject": "S0019",
+   "source_row": 105,
+   "time": 17.320770092397808,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.320770092397808
+  },
+  {
+   "subject": "S0019",
+   "source_row": 106,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0020",
+   "source_row": 107,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0020",
+   "source_row": 108,
+   "time": 4.797366412873034,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.797366412873034
+  },
+  {
+   "subject": "S0020",
+   "source_row": 109,
+   "time": 5.230307398778024,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.230307398778024
+  },
+  {
+   "subject": "S0020",
+   "source_row": 110,
+   "time": 11.23064520519701,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.23064520519701
+  },
+  {
+   "subject": "S0020",
+   "source_row": 111,
+   "time": 12.722456966838783,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.722456966838783
+  },
+  {
+   "subject": "S0020",
+   "source_row": 112,
+   "time": 15.897071637284943,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.897071637284943
+  },
+  {
+   "subject": "S0020",
+   "source_row": 113,
+   "time": 18.29702578479016,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.29702578479016
+  },
+  {
+   "subject": "S0020",
+   "source_row": 114,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0021",
+   "source_row": 115,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0021",
+   "source_row": 116,
+   "time": 3.427761802805027,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.427761802805027
+  },
+  {
+   "subject": "S0021",
+   "source_row": 117,
+   "time": 5.4598810173275965,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.4598810173275965
+  },
+  {
+   "subject": "S0021",
+   "source_row": 118,
+   "time": 6.93285848373379,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.93285848373379
+  },
+  {
+   "subject": "S0021",
+   "source_row": 119,
+   "time": 12.823602765942878,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.823602765942878
+  },
+  {
+   "subject": "S0021",
+   "source_row": 120,
+   "time": 12.9706096034033,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.9706096034033
+  },
+  {
+   "subject": "S0021",
+   "source_row": 121,
+   "time": 19.250354472942938,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.250354472942938
+  },
+  {
+   "subject": "S0021",
+   "source_row": 122,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0022",
+   "source_row": 123,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0022",
+   "source_row": 124,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0023",
+   "source_row": 125,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0023",
+   "source_row": 126,
+   "time": 3.4811537163979134,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.4811537163979134
+  },
+  {
+   "subject": "S0023",
+   "source_row": 127,
+   "time": 7.782307877076293,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.782307877076293
+  },
+  {
+   "subject": "S0023",
+   "source_row": 128,
+   "time": 13.853963583093226,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.853963583093226
+  },
+  {
+   "subject": "S0023",
+   "source_row": 129,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0024",
+   "source_row": 130,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0024",
+   "source_row": 131,
+   "time": 13.621004761470079,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.621004761470079
+  },
+  {
+   "subject": "S0024",
+   "source_row": 132,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0025",
+   "source_row": 133,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0025",
+   "source_row": 134,
+   "time": 0.2561065731705736,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.2561065731705736
+  },
+  {
+   "subject": "S0025",
+   "source_row": 135,
+   "time": 14.357209977798055,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.357209977798055
+  },
+  {
+   "subject": "S0025",
+   "source_row": 136,
+   "time": 15.267889158377223,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.267889158377223
+  },
+  {
+   "subject": "S0025",
+   "source_row": 137,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0026",
+   "source_row": 138,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0026",
+   "source_row": 139,
+   "time": 17.096085408924644,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.096085408924644
+  },
+  {
+   "subject": "S0026",
+   "source_row": 140,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0027",
+   "source_row": 141,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0027",
+   "source_row": 142,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0028",
+   "source_row": 143,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0028",
+   "source_row": 144,
+   "time": 3.9029804834960213,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.9029804834960213
+  },
+  {
+   "subject": "S0028",
+   "source_row": 145,
+   "time": 15.102127627310432,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.102127627310432
+  },
+  {
+   "subject": "S0028",
+   "source_row": 146,
+   "time": 17.666206397819884,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.666206397819884
+  },
+  {
+   "subject": "S0028",
+   "source_row": 147,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0029",
+   "source_row": 148,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0029",
+   "source_row": 149,
+   "time": 13.857510366941055,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.857510366941055
+  },
+  {
+   "subject": "S0029",
+   "source_row": 150,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0030",
+   "source_row": 151,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0030",
+   "source_row": 152,
+   "time": 6.924537284624996,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.924537284624996
+  },
+  {
+   "subject": "S0030",
+   "source_row": 153,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0031",
+   "source_row": 154,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0031",
+   "source_row": 155,
+   "time": 2.028393660512091,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.028393660512091
+  },
+  {
+   "subject": "S0031",
+   "source_row": 156,
+   "time": 5.181336627650575,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.181336627650575
+  },
+  {
+   "subject": "S0031",
+   "source_row": 157,
+   "time": 15.497555597535737,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.497555597535737
+  },
+  {
+   "subject": "S0031",
+   "source_row": 158,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0032",
+   "source_row": 159,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0032",
+   "source_row": 160,
+   "time": 9.4294801953766,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.4294801953766
+  },
+  {
+   "subject": "S0032",
+   "source_row": 161,
+   "time": 15.393123102407884,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.393123102407884
+  },
+  {
+   "subject": "S0032",
+   "source_row": 162,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0033",
+   "source_row": 163,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0033",
+   "source_row": 164,
+   "time": 8.582358897963609,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.582358897963609
+  },
+  {
+   "subject": "S0033",
+   "source_row": 165,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0034",
+   "source_row": 166,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0034",
+   "source_row": 167,
+   "time": 2.4870290464900346,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.4870290464900346
+  },
+  {
+   "subject": "S0034",
+   "source_row": 168,
+   "time": 4.740301108233971,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.740301108233971
+  },
+  {
+   "subject": "S0034",
+   "source_row": 169,
+   "time": 11.372832133416537,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.372832133416537
+  },
+  {
+   "subject": "S0034",
+   "source_row": 170,
+   "time": 15.263326016226554,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.263326016226554
+  },
+  {
+   "subject": "S0034",
+   "source_row": 171,
+   "time": 17.318847225128266,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.318847225128266
+  },
+  {
+   "subject": "S0034",
+   "source_row": 172,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0035",
+   "source_row": 173,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0035",
+   "source_row": 174,
+   "time": 10.800841510825228,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.800841510825228
+  },
+  {
+   "subject": "S0035",
+   "source_row": 175,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0036",
+   "source_row": 176,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0036",
+   "source_row": 177,
+   "time": 6.165270463034955,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.165270463034955
+  },
+  {
+   "subject": "S0036",
+   "source_row": 178,
+   "time": 14.070643808480034,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.070643808480034
+  },
+  {
+   "subject": "S0036",
+   "source_row": 179,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0037",
+   "source_row": 180,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0037",
+   "source_row": 181,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0038",
+   "source_row": 182,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0038",
+   "source_row": 183,
+   "time": 1.3221707508940073,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.3221707508940073
+  },
+  {
+   "subject": "S0038",
+   "source_row": 184,
+   "time": 12.447078729794164,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.447078729794164
+  },
+  {
+   "subject": "S0038",
+   "source_row": 185,
+   "time": 14.895516325563424,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.895516325563424
+  },
+  {
+   "subject": "S0038",
+   "source_row": 186,
+   "time": 15.974563687336023,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.974563687336023
+  },
+  {
+   "subject": "S0038",
+   "source_row": 187,
+   "time": 19.25090727235027,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.25090727235027
+  },
+  {
+   "subject": "S0038",
+   "source_row": 188,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0039",
+   "source_row": 189,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0039",
+   "source_row": 190,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0040",
+   "source_row": 191,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0040",
+   "source_row": 192,
+   "time": 6.473365575634575,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.473365575634575
+  },
+  {
+   "subject": "S0040",
+   "source_row": 193,
+   "time": 7.7332837661997935,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.7332837661997935
+  },
+  {
+   "subject": "S0040",
+   "source_row": 194,
+   "time": 11.095771102665427,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.095771102665427
+  },
+  {
+   "subject": "S0040",
+   "source_row": 195,
+   "time": 12.646576743462084,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.646576743462084
+  },
+  {
+   "subject": "S0040",
+   "source_row": 196,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0041",
+   "source_row": 197,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0041",
+   "source_row": 198,
+   "time": 2.026040923072947,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.026040923072947
+  },
+  {
+   "subject": "S0041",
+   "source_row": 199,
+   "time": 3.626573333400287,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.626573333400287
+  },
+  {
+   "subject": "S0041",
+   "source_row": 200,
+   "time": 3.992189321628632,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.992189321628632
+  },
+  {
+   "subject": "S0041",
+   "source_row": 201,
+   "time": 17.467150197182008,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.467150197182008
+  },
+  {
+   "subject": "S0041",
+   "source_row": 202,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0042",
+   "source_row": 203,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0042",
+   "source_row": 204,
+   "time": 1.0916371718255768,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.0916371718255768
+  },
+  {
+   "subject": "S0042",
+   "source_row": 205,
+   "time": 12.9366144876105,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.9366144876105
+  },
+  {
+   "subject": "S0042",
+   "source_row": 206,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0043",
+   "source_row": 207,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0043",
+   "source_row": 208,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0044",
+   "source_row": 209,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0044",
+   "source_row": 210,
+   "time": 1.8524778709074052,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.8524778709074052
+  },
+  {
+   "subject": "S0044",
+   "source_row": 211,
+   "time": 6.299946692231506,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.299946692231506
+  },
+  {
+   "subject": "S0044",
+   "source_row": 212,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0045",
+   "source_row": 213,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0045",
+   "source_row": 214,
+   "time": 16.902453675693863,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.902453675693863
+  },
+  {
+   "subject": "S0045",
+   "source_row": 215,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0046",
+   "source_row": 216,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0046",
+   "source_row": 217,
+   "time": 2.6501341898663644,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.6501341898663644
+  },
+  {
+   "subject": "S0046",
+   "source_row": 218,
+   "time": 5.039059897197589,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.039059897197589
+  },
+  {
+   "subject": "S0046",
+   "source_row": 219,
+   "time": 8.87033372635714,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.87033372635714
+  },
+  {
+   "subject": "S0046",
+   "source_row": 220,
+   "time": 14.444663780681665,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.444663780681665
+  },
+  {
+   "subject": "S0046",
+   "source_row": 221,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0047",
+   "source_row": 222,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0047",
+   "source_row": 223,
+   "time": 4.349393580340437,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.349393580340437
+  },
+  {
+   "subject": "S0047",
+   "source_row": 224,
+   "time": 15.772810003463604,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.772810003463604
+  },
+  {
+   "subject": "S0047",
+   "source_row": 225,
+   "time": 16.118623706353652,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.118623706353652
+  },
+  {
+   "subject": "S0047",
+   "source_row": 226,
+   "time": 18.229408342629227,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.229408342629227
+  },
+  {
+   "subject": "S0047",
+   "source_row": 227,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0048",
+   "source_row": 228,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0048",
+   "source_row": 229,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0049",
+   "source_row": 230,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0049",
+   "source_row": 231,
+   "time": 7.303826810763383,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.303826810763383
+  },
+  {
+   "subject": "S0049",
+   "source_row": 232,
+   "time": 18.294994443005166,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.294994443005166
+  },
+  {
+   "subject": "S0049",
+   "source_row": 233,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0050",
+   "source_row": 234,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0050",
+   "source_row": 235,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0051",
+   "source_row": 236,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0051",
+   "source_row": 237,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0052",
+   "source_row": 238,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0052",
+   "source_row": 239,
+   "time": 16.072191933592464,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.072191933592464
+  },
+  {
+   "subject": "S0052",
+   "source_row": 240,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0053",
+   "source_row": 241,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0053",
+   "source_row": 242,
+   "time": 11.272083556358607,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.272083556358607
+  },
+  {
+   "subject": "S0053",
+   "source_row": 243,
+   "time": 14.754861340305636,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.754861340305636
+  },
+  {
+   "subject": "S0053",
+   "source_row": 244,
+   "time": 19.98352345422458,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.98352345422458
+  },
+  {
+   "subject": "S0053",
+   "source_row": 245,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0054",
+   "source_row": 246,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0054",
+   "source_row": 247,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0055",
+   "source_row": 248,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0055",
+   "source_row": 249,
+   "time": 1.8582117317048974,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.8582117317048974
+  },
+  {
+   "subject": "S0055",
+   "source_row": 250,
+   "time": 4.796387049182762,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.796387049182762
+  },
+  {
+   "subject": "S0055",
+   "source_row": 251,
+   "time": 15.315082091480544,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.315082091480544
+  },
+  {
+   "subject": "S0055",
+   "source_row": 252,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0056",
+   "source_row": 253,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0056",
+   "source_row": 254,
+   "time": 2.162974195098506,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.162974195098506
+  },
+  {
+   "subject": "S0056",
+   "source_row": 255,
+   "time": 5.609386952164179,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.609386952164179
+  },
+  {
+   "subject": "S0056",
+   "source_row": 256,
+   "time": 7.338623901942885,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.338623901942885
+  },
+  {
+   "subject": "S0056",
+   "source_row": 257,
+   "time": 10.371908070581206,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.371908070581206
+  },
+  {
+   "subject": "S0056",
+   "source_row": 258,
+   "time": 11.574506187483554,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.574506187483554
+  },
+  {
+   "subject": "S0056",
+   "source_row": 259,
+   "time": 12.029851318791962,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.029851318791962
+  },
+  {
+   "subject": "S0056",
+   "source_row": 260,
+   "time": 12.10758135726771,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.10758135726771
+  },
+  {
+   "subject": "S0056",
+   "source_row": 261,
+   "time": 12.658248016185476,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.658248016185476
+  },
+  {
+   "subject": "S0056",
+   "source_row": 262,
+   "time": 14.069053944686537,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.069053944686537
+  },
+  {
+   "subject": "S0056",
+   "source_row": 263,
+   "time": 19.185539306192318,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.185539306192318
+  },
+  {
+   "subject": "S0056",
+   "source_row": 264,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0057",
+   "source_row": 265,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0057",
+   "source_row": 266,
+   "time": 0.442521208240525,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.442521208240525
+  },
+  {
+   "subject": "S0057",
+   "source_row": 267,
+   "time": 1.1504165401556699,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.1504165401556699
+  },
+  {
+   "subject": "S0057",
+   "source_row": 268,
+   "time": 2.026765247789819,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.026765247789819
+  },
+  {
+   "subject": "S0057",
+   "source_row": 269,
+   "time": 3.2392173125130608,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.2392173125130608
+  },
+  {
+   "subject": "S0057",
+   "source_row": 270,
+   "time": 3.2469664077154503,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.2469664077154503
+  },
+  {
+   "subject": "S0057",
+   "source_row": 271,
+   "time": 4.266470447080688,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.266470447080688
+  },
+  {
+   "subject": "S0057",
+   "source_row": 272,
+   "time": 4.3083814833962215,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.3083814833962215
+  },
+  {
+   "subject": "S0057",
+   "source_row": 273,
+   "time": 5.642536308969861,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.642536308969861
+  },
+  {
+   "subject": "S0057",
+   "source_row": 274,
+   "time": 6.913189206407524,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.913189206407524
+  },
+  {
+   "subject": "S0057",
+   "source_row": 275,
+   "time": 7.133230395991839,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.133230395991839
+  },
+  {
+   "subject": "S0057",
+   "source_row": 276,
+   "time": 7.4339673279224305,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.4339673279224305
+  },
+  {
+   "subject": "S0057",
+   "source_row": 277,
+   "time": 9.671564648965834,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.671564648965834
+  },
+  {
+   "subject": "S0057",
+   "source_row": 278,
+   "time": 10.620949886181036,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.620949886181036
+  },
+  {
+   "subject": "S0057",
+   "source_row": 279,
+   "time": 14.461828286023104,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.461828286023104
+  },
+  {
+   "subject": "S0057",
+   "source_row": 280,
+   "time": 17.54813630957801,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.54813630957801
+  },
+  {
+   "subject": "S0057",
+   "source_row": 281,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0058",
+   "source_row": 282,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0058",
+   "source_row": 283,
+   "time": 2.0054798641227944,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.0054798641227944
+  },
+  {
+   "subject": "S0058",
+   "source_row": 284,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0059",
+   "source_row": 285,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0059",
+   "source_row": 286,
+   "time": 3.3200695779862044,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.3200695779862044
+  },
+  {
+   "subject": "S0059",
+   "source_row": 287,
+   "time": 3.4522285504550587,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.4522285504550587
+  },
+  {
+   "subject": "S0059",
+   "source_row": 288,
+   "time": 7.078329574381604,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.078329574381604
+  },
+  {
+   "subject": "S0059",
+   "source_row": 289,
+   "time": 17.20416789745161,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.20416789745161
+  },
+  {
+   "subject": "S0059",
+   "source_row": 290,
+   "time": 18.659663786981234,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.659663786981234
+  },
+  {
+   "subject": "S0059",
+   "source_row": 291,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0060",
+   "source_row": 292,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0060",
+   "source_row": 293,
+   "time": 3.54418881013286,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.54418881013286
+  },
+  {
+   "subject": "S0060",
+   "source_row": 294,
+   "time": 7.03923929859852,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.03923929859852
+  },
+  {
+   "subject": "S0060",
+   "source_row": 295,
+   "time": 9.632757034299443,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.632757034299443
+  },
+  {
+   "subject": "S0060",
+   "source_row": 296,
+   "time": 11.727959759946744,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.727959759946744
+  },
+  {
+   "subject": "S0060",
+   "source_row": 297,
+   "time": 14.886297339921605,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.886297339921605
+  },
+  {
+   "subject": "S0060",
+   "source_row": 298,
+   "time": 14.908888726463843,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.908888726463843
+  },
+  {
+   "subject": "S0060",
+   "source_row": 299,
+   "time": 18.480641990350637,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.480641990350637
+  },
+  {
+   "subject": "S0060",
+   "source_row": 300,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0061",
+   "source_row": 301,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0061",
+   "source_row": 302,
+   "time": 5.376096218179278,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.376096218179278
+  },
+  {
+   "subject": "S0061",
+   "source_row": 303,
+   "time": 12.69315352831028,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.69315352831028
+  },
+  {
+   "subject": "S0061",
+   "source_row": 304,
+   "time": 12.757009916377632,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.757009916377632
+  },
+  {
+   "subject": "S0061",
+   "source_row": 305,
+   "time": 14.922739045559215,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.922739045559215
+  },
+  {
+   "subject": "S0061",
+   "source_row": 306,
+   "time": 19.17515612108557,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.17515612108557
+  },
+  {
+   "subject": "S0061",
+   "source_row": 307,
+   "time": 19.41934185631128,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.41934185631128
+  },
+  {
+   "subject": "S0061",
+   "source_row": 308,
+   "time": 19.88303185216512,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.88303185216512
+  },
+  {
+   "subject": "S0061",
+   "source_row": 309,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0062",
+   "source_row": 310,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0062",
+   "source_row": 311,
+   "time": 3.478036373363409,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.478036373363409
+  },
+  {
+   "subject": "S0062",
+   "source_row": 312,
+   "time": 12.592454031272908,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.592454031272908
+  },
+  {
+   "subject": "S0062",
+   "source_row": 313,
+   "time": 16.7806347316781,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.7806347316781
+  },
+  {
+   "subject": "S0062",
+   "source_row": 314,
+   "time": 18.30010433977872,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.30010433977872
+  },
+  {
+   "subject": "S0062",
+   "source_row": 315,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0063",
+   "source_row": 316,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0063",
+   "source_row": 317,
+   "time": 1.6341308517912534,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.6341308517912534
+  },
+  {
+   "subject": "S0063",
+   "source_row": 318,
+   "time": 10.012483787660843,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.012483787660843
+  },
+  {
+   "subject": "S0063",
+   "source_row": 319,
+   "time": 14.464492119685886,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.464492119685886
+  },
+  {
+   "subject": "S0063",
+   "source_row": 320,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0064",
+   "source_row": 321,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0064",
+   "source_row": 322,
+   "time": 0.5881649334456474,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.5881649334456474
+  },
+  {
+   "subject": "S0064",
+   "source_row": 323,
+   "time": 10.541634964823498,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.541634964823498
+  },
+  {
+   "subject": "S0064",
+   "source_row": 324,
+   "time": 16.18281618596197,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.18281618596197
+  },
+  {
+   "subject": "S0064",
+   "source_row": 325,
+   "time": 16.258388807443975,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.258388807443975
+  },
+  {
+   "subject": "S0064",
+   "source_row": 326,
+   "time": 19.161199723895447,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.161199723895447
+  },
+  {
+   "subject": "S0064",
+   "source_row": 327,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0065",
+   "source_row": 328,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0065",
+   "source_row": 329,
+   "time": 1.837333184952623,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.837333184952623
+  },
+  {
+   "subject": "S0065",
+   "source_row": 330,
+   "time": 2.0618039508537667,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.0618039508537667
+  },
+  {
+   "subject": "S0065",
+   "source_row": 331,
+   "time": 2.7730076262612413,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.7730076262612413
+  },
+  {
+   "subject": "S0065",
+   "source_row": 332,
+   "time": 2.8468979800760286,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.8468979800760286
+  },
+  {
+   "subject": "S0065",
+   "source_row": 333,
+   "time": 4.884739128155255,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.884739128155255
+  },
+  {
+   "subject": "S0065",
+   "source_row": 334,
+   "time": 8.108487008796342,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.108487008796342
+  },
+  {
+   "subject": "S0065",
+   "source_row": 335,
+   "time": 8.555857290196517,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.555857290196517
+  },
+  {
+   "subject": "S0065",
+   "source_row": 336,
+   "time": 10.980367780990997,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.980367780990997
+  },
+  {
+   "subject": "S0065",
+   "source_row": 337,
+   "time": 11.158567194099051,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.158567194099051
+  },
+  {
+   "subject": "S0065",
+   "source_row": 338,
+   "time": 12.332707174367998,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.332707174367998
+  },
+  {
+   "subject": "S0065",
+   "source_row": 339,
+   "time": 13.361857878515494,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.361857878515494
+  },
+  {
+   "subject": "S0065",
+   "source_row": 340,
+   "time": 15.038758870945053,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.038758870945053
+  },
+  {
+   "subject": "S0065",
+   "source_row": 341,
+   "time": 19.836166403153925,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.836166403153925
+  },
+  {
+   "subject": "S0065",
+   "source_row": 342,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0066",
+   "source_row": 343,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0066",
+   "source_row": 344,
+   "time": 1.147481688381733,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.147481688381733
+  },
+  {
+   "subject": "S0066",
+   "source_row": 345,
+   "time": 2.807374741129207,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.807374741129207
+  },
+  {
+   "subject": "S0066",
+   "source_row": 346,
+   "time": 2.9292462379624973,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.9292462379624973
+  },
+  {
+   "subject": "S0066",
+   "source_row": 347,
+   "time": 6.01692940663167,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.01692940663167
+  },
+  {
+   "subject": "S0066",
+   "source_row": 348,
+   "time": 8.9061376756347,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.9061376756347
+  },
+  {
+   "subject": "S0066",
+   "source_row": 349,
+   "time": 19.660767412135257,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.660767412135257
+  },
+  {
+   "subject": "S0066",
+   "source_row": 350,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0067",
+   "source_row": 351,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0067",
+   "source_row": 352,
+   "time": 0.8531116456403898,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.8531116456403898
+  },
+  {
+   "subject": "S0067",
+   "source_row": 353,
+   "time": 14.609538991244412,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.609538991244412
+  },
+  {
+   "subject": "S0067",
+   "source_row": 354,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0068",
+   "source_row": 355,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0068",
+   "source_row": 356,
+   "time": 17.3571358398581,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.3571358398581
+  },
+  {
+   "subject": "S0068",
+   "source_row": 357,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0069",
+   "source_row": 358,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0069",
+   "source_row": 359,
+   "time": 12.726271325149368,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.726271325149368
+  },
+  {
+   "subject": "S0069",
+   "source_row": 360,
+   "time": 13.30718364290936,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.30718364290936
+  },
+  {
+   "subject": "S0069",
+   "source_row": 361,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0070",
+   "source_row": 362,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0070",
+   "source_row": 363,
+   "time": 9.994478298529156,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.994478298529156
+  },
+  {
+   "subject": "S0070",
+   "source_row": 364,
+   "time": 11.249127082964423,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.249127082964423
+  },
+  {
+   "subject": "S0070",
+   "source_row": 365,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0071",
+   "source_row": 366,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0071",
+   "source_row": 367,
+   "time": 1.0274255906521268,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.0274255906521268
+  },
+  {
+   "subject": "S0071",
+   "source_row": 368,
+   "time": 4.033394288661829,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.033394288661829
+  },
+  {
+   "subject": "S0071",
+   "source_row": 369,
+   "time": 5.568900644331849,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.568900644331849
+  },
+  {
+   "subject": "S0071",
+   "source_row": 370,
+   "time": 7.374506150268417,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.374506150268417
+  },
+  {
+   "subject": "S0071",
+   "source_row": 371,
+   "time": 13.827144580931163,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.827144580931163
+  },
+  {
+   "subject": "S0071",
+   "source_row": 372,
+   "time": 18.861906283251386,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.861906283251386
+  },
+  {
+   "subject": "S0071",
+   "source_row": 373,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0072",
+   "source_row": 374,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0072",
+   "source_row": 375,
+   "time": 13.925517643939637,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.925517643939637
+  },
+  {
+   "subject": "S0072",
+   "source_row": 376,
+   "time": 14.385088193794921,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.385088193794921
+  },
+  {
+   "subject": "S0072",
+   "source_row": 377,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0073",
+   "source_row": 378,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0073",
+   "source_row": 379,
+   "time": 13.878089136022757,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.878089136022757
+  },
+  {
+   "subject": "S0073",
+   "source_row": 380,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0074",
+   "source_row": 381,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0074",
+   "source_row": 382,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0075",
+   "source_row": 383,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0075",
+   "source_row": 384,
+   "time": 2.273783497527664,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.273783497527664
+  },
+  {
+   "subject": "S0075",
+   "source_row": 385,
+   "time": 8.010505868011503,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.010505868011503
+  },
+  {
+   "subject": "S0075",
+   "source_row": 386,
+   "time": 16.384680936255343,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.384680936255343
+  },
+  {
+   "subject": "S0075",
+   "source_row": 387,
+   "time": 16.67256434407053,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.67256434407053
+  },
+  {
+   "subject": "S0075",
+   "source_row": 388,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0076",
+   "source_row": 389,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0076",
+   "source_row": 390,
+   "time": 5.277338010242971,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.277338010242971
+  },
+  {
+   "subject": "S0076",
+   "source_row": 391,
+   "time": 10.905383092431615,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.905383092431615
+  },
+  {
+   "subject": "S0076",
+   "source_row": 392,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0077",
+   "source_row": 393,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0077",
+   "source_row": 394,
+   "time": 9.48068935460783,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.48068935460783
+  },
+  {
+   "subject": "S0077",
+   "source_row": 395,
+   "time": 19.575301997542844,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.575301997542844
+  },
+  {
+   "subject": "S0077",
+   "source_row": 396,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0078",
+   "source_row": 397,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0078",
+   "source_row": 398,
+   "time": 5.548797376586904,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.548797376586904
+  },
+  {
+   "subject": "S0078",
+   "source_row": 399,
+   "time": 9.01121957053866,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.01121957053866
+  },
+  {
+   "subject": "S0078",
+   "source_row": 400,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0079",
+   "source_row": 401,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0079",
+   "source_row": 402,
+   "time": 12.185147975271397,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.185147975271397
+  },
+  {
+   "subject": "S0079",
+   "source_row": 403,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0080",
+   "source_row": 404,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0080",
+   "source_row": 405,
+   "time": 2.6570430474560847,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.6570430474560847
+  },
+  {
+   "subject": "S0080",
+   "source_row": 406,
+   "time": 9.403581421015698,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.403581421015698
+  },
+  {
+   "subject": "S0080",
+   "source_row": 407,
+   "time": 15.06214574394484,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.06214574394484
+  },
+  {
+   "subject": "S0080",
+   "source_row": 408,
+   "time": 18.81423966693837,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.81423966693837
+  },
+  {
+   "subject": "S0080",
+   "source_row": 409,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0081",
+   "source_row": 410,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0081",
+   "source_row": 411,
+   "time": 2.5797969828334044,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.5797969828334044
+  },
+  {
+   "subject": "S0081",
+   "source_row": 412,
+   "time": 19.476821693489992,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.476821693489992
+  },
+  {
+   "subject": "S0081",
+   "source_row": 413,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0082",
+   "source_row": 414,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0082",
+   "source_row": 415,
+   "time": 19.016952593765065,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.016952593765065
+  },
+  {
+   "subject": "S0082",
+   "source_row": 416,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0083",
+   "source_row": 417,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0083",
+   "source_row": 418,
+   "time": 10.090152253323552,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.090152253323552
+  },
+  {
+   "subject": "S0083",
+   "source_row": 419,
+   "time": 10.266211128689191,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.266211128689191
+  },
+  {
+   "subject": "S0083",
+   "source_row": 420,
+   "time": 12.149090758208098,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.149090758208098
+  },
+  {
+   "subject": "S0083",
+   "source_row": 421,
+   "time": 13.748911566448129,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.748911566448129
+  },
+  {
+   "subject": "S0083",
+   "source_row": 422,
+   "time": 14.376032691568764,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.376032691568764
+  },
+  {
+   "subject": "S0083",
+   "source_row": 423,
+   "time": 16.561147574422993,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.561147574422993
+  },
+  {
+   "subject": "S0083",
+   "source_row": 424,
+   "time": 18.187669567691653,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.187669567691653
+  },
+  {
+   "subject": "S0083",
+   "source_row": 425,
+   "time": 18.600294448375095,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.600294448375095
+  },
+  {
+   "subject": "S0083",
+   "source_row": 426,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0084",
+   "source_row": 427,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0084",
+   "source_row": 428,
+   "time": 14.050178757333732,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.050178757333732
+  },
+  {
+   "subject": "S0084",
+   "source_row": 429,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0085",
+   "source_row": 430,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0085",
+   "source_row": 431,
+   "time": 3.5979869218757665,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.5979869218757665
+  },
+  {
+   "subject": "S0085",
+   "source_row": 432,
+   "time": 4.749585341559365,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.749585341559365
+  },
+  {
+   "subject": "S0085",
+   "source_row": 433,
+   "time": 10.830830622278565,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.830830622278565
+  },
+  {
+   "subject": "S0085",
+   "source_row": 434,
+   "time": 12.960090059960358,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.960090059960358
+  },
+  {
+   "subject": "S0085",
+   "source_row": 435,
+   "time": 16.821166351866825,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.821166351866825
+  },
+  {
+   "subject": "S0085",
+   "source_row": 436,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0086",
+   "source_row": 437,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0086",
+   "source_row": 438,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0087",
+   "source_row": 439,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0087",
+   "source_row": 440,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0088",
+   "source_row": 441,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0088",
+   "source_row": 442,
+   "time": 1.675709190987975,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.675709190987975
+  },
+  {
+   "subject": "S0088",
+   "source_row": 443,
+   "time": 8.940389757242865,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.940389757242865
+  },
+  {
+   "subject": "S0088",
+   "source_row": 444,
+   "time": 15.808259208636883,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.808259208636883
+  },
+  {
+   "subject": "S0088",
+   "source_row": 445,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0089",
+   "source_row": 446,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0089",
+   "source_row": 447,
+   "time": 0.8351441171137486,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.8351441171137486
+  },
+  {
+   "subject": "S0089",
+   "source_row": 448,
+   "time": 1.630063696332369,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.630063696332369
+  },
+  {
+   "subject": "S0089",
+   "source_row": 449,
+   "time": 3.620150106045461,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.620150106045461
+  },
+  {
+   "subject": "S0089",
+   "source_row": 450,
+   "time": 14.76731269043733,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.76731269043733
+  },
+  {
+   "subject": "S0089",
+   "source_row": 451,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0090",
+   "source_row": 452,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0090",
+   "source_row": 453,
+   "time": 2.1291173157483367,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.1291173157483367
+  },
+  {
+   "subject": "S0090",
+   "source_row": 454,
+   "time": 14.587476388848488,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.587476388848488
+  },
+  {
+   "subject": "S0090",
+   "source_row": 455,
+   "time": 16.434993945012117,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.434993945012117
+  },
+  {
+   "subject": "S0090",
+   "source_row": 456,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0091",
+   "source_row": 457,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0091",
+   "source_row": 458,
+   "time": 14.027644556116572,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.027644556116572
+  },
+  {
+   "subject": "S0091",
+   "source_row": 459,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0092",
+   "source_row": 460,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0092",
+   "source_row": 461,
+   "time": 0.21861010622119315,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.21861010622119315
+  },
+  {
+   "subject": "S0092",
+   "source_row": 462,
+   "time": 15.546100215787295,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.546100215787295
+  },
+  {
+   "subject": "S0092",
+   "source_row": 463,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0093",
+   "source_row": 464,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0093",
+   "source_row": 465,
+   "time": 12.439155695684407,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.439155695684407
+  },
+  {
+   "subject": "S0093",
+   "source_row": 466,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0094",
+   "source_row": 467,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0094",
+   "source_row": 468,
+   "time": 0.3961673696894752,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.3961673696894752
+  },
+  {
+   "subject": "S0094",
+   "source_row": 469,
+   "time": 10.85239892146425,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.85239892146425
+  },
+  {
+   "subject": "S0094",
+   "source_row": 470,
+   "time": 12.366898635561181,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.366898635561181
+  },
+  {
+   "subject": "S0094",
+   "source_row": 471,
+   "time": 18.189838445764416,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.189838445764416
+  },
+  {
+   "subject": "S0094",
+   "source_row": 472,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0095",
+   "source_row": 473,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0095",
+   "source_row": 474,
+   "time": 16.31544429454009,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.31544429454009
+  },
+  {
+   "subject": "S0095",
+   "source_row": 475,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0096",
+   "source_row": 476,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0096",
+   "source_row": 477,
+   "time": 5.059747622777069,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.059747622777069
+  },
+  {
+   "subject": "S0096",
+   "source_row": 478,
+   "time": 8.02507049003438,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.02507049003438
+  },
+  {
+   "subject": "S0096",
+   "source_row": 479,
+   "time": 19.184584125509694,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.184584125509694
+  },
+  {
+   "subject": "S0096",
+   "source_row": 480,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0097",
+   "source_row": 481,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0097",
+   "source_row": 482,
+   "time": 16.923903671269564,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.923903671269564
+  },
+  {
+   "subject": "S0097",
+   "source_row": 483,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0098",
+   "source_row": 484,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0098",
+   "source_row": 485,
+   "time": 0.4202343701551903,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.4202343701551903
+  },
+  {
+   "subject": "S0098",
+   "source_row": 486,
+   "time": 5.720655568583894,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.720655568583894
+  },
+  {
+   "subject": "S0098",
+   "source_row": 487,
+   "time": 14.095337494849954,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.095337494849954
+  },
+  {
+   "subject": "S0098",
+   "source_row": 488,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0099",
+   "source_row": 489,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0099",
+   "source_row": 490,
+   "time": 14.77632884078977,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.77632884078977
+  },
+  {
+   "subject": "S0099",
+   "source_row": 491,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0100",
+   "source_row": 492,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0100",
+   "source_row": 493,
+   "time": 11.883630993564717,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.883630993564717
+  },
+  {
+   "subject": "S0100",
+   "source_row": 494,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0101",
+   "source_row": 495,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0101",
+   "source_row": 496,
+   "time": 4.115511889924841,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.115511889924841
+  },
+  {
+   "subject": "S0101",
+   "source_row": 497,
+   "time": 12.370038807840325,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.370038807840325
+  },
+  {
+   "subject": "S0101",
+   "source_row": 498,
+   "time": 14.658446481831723,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.658446481831723
+  },
+  {
+   "subject": "S0101",
+   "source_row": 499,
+   "time": 18.16299945769076,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.16299945769076
+  },
+  {
+   "subject": "S0101",
+   "source_row": 500,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0102",
+   "source_row": 501,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0102",
+   "source_row": 502,
+   "time": 12.847862409458175,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.847862409458175
+  },
+  {
+   "subject": "S0102",
+   "source_row": 503,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0103",
+   "source_row": 504,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0103",
+   "source_row": 505,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0104",
+   "source_row": 506,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0104",
+   "source_row": 507,
+   "time": 15.141727416315467,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.141727416315467
+  },
+  {
+   "subject": "S0104",
+   "source_row": 508,
+   "time": 17.201062170468887,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.201062170468887
+  },
+  {
+   "subject": "S0104",
+   "source_row": 509,
+   "time": 19.919661935043102,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.919661935043102
+  },
+  {
+   "subject": "S0104",
+   "source_row": 510,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0105",
+   "source_row": 511,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0105",
+   "source_row": 512,
+   "time": 10.892734027197664,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.892734027197664
+  },
+  {
+   "subject": "S0105",
+   "source_row": 513,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0106",
+   "source_row": 514,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0106",
+   "source_row": 515,
+   "time": 5.346819623088264,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.346819623088264
+  },
+  {
+   "subject": "S0106",
+   "source_row": 516,
+   "time": 8.419645440157788,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.419645440157788
+  },
+  {
+   "subject": "S0106",
+   "source_row": 517,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0107",
+   "source_row": 518,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0107",
+   "source_row": 519,
+   "time": 0.1844720794552268,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.1844720794552268
+  },
+  {
+   "subject": "S0107",
+   "source_row": 520,
+   "time": 9.015077427384291,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.015077427384291
+  },
+  {
+   "subject": "S0107",
+   "source_row": 521,
+   "time": 10.151378799664382,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.151378799664382
+  },
+  {
+   "subject": "S0107",
+   "source_row": 522,
+   "time": 15.173720152586593,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.173720152586593
+  },
+  {
+   "subject": "S0107",
+   "source_row": 523,
+   "time": 17.963807144829225,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.963807144829225
+  },
+  {
+   "subject": "S0107",
+   "source_row": 524,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0108",
+   "source_row": 525,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0108",
+   "source_row": 526,
+   "time": 13.54330855925911,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.54330855925911
+  },
+  {
+   "subject": "S0108",
+   "source_row": 527,
+   "time": 16.28942782186678,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.28942782186678
+  },
+  {
+   "subject": "S0108",
+   "source_row": 528,
+   "time": 17.968429180446023,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.968429180446023
+  },
+  {
+   "subject": "S0108",
+   "source_row": 529,
+   "time": 19.512012965624084,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.512012965624084
+  },
+  {
+   "subject": "S0108",
+   "source_row": 530,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0109",
+   "source_row": 531,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0109",
+   "source_row": 532,
+   "time": 2.9320126009571323,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.9320126009571323
+  },
+  {
+   "subject": "S0109",
+   "source_row": 533,
+   "time": 18.485058702824524,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.485058702824524
+  },
+  {
+   "subject": "S0109",
+   "source_row": 534,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0110",
+   "source_row": 535,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0110",
+   "source_row": 536,
+   "time": 3.914433952479428,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.914433952479428
+  },
+  {
+   "subject": "S0110",
+   "source_row": 537,
+   "time": 4.488430469406131,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.488430469406131
+  },
+  {
+   "subject": "S0110",
+   "source_row": 538,
+   "time": 5.21574655939269,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.21574655939269
+  },
+  {
+   "subject": "S0110",
+   "source_row": 539,
+   "time": 7.872208834299451,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.872208834299451
+  },
+  {
+   "subject": "S0110",
+   "source_row": 540,
+   "time": 11.231616572131891,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.231616572131891
+  },
+  {
+   "subject": "S0110",
+   "source_row": 541,
+   "time": 12.808632080818787,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.808632080818787
+  },
+  {
+   "subject": "S0110",
+   "source_row": 542,
+   "time": 13.14273812503928,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.14273812503928
+  },
+  {
+   "subject": "S0110",
+   "source_row": 543,
+   "time": 15.00022474093007,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.00022474093007
+  },
+  {
+   "subject": "S0110",
+   "source_row": 544,
+   "time": 15.123506971380944,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.123506971380944
+  },
+  {
+   "subject": "S0110",
+   "source_row": 545,
+   "time": 17.671499693122595,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.671499693122595
+  },
+  {
+   "subject": "S0110",
+   "source_row": 546,
+   "time": 18.121637894171286,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.121637894171286
+  },
+  {
+   "subject": "S0110",
+   "source_row": 547,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0111",
+   "source_row": 548,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0111",
+   "source_row": 549,
+   "time": 1.9817740204755663,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.9817740204755663
+  },
+  {
+   "subject": "S0111",
+   "source_row": 550,
+   "time": 18.598830723533325,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.598830723533325
+  },
+  {
+   "subject": "S0111",
+   "source_row": 551,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0112",
+   "source_row": 552,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0112",
+   "source_row": 553,
+   "time": 0.8119328059588637,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.8119328059588637
+  },
+  {
+   "subject": "S0112",
+   "source_row": 554,
+   "time": 11.893461715036796,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.893461715036796
+  },
+  {
+   "subject": "S0112",
+   "source_row": 555,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0113",
+   "source_row": 556,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0113",
+   "source_row": 557,
+   "time": 14.746770080073949,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.746770080073949
+  },
+  {
+   "subject": "S0113",
+   "source_row": 558,
+   "time": 18.575726230065605,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.575726230065605
+  },
+  {
+   "subject": "S0113",
+   "source_row": 559,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0114",
+   "source_row": 560,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0114",
+   "source_row": 561,
+   "time": 8.95238781896541,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.95238781896541
+  },
+  {
+   "subject": "S0114",
+   "source_row": 562,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0115",
+   "source_row": 563,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0115",
+   "source_row": 564,
+   "time": 0.8795025841251758,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.8795025841251758
+  },
+  {
+   "subject": "S0115",
+   "source_row": 565,
+   "time": 1.132896280364506,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.132896280364506
+  },
+  {
+   "subject": "S0115",
+   "source_row": 566,
+   "time": 3.829522919958568,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.829522919958568
+  },
+  {
+   "subject": "S0115",
+   "source_row": 567,
+   "time": 4.401017314823925,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.401017314823925
+  },
+  {
+   "subject": "S0115",
+   "source_row": 568,
+   "time": 6.478786439065315,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.478786439065315
+  },
+  {
+   "subject": "S0115",
+   "source_row": 569,
+   "time": 9.280322017878364,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.280322017878364
+  },
+  {
+   "subject": "S0115",
+   "source_row": 570,
+   "time": 14.274433050263028,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.274433050263028
+  },
+  {
+   "subject": "S0115",
+   "source_row": 571,
+   "time": 14.6782000786698,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.6782000786698
+  },
+  {
+   "subject": "S0115",
+   "source_row": 572,
+   "time": 16.162386980173114,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.162386980173114
+  },
+  {
+   "subject": "S0115",
+   "source_row": 573,
+   "time": 16.627156805272442,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.627156805272442
+  },
+  {
+   "subject": "S0115",
+   "source_row": 574,
+   "time": 17.41623670956014,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.41623670956014
+  },
+  {
+   "subject": "S0115",
+   "source_row": 575,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0116",
+   "source_row": 576,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0116",
+   "source_row": 577,
+   "time": 9.0284769584644,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.0284769584644
+  },
+  {
+   "subject": "S0116",
+   "source_row": 578,
+   "time": 11.217818238548315,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.217818238548315
+  },
+  {
+   "subject": "S0116",
+   "source_row": 579,
+   "time": 12.214030308510436,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.214030308510436
+  },
+  {
+   "subject": "S0116",
+   "source_row": 580,
+   "time": 14.703560689947288,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.703560689947288
+  },
+  {
+   "subject": "S0116",
+   "source_row": 581,
+   "time": 17.259416801926022,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.259416801926022
+  },
+  {
+   "subject": "S0116",
+   "source_row": 582,
+   "time": 19.525101810344307,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 19.525101810344307
+  },
+  {
+   "subject": "S0116",
+   "source_row": 583,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0117",
+   "source_row": 584,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0117",
+   "source_row": 585,
+   "time": 1.5888890922703958,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.5888890922703958
+  },
+  {
+   "subject": "S0117",
+   "source_row": 586,
+   "time": 6.4313669504027615,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.4313669504027615
+  },
+  {
+   "subject": "S0117",
+   "source_row": 587,
+   "time": 7.771822954800179,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.771822954800179
+  },
+  {
+   "subject": "S0117",
+   "source_row": 588,
+   "time": 8.928919463455811,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.928919463455811
+  },
+  {
+   "subject": "S0117",
+   "source_row": 589,
+   "time": 15.889075663990305,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.889075663990305
+  },
+  {
+   "subject": "S0117",
+   "source_row": 590,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0118",
+   "source_row": 591,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0118",
+   "source_row": 592,
+   "time": 0.47624184338437736,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.47624184338437736
+  },
+  {
+   "subject": "S0118",
+   "source_row": 593,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0119",
+   "source_row": 594,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0119",
+   "source_row": 595,
+   "time": 5.447323493961993,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.447323493961993
+  },
+  {
+   "subject": "S0119",
+   "source_row": 596,
+   "time": 12.142563009481073,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.142563009481073
+  },
+  {
+   "subject": "S0119",
+   "source_row": 597,
+   "time": 16.24777926746601,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.24777926746601
+  },
+  {
+   "subject": "S0119",
+   "source_row": 598,
+   "time": 18.721338391801623,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.721338391801623
+  },
+  {
+   "subject": "S0119",
+   "source_row": 599,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0120",
+   "source_row": 600,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0120",
+   "source_row": 601,
+   "time": 2.874483456334156,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.874483456334156
+  },
+  {
+   "subject": "S0120",
+   "source_row": 602,
+   "time": 3.6745527125702204,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.6745527125702204
+  },
+  {
+   "subject": "S0120",
+   "source_row": 603,
+   "time": 4.0750576322967085,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.0750576322967085
+  },
+  {
+   "subject": "S0120",
+   "source_row": 604,
+   "time": 9.814478374860247,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.814478374860247
+  },
+  {
+   "subject": "S0120",
+   "source_row": 605,
+   "time": 14.999217705752582,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.999217705752582
+  },
+  {
+   "subject": "S0120",
+   "source_row": 606,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0121",
+   "source_row": 607,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0121",
+   "source_row": 608,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0122",
+   "source_row": 609,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0122",
+   "source_row": 610,
+   "time": 15.170995412217323,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.170995412217323
+  },
+  {
+   "subject": "S0122",
+   "source_row": 611,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0123",
+   "source_row": 612,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0123",
+   "source_row": 613,
+   "time": 8.88020393157132,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.88020393157132
+  },
+  {
+   "subject": "S0123",
+   "source_row": 614,
+   "time": 11.822751134088954,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.822751134088954
+  },
+  {
+   "subject": "S0123",
+   "source_row": 615,
+   "time": 17.585768621501266,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.585768621501266
+  },
+  {
+   "subject": "S0123",
+   "source_row": 616,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0124",
+   "source_row": 617,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0124",
+   "source_row": 618,
+   "time": 0.5121536757438538,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.5121536757438538
+  },
+  {
+   "subject": "S0124",
+   "source_row": 619,
+   "time": 1.4255501748955135,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.4255501748955135
+  },
+  {
+   "subject": "S0124",
+   "source_row": 620,
+   "time": 3.3378451968902456,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.3378451968902456
+  },
+  {
+   "subject": "S0124",
+   "source_row": 621,
+   "time": 6.202270283458937,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.202270283458937
+  },
+  {
+   "subject": "S0124",
+   "source_row": 622,
+   "time": 9.915500937293132,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.915500937293132
+  },
+  {
+   "subject": "S0124",
+   "source_row": 623,
+   "time": 11.600642787165032,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.600642787165032
+  },
+  {
+   "subject": "S0124",
+   "source_row": 624,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0125",
+   "source_row": 625,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0125",
+   "source_row": 626,
+   "time": 1.9494402145582024,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.9494402145582024
+  },
+  {
+   "subject": "S0125",
+   "source_row": 627,
+   "time": 9.934533349897167,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.934533349897167
+  },
+  {
+   "subject": "S0125",
+   "source_row": 628,
+   "time": 14.553606646512806,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 14.553606646512806
+  },
+  {
+   "subject": "S0125",
+   "source_row": 629,
+   "time": 15.337092408159991,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.337092408159991
+  },
+  {
+   "subject": "S0125",
+   "source_row": 630,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0126",
+   "source_row": 631,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0126",
+   "source_row": 632,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0127",
+   "source_row": 633,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0127",
+   "source_row": 634,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0128",
+   "source_row": 635,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0128",
+   "source_row": 636,
+   "time": 13.290611612640637,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.290611612640637
+  },
+  {
+   "subject": "S0128",
+   "source_row": 637,
+   "time": 13.44359049823521,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.44359049823521
+  },
+  {
+   "subject": "S0128",
+   "source_row": 638,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0129",
+   "source_row": 639,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0129",
+   "source_row": 640,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0130",
+   "source_row": 641,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0130",
+   "source_row": 642,
+   "time": 4.23320110799422,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.23320110799422
+  },
+  {
+   "subject": "S0130",
+   "source_row": 643,
+   "time": 7.567610442499301,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.567610442499301
+  },
+  {
+   "subject": "S0130",
+   "source_row": 644,
+   "time": 11.108760641912632,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.108760641912632
+  },
+  {
+   "subject": "S0130",
+   "source_row": 645,
+   "time": 17.614737737639032,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.614737737639032
+  },
+  {
+   "subject": "S0130",
+   "source_row": 646,
+   "time": 17.824857430463126,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.824857430463126
+  },
+  {
+   "subject": "S0130",
+   "source_row": 647,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0131",
+   "source_row": 648,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0131",
+   "source_row": 649,
+   "time": 2.979852724800771,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.979852724800771
+  },
+  {
+   "subject": "S0131",
+   "source_row": 650,
+   "time": 6.676523653686255,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.676523653686255
+  },
+  {
+   "subject": "S0131",
+   "source_row": 651,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0132",
+   "source_row": 652,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0132",
+   "source_row": 653,
+   "time": 12.338848220750647,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.338848220750647
+  },
+  {
+   "subject": "S0132",
+   "source_row": 654,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0133",
+   "source_row": 655,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0133",
+   "source_row": 656,
+   "time": 3.09804993333723,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.09804993333723
+  },
+  {
+   "subject": "S0133",
+   "source_row": 657,
+   "time": 7.082250476911421,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 7.082250476911421
+  },
+  {
+   "subject": "S0133",
+   "source_row": 658,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0134",
+   "source_row": 659,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0134",
+   "source_row": 660,
+   "time": 6.898463581603567,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 6.898463581603567
+  },
+  {
+   "subject": "S0134",
+   "source_row": 661,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0135",
+   "source_row": 662,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0135",
+   "source_row": 663,
+   "time": 10.853779685816809,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.853779685816809
+  },
+  {
+   "subject": "S0135",
+   "source_row": 664,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0136",
+   "source_row": 665,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0136",
+   "source_row": 666,
+   "time": 4.704361777188497,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.704361777188497
+  },
+  {
+   "subject": "S0136",
+   "source_row": 667,
+   "time": 10.827705305382224,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 10.827705305382224
+  },
+  {
+   "subject": "S0136",
+   "source_row": 668,
+   "time": 12.460485424623146,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.460485424623146
+  },
+  {
+   "subject": "S0136",
+   "source_row": 669,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0137",
+   "source_row": 670,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0137",
+   "source_row": 671,
+   "time": 3.3153619583158433,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.3153619583158433
+  },
+  {
+   "subject": "S0137",
+   "source_row": 672,
+   "time": 5.743251927670441,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.743251927670441
+  },
+  {
+   "subject": "S0137",
+   "source_row": 673,
+   "time": 9.189322582037851,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.189322582037851
+  },
+  {
+   "subject": "S0137",
+   "source_row": 674,
+   "time": 15.88790360677267,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.88790360677267
+  },
+  {
+   "subject": "S0137",
+   "source_row": 675,
+   "time": 18.0247128899645,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 18.0247128899645
+  },
+  {
+   "subject": "S0137",
+   "source_row": 676,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0138",
+   "source_row": 677,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0138",
+   "source_row": 678,
+   "time": 0.41879652397025957,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 0.41879652397025957
+  },
+  {
+   "subject": "S0138",
+   "source_row": 679,
+   "time": 12.173796507674627,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.173796507674627
+  },
+  {
+   "subject": "S0138",
+   "source_row": 680,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0139",
+   "source_row": 681,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0139",
+   "source_row": 682,
+   "time": 3.4617899400511654,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.4617899400511654
+  },
+  {
+   "subject": "S0139",
+   "source_row": 683,
+   "time": 11.469924262864128,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.469924262864128
+  },
+  {
+   "subject": "S0139",
+   "source_row": 684,
+   "time": 13.968375797158485,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.968375797158485
+  },
+  {
+   "subject": "S0139",
+   "source_row": 685,
+   "time": 17.04005444078828,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 17.04005444078828
+  },
+  {
+   "subject": "S0139",
+   "source_row": 686,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0140",
+   "source_row": 687,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0140",
+   "source_row": 688,
+   "time": 3.7425973898599207,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.7425973898599207
+  },
+  {
+   "subject": "S0140",
+   "source_row": 689,
+   "time": 5.839210924847011,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.839210924847011
+  },
+  {
+   "subject": "S0140",
+   "source_row": 690,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0141",
+   "source_row": 691,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0141",
+   "source_row": 692,
+   "time": 4.183796296300628,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.183796296300628
+  },
+  {
+   "subject": "S0141",
+   "source_row": 693,
+   "time": 4.47863384379751,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.47863384379751
+  },
+  {
+   "subject": "S0141",
+   "source_row": 694,
+   "time": 15.537439706028868,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.537439706028868
+  },
+  {
+   "subject": "S0141",
+   "source_row": 695,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0142",
+   "source_row": 696,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0142",
+   "source_row": 697,
+   "time": 1.3273020607587327,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 1.3273020607587327
+  },
+  {
+   "subject": "S0142",
+   "source_row": 698,
+   "time": 4.613847006115829,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.613847006115829
+  },
+  {
+   "subject": "S0142",
+   "source_row": 699,
+   "time": 4.79461277457513,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 4.79461277457513
+  },
+  {
+   "subject": "S0142",
+   "source_row": 700,
+   "time": 5.2355290963999455,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.2355290963999455
+  },
+  {
+   "subject": "S0142",
+   "source_row": 701,
+   "time": 8.328754754065564,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 8.328754754065564
+  },
+  {
+   "subject": "S0142",
+   "source_row": 702,
+   "time": 12.912967864835283,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 12.912967864835283
+  },
+  {
+   "subject": "S0142",
+   "source_row": 703,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0143",
+   "source_row": 704,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0143",
+   "source_row": 705,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0144",
+   "source_row": 706,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0144",
+   "source_row": 707,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0145",
+   "source_row": 708,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0145",
+   "source_row": 709,
+   "time": 16.218175636264547,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 16.218175636264547
+  },
+  {
+   "subject": "S0145",
+   "source_row": 710,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0146",
+   "source_row": 711,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0146",
+   "source_row": 712,
+   "time": 9.36975667195819,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 9.36975667195819
+  },
+  {
+   "subject": "S0146",
+   "source_row": 713,
+   "time": 13.487724719054166,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 13.487724719054166
+  },
+  {
+   "subject": "S0146",
+   "source_row": 714,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0147",
+   "source_row": 715,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0147",
+   "source_row": 716,
+   "time": 5.376434188779339,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 5.376434188779339
+  },
+  {
+   "subject": "S0147",
+   "source_row": 717,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0148",
+   "source_row": 718,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0148",
+   "source_row": 719,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0149",
+   "source_row": 720,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0149",
+   "source_row": 721,
+   "time": 15.352545036520308,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 15.352545036520308
+  },
+  {
+   "subject": "S0149",
+   "source_row": 722,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  },
+  {
+   "subject": "S0150",
+   "source_row": 723,
+   "time": 0.0,
+   "order": null,
+   "kind": "covariate_value",
+   "covariate": "FU",
+   "value": 20.0
+  },
+  {
+   "subject": "S0150",
+   "source_row": 724,
+   "time": 2.825060804104471,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 2.825060804104471
+  },
+  {
+   "subject": "S0150",
+   "source_row": 725,
+   "time": 3.4943315254737883,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 3.4943315254737883
+  },
+  {
+   "subject": "S0150",
+   "source_row": 726,
+   "time": 11.3240222432857,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "EVENT",
+   "value": 11.3240222432857
+  },
+  {
+   "subject": "S0150",
+   "source_row": 727,
+   "time": 20.0,
+   "order": 2,
+   "kind": "censored_observation",
+   "endpoint": "EVENT",
+   "direction": "right",
+   "uloq": 20.0
+  }
+ ]
+}

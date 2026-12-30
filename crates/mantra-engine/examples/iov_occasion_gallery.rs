@@ -85,6 +85,7 @@ fn document(subject: &str, records: Vec<(f64, Option<i32>, EventKind)>) -> Canon
     CanonicalEventDocument {
         record_values: Default::default(),
         unit_definitions: None,
+        resets: None,
         timeline: None,
         schema_version: EVENTS_SCHEMA.into(),
         units: None,

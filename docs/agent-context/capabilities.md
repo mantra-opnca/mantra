@@ -211,7 +211,16 @@ subject's records and the target is `AmortizedGaussianVariationalBound`: joint A
 batches, a pretraining of the fixed effects alone, a warm-up that holds every variance (without it a run
 can lose an effect for good; such an effect is named), the encoder's inputs read at frozen reference
 coordinates, `amortization_gap` measured on draws of its own, and a trained encoder readable by `start`.
-Omega estimated is the EB-VAE, Omega held the fixed-prior VAE.
+Omega estimated is the EB-VAE, Omega held the fixed-prior VAE. A **frozen read** (#488, `read_only`,
+`variational/read.rs`) is the encoder's pass alone and has no objective; `verification` (a refinement and an
+importance evaluation, neither replacing a posterior) and `forecast` (later records, never read by the
+encoder) are declared with it, and the encoder's `EncoderBinding` names what it was trained on. Inputs
+`typical_standardized` and `population_whitened` have a fixed unit scale; a batch-normalized one is not
+offered, since it is no function of one subject.
+`variational/global_field/` (#337, research, library only, `docs/gp-flow-geometry.md`) is a separate bound,
+`FiniteFeatureGpOdeELBO`: one correction of the dynamics shared by the population, `q(w) prod_i q_i(xi_i | w)`,
+the field's divergence paid once and its draws one per population, never per subject; `GaussianCoefficientOdeELBO`
+where the coefficients are a spline's or a network's. No reader of a fit takes its result.
 Alternating updates of network weights and the other coordinates (issue #177,
 `FitConfig::block_schedule`, `--block-schedule`, `mantra-fit`'s `block_schedule.rs`) are a declared
 schedule of `bfgs`/`lbfgs` on the unchanged marginal objective, converged on the joint gradient;
@@ -323,7 +332,23 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   whether a back end is installed, to take the batched route, and no result depends on the answer.
   `contracted_adjoint::batch::gradients` is the entry for gradients by the checkpointed adjoint
   (#484: the variational bound's and its encoder's, `PopulationPoint::gradients_together`), whose
-  route the run must declare.
+  route the run must declare; `nuts` reads the same route for a plan with random effects (#480,
+  `PosteriorTarget::adjoint_terms`), on the threads or with its chains' subjects sent together
+  (`subject_gradient::SharedGradients`: batches form by arrival, and no number depends on them).
+  `ode_batch::batched_terms` (#480, `ode_batch/terms.rs`) is the entry for work whose items are
+  observation terms of a plan that may be a closed form: a closed form's terms are
+  the back end's whole (`value_batch`; every closed-form kernel but transit absorption, #504, each
+  the engine's step recorded, `kernel_program/stepped.rs`, the matrix exponential an arm per
+  path), each set of records held to the engine's bits by its first
+  item, and its derivative passes stay on the threads by name. `ode_batch::batched_predictions`
+  is the same for `simulate`'s records (a declared time grid's stay the engine's, counted). A
+  caller of `batched` keeps
+  refusing a closed form, so a workload takes closed forms only by asking through these entries.
+  A `LaplaceContinuous` fit by `lbfgs`, `bfgs`, `rbfgs` or `rtr` under the declared contracted
+  adjoint runs its mode searches and its gradient's passes there (#480,
+  `contracted_adjoint::batch::effects`, resets swept; `dispatch.rs` refuses the forward gradient
+  by name), the same bytes; a metric and `rtr`'s Hessian stay on the threads, and
+  `natural-gradient`, `fisher` and `euclidean` hand over their mode searches alone. `mie-be` takes none (#505).
   A generation of a population search is one batch where its objective evaluates together
   (`SearchObjective::evaluate_together`: the QSP residual cost, #480, and a single-level plan's
   `LaplaceContinuous`, #485); any other objective refuses a back end by name, and every search
@@ -375,7 +400,10 @@ not grow with the structural parameters. It is the forward gradient on the same 
 (`tsit45_jet` or `vern7_jet`) to rounding, thread-invariant, read by `bfgs`, `lbfgs`, `rbfgs` (#480)
 and `rtr`, the conventional step included, named in
 `execution` and `gradient_realization`, and refused by name outside its envelope
-(`contracted_adjoint::refusal`). Declared initial states and state assignments are in it (#480): their
+(`contracted_adjoint::refusal`). The pass takes any number of random effects (issue
+#502): a copy with stack jets is compiled for 1 to 8, 12 and 16 (`contracted_adjoint::compiled_for`), every other
+width runs the one copy sized as it starts (`mantra-model`'s `SweepWidth`, `AnyWidth`), the same bits where both exist,
+and `validation/contracted_adjoint_width/` holds what each costs. Declared initial states and state assignments are in it (#480): their
 expressions are walked and swept back at the start and at each reset, by `initial_state`'s own
 instants and rules; an equilibrated start is refused. The default stays `forward`, byte-identical. Its two rules: the
 gradient's weight is never differentiated (`the_inverse_hessian_is_a_held_weight`), and a step decision
@@ -795,6 +823,41 @@ dependence, optimizer and search.
     posterior nor a confidence region, and the summed cost's optimum is held to the same dominance
     rule. The likelihood is not offered as an objective there (`docs/qsp.md` says why).
 
+**Physiologically based pharmacokinetics** (issue #342, slices 0 to 2, `docs/pbpk.md`,
+`mantra-pbpk`, `mantra pbpk compile|audit|trial|population|calibrate|credibility`). Eight typed
+documents (system, compound, model, protocol, population, analysis request, credibility plan and
+report; `mantra.pbpk-*/v1alpha1`, one `const` each) compile to an **ordinary**
+`mantra.model-package/v1alpha5` with one `generic_ode` component: every flow, transfer, clearance
+and sink a signed `reactions` entry, the derivatives written from them (`N v` by construction),
+every sink an explicit state, every quantity a UCUM `{value, unit}` converted into the model's
+declared units with a dimension mismatch refused by name, and a `TranslationCertificate` with a
+construct map in `extensions.pbpk`, outside the semantic hash. No grammar change, no PBPK runtime:
+the engine, `mantra-qsp` and the derived metrics do the work.
+
+- **Slice 0**: a flow-limited adult IV model, the well-stirred liver (hepatic blood clearance
+  `Q fu_b CLint / (Q + fu_b CLint)`, held against the closed form), non-eliminating organs,
+  the flow, volume, unit, reaction and mass-ledger audits (`pbpk audit`).
+- **Slice 1**: whole-body and declared-subset templates (a subset must close the circulation
+  with a `rest_of_body` organ), perfusion- and permeability-limited tissues (`PS -> infinity`
+  reduces to the perfusion-limited organ with `Kp' = BP f + Kp (1 - f)`; no default `PS` exists),
+  supplied or **named** predicted partitions (`poulin_theil`, `rodgers_rowland`; never a house
+  method), blood/plasma binding, metabolites by molar-mass stoichiometry, a single depot or the
+  compartmental absorption and transit model, glomerular filtration and saturable secretion to an
+  explicit urine sink, IVIVE from microsomes or hepatocytes with the assay basis and provenance in
+  the construct map, exposure metrics by `mantra_engine::derived_metrics`, and calibration **only**
+  as `mantra qsp fit` on the compiled package (`DeterministicMechanisticLikelihood` or
+  `WeightedResidualCost`, unchanged; the result a `mantra.qsp-fit-result/v1alpha1`).
+- **Slice 2**: virtual populations by `mantra qsp cohort` unchanged (keyed per candidate;
+  requested, accepted, rejected and failed counts; every candidate a ledger row), DDI by
+  reversible inhibition, mechanism-based inactivation and induction on an enzyme turnover, the
+  perpetrator compiled as its own package and handed to the victim as a step series covariate at
+  a declared step (one-directional), virtual trials with exposure ratios paired per subject
+  (geometric mean and quantiles over the rows that evaluated; a failed subject-arm named, never
+  dropped; the report digest the same at any thread count), and credibility plans whose reports
+  keep verification, validation and context of use apart and always end with
+  `NOT_AN_ENDORSEMENT`: no "validated", "qualified" or platform-parity claim anywhere. Slices 3
+  (special populations), 4 (exchange) and 5 (performance, coupled compounds) are follow-up issues.
+
 **Nondominated dosing archives** (issue #350, `docs/decision-analysis.md`, `mantra design` with
 `strategy.kind: pareto_optimize`): declared objectives held apart over continuous decisions, each
 discrete assignment a branch. `mantra-fit`'s `pareto.rs` minimizes one objective under a schedule of
@@ -891,6 +954,73 @@ under it is unchanged bit for bit.
   every structure, a binding side, 1/2/8 threads), the QSP tests and the Fujita start-29 check,
   which reached fides's 380.41 only with `--generic-ode-sensitivity-error-control excluded`
   (#414).
+
+**Causal exposure-response** (issues #281 and #338, `docs/causal-er.md`, `mantra-causal-er`, `mantra
+causal-er`): a `mantra.causal-er-request/v1alpha1` beside a popPK package, its single-level fit and the
+events, estimating the average causal exposure-response curve (ACERC) and declared contrasts, identified
+only under the request's declared assumptions (provenance, never verified). The default estimator is the
+discrete-time parametric g-formula (`parametric_g_formula`): interval exposure at each subject's conditional
+mode, declared mediator transitions and a discrete-time hazard fit as nuisance models of the analysis
+(never in a package), Monte Carlo over mediator histories with common random numbers, and a subject
+bootstrap apart from the Monte Carlo error. #338 added, each declared in the request and named in the report
+(`report.estimator`, `identifying_functional.name`), and refused by name where an estimator does not take
+it: dynamic regimes (`interventions.kind` `dynamic_exposure_rule` or `dynamic_dose_rule`: rules on a
+declared mediator read after the interval's draw; a dose rule replaces the grid's doses per draw and
+integrates the fitted plan so carryover is kept; arms are regime ids); competing events
+(`competing_events.treatment: cause_specific`: a second series with its own hazard, a declared
+within-interval `order` and a declared `total_effect` or `controlled_direct_effect`; survival is never
+`1 - risk`, `competing_cumulative_incidence` reported); informative censoring (`censoring.treatment:
+informative_modelled`: a logistic dropout model giving stabilized IPC weights through `NuisanceRow.weight`,
+the report stating their estimation error is not in the sandwich, and `dropout_sensitivity`, a tipping-point
+range over declared log-odds shifts, never a point); the doubly robust estimators `LongitudinalAipw` and
+`LongitudinalTmle` (`estimator.kind`) over a regular estimand only (`binned` levels or `shift` modified
+treatment policies; a constant level of a continuous exposure refused as irregular), with a normal exposure
+density, quasi-binomial iterated outcome regressions, density ratios held at `propensity_floor`, TMLE's
+weighted logit intercept per interval, an influence-curve interval beside the bootstrap, keyed cross-fitting
+and no Monte Carlo, never called g-formula estimates; and the joint-model route (`joint_model`: PK, biomarker
+and a `time_to_event` endpoint of one package fitted by an existing objective, the estimates transferred by
+id into a declared intervention package reading an exposure covariate, random effects drawn from the fitted
+covariance per subject and draw on keyed streams, the hazard integrated along the solve; estimator
+`JointModelGFormula`, a `continuous_time` statement with declared assumptions including a non-informative
+visit process). Every path is keyed per draw and bitwise thread-invariant; every failure stays in its
+denominator. `mantra-reference`'s `causal_er.rs` holds the exact nested-quadrature oracles;
+`validation/causal_er/` (the paper's scenarios, comparators, independent g-formula, gfoRmula, gates,
+coverage) and `validation/causal_er/followups/` (each follow-up against interventional truth with its oracle
+and a wrong implementation; lmtp on demand; the continuous-time joint process's weak-PK and grid-refinement
+arms) are the evidence.
+
+**Event processes and the entry law** (issue #401, `docs/model-ir.md` "Event processes",
+`validation/tte_processes/`): delayed entry, risk gaps, recurrence, assessments and competing causes of a
+`time_to_event` endpoint.
+- **The law.** A delayed entry is scored only under a declared `EntryLaw`
+  (`mantra-engine`'s `time_to_event::declare_entry_law`), an analysis request (`FitConfig::entry_law`,
+  `--entry-law`). The engine refuses a subject scored without one, so a command not taught the law refuses the
+  plan rather than defaulting.
+- **The objective.** `survival_selected(<objective>)` (`mantra-fit`'s `entry_selection.rs`) is the scored
+  objective less the marginal one of the same subjects event-free at entry. The second is a derived population
+  through the same closure, its modes always searched cold. It is never named as the scored objective, and a
+  reader of terms takes each subject's share from `entry_law.selection.subjects`.
+- **The metric.** `rtr`'s metric reads the same subjects as entrants: it steers steps and is never an
+  uncertainty. The uncertainty is the observed Hessian of the whole objective, and every other provider
+  refuses.
+- **Simulation.** One path simulator draws every process (`time_to_event.rs`); the origin law is rejection
+  sampling under a stated limit.
+- **Checks.** `mantra vpc` with `mantra.event-process-vpc-request/v1alpha1`: Kaplan-Meier, Aalen-Johansen,
+  mean cumulative count or Turnbull bounds, no event time imputed.
+
+**Information for discrete, count and event-time data** (issue #57, `docs/likelihood-library.md`
+"Information for discrete, count and event-time data", `validation/discrete_geometry/`).
+- `EventTimeExpectedInformationAtEtaZero` (`mantra-information`'s `event_time_information.rs`, over the
+  engine's `time_to_event::event_design`): the exact expected information of an event time given the
+  random effects, by adaptive Gauss-Legendre along the solve; also read by the geometry and
+  identifiability reports. Refused by name for the gap clock and the origin law.
+- `worded` (`mantra-information`'s `lib.rs`) is the one place an operator's description is put in terms
+  a discrete endpoint has, with what conditioning leaves out; a design report calls it too.
+- The study compares each operator with the exact marginal information of twelve designs whose outcomes
+  can be listed. Its classes are issue #53's (1.1 and 1.5) and were fixed before the run.
+- The verdict: the Laplace score outer product holds everywhere, conditional kinds overstate, the
+  Laplace Hessian fails on rare events while its report is still qualified, quadrature repairs it, and
+  the metric's curvature predicts nothing its standard errors do not. No curvature diagnostic was built.
 
 **Composite item scores** (issue #422, `docs/composite-scores.md`, `mantra score`): a
 `mantra.score-definition/v1alpha1` (`mantra_model::score_definition`) is an analysis artifact beside

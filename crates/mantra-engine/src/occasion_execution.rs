@@ -4755,6 +4755,14 @@ mod tests {
     /// moves with that occasion's effect, and the pass is refused by name.
     #[test]
     fn a_truncated_window_carries_a_generated_event_rooted_in_an_earlier_occasion() {
+        for reset in [false, true] {
+            a_truncated_window_carries_an_event(reset);
+        }
+    }
+
+    /// The generated event is a dose, or a reset to a starting amount that reads the occasion
+    /// effect: the second occasion's, where it falls (issues #105, #332).
+    fn a_truncated_window_carries_an_event(reset: bool) {
         let mut model: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../validation/model_events/fixtures/rescue.model.json"
         ))
@@ -4780,6 +4788,19 @@ mod tests {
                         "unit": {"symbol": "h"},
                         "action": {"kind": "dose", "administration": "iv",
                                    "amount": {"source": "literal", "value": 5.0}}}]}]);
+        if reset {
+            science["individual_parameters"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"id": "A0_i", "unit": {"symbol": "mg"},
+                    "expression": {"op": "multiply", "args": [
+                        {"op": "constant", "value": 5.0},
+                        {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA"}}]}}));
+            science["components"][0]["initial_state"] =
+                serde_json::json!({"A": {"source": "individual", "id": "A0_i"}});
+            science["model_events"][0]["events"][0]["action"] =
+                serde_json::json!({"kind": "reset", "compartments": "all"});
+        }
         let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
             .unwrap()
             .package
@@ -4835,6 +4856,18 @@ mod tests {
         })
         .unwrap();
         let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0);
+        if reset {
+            // `5 exp(kappa_2)` at `30 exp(eta_T + kappa_1)`, then the decay.
+            use mantra_types::math::exp;
+            let (rate, at) = (0.3 * exp(latent[0]), 30.0 * exp(latent[1] + latent[2]));
+            for record in &full.records {
+                let time = record.prediction.time;
+                if time > at {
+                    let want = 5.0 * exp(latent[3]) * exp(-rate * (time - at));
+                    assert!(close(record.dual.value, want), "{time}");
+                }
+            }
+        }
         let mut moved = false;
         for (full_record, record) in full.records.iter().zip(&windowed.records) {
             let slots = record.global_slots(q, r, 0, k);

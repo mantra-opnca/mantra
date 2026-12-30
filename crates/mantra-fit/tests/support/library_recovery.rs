@@ -551,6 +551,7 @@ pub fn simulated_population(scenario: &Scenario, seed: u64) -> SegmentedPopulati
     }
     let template = compile(scenario, &records);
     let config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
         replicates: 1,
@@ -598,6 +599,7 @@ fn compile(scenario: &Scenario, records: &[EventRecord]) -> SegmentedPopulation 
     let document = CanonicalEventDocument {
         record_values: Default::default(),
         unit_definitions: None,
+        resets: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),

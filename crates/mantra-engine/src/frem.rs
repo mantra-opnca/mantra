@@ -889,6 +889,7 @@ pub fn simulate_frem(
                 sample_grid: None,
                 fitted_estimates: None,
                 process_noise: None,
+                event_processes: None,
                 rng_algorithm: "ChaCha8".into(),
                 seed: config.seed,
                 replicates,

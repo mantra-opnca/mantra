@@ -97,7 +97,7 @@ states the rules a second time, as an ordered list of conditions that shares no 
 importer.
 
 <!-- states:start -->
-13,824 combinations of facts and policy, 0 disagreements. 216 dose, 756 excluded observation, 24 left censored observation, 54 missing observation, 108 observation, 12,642 refused, 24 right censored observation.
+27,648 combinations of facts and policy, 0 disagreements. 216 dose, 756 excluded observation, 24 left censored observation, 54 missing observation, 108 observation, 26,034 refused, 216 reset, 216 reset then dose, 24 right censored observation.
 <!-- states:end -->
 
 ![The rule for each combination of value, missing flag and quantification flag, for rows that are not excluded and rows that are](assets/state-resolution.png)
@@ -123,7 +123,7 @@ rule and write no event document. Rows count from zero.
 | an excluded dose | single | `EXCLF = 1`, `EXCLFCOM = Vomited` | 1 | `excluded_dose` |
 | an exclusion with no reason | single | `EXCLFCOM` blank | 10 | `exclusion_without_reason` |
 | an active steady-state flag | single | `SS = 1` | 1 | `structural_column_active` |
-| a reset event code | single | `EVID = 3` | 1 | `event_code_unmapped` |
+| a reset event code the request does not map | single | `EVID = 3` | 1 | `event_code_unmapped` |
 | an undeclared -99 | single | `AFRLT = -99` | 2 | `sentinel_undeclared` |
 | an unmapped analyte | pooled | `DVID = IMPURITY` | 3 | `analyte_unmapped` |
 | an unmapped observation unit | pooled | `AVALU = nmol/L` | 3 | `unit_unmapped` |

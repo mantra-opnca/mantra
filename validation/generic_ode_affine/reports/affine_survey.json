@@ -312,6 +312,44 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/causal_er/fixtures/joint.intervention.model.json",
+      "model": "causal-er-joint-intervention",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVT",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/causal_er/fixtures/joint.model.json",
+      "model": "causal-er-joint",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "B",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "__time_to_event::EVT",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/clocks/fixtures/delayed_input.model.json",
       "model": "clocks-delayed-input",
       "compartments": 1,
@@ -2391,6 +2429,102 @@
         {
           "reason": {
             "kind": "transit_input"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/assessed.model.json",
+      "model": "tte-process-assessed",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "__time_to_event::EVENT::assessed",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/causes.model.json",
+      "model": "tte-process-causes",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/entrant.model.json",
+      "model": "tte-process-entrant",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/origin.model.json",
+      "model": "tte-process-origin",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/recurrent_gap.model.json",
+      "model": "tte-process-recurrent-gap",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/recurrent_total.model.json",
+      "model": "tte-process-recurrent-total",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
           }
         }
       ]

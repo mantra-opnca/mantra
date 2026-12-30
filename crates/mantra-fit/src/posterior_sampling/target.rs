@@ -39,6 +39,7 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::zero_variance::{is_zero_density, observation_nll_at_eta_or_zero_density};
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
+use mantra_information::subject_gradient::{PopulationPoint, SubjectGradientRoute};
 use mantra_information::{
     subject_moving_joint_gradient_in_program, subjects_moving_joint_gradients_at, MovingBasis,
     SubjectJointGradient,
@@ -102,6 +103,9 @@ pub struct PosteriorTarget<'a> {
     /// Each subject's kernel program (issue #425), kept across the gradients of this target:
     /// the plan's structure does not change between states. A clone has its own.
     programs: SubjectPrograms,
+    /// What this target and its clones (a sampler's chains) ask of an installed back end at
+    /// once (issue #480).
+    shared: Arc<mantra_information::subject_gradient::SharedGradients<'a>>,
 }
 
 /// One kernel-program slot per subject. A gradient's subject axis takes each subject's slot on
@@ -210,6 +214,7 @@ impl<'a> PosteriorTarget<'a> {
             lanes: mantra_engine::lane_passes::requested(policy)?,
             lane_passes: Default::default(),
             programs: SubjectPrograms::new(population.subjects.len()),
+            shared: Default::default(),
         })
     }
 
@@ -485,7 +490,9 @@ impl<'a> PosteriorTarget<'a> {
     /// The potential at `state` and its gradient over the whole state, from one first-order pass
     /// per subject (`mantra_information::subject_moving_joint_gradient_in_program`).
     pub fn potential_with_gradient(&self, state: &[f64]) -> Result<PotentialWithGradient> {
-        if self.policy.execution.ode_gradient == OdeGradientRealization::CheckpointedAdjoint {
+        let adjoint =
+            self.policy.execution.ode_gradient == OdeGradientRealization::CheckpointedAdjoint;
+        if adjoint && self.latent_dimension == 0 {
             return self.potential_with_adjoint_gradient(state);
         }
         // With no hierarchical factor the state's population slots are the chart coordinates:
@@ -514,7 +521,13 @@ impl<'a> PosteriorTarget<'a> {
                 Err(error) => Err(self.failed(i, error)),
             }
         };
-        let terms = if self.lanes == 1 {
+        let terms = if adjoint {
+            self.adjoint_terms(state, &plan)?
+                .into_iter()
+                .enumerate()
+                .map(|(i, result)| term(i, result))
+                .collect::<Result<Vec<_>>>()?
+        } else if self.lanes == 1 {
             mantra_exec::try_map(Axis::Subject, &indices, |&i| {
                 let subject = &self.population.subjects[i];
                 let w = self.latent(state, i);
@@ -599,6 +612,64 @@ impl<'a> PosteriorTarget<'a> {
 }
 
 impl PosteriorTarget<'_> {
+    /// Refuses by name, before any draw, a run whose gradients cannot be taken as declared: a
+    /// plan the checkpointed adjoint's subject gradient does not cover, and, where a back end is
+    /// installed, a run whose gradients it does not take. It takes each subject's by the
+    /// checkpointed adjoint on an explicit stepper, and a run that asked for a device and left
+    /// its gradients on the threads would end as if it had used one (issue #480).
+    pub(crate) fn check_gradients(&self, what: &str) -> Result<()> {
+        let adjoint =
+            self.policy.execution.ode_gradient == OdeGradientRealization::CheckpointedAdjoint;
+        let installed = mantra_engine::ode_batch::is_installed();
+        if installed && (self.latent_dimension == 0 || !adjoint) {
+            return Err(MantraError::Unsupported(format!(
+                "{what}: a device takes the gradients of a plan with random effects by \
+                 `--ode-gradient checkpointed_adjoint` with the first-order method `tsit45_jet` \
+                 or `vern7_jet`; this run's are not those"
+            )));
+        }
+        if !adjoint || self.latent_dimension == 0 {
+            return Ok(());
+        }
+        let solver = self.policy.generic_ode_solver;
+        let route = Some(SubjectGradientRoute::CheckpointedAdjoint);
+        PopulationPoint::new(self.plan, route, solver)?.check_batches()
+    }
+
+    /// Every subject's joint term and gradient at `state` by the checkpointed adjoint (issue
+    /// #480): one backward sweep per subject whatever the number of coordinates, on the threads
+    /// or, where a back end is installed, there with the other chains' subjects. The forward
+    /// pass's to the solver's tolerance, not its bits, so it is taken only where it is declared.
+    fn adjoint_terms(
+        &self,
+        state: &[f64],
+        plan: &ExecutableModelPlan,
+    ) -> Result<Vec<Result<SubjectJointGradient>>> {
+        let solver = self.policy.generic_ode_solver;
+        let route = Some(SubjectGradientRoute::CheckpointedAdjoint);
+        let point = PopulationPoint::new(plan, route, solver)?;
+        let indices: Vec<usize> = (0..self.subjects()).collect();
+        let subjects = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+            point
+                .subject(&self.population.subjects[i])
+                .map_err(|error| self.failed(i, error))
+        })?;
+        if mantra_engine::ode_batch::is_installed() {
+            let items: Vec<_> = indices
+                .iter()
+                .map(|&i| {
+                    let subject = &self.population.subjects[i];
+                    (&subjects[i], subject, self.latent(state, i))
+                })
+                .collect();
+            return point.gradients_among(&self.shared, &items);
+        }
+        Ok(mantra_exec::map(Axis::Subject, &indices, |&i| {
+            // The route reads no kernel program.
+            subjects[i].joint_gradient(self.latent(state, i), &mut Default::default())
+        }))
+    }
+
     /// The potential of a plan with no random effect, its value from [`Self::potential`] and its
     /// records' gradient by one backward solve per subject (the checkpointed adjoint, issue #329
     /// slice 5): the forward gradient to the solver's tolerance, at a cost that does not grow with

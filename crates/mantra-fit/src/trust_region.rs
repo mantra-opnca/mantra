@@ -1305,6 +1305,27 @@ pub(crate) mod refresh_fault {
         ARMED.with(|armed| armed.get().is_some())
     }
 
+    thread_local! {
+        /// Whether the next closing evaluation of a single-level run fails.
+        static CLOSING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Fails the next closing evaluation on this thread, once.
+    pub(crate) fn arm_closing() {
+        CLOSING.with(|armed| armed.set(true));
+    }
+
+    pub(crate) fn closing_armed() -> bool {
+        CLOSING.with(Cell::get)
+    }
+
+    pub(crate) fn check_closing() -> Result<()> {
+        if CLOSING.with(|armed| armed.replace(false)) {
+            return Err(MantraError::Numerical("injected closing fault".into()));
+        }
+        Ok(())
+    }
+
     pub(crate) fn check(stage: Stage) -> Result<()> {
         ARMED.with(|armed| match armed.get() {
             Some((at, 0)) if at == stage => {

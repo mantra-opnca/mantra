@@ -24,6 +24,21 @@ fn map_of(path: &str) -> ModelMap {
     project(&package_of(document(path))).expect("the fixture compiles")
 }
 
+/// Issue #401: a record of competing causes reads the total hazard or its own cause's, so the
+/// endpoint observes each of those ports.
+#[test]
+fn an_endpoint_of_competing_causes_observes_every_hazard_a_record_reads() {
+    let map = map_of("validation/tte_processes/fixtures/causes.model.json");
+    let mut observed: Vec<&str> = map
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Observe && r.target == "endpoint:EVENT")
+        .map(|r| r.source.as_str())
+        .collect();
+    observed.sort_unstable();
+    assert_eq!(observed, ["readout:BASE", "readout:GROWTH", "readout:HAZ"]);
+}
+
 fn relation<'a>(map: &'a ModelMap, id: &str) -> &'a MapRelation {
     map.relations
         .iter()
@@ -651,9 +666,22 @@ fn every_fixture_that_compiles_projects_to_a_consistent_map() {
                 observers * (field.sensors.sensors.len() - 1)
             })
             .sum();
+        // Competing causes (issue #401) are observed through their own hazards beside the total.
+        let cause_reads: usize = package
+            .scientific_model
+            .endpoints
+            .iter()
+            .map(|endpoint| match &endpoint.likelihood {
+                mantra_model::ObservationLikelihood::TimeToEvent {
+                    causes: Some(causes),
+                    ..
+                } => causes.causes.len(),
+                _ => 0,
+            })
+            .sum();
         assert_eq!(
             of_kind(&map, RelationKind::Observe).len(),
-            endpoints + sensor_reads,
+            endpoints + sensor_reads + cause_reads,
             "{name}"
         );
         assert!(endpoints > 0, "{name}");

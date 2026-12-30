@@ -358,6 +358,7 @@ validation/diagnostics/reports/generalized_residuals.json
 validation/diagnostics/reports/numpy_oracle_comparison.json
 validation/diagnostics/reports/oracle_verification.json
 validation/diagnostics/reports/oral_diagnostics.json
+validation/discrete_geometry/reports/study_smoke.json
 validation/document_authoring/reports/document_authoring.json
 validation/document_authoring/reports/samples/catalog.json
 validation/document_authoring/reports/samples/check.json
@@ -845,6 +846,13 @@ validation/transit_absorption/reports/one_compartment_transit_fixed_n.json
 validation/transit_absorption/reports/two_compartment_transit_savic.json
 validation/tte/reports/evidence.json
 validation/tte/reports/trajectory_hazard.json
+validation/tte_processes/reports/processes_smoke.json
+validation/tte_processes/reports/summaries/assessed_smoke.json
+validation/tte_processes/reports/summaries/causes_smoke.json
+validation/tte_processes/reports/summaries/entrant_smoke.json
+validation/tte_processes/reports/summaries/origin_smoke.json
+validation/tte_processes/reports/summaries/recurrent_gap_smoke.json
+validation/tte_processes/reports/summaries/recurrent_total_smoke.json
 validation/tuning/reports/tuning.json
 validation/uncertainty_failure/reports/oracle_smoke.json
 validation/uncertainty_failure/reports/study_smoke.json

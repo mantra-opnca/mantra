@@ -58,6 +58,21 @@ Metropolis-within-Gibbs takes no gradient, so it offers none. On the calibration
 save about 7% of a gradient (`validation/first_order_cost/`), since that posterior's six-record
 kernel is a small part of a gradient.
 
+With `--ode-gradient checkpointed_adjoint` (issue #480) a NUTS gradient of a plan with random
+effects takes each subject's observation term and gradient by one forward solve and one backward
+sweep (`mantra_information::subject_gradient`, the route the variational stage reads), where the
+default takes forward sensitivities. It is declared, never chosen: the two agree to the solver's
+tolerance and not to the bit, so the draws are another run's, and the result's `execution` names
+the route. On the myelosuppression example (24 subjects, 4 chains, 40 warm-up and 20 retained
+draws) the two runs counted the same divergences, failed transitions and subject passes and their
+R-hat values agreed to three digits. Its cost does not grow with the number of parameters, so it
+is for a network's weights: on a 125-weight network it took a seventeenth of the forward route's
+time at 8 subjects and a ninth at 64 (20 threads, `docs/accelerator-followup/README.md`), and with
+ten coordinates 1.3 to 2.4 times the forward route's. It needs a `generic_ode` plan the checkpointed adjoint covers
+(`docs/execution-contract.md`, "The checkpointed adjoint gradient"), and is what `--device cuda`
+takes for `nuts`: there the first-order method is `tsit45_jet` or `vern7_jet`, the chains' subjects
+go to the device together, and the draws are the bytes of the same route on the threads.
+
 ## The request
 
 `PosteriorSamplingPolicy`. Every field has a default, so a request names only what it changes.

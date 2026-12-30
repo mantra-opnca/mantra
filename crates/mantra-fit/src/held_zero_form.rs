@@ -266,6 +266,15 @@ impl HeldAtZero {
             self.expand(&mut posterior.mean);
             posterior.covariance = self.form.expanded_matrix(&posterior.covariance);
         }
+        let forecast = result
+            .frozen_read
+            .as_mut()
+            .and_then(|read| read.forecast.as_mut());
+        for subject in forecast.into_iter().flat_map(|f| &mut f.subjects) {
+            self.expand(&mut subject.conditioned_mean);
+            subject.conditioned_covariance =
+                self.form.expanded_matrix(&subject.conditioned_covariance);
+        }
         self.seed(&mut result.latent_seed);
         result.held = self.form.source().held_parameter_request();
         result.held_zero_form = Some(self.form.note());
@@ -295,7 +304,11 @@ impl HeldAtZero {
         self.expand(&mut result.moments.mean);
         result.moments.covariance = self.form.expanded_matrix(&result.moments.covariance);
         if let Some(bootstrap) = &mut result.bootstrap {
-            for mean in bootstrap.replicates.iter_mut().filter_map(|r| r.mean.as_mut()) {
+            for mean in bootstrap
+                .replicates
+                .iter_mut()
+                .filter_map(|r| r.mean.as_mut())
+            {
                 self.expand(mean);
             }
         }
@@ -321,8 +334,7 @@ impl HeldAtZero {
             }
             let text =
                 crate::posterior_sampling::draws_ndjson(&result.draws_artifact.header, draws)?;
-            result.draws_artifact.sha256 =
-                crate::posterior_sampling::sha256_hex(text.as_bytes());
+            result.draws_artifact.sha256 = crate::posterior_sampling::sha256_hex(text.as_bytes());
         }
         result.held = self.form.source().held_parameter_request();
         result.held_zero_form = Some(self.form.note());
