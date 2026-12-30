@@ -132,18 +132,22 @@ nearest point's time instead: the value was right either way, its derivatives on
 tie the density
 is defined and its derivative is not, and a derivative there is refused by name.
 
-**Fit steep curves by quadrature.** The log density has a ridge wherever a response is as near to two
+**A fit on a steep curve may not converge.** The log density has a ridge wherever a response is as near to two
 parts of the curve, and just beside a ridge its second derivative in the random effects is large and of
 the wrong sign. A subject whose conditional mode comes to rest there has a nearly singular conditional
 Hessian, and the `LaplaceContinuous` objective then falls without a matching gain in likelihood: a fit
 can follow that one subject and stop unconverged, though its estimates look reasonable. The
 conditional-Hessian audit names the subject. A normal law fitted to a steep limb can do the same, less
-often. The remedy is adaptive quadrature on the prior-floored
-grid, at several times the cost:
+often. Adaptive quadrature on the prior-floored grid has no such term, and is the check on a fit the
+audit names:
 
 ```sh
 mantra fit model.json events.json --optimizer lbfgs --agq-nodes 3 --agq-anchor prior-floored
 ```
+
+It costs several times as much and is not a cure: in the recorded study it met its convergence test on
+steep curves no more often than `LaplaceContinuous` did. Read an unconverged fit there as unconverged,
+whichever objective it came from.
 
 A subject's mode is searched to a gradient of `1e-8` under this law, whatever the runtime policy's
 looser default: the Laplace term moves with the mode by the law's third derivatives, and at `1e-5` the

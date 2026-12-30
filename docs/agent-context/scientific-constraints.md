@@ -501,7 +501,8 @@ simulation and refitting, never a test read off one fit.
 - A tie keeps its value and has no derivative; an unresolved search or curve is a named failure.
 - Beside a tie the log density is sharply concave the wrong way in the random effects, so a
   `LaplaceContinuous` fit on a steep curve can follow one subject's nearly singular Hessian. The audit
-  names it and the remedy is quadrature on the prior-floored grid; never damp the block or drop it.
+  names it; quadrature on the prior-floored grid has no such dip, but the recorded study found it no
+  more likely to converge there. Report such a fit as unconverged; never damp the block or drop it.
 - A mode under this law is searched to `1e-8` (`geometric::mode_tolerance`), and no other plan's is.
 
 A **tuning sweep** (issue #176, `docs/tuning.md`, `mantra-tuning`, `mantra project tune`) runs

@@ -1,0 +1,236 @@
+{
+  "schema_version": "mantra.geometric-residuals-evidence/v1alpha1",
+  "passed": true,
+  "checks": {
+    "records": {
+      "records": 64,
+      "largest_difference": {
+        "distance": 2.5138600943108713e-06,
+        "negative_log_density": 4.544916323823145e-05,
+        "mean": 1.8970436643783728e-07,
+        "standard_deviation": 1.5784549389774583e-08,
+        "probability": 1.5020147183797405e-06
+      },
+      "passed": true
+    },
+    "optimum": {
+      "records": 210,
+      "generating_ka": 3.0,
+      "mantra_ka": 3.02804828721232,
+      "oracle_ka": 3.0277738663366067,
+      "wrong_laws_ka": {
+        "normalizer left out": 3.093621423250919,
+        "tangent at the recorded time": 2.752238266020704,
+        "nearest point held in the normalizer": 3.298817204043591
+      },
+      "objective_name": "FixedEffectsLikelihood",
+      "objective_difference": 6.439453497364411e-05,
+      "passed": true
+    },
+    "one_effect_marginal": {
+      "subjects": 6,
+      "direct_integral": 4.244822644622787,
+      "laplace": {
+        "objective_name": "LaplaceContinuous",
+        "objective": 4.322552905560046,
+        "difference": 0.07773026093725832
+      },
+      "quadrature_25_nodes": {
+        "objective_name": "AdaptiveGaussHermiteContinuous",
+        "objective": 4.244920627681504,
+        "difference": 9.79830587164443e-05
+      },
+      "passed": true
+    },
+    "simulation": {
+      "draws": 3600,
+      "uniformity_p": 0.755169639389441,
+      "vertical_normal_p": 2.2893859673146145e-96,
+      "score_mean_in_standard_errors": {
+        "ln Ka": -1.4440982451001279,
+        "ln s": -0.22882586074787153
+      },
+      "passed": true
+    },
+    "confounding": {
+      "cells": [
+        {
+          "curve": "slow absorption",
+          "design": "rich",
+          "records": 10,
+          "pairwise_correlation": {
+            "CL": 0.014826712002031688,
+            "V": 0.0997538418482799,
+            "Ka": -0.11908975410870085,
+            "lag": -0.06876001554191231,
+            "T": -0.6870435223518132
+          },
+          "standard_error_ratio": {
+            "CL, V, Ka": 1.0072983276085556,
+            "and a lag": 1.0470844462345763,
+            "and T": 1.3893335589331963
+          }
+        },
+        {
+          "curve": "slow absorption",
+          "design": "sparse",
+          "records": 4,
+          "pairwise_correlation": {
+            "CL": 0.0034624654334523305,
+            "V": 0.04771158251290024,
+            "Ka": -0.09986825598675311,
+            "lag": -0.10663870566225116,
+            "T": -0.5075119881859447
+          },
+          "standard_error_ratio": {
+            "CL, V, Ka": 1.0146182626853988,
+            "and a lag": 1.14249123724482,
+            "and T": 1.1652867898238761
+          }
+        },
+        {
+          "curve": "fast absorption",
+          "design": "rich",
+          "records": 10,
+          "pairwise_correlation": {
+            "CL": -0.0026812972993662315,
+            "V": 0.07461910638267577,
+            "Ka": -0.007207355423375033,
+            "lag": -0.31395189667915463,
+            "T": -0.6942754851689004
+          },
+          "standard_error_ratio": {
+            "CL, V, Ka": 1.004294115690097,
+            "and a lag": 1.1696590382760086,
+            "and T": 1.4561291996692174
+          }
+        },
+        {
+          "curve": "fast absorption",
+          "design": "sparse",
+          "records": 4,
+          "pairwise_correlation": {
+            "CL": -0.008650353272531698,
+            "V": 0.0776537279478074,
+            "Ka": -0.031660730883743,
+            "lag": -0.2947666756949846,
+            "T": -0.6257376611219273
+          },
+          "standard_error_ratio": {
+            "CL, V, Ka": 1.0034199739255498,
+            "and a lag": 1.1590326167874208,
+            "and T": 1.3200841024754322
+          }
+        }
+      ],
+      "parabola": [
+        {
+          "curvature": 0.5,
+          "pairwise_correlation": -0.4320200703471603
+        },
+        {
+          "curvature": 2.0,
+          "pairwise_correlation": -0.6854833564886916
+        },
+        {
+          "curvature": 8.0,
+          "pairwise_correlation": -0.5883796275944182
+        }
+      ],
+      "passed": true
+    },
+    "sensitivity": {
+      "cases": [
+        {
+          "ka": 1.2,
+          "change": "interval from the first record",
+          "converged": true,
+          "relative_change": {
+            "CL": 0.01031726255146809,
+            "V": -0.026176991752314322,
+            "Ka": -0.09737537595371165,
+            "s": 0.15459575158621097
+          }
+        },
+        {
+          "ka": 1.2,
+          "change": "interval to 48 h",
+          "converged": true,
+          "relative_change": {
+            "CL": -4.976778371748019e-06,
+            "V": 5.835500658778187e-06,
+            "Ka": 1.0373818932686599e-05,
+            "s": 0.0006830457690644726
+          }
+        },
+        {
+          "ka": 1.2,
+          "change": "T halved",
+          "converged": true,
+          "relative_change": {
+            "CL": 0.0035613288644849796,
+            "V": -0.005233275908825929,
+            "Ka": -0.03402604810253668,
+            "s": 0.35683388765301643
+          }
+        },
+        {
+          "ka": 1.2,
+          "change": "T doubled",
+          "converged": true,
+          "relative_change": {
+            "CL": -0.0007770687590124408,
+            "V": -0.0003779161121481948,
+            "Ka": 0.012147205885524806,
+            "s": -0.20095024248535404
+          }
+        },
+        {
+          "ka": 5.0,
+          "change": "interval from the first record",
+          "converged": true,
+          "relative_change": {
+            "CL": 0.0408349266915034,
+            "V": -0.06226438945851788,
+            "Ka": -0.48530336561627396,
+            "s": 0.5642596373060692
+          }
+        },
+        {
+          "ka": 5.0,
+          "change": "interval to 48 h",
+          "converged": true,
+          "relative_change": {
+            "CL": -3.2451432899194645e-05,
+            "V": 1.3338869930142804e-05,
+            "Ka": 0.0009259196877642175,
+            "s": 0.0008858892290822404
+          }
+        },
+        {
+          "ka": 5.0,
+          "change": "T halved",
+          "converged": true,
+          "relative_change": {
+            "CL": 0.007388729267461442,
+            "V": -0.0016331777176578702,
+            "Ka": -0.14656217706257976,
+            "s": 0.3875345294738883
+          }
+        },
+        {
+          "ka": 5.0,
+          "change": "T doubled",
+          "converged": true,
+          "relative_change": {
+            "CL": -0.008504180431401566,
+            "V": -0.0011771994194879553,
+            "Ka": 0.334655246794846,
+            "s": -0.24709914527000548
+          }
+        }
+      ],
+      "passed": true
+    }
+  }
+}
