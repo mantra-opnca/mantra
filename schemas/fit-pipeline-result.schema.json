@@ -3030,6 +3030,10 @@
         "ode_gradient": {
           "$ref": "#/$defs/OdeGradientRealization"
         },
+        "ode_solver": {
+          "$ref": "#/$defs/OdeSolverChoice",
+          "description": "The explicit pair a fit chose for itself at every derivative order (issue #476); absent\nwhere the declared solver ran."
+        },
         "reduction": {
           "$ref": "#/$defs/ReductionOrder"
         }
@@ -7270,6 +7274,47 @@
           "type": "object"
         }
       ]
+    },
+    "GeometricInterval": {
+      "additionalProperties": false,
+      "description": "The part of the predicted curve a nearest point is sought on, in event time. It is one declared\ninterval for every subject, holds every scored record, and holds no dose, reset or other\nchange of the dynamics after its start.",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "GeometricScale": {
+      "additionalProperties": false,
+      "description": "A length that counts as one unit of distance along an axis: a declared number, never estimated\nand never read from the data.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
     },
     "GibbsCounts": {
       "additionalProperties": false,
@@ -14668,6 +14713,40 @@
             "emissions"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The shortest distance from an observation to the predicted curve, in declared units of\ntime and response (issue #501): `exp(-d^2 / (2 s^2))` divided by its integral over the\nresponse at the record's own time. The curve is the endpoint's prediction over `interval`.\nSee `docs/geometric-residuals.md`.",
+          "properties": {
+            "dispersion": {
+              "description": "The residual parameter `s`: a plain number, in units of distance.",
+              "type": "string"
+            },
+            "interval": {
+              "$ref": "#/$defs/GeometricInterval",
+              "description": "The part of the curve a nearest point is sought on."
+            },
+            "kind": {
+              "const": "geometric_distance",
+              "type": "string"
+            },
+            "response_scale": {
+              "$ref": "#/$defs/GeometricScale",
+              "description": "One unit of distance along the response, in the endpoint's unit."
+            },
+            "time_scale": {
+              "$ref": "#/$defs/GeometricScale",
+              "description": "One unit of distance along time."
+            }
+          },
+          "required": [
+            "kind",
+            "time_scale",
+            "response_scale",
+            "interval",
+            "dispersion"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -14897,6 +14976,199 @@
           "type": "string"
         }
       ]
+    },
+    "OdeSolverChoice": {
+      "description": "Who chose the ODE solver a fit integrates a `generic_ode` with, and what was chosen (issue\n#476). The solver itself is the runtime policy's solver policy; this says whether that policy is\na declaration or a fit's own choice.",
+      "oneOf": [
+        {
+          "const": "declared",
+          "description": "The runtime policy's solver, as it is declared.",
+          "type": "string"
+        },
+        {
+          "const": "per_fit",
+          "description": "Left to the fit, which chooses one solver before its first evaluation and keeps it\nthroughout, or starts again on the declared one (`mantra_fit::ode_solver`). A request only: a\nresult names the solver that ran, never this. Whatever chooses none runs the declared\nsolver, and work that reads a fit takes the solver the fit names.",
+          "type": "string"
+        },
+        {
+          "const": "tsit45_jet",
+          "description": "What a fit chose: `tsit45_jet` at every derivative order.",
+          "type": "string"
+        },
+        {
+          "const": "vern7_jet",
+          "description": "What a fit chose: `vern7_jet` at every derivative order.",
+          "type": "string"
+        }
+      ]
+    },
+    "OdeSolverProbe": {
+      "additionalProperties": false,
+      "description": "The value-only solves a choice compared: every subject once, at the starting parameters and the\nprior mean.",
+      "properties": {
+        "declared_steps": {
+          "description": "Accepted steps over every subject on the declared solver, and on the explicit pair, which\ncounts the steps of a solve that was given up.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "explicit": {
+          "$ref": "#/$defs/OdeSolverChoice"
+        },
+        "explicit_failures": {
+          "description": "Subjects whose solve failed on the explicit pair.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "explicit_steps": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "explicit",
+        "subjects",
+        "declared_steps",
+        "explicit_steps",
+        "explicit_failures"
+      ],
+      "type": "object"
+    },
+    "OdeSolverReason": {
+      "description": "Why a fit ran on the solver it did.",
+      "oneOf": [
+        {
+          "const": "explicit_takes_fewer_steps",
+          "description": "Every subject's solve arrived on the explicit pair in few enough steps.",
+          "type": "string"
+        },
+        {
+          "const": "explicit_refused",
+          "description": "No explicit pair takes the plan, or neither the factored joint pass nor the contracted adjoint\ncovers it on one; the refusal is in `detail`.",
+          "type": "string"
+        },
+        {
+          "const": "stiff_at_start",
+          "description": "A solve at the start failed on the explicit pair, by its step budget, its pace, its smallest\nstep or a state that is not finite.",
+          "type": "string"
+        },
+        {
+          "const": "explicit_takes_more_steps",
+          "description": "Every solve at the start arrived, in too many steps.",
+          "type": "string"
+        },
+        {
+          "const": "declared_fails_at_start",
+          "description": "A solve at the start failed on the declared solver, which leaves nothing to compare.",
+          "type": "string"
+        },
+        {
+          "const": "held_by_the_request",
+          "description": "The request fixes another choice that only the declared solver was measured with, or that\nthe explicit pairs do not take; it is named in `detail`.",
+          "type": "string"
+        },
+        {
+          "const": "stiff_during_the_fit",
+          "description": "The fit started on the explicit pair and was started again: a solve on it failed.",
+          "type": "string"
+        },
+        {
+          "const": "more_steps_during_the_fit",
+          "description": "The fit started on the explicit pair and was started again: at a point it accepted the pair\nwas no longer the cheaper.",
+          "type": "string"
+        }
+      ]
+    },
+    "OdeSolverRecord": {
+      "additionalProperties": false,
+      "description": "How a fit that was left to choose its ODE solver chose it.",
+      "properties": {
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OdeSolverProbe"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/OdeSolverReason"
+        },
+        "restart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OdeSolverRestart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "solver": {
+          "$ref": "#/$defs/OdeSolverChoice",
+          "description": "The solver the fit ran on throughout; `declared` is the runtime policy's own."
+        }
+      },
+      "required": [
+        "solver",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "OdeSolverRestart": {
+      "additionalProperties": false,
+      "description": "What a fit threw away when it started again on the declared solver.",
+      "properties": {
+        "completed_iterations": {
+          "description": "Iterations the attempt had completed, over every stage of a pipeline; it ended in the next.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "discarded_gradient_evaluations": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "discarded_metric_assemblies": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "discarded_objective_evaluations": {
+          "description": "The population objective evaluations, gradients and metric assemblies of those iterations.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "from": {
+          "$ref": "#/$defs/OdeSolverChoice",
+          "description": "The solver the discarded attempt ran on."
+        }
+      },
+      "required": [
+        "from",
+        "completed_iterations",
+        "discarded_objective_evaluations",
+        "discarded_gradient_evaluations",
+        "discarded_metric_assemblies"
+      ],
+      "type": "object"
     },
     "OffGridProbes": {
       "additionalProperties": false,
@@ -24987,6 +25259,17 @@
       "format": "uint",
       "minimum": 0,
       "type": "integer"
+    },
+    "ode_solver": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OdeSolverRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How the pipeline chose the one ODE solver of its every stage (issue #476), where that was\nleft to it and its stages are fits that may choose one."
     },
     "planned": {
       "format": "uint",

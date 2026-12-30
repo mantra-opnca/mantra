@@ -376,7 +376,7 @@ impl<'a> SubjectSearch<'a> {
                 conditional_objective_rounding_floor,
                 gradient_hessian,
                 &start,
-                policy.eta_tolerance,
+                geometric::mode_tolerance(model, policy),
                 policy.eta_max_iterations,
                 &|gradient| search_basis.gradient_norm(gradient),
             )
@@ -432,7 +432,7 @@ impl<'a> SubjectSearch<'a> {
                 |value| conditional_objective_resolution(model, policy, value),
                 gradient_curvature,
                 &start,
-                policy.eta_tolerance,
+                geometric::mode_tolerance(model, policy),
                 policy.eta_max_iterations,
                 SearchNorms {
                     gradient: &|gradient| search_basis.gradient_norm(gradient),
@@ -694,7 +694,7 @@ impl SubjectSearch<'_> {
         }
         self.going_on(DampedNewtonSearch::new(
             self.search_basis.start_coordinates(),
-            self.policy.eta_tolerance,
+            geometric::mode_tolerance(&self.bound, self.policy),
             self.policy.eta_max_iterations,
         ))
     }

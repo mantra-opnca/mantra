@@ -1426,6 +1426,24 @@ ode-solver-cost:
     python3 validation/scripts/render_ode_solver_cost.py .
     python3 validation/scripts/verify_ode_solver_cost.py .
 
+# Issue #476, on demand: a fit on the one ODE solver it chooses for itself against the declared solver,
+# every model and optimizer of validation/ode_solver_cost/per_fit_go_rule.json, two alternating arms on
+# one thread, and the same fit at three thread counts; the rule was committed before any measurement.
+# `just per-fit-solver smoke` runs the two development models alone, in about two minutes.
+per-fit-solver mode="full":
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/per_fit_solver.py . --mode {{mode}}
+    python3 validation/scripts/render_per_fit_solver.py . --mode {{mode}}
+    python3 validation/scripts/verify_per_fit_solver.py . --mode {{mode}}
+
+# Issue #476, on demand: the stiff models of the same rule under `rodas4_jet` against today's defaults, and
+# two published reaction networks (fetched at a pinned commit, needs network) with dense or sparse LU and
+# forward sensitivities or the checkpointed adjoint. At most two hours; it decides no default.
+implicit-solver-cost mode="full":
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/implicit_solver_cost.py . --mode {{mode}}
+    python3 validation/scripts/render_implicit_solver_cost.py . --mode {{mode}}
+
 # Issue #411, on demand: a generic_ode sensitivity solve's per-call leaf bookkeeping at each stage listed in
 # validation/generic_ode_leaf_cost/stages.json, every stage's commit built in a worktree under target/ and
 # run in one sitting, single-threaded: the Fujita QSP local fit (fetched at a pinned commit, needs network
@@ -2764,6 +2782,8 @@ validation-serial:
     just bayesian-design-smoke
     # Issue #428: the CDISC ADPPK import against hand-written events, validation/adppk_binding/.
     just adppk-binding
+    # Issue #501: the shortest-distance law against its oracle, validation/geometric_residuals/.
+    just geometric-residuals
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .
@@ -2998,6 +3018,20 @@ qsp-posterior:
 model-averaging:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/model_averaging_study.py . --mode full
+
+# The geometric-distance law against an independent NumPy oracle (issue #501): records, a fitted
+# optimum with the wrong laws beside it, a one-effect marginal by quadrature, and simulated draws
+# (validation/geometric_residuals/README.md); under a minute, run by `just validation`.
+geometric-residuals:
+    python3 validation/scripts/geometric_residuals_evidence.py . --mantra target/release/mantra
+
+# Recovery, coverage, calibration and discrimination of the same law under the criteria of
+# validation/geometric_residuals/protocol.json, on demand. `just geometric-residuals-study smoke` runs
+# every cell once.
+geometric-residuals-study mode="full":
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/geometric_residuals_study.py . --mode {{mode}}
+    python3 validation/scripts/render_geometric_residuals.py . --mode {{mode}}
 
 # The Model Master File example (issue #328): one synthetic population PK packet from its declared
 # request to the verified export, and what must not pass (validation/mmf/README.md); seconds, on

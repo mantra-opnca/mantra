@@ -1378,6 +1378,16 @@ parity_cases <- function() {
         "validation/model_averaging/fixtures/bootstrap.request.json"),
       function(out) c("average-models", "validation/basic/fixtures/simple_population.events.json",
         "validation/model_averaging/fixtures/bootstrap.request.json")),
+    # Issue #501: every record's shortest distance and law, and a minimum-distance fit's loss.
+    case("geometric-residuals", "geometric-residuals",
+      function(out) mantra::mantra_geometric_residuals(
+        "validation/geometric_residuals/fixtures/oral_distance.model.json",
+        "validation/basic/fixtures/simple_population.events.json",
+        "validation/geometric_residuals/fixtures/model_geometry.request.json"),
+      function(out) c("geometric-residuals",
+        "validation/geometric_residuals/fixtures/oral_distance.model.json",
+        "validation/basic/fixtures/simple_population.events.json",
+        "validation/geometric_residuals/fixtures/model_geometry.request.json")),
     # Issue #328: the committed example's documents and packet. Its runs are not beside the documents, so
     # the packet built here holds every one as unavailable.
     case("mmf-check", "mmf check",

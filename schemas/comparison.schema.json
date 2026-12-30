@@ -898,6 +898,13 @@
         "numerical_mode": {
           "type": "string"
         },
+        "ode_solver": {
+          "description": "The `generic_ode` pair the fit chose for itself (issue #476); absent for a fit on its\ndeclared solver. Shown, and gating nothing: two fits that chose apart agree to the solver\ntolerance they share.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "saddle_audit": {
           "anyOf": [
             {

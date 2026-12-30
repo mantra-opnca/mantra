@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 use mantra_data::{EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
 use mantra_model::geometric_distance::CompiledGeometricDistance;
 use mantra_model::{
-    CensoringLimits, CompiledCustomLikelihood, DualNumber, ObservationLikelihood, ScientificModel,
+    CensoringLimits, CompiledCustomLikelihood, DualNumber, ExecutableModelPlan,
+    ObservationLikelihood, RuntimePolicy, ScientificModel,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -29,6 +30,28 @@ const FIRST_ROW: usize = usize::MAX / 4 + 1;
 /// Whether `source_row` is a curve's knot and not a record of the data.
 pub fn is_knot(source_row: usize) -> bool {
     source_row >= FIRST_ROW
+}
+
+/// The gradient a conditional-mode search of a `geometric_distance` plan stops at.
+const MODE_TOLERANCE: f64 = 1e-8;
+
+/// The gradient a subject's conditional-mode search stops at: the runtime policy's, and no more than
+/// [`MODE_TOLERANCE`] under a distance law. The Laplace term's log-determinant moves with the mode by
+/// the law's third derivatives, which are large where the nearest point runs fast along the curve: at
+/// the policy's `1e-5` a population's objective was off by up to `4e-7`, and a line search ended
+/// there with a gradient of `1e-3` to `1e-2`.
+pub(crate) fn mode_tolerance(model: &ExecutableModelPlan, policy: &RuntimePolicy) -> f64 {
+    let of_the_law = model.model.endpoints.iter().any(|e| {
+        matches!(
+            e.likelihood,
+            ObservationLikelihood::GeometricDistance { .. }
+        )
+    });
+    if of_the_law {
+        policy.eta_tolerance.min(MODE_TOLERANCE)
+    } else {
+        policy.eta_tolerance
+    }
 }
 
 /// An endpoint and the interval its curve is wanted on.

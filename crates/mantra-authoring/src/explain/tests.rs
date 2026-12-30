@@ -24,7 +24,7 @@ fn the_notes_cover_every_component_and_likelihood_kind_and_no_other() {
         notes.likelihood.keys().cloned().collect()
     );
     assert_eq!(grammar.kinds(Topic::Component).len(), 7);
-    assert_eq!(grammar.kinds(Topic::Likelihood).len(), 22);
+    assert_eq!(grammar.kinds(Topic::Likelihood).len(), 23);
 }
 
 /// Every example is a model: its operations apply to its base and the result compiles and
@@ -271,7 +271,7 @@ fn expression_nodes_and_operations_are_explained_from_their_own_tables() {
     assert!(effect.description.contains("variance"));
     assert!(grammar.explain(Topic::Likelihood, "lognormal").is_none());
     let listing = listing(&grammar, Topic::Likelihood);
-    assert_eq!(listing["kinds"].as_array().unwrap().len(), 22);
+    assert_eq!(listing["kinds"].as_array().unwrap().len(), 23);
     for topic in Topic::ALL {
         assert_eq!(Topic::parse(topic.word()), Some(topic));
     }
@@ -328,7 +328,7 @@ fn a_construction_is_diagnosed_field_by_field() {
 
     let kind = grammar.diagnose(Topic::Likelihood, &json!({"kind": "normal"}), "likelihood");
     assert_eq!(kind[0].code, "invalid_choice");
-    assert_eq!(kind[0].allowed.len(), 22);
+    assert_eq!(kind[0].allowed.len(), 23);
     let none = grammar.diagnose(Topic::Likelihood, &json!({}), "likelihood");
     assert_eq!(none[0].code, "missing_field");
     // A construction the grammar accepts has no finding.

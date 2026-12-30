@@ -3930,6 +3930,47 @@
         }
       ]
     },
+    "GeometricInterval": {
+      "additionalProperties": false,
+      "description": "The part of the predicted curve a nearest point is sought on, in event time. It is one declared\ninterval for every subject, holds every scored record, and holds no dose, reset or other\nchange of the dynamics after its start.",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "GeometricScale": {
+      "additionalProperties": false,
+      "description": "A length that counts as one unit of distance along an axis: a declared number, never estimated\nand never read from the data.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
     "GridAnchor": {
       "description": "Which matrix the adaptive grid is scaled by: the conditional Hessian `H` itself (the default),\nor `H` with the prior-whitened eigenvalues below one raised to one (`docs/agq.md`, \"The grid\nanchor\").\n\nIn the basis `eta = L z` where the random-effect prior `Omega = L L^T` is the identity, the\nconditional Hessian is `W = I + L^T A L`, `A` the observation term's curvature, so `W`'s\neigenvalues are all at least one wherever the observation term is convex at the mode. An\neigenvalue below one says the Gaussian the grid is scaled by is wider than the prior along that\ndirection, because the observation term curves down there: a posterior with a second reading\nof the records (a hidden chain's state sequence, two modes about to merge). Near such a fold\nthe eigenvalue tends to zero, `1/2 ln|H|` to minus infinity, the Laplace term and a\nHessian-scaled grid overstate the subject's likelihood without bound, and a fit can follow\nthem. `PriorFloored` scales the grid by `W_f = V max(Lambda, 1) V^T` (`W = V Lambda V^T`):\nnever wider than the prior along any direction, and exactly the conditional-Hessian grid,\nbit for bit, wherever no eigenvalue is below one. The floor is a property of the generalized\neigenproblem `H v = lambda Omega^-1 v`, so it depends on neither the whitening factor nor the\norder of the random effects. It is part of the analysis request and of every number's\ndeclaration; a one-node grid under it is not the Laplace term and is never resolved to one\n(issue #403, `docs/agq.md` \"The grid anchor\").",
       "oneOf": [
@@ -6705,6 +6746,40 @@
             "kind",
             "chain",
             "emissions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The shortest distance from an observation to the predicted curve, in declared units of\ntime and response (issue #501): `exp(-d^2 / (2 s^2))` divided by its integral over the\nresponse at the record's own time. The curve is the endpoint's prediction over `interval`.\nSee `docs/geometric-residuals.md`.",
+          "properties": {
+            "dispersion": {
+              "description": "The residual parameter `s`: a plain number, in units of distance.",
+              "type": "string"
+            },
+            "interval": {
+              "$ref": "#/$defs/GeometricInterval",
+              "description": "The part of the curve a nearest point is sought on."
+            },
+            "kind": {
+              "const": "geometric_distance",
+              "type": "string"
+            },
+            "response_scale": {
+              "$ref": "#/$defs/GeometricScale",
+              "description": "One unit of distance along the response, in the endpoint's unit."
+            },
+            "time_scale": {
+              "$ref": "#/$defs/GeometricScale",
+              "description": "One unit of distance along time."
+            }
+          },
+          "required": [
+            "kind",
+            "time_scale",
+            "response_scale",
+            "interval",
+            "dispersion"
           ],
           "type": "object"
         }

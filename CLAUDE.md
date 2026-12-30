@@ -119,6 +119,9 @@ Analysis requests and research capabilities:
   `mantra design-mie-be`).
 - **Model Master File evidence** (#328, `docs/mmf.md`, `mantra mmf`): criteria pinned before the
   results, a ledger read from runs, a packet that verifies offline; never a regulatory claim.
+- **Shortest-distance residuals** (#501, research, `docs/geometric-residuals.md`,
+  `mantra geometric-residuals`): distances to the whole predicted curve in time and response; a
+  minimum-distance fit is a loss, never a likelihood, and `geometric_distance` is its normalized law.
 - **Model averaging** (#322, `docs/model-averaging.md`, `mantra average-models`): one target from a
   frozen set of fits, mixed under fixed, AIC-relative or bootstrap-selection weights; never averages
   parameters, intervals or decisions.
@@ -295,6 +298,7 @@ crates/
   mantra-postre            likelihood-surface covariate identification, draw bank (#318, docs/postre.md)
   mantra-evidence          model-integrated-evidence bioequivalence (#237)
   mantra-averaging         model averaging over a frozen set of fitted models (#322)
+  mantra-geometric-residuals  shortest-distance residuals and the minimum-distance fit (#501, research)
   mantra-mmf               Model Master File evidence assembly: plan, ledger, packet (#328)
   mantra-effect-discovery  sparse-library effect proposals (#227, research)
   mantra-aggregation       aggregate contributions from an individual model (#207, research)

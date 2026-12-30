@@ -74,11 +74,14 @@ impl GeometricResidualRequest {
             ));
         }
         if let Geometry::Declared {
-            dispersion: Some(s),
-            ..
+            time_scale,
+            response_scale,
+            interval,
+            dispersion,
         } = &self.geometry
         {
-            if !(*s > 0.0 && s.is_finite()) {
+            mantra_model::geometric_distance::compile(time_scale, response_scale, interval)?;
+            if let Some(s) = dispersion.filter(|s| !(*s > 0.0 && s.is_finite())) {
                 return refuse(format!("geometry: the dispersion {s} is not positive"));
             }
         }

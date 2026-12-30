@@ -22,11 +22,25 @@ from pathlib import Path
 
 import numpy as np
 
-from evidence_tier import add_mode_argument, report_path
+import evidence_provenance
+from evidence_tier import add_mode_argument, asset_path, report_path
 from geometric_oracle import Law, oral
 
 LAYER = "validation/geometric_residuals"
 STRUCTURAL = ("CL", "V", "Ka")
+# The same law and data as `geometric`, fitted by quadrature instead of the Laplace approximation.
+QUADRATURE = "geometric_quadrature"
+
+
+def quadrature(p):
+    """The flags of the protocol's quadrature rule."""
+    return ["--agq-nodes", str(p["quadrature"]["nodes"]), "--agq-anchor", p["quadrature"]["anchor"]]
+
+
+def optimizer(p, analysis):
+    """The flags that choose how a law is fitted; every choice minimizes the same objective."""
+    own = p["fit"]["geometric" if analysis in ("geometric", QUADRATURE) else "conventional"]
+    return ["--optimizer", own["optimizer"], "--max-iterations", str(own["max_iterations"])]
 
 
 def scales(p):
@@ -50,7 +64,7 @@ def package(p, truth, variances, analysis):
                            "domain": "positive", "role": "residual"})
         return name
 
-    if analysis == "geometric":
+    if analysis in ("geometric", QUADRATURE):
         likelihood = {"kind": "geometric_distance", **scales(p),
                       "dispersion": residual("S_DIST", start["dispersion"], "1")}
     else:
@@ -113,13 +127,14 @@ def generate(p, truth, variances, generator, times, subjects, rng):
 def mantra(binary, limit, *args):
     """The command's JSON, or why there is none."""
     try:
-        done = subprocess.run([binary, *args, "--threads", "1"], capture_output=True, text=True,
-                              timeout=limit)
+        done = subprocess.run([binary, *args], capture_output=True, text=True, timeout=limit,
+                              env={**os.environ, "RAYON_NUM_THREADS": "1"})
     except subprocess.TimeoutExpired:
         return None, f"no result within {limit} s"
     if done.returncode:
         lines = [line for line in done.stderr.splitlines() if line.strip()]
-        return None, (lines[-1] if lines else f"exit {done.returncode}")[:300]
+        named = [line for line in lines if line.startswith("Error") or "panicked" in line]
+        return None, ((named or lines or [f"exit {done.returncode}"])[-1])[:300]
     return json.loads(done.stdout), None
 
 
@@ -130,12 +145,12 @@ def fitted(p, binary, folder, model, data, held_out, analysis, truth):
     row = {"analysis": analysis}
     if analysis == "minimum_distance":
         request = folder / "request.json"
-        request.write_text(json.dumps({
+        request.write_bytes(json.dumps({
             "schema_version": "mantra.geometric-residual-request/v1alpha1", "endpoint": "DV",
             "geometry": {"kind": "declared", **scales(p)}, "random_effects": "zero",
             "minimum_distance_fit": {"estimate": list(STRUCTURAL),
-                                     "max_iterations": p["fit"]["max_iterations"],
-                                     "gradient_tolerance": 1e-5}}))
+                                     "max_iterations": p["fit"]["geometric"]["max_iterations"],
+                                     "gradient_tolerance": 1e-5}}).encode())
         out, why = mantra(binary, limit, "geometric-residuals", str(model), str(data), str(request))
         row["seconds"] = time.monotonic() - began
         if why:
@@ -145,12 +160,15 @@ def fitted(p, binary, folder, model, data, held_out, analysis, truth):
         return {**row, "converged": fit["converged"],
                 "log_error": {k: math.log(value[k] / truth[k]) for k in STRUCTURAL}}
     path = folder / f"{analysis}.fit.json"
-    out, why = mantra(binary, limit, "fit", str(model), str(data), "--optimizer",
-                      p["fit"]["optimizer"], "--max-iterations", str(p["fit"]["max_iterations"]))
+    rule = quadrature(p) if analysis == QUADRATURE else []
+    if rule:
+        limit = p["quadrature"]["time_limit_s"]
+    out, why = mantra(binary, limit, "fit", str(model), str(data),
+                      *optimizer(p, analysis), *rule)
     row["seconds"] = time.monotonic() - began
     if why:
         return {**row, "failure": why}
-    path.write_text(json.dumps(out))
+    path.write_bytes(json.dumps(out).encode())
     value = {q["id"]: q["value"] for q in out["model"]["parameters"]}
     row["converged"] = out["converged"]
     row["log_error"] = {k: math.log(value[k] / truth[k]) for k in STRUCTURAL}
@@ -165,10 +183,20 @@ def fitted(p, binary, folder, model, data, held_out, analysis, truth):
         row["standard_error"] = {
             s["descriptor"]["parameter"]: s["coordinate"]["standard_deviation"]
             for s in report["parameter_summaries"] if s["descriptor"]["parameter"] in STRUCTURAL}
+        if analysis in ("geometric", QUADRATURE):
+            # The matrix has a row per free coordinate, under its own labels: the summaries also
+            # list the covariances the package fixes at zero.
+            matrix = report["coordinate_matrix_summary"]
+            names = [n.removeprefix("log_") for n in matrix["parameters"]]
+            of = matrix["correlation"][names.index("S_DIST")]
+            row["dispersion_correlation"] = {n: c for n, c in zip(names, of, strict=True)
+                                             if n != "S_DIST"}
     model = folder / f"{analysis}.fitted.json"
     source = package(p, truth, {}, analysis)
-    model.write_text(json.dumps({**source, "scientific_model": out["model"]}))
-    out, why = mantra(binary, limit, "evaluate-population", str(model), str(held_out))
+    model.write_bytes(json.dumps({**source, "scientific_model": out["model"]}).encode())
+    # One rule scores every law's new subjects, so an approximation's error favours none.
+    out, why = mantra(binary, limit, "evaluate-population", str(model), str(held_out),
+                      *(quadrature(p) if blocks else []))
     if why:
         row["held_out_failure"] = why
     else:
@@ -188,6 +216,11 @@ def fitted(p, binary, folder, model, data, held_out, analysis, truth):
     return row
 
 
+def by_quadrature(p, design, index):
+    """Whether the replicate is also fitted by quadrature: its cost allows a few, in one design."""
+    return design == p["quadrature"]["design"] and index < p["quadrature"]["replicates"]
+
+
 def replicate(job):
     p, binary, seed, tier, truth_name, generator, design, index = job
     spec = p["tiers"][tier]
@@ -199,15 +232,59 @@ def replicate(job):
         for name, stream in (("data", 0), ("held_out", 1)):
             made = generate(p, truth, spec["variances"], generator, times, spec["subjects"],
                             np.random.default_rng([*key, stream]))
-            (folder / f"{name}.json").write_text(json.dumps(made))
+            (folder / f"{name}.json").write_bytes(json.dumps(made).encode())
         rows = []
         for analysis in spec["analyses"]:
+            if analysis == QUADRATURE and not by_quadrature(p, design, index):
+                continue
             model = folder / f"{analysis}.json"
             kind = "additive" if analysis == "minimum_distance" else analysis
-            model.write_text(json.dumps(package(p, truth, spec["variances"], kind)))
+            model.write_bytes(json.dumps(package(p, truth, spec["variances"], kind)).encode())
             rows.append(fitted(p, binary, folder, model, folder / "data.json",
                                folder / "held_out.json", analysis, truth))
     return {"cell": [tier, truth_name, generator, design], "replicate": index, "rows": rows}
+
+
+def cost(p, binary, seed):
+    """What one evaluation and one fit of each law take on one thread, on one dataset, and how many
+    nearest-point searches a record's normalizer takes."""
+    spec, truth, times = p["tiers"]["population"], p["truths"]["steep"], p["designs"]["rich"]
+    rng = np.random.default_rng([seed, 99])
+    out = {"dataset": "population tier, steep truth, geometric data, rich design", "rows": []}
+    with tempfile.TemporaryDirectory(prefix="mantra-geometric-") as folder:
+        folder = Path(folder)
+        data = folder / "data.json"
+        data.write_bytes(json.dumps(generate(p, truth, spec["variances"], "geometric", times,
+                                            spec["subjects"], rng)).encode())
+        for analysis in spec["analyses"]:
+            model = folder / f"{analysis}.json"
+            model.write_bytes(json.dumps(package(p, truth, spec["variances"], analysis)).encode())
+            row, took = {"analysis": analysis}, []
+            for _ in range(3):
+                began = time.monotonic()
+                rule = quadrature(p) if analysis == QUADRATURE else []
+                _, why = mantra(binary, 300, "evaluate-population", str(model), str(data), *rule)
+                took.append(time.monotonic() - began)
+            row["evaluation_seconds"] = float(np.median(took))
+            began = time.monotonic()
+            fit, failed = mantra(binary, p["quadrature"]["time_limit_s"], "fit", str(model),
+                                 str(data), *optimizer(p, analysis), *rule)
+            row["fit_seconds"] = time.monotonic() - began
+            if why or failed:
+                row["failure"] = why or failed
+            else:
+                row["iterations"], row["converged"] = len(fit["iterations"]), fit["converged"]
+            out["rows"].append(row)
+        request = folder / "request.json"
+        request.write_bytes(json.dumps({
+            "schema_version": "mantra.geometric-residual-request/v1alpha1", "endpoint": "DV",
+            "geometry": {"kind": "model"}, "random_effects": "zero"}).encode())
+        report, why = mantra(binary, 300, "geometric-residuals", str(folder / "geometric.json"),
+                             str(data), str(request))
+        searches = [] if why else [r["law"]["searches"] for r in report["records"]]
+        out["searches"] = {"failure": why} if why else {
+            "records": len(searches), "median": float(np.median(searches)), "largest": max(searches)}
+    return out
 
 
 def mean_and_error(values):
@@ -219,11 +296,14 @@ def mean_and_error(values):
 def summarize(p, cell, replicates):
     """A cell's table. Every rate is over the replicates that were asked for."""
     tier, _, _, design = cell
-    spec, asked = p["tiers"][tier], len(replicates)
+    spec = p["tiers"][tier]
     records = spec["subjects"] * len(p["designs"][design])
     analyses = {}
     for analysis in spec["analyses"]:
-        rows = [next(r for r in one["rows"] if r["analysis"] == analysis) for one in replicates]
+        rows = [r for one in replicates for r in one["rows"] if r["analysis"] == analysis]
+        if not rows:
+            continue
+        asked = len(rows)
         good = [r for r in rows if "failure" not in r and r["converged"]]
         failures = {}
         for r in rows:
@@ -241,6 +321,10 @@ def summarize(p, cell, replicates):
             if any(covered.values()):
                 out["intervals"] = {k: {"covered": int(sum(v)), "qualified": len(v)}
                                     for k, v in covered.items()}
+            read = [r["dispersion_correlation"] for r in good if "dispersion_correlation" in r]
+            if read:
+                out["dispersion_correlation"] = {k: float(np.median([r[k] for r in read]))
+                                                 for k in read[0]}
             scored = [r["held_out_nll"] / records for r in good if "held_out_nll" in r]
             if scored:
                 out["held_out_nll_per_record"] = mean_and_error(scored)
@@ -253,10 +337,12 @@ def summarize(p, cell, replicates):
     for one in replicates:
         scores = {r["analysis"]: r["held_out_nll"] / records for r in one["rows"]
                   if r.get("converged") and "held_out_nll" in r}
-        if len(scores) == sum(a != "minimum_distance" for a in spec["analyses"]):
+        scores.pop(QUADRATURE, None)
+        if len(scores) == sum(a not in ("minimum_distance", QUADRATURE) for a in spec["analyses"]):
             least = min(scores, key=scores.get)
             best[least] = best.get(least, 0) + 1
-            for other in ("additive", "combined"):
+        for other in ("additive", "combined"):
+            if other in scores and "geometric" in scores:
                 pairs.setdefault(other, []).append(scores[other] - scores["geometric"])
     return {"tier": tier, "truth": cell[1], "generator": cell[2], "design": design,
             "analyses": analyses, "best_held_out": best,
@@ -296,6 +382,50 @@ def judge(cells):
     }
 
 
+def figure(p, report, root, mode):
+    """The absorption rate's error by fitted law: the parameter a steep limb informs."""
+    import matplotlib.pyplot as plt
+
+    import dashboard_style as style
+
+    style.use()
+    colours = dict(zip(("additive", "combined", "geometric", "minimum_distance", QUADRATURE),
+                       style.SERIES))
+    marks = dict(zip(colours, "osD^v"))
+    generators, truths = list(p["generators"]), list(p["truths"])
+    fig, axes = plt.subplots(2, len(truths), figsize=(13.5, 7.6), sharex=True, sharey=True)
+    for row, tier in zip(axes, p["tiers"]):
+        for ax, truth in zip(row, truths):
+            for c in report["cells"]:
+                if (c["tier"], c["truth"], c["design"]) != (tier, truth, "rich"):
+                    continue
+                at = generators.index(c["generator"])
+                for name, a in c["analyses"].items():
+                    k = list(colours).index(name)
+                    if "log_rmse" in a:
+                        ax.plot(a["log_rmse"]["Ka"], at + 0.19 * (k - 2), marks[name],
+                                color=colours[name], markersize=8, markeredgecolor=style.BG_CARD)
+            ax.set_yticks(range(len(generators)), [f"{g} data" for g in generators], fontsize=9)
+            ax.set_ylim(len(generators) - 0.5, -0.5)
+            for line in range(1, len(generators)):
+                ax.axhline(line - 0.5, color=style.GRID_COLOR, linewidth=1)
+            ax.set_xscale("log")
+            ax.set_title(f"{tier} tier, {truth} curve", fontsize=10)
+    for ax in axes[-1]:
+        ax.set_xlabel("root mean squared log error of Ka")
+    handles = [plt.Line2D([], [], color=colours[n], marker=marks[n], linestyle="", markersize=8,
+                          label="geometric, by quadrature" if n == QUADRATURE
+                          else f"fitted as {n.replace('_', ' ')}") for n in colours]
+    fig.legend(handles=handles, loc="lower center", ncol=5, fontsize=9, frameon=False)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    folder = root / LAYER / "assets"
+    folder.mkdir(parents=True, exist_ok=True)
+    for ext in ("png", "svg"):
+        fig.savefig(asset_path(folder, "study", ext, mode), dpi=150 if ext == "png" else None,
+                    metadata={"Date": None} if ext == "svg" else None)
+    plt.close(fig)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
@@ -304,7 +434,7 @@ def main():
     parser.add_argument("--mantra", default="target/release/mantra")
     parser.add_argument("--checkpoint", type=Path, help="finished replicates, one a line, resumed")
     args = parser.parse_args()
-    root = args.root.resolve()
+    root, started = args.root.resolve(), time.monotonic()
     p = json.loads((root / LAYER / "protocol.json").read_text())
     binary, seed = str((root / args.mantra).resolve()), p["seeds"][args.mode]
     jobs = [(p, binary, seed, *cell, i)
@@ -318,8 +448,10 @@ def main():
             one = json.loads(line)
             done[(*one["cell"], one["replicate"])] = one
     left = [j for j in jobs if tuple(j[3:]) not in done]
+    # Timed alone, before the pool fills the machine.
+    spent = cost(p, binary, seed)
     began = time.monotonic()
-    keep = args.checkpoint.open("a") if args.checkpoint else None
+    keep = args.checkpoint.open("a", newline="\n") if args.checkpoint else None
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         waiting = [pool.submit(replicate, j) for j in left]
         for n, future in enumerate(as_completed(waiting), 1):
@@ -336,10 +468,13 @@ def main():
         n = p["replicates"][args.mode][cell[0]]
         cells.append(summarize(p, cell, [done[(*cell, i)] for i in range(n)]))
     report = {"schema_version": "mantra.geometric-residuals-study/v1alpha1", "mode": args.mode,
-              "criteria": judge(cells), "cells": cells}
+              "replicates": p["replicates"][args.mode], "total_seconds": time.monotonic() - started,
+              "criteria": judge(cells), "cost": spent, "cells": cells}
+    evidence_provenance.stamp(report, root)
     path = report_path(root / LAYER / "reports", "study", args.mode)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=1) + "\n")
+    path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
+    figure(p, report, root, args.mode)
     print(json.dumps(report["criteria"], indent=1))
 
 

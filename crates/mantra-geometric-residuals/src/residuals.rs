@@ -522,6 +522,7 @@ fn law_of(
         normal_score: (probability > 0.0 && probability < 1.0)
             .then(|| mantra_engine::diagnostics::refined_standard_normal_quantile(probability)),
         quadrature_error: panels.quadrature_error,
+        searches: panels.searches,
     })
 }
 

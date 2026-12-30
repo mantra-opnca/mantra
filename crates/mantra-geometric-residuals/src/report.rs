@@ -115,6 +115,8 @@ pub struct RecordLaw {
     pub normal_score: Option<f64>,
     /// What the last refinement moved the normalizer by, relative to it.
     pub quadrature_error: f64,
+    /// The nearest-point searches the normalizer took.
+    pub searches: usize,
 }
 
 /// The endpoint's records by state; only observed ones are measured.

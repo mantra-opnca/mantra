@@ -126,8 +126,29 @@ $$
 interpolated by piecewise polynomials, whose own error is measured and refused when it is too large.
 The nearest point is found by branch and bound, and `Z` by quadrature split where the nearest point
 switches from one part of the curve to another. Those edges move with the parameters and carry their
-derivatives, so `LaplaceContinuous` has exact derivatives to fourth order. At an exact tie the density
+derivatives, so `LaplaceContinuous` has exact derivatives to fourth order. Where the nearest point runs
+fast along the curve, as it does where such a switch is about to appear, the integral is taken over the
+nearest point's time instead: the value was right either way, its derivatives only this way. At an exact
+tie the density
 is defined and its derivative is not, and a derivative there is refused by name.
+
+**Fit steep curves by quadrature.** The log density has a ridge wherever a response is as near to two
+parts of the curve, and just beside a ridge its second derivative in the random effects is large and of
+the wrong sign. A subject whose conditional mode comes to rest there has a nearly singular conditional
+Hessian, and the `LaplaceContinuous` objective then falls without a matching gain in likelihood: a fit
+can follow that one subject and stop unconverged, though its estimates look reasonable. The
+conditional-Hessian audit names the subject. A normal law fitted to a steep limb can do the same, less
+often. The remedy is adaptive quadrature on the prior-floored
+grid, at several times the cost:
+
+```sh
+mantra fit model.json events.json --optimizer lbfgs --agq-nodes 3 --agq-anchor prior-floored
+```
+
+A subject's mode is searched to a gradient of `1e-8` under this law, whatever the runtime policy's
+looser default: the Laplace term moves with the mode by the law's third derivatives, and at `1e-5` the
+objective was too rough for a line search to finish on. `lbfgs` and `bfgs` are also about ten times
+faster than the default `rtr` here, whose metric for this law is a Monte Carlo one.
 
 **What reads it.** Fitting, evaluation, simulation and the residual table. A record is scored with
 its subject's whole curve, so whatever needs one variance or one weight per record refuses it by name:
@@ -137,9 +158,24 @@ refuses the model, because its events carry no knots.
 
 ## What it does not separate
 
-A wide `s` and a large `T` give nearly the same law on a nearly straight curve. A steep absorption
-phase also lets `Ka`, a lag, their variability and `T` explain one another. The evidence page profiles
-the dispersion against each. Do not read an estimated `s` as a measured timing error.
+The dispersion `s` is one number for error in both directions, measured in the scales you declared.
+[`validation/geometric_residuals/`](../validation/geometric_residuals/README.md) computes the expected
+information of one curve and shows what that number can stand in for:
+
+- **The time scale `T`.** A wider `T` and a smaller `s` give nearly the same law: with only the two
+  unknown their estimates correlate at -0.5 to -0.7. That is why `T` is declared and never estimated.
+- **A lag.** Little with slow absorption, about -0.3 with fast.
+- **`Ka`, `CL` and `V`.** Almost nothing: estimating all three widens the standard error of `s` by
+  under 2%.
+
+The declaration itself carries information, and most where absorption is fast:
+
+- With `Ka` at 5 per hour, declaring `T` at twice the scale the data came from moves the best-fitting
+  `Ka` up by a third and `s` down by a quarter. With `Ka` at 1.2 the same mistake moves `Ka` by 1%.
+- Starting the interval at the first record, and not at the dose, halves that fast `Ka`. Extending it
+  past the last record changes nothing. Declare the interval from the dose.
+
+Do not read an estimated `s` as a measured timing error.
 
 ## Credits
 

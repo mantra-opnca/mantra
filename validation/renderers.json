@@ -1365,6 +1365,40 @@
   ]
  },
  {
+  "script": "render_per_fit_solver.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/ode_solver_cost/reports/per_fit_solver.json"
+  ]
+ },
+ {
+  "script": "render_geometric_residuals.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/geometric_residuals/reports/law.json",
+   "validation/geometric_residuals/reports/study.json"
+  ]
+ },
+ {
+  "script": "render_implicit_solver_cost.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/ode_solver_cost/reports/implicit_solver_cost.json"
+  ]
+ },
+ {
   "script": "render_ode_solver_cost.py",
   "args": [],
   "write": true,

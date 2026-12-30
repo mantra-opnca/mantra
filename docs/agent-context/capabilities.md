@@ -1051,6 +1051,25 @@ score's id and `score_digest`.
 - **Evidence.** `mantra-reference`'s `composite_score.rs` (hand enumeration),
   `validation/composite_scores/`, `examples/models/irt-adas-cog-reduced`.
 
+**Shortest-distance residuals and their likelihood** (issue #501, research,
+`docs/geometric-residuals.md`, `mantra geometric-residuals`, `validation/geometric_residuals/`): how
+near a record is to the whole predicted curve in the time and response plane, with the exchange rate
+between the axes declared.
+
+- **Residuals.** `mantra.geometric-residual-request/v1alpha1` names one endpoint, the geometry (its
+  likelihood's own or declared here) and the random effects (`zero` or each subject's conditional
+  mode). Each record gets its nearest point, distance, scaled vector and search gap, the ordinary
+  vertical residual beside them, and with a dispersion its law: density, moments, probability.
+- **Minimum-distance fit.** `minimum_distance_fit` moves the listed structural parameters of one
+  deterministic curve per subject. Its objective is a loss under its own name, and every reader of a
+  marginal fit refuses the report.
+- **Likelihood.** The `geometric_distance` kind normalizes the same distance over responses at the
+  recorded time. `LaplaceContinuous`, adaptive quadrature and the fixed-effects likelihood fit it with
+  exact derivatives to fourth order; its expected information is the Monte Carlo score's.
+- **Evidence.** An independent NumPy oracle every commit, with three wrong laws that must miss the
+  optimum, and a predeclared recovery study on demand. No default changes and no superiority over a
+  conventional residual error is claimed.
+
 **Virtual population events** (issue #470, `docs/virtual-population-events.md`,
 `mantra generate-events`, `mantra-engine`'s `virtual_population.rs`): a
 `mantra.virtual-population-request/v1alpha1` (arms with dosing and sampling, covariates by law, by

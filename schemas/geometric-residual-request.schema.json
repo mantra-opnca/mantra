@@ -1,0 +1,192 @@
+{
+  "$defs": {
+    "GeometricInterval": {
+      "additionalProperties": false,
+      "description": "The part of the predicted curve a nearest point is sought on, in event time. It is one declared\ninterval for every subject, holds every scored record, and holds no dose, reset or other\nchange of the dynamics after its start.",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "GeometricScale": {
+      "additionalProperties": false,
+      "description": "A length that counts as one unit of distance along an axis: a declared number, never estimated\nand never read from the data.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "Geometry": {
+      "description": "What one unit of distance is, and the part of the curve a nearest point is sought on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The scales, interval and dispersion the endpoint's own `geometric_distance` declares.",
+          "properties": {
+            "kind": {
+              "const": "model",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declared here, for an endpoint with any continuous likelihood.",
+          "properties": {
+            "dispersion": {
+              "description": "The `s` of the normalized law, for the density, the moments and the probability\ntransform of each record. Absent, only distances are reported.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "interval": {
+              "$ref": "#/$defs/GeometricInterval"
+            },
+            "kind": {
+              "const": "declared",
+              "type": "string"
+            },
+            "response_scale": {
+              "$ref": "#/$defs/GeometricScale",
+              "description": "In the endpoint's unit."
+            },
+            "time_scale": {
+              "$ref": "#/$defs/GeometricScale"
+            }
+          },
+          "required": [
+            "kind",
+            "time_scale",
+            "response_scale",
+            "interval"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MinimumDistanceFit": {
+      "additionalProperties": false,
+      "description": "The minimum-distance fit of the structural parameters: one deterministic curve per subject, at\nrandom effects of zero.",
+      "properties": {
+        "estimate": {
+          "description": "The structural parameters estimated; every other parameter keeps the package's value.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gradient_tolerance": {
+          "description": "Converged where the gradient norm under the loss's own Gauss-Newton metric is below it.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "estimate",
+        "max_iterations",
+        "gradient_tolerance"
+      ],
+      "type": "object"
+    },
+    "RandomEffects": {
+      "description": "The random effects each subject's curve is drawn at.",
+      "oneOf": [
+        {
+          "const": "zero",
+          "description": "Every random effect at zero: the curve at the population parameters and the subject's own\ncovariates and doses.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_mode",
+          "description": "Each subject's conditional mode under the model's own likelihood.",
+          "type": "string"
+        }
+      ]
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.geometric-residual-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "endpoint": {
+      "description": "The continuous endpoint whose records are measured against its predicted curve.",
+      "type": "string"
+    },
+    "geometry": {
+      "$ref": "#/$defs/Geometry"
+    },
+    "minimum_distance_fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MinimumDistanceFit"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Fits the curve by the sum of squared distances before anything is reported."
+    },
+    "random_effects": {
+      "$ref": "#/$defs/RandomEffects"
+    },
+    "schema_version": {
+      "const": "mantra.geometric-residual-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "endpoint",
+    "geometry",
+    "random_effects"
+  ],
+  "title": "MANTRA geometric-residual request",
+  "type": "object"
+}

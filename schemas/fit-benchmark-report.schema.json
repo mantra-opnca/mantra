@@ -435,6 +435,10 @@
         "ode_gradient": {
           "$ref": "#/$defs/OdeGradientRealization",
           "description": "How a fixed-effects fit's gradient is taken through an integrated `generic_ode` (issue\n#329, slice 5)."
+        },
+        "ode_solver": {
+          "$ref": "#/$defs/OdeSolverChoice",
+          "description": "Whether the ODE solver is the declared one or left to the fit (issue #476)."
         }
       },
       "type": "object"
@@ -861,6 +865,31 @@
         {
           "const": "contracted_adjoint",
           "description": "The `LaplaceContinuous` gradient of a plan with random effects (issue #455): one forward\nsolve on the random effects' second-order jets and one backward sweep of its accepted steps\nthat carries the log-determinant's third derivatives only as contracted with the held inverse\nHessian. Read only by `bfgs`, `lbfgs`, `rbfgs` and `rtr` (or a search polished by one), on a `generic_ode`\nunder `tsit45_jet` or `vern7_jet`, and refused by name outside its envelope\n(`mantra_engine::contracted_adjoint::refusal`). It is the forward gradient on the same\nstepper to rounding, not its bits.",
+          "type": "string"
+        }
+      ]
+    },
+    "OdeSolverChoice": {
+      "description": "Who chose the ODE solver a fit integrates a `generic_ode` with, and what was chosen (issue\n#476). The solver itself is the runtime policy's solver policy; this says whether that policy is\na declaration or a fit's own choice.",
+      "oneOf": [
+        {
+          "const": "declared",
+          "description": "The runtime policy's solver, as it is declared.",
+          "type": "string"
+        },
+        {
+          "const": "per_fit",
+          "description": "Left to the fit, which chooses one solver before its first evaluation and keeps it\nthroughout, or starts again on the declared one (`mantra_fit::ode_solver`). A request only: a\nresult names the solver that ran, never this. Whatever chooses none runs the declared\nsolver, and work that reads a fit takes the solver the fit names.",
+          "type": "string"
+        },
+        {
+          "const": "tsit45_jet",
+          "description": "What a fit chose: `tsit45_jet` at every derivative order.",
+          "type": "string"
+        },
+        {
+          "const": "vern7_jet",
+          "description": "What a fit chose: `vern7_jet` at every derivative order.",
           "type": "string"
         }
       ]

@@ -1370,8 +1370,21 @@
   "ode-resolution": {
    "class": "core"
   },
+  "per-fit-solver": {
+   "class": "default"
+  },
+  "implicit-solver-cost": {
+   "class": "record",
+   "external": "network access to github.com for the pinned PEtab benchmark collection archive (never committed)"
+  },
   "ode-solver-cost": {
    "class": "record"
+  },
+  "geometric-residuals": {
+   "class": "core"
+  },
+  "geometric-residuals-study": {
+   "class": "heavy"
   },
   "sbml-test-suite": {
    "class": "record",

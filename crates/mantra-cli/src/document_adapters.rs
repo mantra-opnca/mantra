@@ -670,6 +670,7 @@ pub(crate) fn attach(entry: &mut Entry) {
         "plotset" => plotset(entry),
         "mie-bioequivalence-request" => mie_bioequivalence(entry),
         "model-averaging-request" => model_averaging(entry),
+        "geometric-residual-request" => geometric_residuals(entry),
         "mmf-request" => validated(entry, mantra_api::mmf::MmfRequest::validate),
         "mmf-evidence-plan" => validated(entry, mantra_api::mmf::MmfEvidencePlan::validate),
         "mmf-assessment" => validated(entry, mantra_api::mmf::MmfAssessment::validate),
@@ -1343,6 +1344,24 @@ fn validated<T: serde::de::DeserializeOwned + 'static>(
                 &message,
             )],
             Ok(Ok(())) | Err(_) => Vec::new(),
+        }
+    }));
+}
+
+fn geometric_residuals(entry: &mut Entry) {
+    use mantra_api::geometric_residuals::GeometricResidualRequest;
+    entry.owner.standalone = Some(Box::new(|value| {
+        // A body that does not deserialize is the schema layer's to report.
+        let Ok(request) = serde_json::from_value::<GeometricResidualRequest>(value.clone()) else {
+            return Vec::new();
+        };
+        match request.validate() {
+            Ok(()) => Vec::new(),
+            Err(e) => vec![owner_message(
+                "request_invalid",
+                Layer::Standalone,
+                &e.to_string(),
+            )],
         }
     }));
 }

@@ -504,6 +504,12 @@
     "runs": "`just generic-ode-tape-evaluator-profile`; not in `just validation`"
   },
   {
+    "dir": "geometric_residuals",
+    "evidence": "Issue #501, research: shortest-distance residuals and the normalized likelihood of the same distance. Every commit, records, a fitted optimum, a one-effect marginal and simulated draws against an independent NumPy oracle, with three wrong laws that must miss the optimum, and what the dispersion is confused with. On demand, recovery, coverage, calibration and held-out scores over oral, steep and plateau curves with additive, combined, geometric, mistimed and lagged data, rich and sparse, under criteria fixed before the run; every failure in its denominator.",
+    "tier": "every commit",
+    "runs": "`just validation` (`geometric-residuals`, under a minute); `just on-demand geometric-residuals-study`; `cargo test -p mantra-geometric-residuals` and `cargo test -p mantra-engine --test geometric_distance` every commit"
+  },
+  {
     "dir": "geometric_uncertainty",
     "evidence": "Geometry-first single-pass dOFV/uncertainty metrics and matched SIR initialization, including validated full-observed ESS gains.",
     "tier": "every commit",

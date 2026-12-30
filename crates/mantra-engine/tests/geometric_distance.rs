@@ -303,7 +303,8 @@ fn a_law_that_is_not_declared_whole_is_refused() {
         edit(&mut package["scientific_model"]["endpoints"][0]);
         refusal(plan_of(&package))
     };
-    let cases: [(&dyn Fn(&mut Value), &str); 5] = [
+    type Edit<'a> = &'a dyn Fn(&mut Value);
+    let cases: [(Edit, &str); 5] = [
         (
             &|e| e["likelihood"]["time_scale"]["value"] = json!(0.0),
             "the time scale 0 is not a positive number",
@@ -331,4 +332,25 @@ fn a_law_that_is_not_declared_whole_is_refused() {
         let message = refused(edit);
         assert!(message.contains(words), "{words}: {message}");
     }
+}
+
+/// The Laplace term moves with the mode by the law's third derivatives, so its mode is searched past
+/// the runtime policy's looser default, and a normal law's is not.
+#[test]
+fn a_mode_is_searched_to_its_own_tolerance() {
+    let policy = mantra_model::RuntimePolicy::default();
+    assert!(policy.eta_tolerance > 1e-6);
+    let package = model_json();
+    let plan = plan_of(&package).unwrap();
+    let population = with_knots(&package);
+    let own = mantra_engine::evaluate_subject(&plan, &population.subjects[0], &policy).unwrap();
+    assert!(own.converged);
+    assert!(own.gradient_norm <= 1e-8, "{:e}", own.gradient_norm);
+
+    let exact = mantra_model::RuntimePolicy {
+        eta_tolerance: 1e-11,
+        ..policy
+    };
+    let nearer = mantra_engine::evaluate_subject(&plan, &population.subjects[0], &exact).unwrap();
+    assert!((own.laplace_nll - nearer.laplace_nll).abs() < 1e-9);
 }

@@ -1,0 +1,800 @@
+{
+  "$defs": {
+    "FootPoint": {
+      "additionalProperties": false,
+      "description": "A nearest point of the curve.",
+      "properties": {
+        "response": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "response"
+      ],
+      "type": "object"
+    },
+    "GeometricFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "source_row": {
+          "description": "The record, or none where the subject's whole curve failed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "GeometricInterval": {
+      "additionalProperties": false,
+      "description": "The part of the predicted curve a nearest point is sought on, in event time. It is one declared\ninterval for every subject, holds every scored record, and holds no dose, reset or other\nchange of the dynamics after its start.",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "GeometricRecord": {
+      "additionalProperties": false,
+      "description": "One observed record against its subject's curve.",
+      "properties": {
+        "distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "feet": {
+          "description": "Every nearest point, in time order: one unless `status` is `tie`.",
+          "items": {
+            "$ref": "#/$defs/FootPoint"
+          },
+          "type": "array"
+        },
+        "law": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordLaw"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observation": {
+          "format": "double",
+          "type": "number"
+        },
+        "prediction": {
+          "description": "The curve at the recorded time, and the ordinary residual there.",
+          "format": "double",
+          "type": "number"
+        },
+        "scaled_vector": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "signed_distance": {
+          "description": "The distance with the sign of the vertical residual.",
+          "format": "double",
+          "type": "number"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "squared_distance_gap": {
+          "description": "How far below the squared distance the search leaves the true one able to lie.",
+          "format": "double",
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/ProjectionStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "tangential_cosine": {
+          "description": "The scaled vector along the scaled tangent, over the distance: the cosine of their angle,\nzero at a perpendicular foot. Absent at a tie and at a distance of zero.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "vector": {
+          "description": "Observation minus foot, in time and response units and in the metric's; absent at a tie.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "vertical_residual": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "time",
+        "observation",
+        "prediction",
+        "vertical_residual",
+        "status",
+        "feet",
+        "distance",
+        "signed_distance",
+        "squared_distance_gap"
+      ],
+      "type": "object"
+    },
+    "GeometricResidualRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "description": "The continuous endpoint whose records are measured against its predicted curve.",
+          "type": "string"
+        },
+        "geometry": {
+          "$ref": "#/$defs/Geometry"
+        },
+        "minimum_distance_fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinimumDistanceFit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fits the curve by the sum of squared distances before anything is reported."
+        },
+        "random_effects": {
+          "$ref": "#/$defs/RandomEffects"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "endpoint",
+        "geometry",
+        "random_effects"
+      ],
+      "type": "object"
+    },
+    "GeometricScale": {
+      "additionalProperties": false,
+      "description": "A length that counts as one unit of distance along an axis: a declared number, never estimated\nand never read from the data.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "Geometry": {
+      "description": "What one unit of distance is, and the part of the curve a nearest point is sought on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The scales, interval and dispersion the endpoint's own `geometric_distance` declares.",
+          "properties": {
+            "kind": {
+              "const": "model",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declared here, for an endpoint with any continuous likelihood.",
+          "properties": {
+            "dispersion": {
+              "description": "The `s` of the normalized law, for the density, the moments and the probability\ntransform of each record. Absent, only distances are reported.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "interval": {
+              "$ref": "#/$defs/GeometricInterval"
+            },
+            "kind": {
+              "const": "declared",
+              "type": "string"
+            },
+            "response_scale": {
+              "$ref": "#/$defs/GeometricScale",
+              "description": "In the endpoint's unit."
+            },
+            "time_scale": {
+              "$ref": "#/$defs/GeometricScale"
+            }
+          },
+          "required": [
+            "kind",
+            "time_scale",
+            "response_scale",
+            "interval"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Loss": {
+      "additionalProperties": false,
+      "description": "The sum of the squared distances: absent where an observed record was not measured.",
+      "properties": {
+        "not_a_likelihood": {
+          "description": "What the number may not be used for.",
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "sum_of_squared_distances": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "objective",
+        "not_a_likelihood"
+      ],
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": false,
+      "description": "The geometry every distance was measured in.",
+      "properties": {
+        "dispersion": {
+          "description": "The dispersion `s` the law's columns are read at, if there are any.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "interval_end": {
+          "format": "double",
+          "type": "number"
+        },
+        "interval_start": {
+          "format": "double",
+          "type": "number"
+        },
+        "response_scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "response_unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "response_unit_verified": {
+          "description": "Whether the endpoint declares the unit the response scale was checked against.",
+          "type": "boolean"
+        },
+        "signed_distance": {
+          "type": "string"
+        },
+        "support": {
+          "description": "The support of the law's normalization.",
+          "type": "string"
+        },
+        "time_scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "time_unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "time_scale",
+        "response_scale",
+        "interval_start",
+        "interval_end",
+        "time_unit",
+        "response_unit",
+        "response_unit_verified",
+        "support",
+        "signed_distance"
+      ],
+      "type": "object"
+    },
+    "MinimumDistanceEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "start",
+        "estimate"
+      ],
+      "type": "object"
+    },
+    "MinimumDistanceFit": {
+      "additionalProperties": false,
+      "description": "The minimum-distance fit of the structural parameters: one deterministic curve per subject, at\nrandom effects of zero.",
+      "properties": {
+        "estimate": {
+          "description": "The structural parameters estimated; every other parameter keeps the package's value.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gradient_tolerance": {
+          "description": "Converged where the gradient norm under the loss's own Gauss-Newton metric is below it.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "estimate",
+        "max_iterations",
+        "gradient_tolerance"
+      ],
+      "type": "object"
+    },
+    "MinimumDistanceResult": {
+      "additionalProperties": false,
+      "description": "The minimum-distance fit.",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimates": {
+          "items": {
+            "$ref": "#/$defs/MinimumDistanceEstimate"
+          },
+          "type": "array"
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/RtrCoreIteration"
+          },
+          "type": "array"
+        },
+        "loss": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "objective": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/RtrCoreReason"
+        },
+        "start_loss": {
+          "description": "Absent where the loss could not be evaluated.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uncertainty": {
+          "description": "Why there is no covariance.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective",
+        "optimizer",
+        "converged",
+        "reason",
+        "estimates",
+        "uncertainty",
+        "iterations"
+      ],
+      "type": "object"
+    },
+    "ProjectionStatus": {
+      "oneOf": [
+        {
+          "enum": [
+            "at_end"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "interior",
+          "description": "One nearest point inside the interval, where the scaled vector is perpendicular to the\nscaled tangent.",
+          "type": "string"
+        },
+        {
+          "const": "at_start",
+          "description": "The nearest point is an end of the interval and need not be perpendicular.",
+          "type": "string"
+        },
+        {
+          "const": "tie",
+          "description": "Several points of the curve are equally near: `feet` lists them and no direction is given.",
+          "type": "string"
+        }
+      ]
+    },
+    "RandomEffects": {
+      "description": "The random effects each subject's curve is drawn at.",
+      "oneOf": [
+        {
+          "const": "zero",
+          "description": "Every random effect at zero: the curve at the population parameters and the subject's own\ncovariates and doses.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_mode",
+          "description": "Each subject's conditional mode under the model's own likelihood.",
+          "type": "string"
+        }
+      ]
+    },
+    "RecordCounts": {
+      "additionalProperties": false,
+      "description": "The endpoint's records by state; only observed ones are measured.",
+      "properties": {
+        "excluded": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "measured": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ties": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observed",
+        "measured",
+        "missing",
+        "excluded",
+        "ties"
+      ],
+      "type": "object"
+    },
+    "RecordLaw": {
+      "additionalProperties": false,
+      "description": "The normalized law `exp(-d^2 / (2 s^2)) / Z(t)` of the response at the record's time.",
+      "properties": {
+        "log_normalizer": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "negative_log_density": {
+          "format": "double",
+          "type": "number"
+        },
+        "normal_score": {
+          "description": "Its standard normal quantile; absent where the probability is 0 or 1 to the last bit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "probability": {
+          "description": "The probability of a response at or below the observation: uniform under the law.",
+          "format": "double",
+          "type": "number"
+        },
+        "quadrature_error": {
+          "description": "What the last refinement moved the normalizer by, relative to it.",
+          "format": "double",
+          "type": "number"
+        },
+        "searches": {
+          "description": "The nearest-point searches the normalizer took.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standard_deviation": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "negative_log_density",
+        "log_normalizer",
+        "mean",
+        "standard_deviation",
+        "probability",
+        "quadrature_error",
+        "searches"
+      ],
+      "type": "object"
+    },
+    "RtrCoreIteration": {
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "hit_boundary": {
+          "type": "boolean"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "rho": {
+          "description": "Actual over predicted reduction of the trial; `None` when the trial was infeasible or not\nevaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "step_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "subproblem": {
+          "description": "`tcg`, or `cauchy` when the curvature-disagreement guard replaced the Newton model.",
+          "type": "string"
+        },
+        "trial_natural": {
+          "description": "The natural coordinates of the trial point this iteration evaluated (accepted or not).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "iteration",
+        "value",
+        "gradient_norm",
+        "radius",
+        "step_norm",
+        "accepted",
+        "hit_boundary",
+        "subproblem"
+      ],
+      "type": "object"
+    },
+    "RtrCoreReason": {
+      "oneOf": [
+        {
+          "enum": [
+            "gradient_tolerance",
+            "objective_plateau",
+            "max_iterations"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "radius_collapsed",
+          "description": "The radius collapsed with no accepted step: at a constraint-limited point or a genuine stall.",
+          "type": "string"
+        },
+        {
+          "const": "not_differentiable",
+          "description": "The gradient is not defined at the iterate (a nonsmooth criterion): never smoothed.",
+          "type": "string"
+        },
+        {
+          "const": "infeasible_start",
+          "description": "The start point is infeasible or not evaluable; nothing was run.",
+          "type": "string"
+        }
+      ]
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.geometric-residual-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "counts": {
+      "$ref": "#/$defs/RecordCounts"
+    },
+    "failures": {
+      "description": "Subjects whose curve could not be predicted or resolved, and records whose law failed. They\nstay in the counts.",
+      "items": {
+        "$ref": "#/$defs/GeometricFailure"
+      },
+      "type": "array"
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MinimumDistanceResult"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "loss": {
+      "$ref": "#/$defs/Loss"
+    },
+    "metric": {
+      "$ref": "#/$defs/Metric"
+    },
+    "model_semantic_hash": {
+      "description": "The package the curves are of, at the values it was given with.",
+      "type": "string"
+    },
+    "random_effects": {
+      "description": "What the curves' random effects are, and under which likelihood a mode was sought.",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/GeometricRecord"
+      },
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/GeometricResidualRequest"
+    },
+    "schema_version": {
+      "const": "mantra.geometric-residual-report/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_semantic_hash",
+    "request",
+    "metric",
+    "random_effects",
+    "records",
+    "counts",
+    "loss",
+    "failures"
+  ],
+  "title": "MANTRA geometric-residual report",
+  "type": "object"
+}

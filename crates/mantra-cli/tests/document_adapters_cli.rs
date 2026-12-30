@@ -629,3 +629,34 @@ fn a_model_averaging_request_is_judged_by_its_owner() {
         "{found:?}"
     );
 }
+
+/// A geometric-residual request is judged by its own crate's rules, alone.
+#[test]
+fn a_geometric_residual_request_is_judged_by_its_owner() {
+    let dir = scratch("geometric");
+    let hours = |v: f64| serde_json::json!({"value": v, "unit": {"symbol": "h"}});
+    let mut request = serde_json::json!({
+        "schema_version": "mantra.geometric-residual-request/v1alpha1",
+        "endpoint": "DV",
+        "geometry": {
+            "kind": "declared",
+            "time_scale": hours(0.25),
+            "response_scale": {"value": 0.5, "unit": {"symbol": "mg/L"}},
+            "interval": {"start": 0.0, "end": 24.0, "unit": {"symbol": "h"}}
+        },
+        "random_effects": "zero"
+    });
+    let (passed, report) = check(&write(&dir.join("good.json"), &request), &[]);
+    assert!(passed, "{:?}", diagnostics(&report));
+    assert_eq!(state(&report, "standalone"), "passed");
+    request["geometry"]["time_scale"] = hours(-1.0);
+    let (passed, report) = check(&write(&dir.join("negative.json"), &request), &[]);
+    assert!(!passed);
+    let found = diagnostics(&report);
+    assert!(
+        found
+            .iter()
+            .any(|(c, _, m)| c == "request_invalid" && m.contains("time scale")),
+        "{found:?}"
+    );
+}

@@ -12,11 +12,11 @@ import argparse
 import json
 import subprocess
 import tempfile
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from scipy import optimize, stats
+from scipy import integrate, optimize, stats
 
 from geometric_oracle import WRONG, Law, oral
 
@@ -29,6 +29,11 @@ END = 12.0
 TIMES = [0.1, 0.2, 0.35, 0.6, 1.0, 2.0, 4.0, 8.0, 12.0]
 # Where the curve is steep the normalizer moves most with the absorption rate.
 ABSORPTION = [0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.6]
+# The study's scales and designs (`protocol.json`), where no data are drawn.
+STUDY_SCALES = (0.25, 0.25)
+DESIGNS = {"rich": [0.1, 0.25, 0.5, 0.75, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0],
+           "sparse": [0.5, 2.0, 8.0, 24.0]}
+LAG = 0.05
 
 
 class Runner:
@@ -40,7 +45,7 @@ class Runner:
     def file(self, document):
         self.count += 1
         path = self.scratch / f"{self.count}.json"
-        path.write_text(json.dumps(document))
+        path.write_bytes(json.dumps(document).encode())
         return str(path)
 
     def __call__(self, *args):
@@ -213,8 +218,97 @@ def simulated(run, root):
                            and control < 1e-6 and all(abs(v) < 4 for v in z.values()))}
 
 
+def expected_information(curve_of, theta, times, scales, interval):
+    """The law's Fisher information over `times` in `theta`, whose last two are `ln T` and `ln s`."""
+    theta, total = np.asarray(theta, float), 0.0
+
+    def law(at):
+        return Law(curve_of(at[:-2]), *interval, scales[0] * np.exp(at[-2]), scales[1], pieces=1600)
+
+    step = 1e-3 * np.eye(len(theta))
+    around = [(law(theta + h), law(theta - h)) for h in step]
+    for t in times:
+        table = law(theta).at(t, np.exp(theta[-1]), 801)
+        y, density = table["y"], np.gradient(table["cdf"], table["y"])
+        score = np.array([
+            (up.nll(t, y, np.exp((theta + h)[-1]), 801) - down.nll(t, y, np.exp((theta - h)[-1]), 801))
+            / 2e-3 for h, (up, down) in zip(step, around)])
+        total = total + integrate.trapezoid(density * score[:, None] * score[None], y, axis=2)
+    return total
+
+
+def inflation(information, names, estimated):
+    """How many times wider the dispersion's standard error is with `estimated` unknown than known."""
+    at = [names.index(n) for n in (*estimated, "s")]
+    own = information[np.ix_(at, at)]
+    return float(np.sqrt(np.linalg.inv(own)[-1, -1] * own[-1, -1]))
+
+
+def confounding(run, root):
+    """What the dispersion is confused with: the expected information of one curve, no data drawn."""
+    names = ["CL", "V", "Ka", "lag", "T", "s"]
+    cells = []
+    for truth, ka in (("slow absorption", 1.2), ("fast absorption", 5.0)):
+        for design, times in DESIGNS.items():
+            information = expected_information(
+                lambda at: oral(*np.exp(at[:3]), lag=at[3]), [np.log(4.0), np.log(20.0), np.log(ka),
+                LAG, 0.0, np.log(0.8)], times, STUDY_SCALES, (0.0, 24.0))
+            unit = np.sqrt(np.diag(information))
+            pair = -information / np.outer(unit, unit)
+            cells.append({"curve": truth, "design": design, "records": len(times),
+                          "pairwise_correlation": {n: float(pair[i, -1]) for i, n in enumerate(names[:-1])},
+                          "standard_error_ratio": {
+                              "CL, V, Ka": inflation(information, names, ("CL", "V", "Ka")),
+                              "and a lag": inflation(information, names, ("CL", "V", "Ka", "lag")),
+                              "and T": inflation(information, names, ("CL", "V", "Ka", "T"))}})
+    bends = []
+    for k in (0.5, 2.0, 8.0):
+        information = expected_information(
+            lambda at: lambda u: 0.5 * np.exp(at[0]) * np.asarray(u, float) ** 2,
+            [np.log(k), 0.0, 0.0], np.linspace(-1.0, 1.0, 9), (0.5, 0.5), (-2.0, 2.0))
+        unit = np.sqrt(np.diag(information))
+        bends.append({"curvature": k,
+                      "pairwise_correlation": float(-information[0, 2] / (unit[0] * unit[2]))})
+    finite = [v for c in cells for v in c["standard_error_ratio"].values()]
+    return {"cells": cells, "parabola": bends,
+            "passed": bool(np.isfinite(finite).all() and min(finite) >= 1.0 - 1e-6)}
+
+
+def shifted(case):
+    """Where the expected likelihood is least when a declared number is not the generating one."""
+    ka, change, scales, interval = case
+    truth = np.log([4.0, 20.0, ka, 0.8])
+    own = Law(oral(*np.exp(truth[:3])), 0.0, 24.0, *STUDY_SCALES, pieces=1600)
+    tables = []
+    for t in DESIGNS["rich"]:
+        table = own.at(t, 0.8, 401)
+        tables.append((t, table["y"], np.gradient(table["cdf"], table["y"])))
+
+    def expected(at):
+        law = Law(oral(*np.exp(at[:3])), *interval, *scales, pieces=1600)
+        return sum(integrate.trapezoid(d * law.nll(t, y, np.exp(at[3]), 401), y) for t, y, d in tables)
+
+    done = optimize.minimize(expected, truth, method="Nelder-Mead",
+                             options={"xatol": 1e-4, "fatol": 1e-7, "maxiter": 400})
+    return {"ka": ka, "change": change, "converged": bool(done.success),
+            "relative_change": dict(zip(("CL", "V", "Ka", "s"), np.expm1(done.x - truth).tolist()))}
+
+
+def sensitivity(run, root):
+    """The declared interval and time scale changed, the data's law left as it was."""
+    time, response = STUDY_SCALES
+    cases = [(ka, change, scales, interval) for ka in (1.2, 5.0) for change, scales, interval in (
+        ("interval from the first record", STUDY_SCALES, (DESIGNS["rich"][0], 24.0)),
+        ("interval to 48 h", STUDY_SCALES, (0.0, 48.0)),
+        ("T halved", (time / 2, response), (0.0, 24.0)),
+        ("T doubled", (2 * time, response), (0.0, 24.0)))]
+    with ThreadPoolExecutor(max_workers=len(cases)) as pool:
+        rows = list(pool.map(shifted, cases))
+    return {"cases": rows, "passed": all(r["converged"] for r in rows)}
+
+
 CHECKS = {"records": records, "optimum": optimum, "one_effect_marginal": marginal,
-          "simulation": simulated}
+          "simulation": simulated, "confounding": confounding, "sensitivity": sensitivity}
 
 
 def main():
@@ -234,7 +328,7 @@ def main():
               "passed": all(c["passed"] for c in checks.values()), "checks": checks}
     path = args.output or root / "validation/geometric_residuals/reports/law.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n")
+    path.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(json.dumps(report, indent=2))
     if not report["passed"]:
         raise SystemExit("a check failed")

@@ -217,7 +217,9 @@ fn the_fit_ends_where_the_brute_force_loss_is_least() {
     let (least, start) = (brute_loss(p), brute_loss([4.0, 20.0, 1.2]));
     assert!((fit.start_loss.unwrap() - start).abs() < 1e-5);
     assert!((fit.loss.unwrap() - least).abs() < 1e-5);
-    assert_eq!(fit.loss, report.loss.sum_of_squared_distances);
+    // The report squares each record's distance, itself a root: one loss, to rounding.
+    let reported = report.loss.sum_of_squared_distances.unwrap();
+    assert!((fit.loss.unwrap() - reported).abs() <= 1e-14 * reported);
     assert!(least < start - 0.01, "{least} from {start}");
     for i in 0..3 {
         for factor in [0.97, 1.03] {

@@ -158,6 +158,7 @@ const PARAMETER_KEYS: &[&str] = &[
     "typical_value",
     "spread",
     "scale",
+    "dispersion",
 ];
 
 /// Keys whose string value names an individual parameter (a component's slots, a dose value's

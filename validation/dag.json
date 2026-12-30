@@ -3873,6 +3873,14 @@
     "validation/adppk_binding"
    ],
    "after": []
+  },
+  {
+   "command": "just geometric-residuals",
+   "seconds": 0.0,
+   "writes": [
+    "geometric_residuals"
+   ],
+   "after": []
   }
  ],
  "epilogue": [

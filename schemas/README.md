@@ -85,3 +85,16 @@ variability diagnostic's derived moments (`natural_mean`, `natural_variance`, ..
 - `mantra.data-artifact/v1alpha1` gains the kinds `virtual_population_request` and
   `virtual_population_report` and an optional `generated_from`: additive, so a recorded artifact
   stays valid; a binary from before them cannot read an artifact that carries them.
+
+## Shortest-distance residuals (issue #501)
+
+- New: `mantra.geometric-residual-request/v1alpha1` and `mantra.geometric-residual-report/v1alpha1`
+  (`docs/geometric-residuals.md`).
+- `mantra.model-package/v1alpha5` gains the likelihood kind `geometric_distance`: additive, so a
+  recorded package stays valid and keeps its hash; a binary from before it refuses a package that
+  declares it.
+
+## The ODE solver a fit chose (issue #476)
+
+An execution record gains an optional `ode_solver`, absent wherever the declared solver ran, so a
+document written before it reads as before.

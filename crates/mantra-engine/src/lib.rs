@@ -10799,7 +10799,7 @@ pub fn warm_start_converged(
     }
     let gradient = basis.gradient(&start, &at_seed.gradient);
     // The search's own test, `norm <= tolerance`, so that a norm that is not a number fails it.
-    let stops = basis.gradient_norm(&gradient) <= policy.eta_tolerance;
+    let stops = basis.gradient_norm(&gradient) <= geometric::mode_tolerance(model, policy);
     if !stops {
         return None;
     }

@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.geometric-residuals-protocol/v1alpha1",
   "issue": 501,
-  "declared": "2026-12-30, before any replicate of the full study was run. Replicate counts were set from the run time of smoke replicates on the smoke seed alone.",
+  "declared": "2026-12-30, before any replicate of the full study was run. The optimizer, replicate counts and time limit were set from the run time of smoke replicates on the smoke seed alone: `lbfgs`, `bfgs` and the default `rtr` reach the same optimum there, and `rtr` takes about ten times as long because its metric is a Monte Carlo one. The quadrature arm was added at the same time, because a smoke fit of the steep curve followed one subject's nearly singular conditional Hessian under `LaplaceContinuous`, which left gradients of 1e4 and more where quadrature left less than 0.1. No criterion reads that arm, and no criterion was changed. The two conventional laws are fitted by `rtr`, the default, because in the smoke run `lbfgs` stopped at their optimum without meeting its gradient test; both optimizers minimize the same objective.",
   "dose": 100.0,
   "interval": [0.0, 24.0],
   "analysis_scales": {"time_h": 0.25, "response_mg_per_l": 0.25},
@@ -23,10 +23,15 @@
   },
   "tiers": {
     "curve": {"subjects": 8, "variances": {}, "analyses": ["additive", "combined", "geometric", "minimum_distance"]},
-    "population": {"subjects": 24, "variances": {"CL": 0.06, "V": 0.04, "Ka": 0.1}, "analyses": ["additive", "combined", "geometric"]}
+    "population": {"subjects": 24, "variances": {"CL": 0.06, "V": 0.04, "Ka": 0.1}, "analyses": ["additive", "combined", "geometric", "geometric_quadrature"]}
   },
   "start": {"structural_factor": 1.3, "variance": 0.1, "additive_sd": 0.3, "proportional_cv": 0.1, "dispersion": 1.0},
-  "fit": {"optimizer": "rtr", "max_iterations": 60, "time_limit_s": 300},
+  "fit": {
+    "conventional": {"optimizer": "rtr", "max_iterations": 100},
+    "geometric": {"optimizer": "lbfgs", "max_iterations": 60},
+    "time_limit_s": 300
+  },
+  "quadrature": {"nodes": 3, "anchor": "prior-floored", "design": "rich", "replicates": 10, "time_limit_s": 1200},
   "seeds": {"smoke": 5010, "full": 50100},
   "replicates": {"smoke": {"curve": 1, "population": 1}, "full": {"curve": 100, "population": 40}},
   "criteria": {

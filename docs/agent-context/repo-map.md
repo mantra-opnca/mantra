@@ -70,6 +70,10 @@ crates/
                        only by a declared rule, and a repeated amount is never a dose. ADaM conformance
                        is never evaluated or claimed. `validation/adppk_binding/` is the evidence
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
+                       `geometric.rs` (#501): a curve from its knots with its own error, the nearest
+                       point by branch and bound with a stated gap, and the law `exp(-d^2 / 2 s^2) / Z`
+                       with moving panel edges on every carrier; `geometric/records.rs` adds the knots
+                       to a subject and scores its records;
                        `steady_state.rs` (#495): the periodic state a steady-state reset sets, on every
                        carrier, and the refusals of what has none (`mantra-reference`'s is the oracle);
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
@@ -543,6 +547,14 @@ crates/
                        plan (`target.rs`), the weighted mixture (`combine.rs`), eligibility and the three
                        procedures (`run.rs`), dose and bioequivalence decisions read from the mixture
                        (`decision.rs`); `mantra-reference`'s `model_averaging.rs` is the oracle
+  mantra-geometric-residuals  shortest-distance residuals of one endpoint (#501, research,
+                       docs/geometric-residuals.md, `mantra geometric-residuals`): the request
+                       (`request.rs`), each record's nearest point, distance, scaled vector and, with a
+                       dispersion, its law (`residuals.rs`), the minimum-distance fit of one
+                       deterministic curve per subject (`fit.rs`), its own objective and never a
+                       likelihood, and the report (`report.rs`). The curve, the search and the law are
+                       `mantra-engine`'s `geometric.rs`; `mantra-reference`'s `geometric_distance.rs` is
+                       the oracle
   mantra-mmf           Model Master File evidence assembly (#328, docs/mmf.md, `mantra mmf check|build|
                        verify`), above `mantra-project` and `mantra-interop`, which never depend on it: the
                        request (`request.rs`), the evidence plan pinned to it (`plan.rs`), the assessment and

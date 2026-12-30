@@ -383,7 +383,10 @@ fn what_a_composite_target_cannot_mean_is_refused_by_name() {
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("share a latent path"), "{error}");
+    assert!(
+        error.contains("scored with their subject (a hidden-Markov path"),
+        "{error}"
+    );
 }
 
 /// The oracle's items at one assessment's records: the record's own prediction for each item.

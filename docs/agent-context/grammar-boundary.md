@@ -211,6 +211,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.
+- The `geometric_distance` likelihood (#501, research, `docs/geometric-residuals.md`,
+  `mantra-model`'s `geometric_distance.rs`): a record's law is `exp(-d^2 / (2 s^2)) / Z(t)`, `d` its
+  shortest distance to the subject's whole curve over a declared interval, in declared `time_scale`
+  and `response_scale`. The dispersion `s` is a dimensionless residual parameter; `T`, `S` and the
+  interval are never estimated and never defaulted.
+  - It reads a trajectory, not a prediction: the engine adds 97 knots to each subject as missing
+    records (`with_curve_knots`) and scores the subject as one visit, the route a hidden chain uses.
+    A command that builds its own events carries no knots and refuses the model by name.
+  - It has no per-record variance or Fisher weight (`ExpectedInformationSupport::MonteCarloScore`),
+    so every reader of one refuses it.
+  - Refused by name: an interval that crosses a dose, reset or switch or leaves out a record, a
+    censored record, a curve its knots do not resolve, and a derivative at an exact tie.
 - `bounded_variability` (#109) declares that an individual parameter's etas/kappas act additively on
   its population parameter's chart (`additive`, `exponential`, `inverse_logit`, `reflected_exponential`
   — a required `form` matching the domain, never defaulted; `less_than` is the upper-only domain). It

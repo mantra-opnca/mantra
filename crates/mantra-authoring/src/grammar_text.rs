@@ -1224,10 +1224,7 @@ mod tests {
             message.starts_with("`nonsense` is not one of additive_normal(...), "),
             "{message}"
         );
-        assert!(
-            message.ends_with(", hidden_markov_member(...)"),
-            "{message}"
-        );
+        assert!(message.ends_with(", geometric_distance(...)"), "{message}");
         let (_, message) = refusal("ObservationLikelihood", "[1, 2]");
         assert!(
             message.starts_with("`[1, 2]` is none of additive_normal(...)"),

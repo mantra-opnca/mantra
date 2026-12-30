@@ -479,6 +479,22 @@ simulation and refitting, never a test read off one fit.
   subjects, wrong on a boundary), mapped power and every geometry diagnostic missed their gates,
   and no design search was built. `validation/model_discrimination/` is the evidence.
 
+**Shortest-distance analyses** (issue #501, research, `docs/geometric-residuals.md`,
+`mantra-geometric-residuals`, `mantra geometric-residuals`) are two estimands kept apart.
+- The minimum-distance curve minimizes a sum of squared scaled distances. It is a loss with its own
+  name, never a likelihood: no standard error, AIC, BIC, likelihood ratio or random effect, and every
+  reader of a marginal fit refuses it.
+- The `geometric_distance` likelihood divides by `Z(t)`, integrated over responses at the recorded
+  time with a new nearest point at each. Dropping `Z`, using a tangent, or holding the foot are
+  different laws, and each must fail the evidence.
+- The foot is a diagnostic, never an imputed time, and no record's time changes. `T`, `S` and the
+  interval are declared before the data are read and never estimated from them.
+- A tie keeps its value and has no derivative; an unresolved search or curve is a named failure.
+- Beside a tie the log density is sharply concave the wrong way in the random effects, so a
+  `LaplaceContinuous` fit on a steep curve can follow one subject's nearly singular Hessian. The audit
+  names it and the remedy is quadrature on the prior-floored grid; never damp the block or drop it.
+- A mode under this law is searched to `1e-8` (`geometric::mode_tolerance`), and no other plan's is.
+
 A **tuning sweep** (issue #176, `docs/tuning.md`, `mantra-tuning`, `mantra project tune`) runs
 declared modeling and analysis choices inside a project.
 - A `mantra.tuning-request/v1alpha1` pins the base revision, view and `fit` analysis by id and

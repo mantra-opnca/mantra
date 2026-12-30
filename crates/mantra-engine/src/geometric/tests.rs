@@ -246,7 +246,7 @@ fn derivatives_across_moving_boundaries_are_those_of_the_value() {
             .fold((0, 0), |(s, e), p| match p.upper {
                 Edge::Switch { .. } => (s + 1, e),
                 Edge::End { .. } => (s, e + 1),
-                Edge::Held(_) => (s, e),
+                Edge::Held { .. } | Edge::Turn { .. } => (s, e),
             });
         let carrier = CarriedCurve {
             curve: &curve,
@@ -417,4 +417,182 @@ fn a_tie_has_a_density_and_no_derivative() {
         .unwrap()
         .value
         .is_finite());
+}
+
+/// A steep oral curve under `ln Ka = shift + ln 4.3396`.
+fn absorbed(shift: f64) -> (Curve, Vec<HigherOrderDual>) {
+    let (rate, volume) = (0.1873, 21.063);
+    let parameters = [seeded(1, 0, math::ln(4.3396) + shift)];
+    carried(0.0, 24.0, &parameters, |u, p| {
+        let ka = p[0].exp();
+        let gone = HigherOrderDual::constant(math::exp(-rate * u), 1);
+        ka.scale(100.0 / volume)
+            .divide(&ka.subtract(&HigherOrderDual::constant(rate, 1)))
+            .multiply(&gone.subtract(&ka.scale(-u).exp()))
+    })
+}
+
+/// Where a jump of the nearest point is born, the foot runs along the curve without bound while the
+/// law's value stays smooth. Panels refined on the value alone gave second derivatives off by a tenth
+/// there, and a fit could not tell its own optimum.
+#[test]
+fn derivatives_hold_where_a_jump_of_the_nearest_point_is_born() {
+    let scales = GeometricScales {
+        time: 0.25,
+        response: 0.25,
+    };
+    let (mut without, mut with) = (0, 0);
+    for step in -4..=16 {
+        let at = |shift: f64| {
+            let (curve, knots) = absorbed(shift);
+            let law = law(&curve, scales, 0.75, 0.81366);
+            let panels = law.panels().unwrap();
+            let jumps = panels.panels.iter().any(
+                |p| matches!(p.upper, Edge::Switch { from, to, .. } if !from.at_end && !to.at_end),
+            );
+            let carrier = CarriedCurve {
+                curve: &curve,
+                knots: &knots,
+                dimension: 1,
+            };
+            let log = carrier
+                .log_normalizer(&law, &panels, &HigherOrderDual::constant(0.81366, 1))
+                .unwrap();
+            (log, jumps)
+        };
+        let centre = 1e-3 * f64::from(step);
+        let (here, jumps) = at(centre);
+        if jumps {
+            with += 1;
+        } else {
+            without += 1;
+        }
+        let h = 1e-4;
+        let (above, below) = (at(centre + h).0, at(centre - h).0);
+        let second = (above.d1[0] - below.d1[0]) / (2.0 * h);
+        let third = (above.d2[0][0] - below.d2[0][0]) / (2.0 * h);
+        assert!(
+            (here.d2[0][0] - second).abs() <= 1e-3,
+            "at {centre}: {} against {second}",
+            here.d2[0][0]
+        );
+        // The third is continuous and turns a corner at the birth itself.
+        assert!(
+            (here.d3[[0, 0, 0]] - third).abs() <= 0.05 * third.abs().max(1.0),
+            "at {centre}: {} against {third}",
+            here.d3[[0, 0, 0]]
+        );
+    }
+    assert!(without >= 3 && with >= 3, "{without} without, {with} with");
+}
+
+/// Responses whose nearest point is the start of the interval, on a curve that leaves it slowly.
+#[test]
+fn a_foot_at_an_end_is_the_end() {
+    let curve = curve(0.0, 24.0, |u| {
+        10.0 * (math::exp(-0.2 * u) - math::exp(-0.4 * u))
+    });
+    let scales = GeometricScales {
+        time: 0.25,
+        response: 0.3,
+    };
+    for k in 0..60 {
+        let v = -8.0 + 0.1 * f64::from(k);
+        let foot = curve.project(scales, 1.0, v).foot();
+        assert!(
+            foot.at_end && foot.time == 0.0,
+            "{v}: a foot at {}",
+            foot.time
+        );
+    }
+    for (time, dispersion) in [(1.0, 2.0), (1.5, 2.0), (2.0, 2.0)] {
+        let law = law(&curve, scales, time, dispersion);
+        let found = law.panels().unwrap().normalizer;
+        let (low, high, n) = (-8.0, 12.0, 20_000);
+        let width = (high - low) / f64::from(n);
+        let brute: f64 = (0..n)
+            .map(|k| law.kernel(&law.foot(low + (f64::from(k) + 0.5) * width)))
+            .sum::<f64>()
+            * width;
+        assert!(
+            (found / brute - 1.0).abs() <= 1e-7,
+            "{time}: {found} against {brute}"
+        );
+    }
+}
+
+/// Each derivative order against differences of the one below, for records in the middle of the
+/// interval and at both its ends, where the response the end is the foot of moves with the curve.
+#[test]
+fn every_order_holds_at_every_time() {
+    let scales = GeometricScales {
+        time: 0.8,
+        response: 0.5,
+    };
+    for time in [0.0, 0.4, 1.1, 2.5, 6.0, 11.0, 12.0] {
+        let at = |shift: f64| {
+            let volume = 18.462;
+            let parameters = [seeded(1, 0, math::ln(4.51) + shift)];
+            let (curve, knots) = carried(0.0, 12.0, &parameters, |u, p| {
+                let rate = p[0].exp().scale(1.0 / volume);
+                let ka = 1.4657;
+                let gone = HigherOrderDual::constant(math::exp(-ka * u), 1);
+                HigherOrderDual::constant(100.0 / volume * ka, 1)
+                    .divide(&HigherOrderDual::constant(ka, 1).subtract(&rate))
+                    .multiply(&rate.scale(-u).exp().subtract(&gone))
+            });
+            let law = law(&curve, scales, time, 0.4);
+            let panels = law.panels().unwrap();
+            CarriedCurve {
+                curve: &curve,
+                knots: &knots,
+                dimension: 1,
+            }
+            .log_normalizer(&law, &panels, &HigherOrderDual::constant(0.4, 1))
+            .unwrap()
+        };
+        let h = 3e-4;
+        let (here, above, below) = (at(0.0), at(h), at(-h));
+        let slope = |f: fn(&HigherOrderDual) -> f64| (f(&above) - f(&below)) / (2.0 * h);
+        for (order, found, expected) in [
+            (1, here.d1[0], slope(|z| z.value)),
+            (2, here.d2[0][0], slope(|z| z.d1[0])),
+            (3, here.d3[[0, 0, 0]], slope(|z| z.d2[0][0])),
+            (4, here.d4[[0, 0, 0, 0]], slope(|z| z.d3[[0, 0, 0]])),
+        ] {
+            // The curve's own polynomials meet with a jump in their high derivatives.
+            let tolerance = if order == 4 { 1e-4 } else { 1e-5 };
+            assert!(
+                (found - expected).abs() <= tolerance * (1.0 + expected.abs()),
+                "order {order} at {time}: {found} against {expected}"
+            );
+        }
+    }
+}
+
+/// A response far off the curve, whose distance only falls towards an end: the end is its nearest
+/// point. Halving a piece comes near it and stays above it, so a search that never offers the end
+/// itself keeps no point where the record is at the end, whose own distance is the lower one.
+#[test]
+fn an_end_the_distance_falls_towards_is_a_candidate() {
+    let scales = GeometricScales {
+        time: 0.25,
+        response: 0.25,
+    };
+    let k = 0.2;
+    let c = curve(0.0, 24.0, |u| {
+        5.0 * 5.0 / (5.0 - k) * (math::exp(-k * u) - math::exp(-5.0 * u))
+    });
+    for s in [1e3, 1e6, 1e12] {
+        let at = law(&c, scales, 0.0, s);
+        // At the wider laws every point of the curve is as near, to rounding.
+        let projected = c.project(scales, 0.0, -REACH * s * scales.response);
+        assert_eq!(projected.foot().time, 0.0);
+        assert!(s > 1e3 || projected.feet.len() == 1);
+        assert!(at.panels().unwrap().normalizer.is_finite());
+    }
+    for s in [0.0, f64::NAN, f64::INFINITY, 1e160] {
+        let refused = refuse_unresolved(&c, scales, s).unwrap_err().to_string();
+        assert!(refused.contains("dispersion"), "{refused}");
+    }
 }
