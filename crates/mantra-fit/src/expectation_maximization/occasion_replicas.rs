@@ -353,7 +353,7 @@ impl OccasionReplicas {
             return refuse("its period effects are nested in its occasions");
         }
         if !plan.pi_held.is_empty() || !plan.pi_held_cells.is_empty() {
-            return refuse("a held occasion covariance beside its replicas has no derived M-step");
+            return refuse("a held occasion covariance is not carried to its replicas");
         }
         let Some(block) = &plan.occasion_block else {
             return Ok(None);
@@ -507,6 +507,17 @@ impl OccasionReplicas {
             block.covariance_cholesky = Some(factor);
         }
         Ok(self.source.with_model_values(model)?.model.clone())
+    }
+
+    /// What a posterior sample says of the form it was drawn in: its population coordinates are
+    /// the plan's own.
+    pub(crate) fn sampling_note(&self) -> String {
+        format!(
+            "the posterior was sampled on the plan's single-level form, an effect per occasion \
+             ({} at most) with one shared covariance: retained effects are named by occasion, and \
+             a subject's absent occasions are drawn from their prior",
+            self.groups
+        )
     }
 
     /// What a result says of the form its stage ran on.

@@ -271,7 +271,9 @@ fn refuse_installed_unless_batched(
 ) -> Result<()> {
     if policy.execution.ode_gradient != OdeGradientRealization::ContractedAdjoint {
         return Err(mantra_types::MantraError::Unsupported(format!(
-            "{entry_point}: at a device back end a Laplace fit's gradient is the contracted              adjoint's, which is declared: add `--ode-gradient contracted_adjoint` (the forward              gradient has no batched form)"
+            "{entry_point}: at a device back end a Laplace fit's gradient is the contracted \
+             adjoint's, which is declared: add `--ode-gradient contracted_adjoint` (the forward \
+             gradient has no batched form)"
         )));
     }
     mantra_engine::check_populations_together(plan, policy)?;

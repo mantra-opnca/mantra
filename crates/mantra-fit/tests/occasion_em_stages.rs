@@ -558,3 +558,129 @@ fn a_marginal_single_level_entry_still_refuses_an_occasion_plan() {
     .to_string();
     assert!(error.contains("fits single-level plans"), "{error}");
 }
+
+/// Issue #494: both samplers on an occasion plan give the posterior its written-out density has.
+/// The occasion variance and the residual SD are free, so their posterior is a two-dimensional
+/// quadrature of the exact marginal likelihood under the declared prior: a copy of an occasion
+/// effect with a covariance of its own, or a prior bound to another coordinate, moves it.
+#[test]
+fn the_samplers_give_the_exact_posterior_in_the_packages_own_coordinates() {
+    use mantra_fit::posterior_sampling::{fit_posterior_sampling, PosteriorSamplingPolicy};
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    use mantra_model::SemanticId;
+    let (subjects, population) = data(12);
+    let free = plan();
+    let id = |s: &str| SemanticId(s.into());
+    let request = HeldParameterRequest::new(vec![
+        HeldTarget::Parameter { id: id("A") },
+        HeldTarget::Parameter { id: id("B") },
+        HeldTarget::RandomEffectGroup {
+            block: id("IIV"),
+            effects: vec![id("ETA_A"), id("ETA_B")],
+        },
+    ]);
+    let held = resolve_held_parameters(&free.model, &request).unwrap();
+    let plan = free.with_held_parameters(&held).unwrap();
+
+    let (centre, spread) = (math::ln(0.3), 0.5);
+    let (mode, df) = (0.09, 6.0);
+    let prior = json!({
+        "schema_version": "mantra.population-prior/v1alpha1", "factors": [
+        {"kind": "scalar", "parameter": "SIGMA_ADD", "measure": "chart", "chart": "log_positive",
+         "family": {"kind": "normal", "mean": centre, "dispersion": {"sd": spread}}},
+        {"kind": "inverse_wishart", "block": "IOV", "effects": ["KAPPA_B"],
+         "input": {"convention": "mode", "matrix": [[mode]], "df": df}}]});
+
+    // The posterior of s = ln sigma and c = ln sd(kappa) on a grid. The inverse-Wishart density of
+    // the variance v is v^-(df/2 + 1) exp(-psi / 2v) with its mode at psi / (df + 2), and
+    // dv = 2 v dc.
+    let psi = mode * (df + 2.0);
+    let grid: Vec<(f64, f64, f64)> = (0..61)
+        .flat_map(|i| (0..61).map(move |j| (i, j)))
+        .map(|(i, j)| {
+            let s = centre - 0.8 + 1.6 * f64::from(i) / 60.0;
+            let c = 0.5 * math::ln(mode) - 1.2 + 2.4 * f64::from(j) / 60.0;
+            let v = math::exp(2.0 * c);
+            let mut model = plan.model.clone();
+            for p in &mut model.parameters {
+                if p.id.0 == "SIGMA_ADD" {
+                    p.value = math::exp(s);
+                }
+            }
+            for block in &mut model.random_effects {
+                if block.id.0 == "IOV" {
+                    block.covariance = vec![vec![v]];
+                }
+            }
+            let minus_log = exact(&model, &subjects)
+                + 0.5 * ((s - centre) / spread).powi(2)
+                + (0.5 * df + 1.0) * 2.0 * c
+                + psi / (2.0 * v)
+                - 2.0 * c;
+            (s, c, minus_log)
+        })
+        .collect();
+    let least = grid.iter().map(|g| g.2).fold(f64::INFINITY, f64::min);
+    let weight: Vec<f64> = grid.iter().map(|g| math::exp(least - g.2)).collect();
+    let total: f64 = weight.iter().sum();
+    let mean = |of: &dyn Fn(&(f64, f64, f64)) -> f64| -> f64 {
+        grid.iter()
+            .zip(&weight)
+            .map(|(g, w)| of(g) * w)
+            .sum::<f64>()
+            / total
+    };
+    let means = [mean(&|g| g.0), mean(&|g| g.1)];
+    let sds = [
+        mean(&|g| (g.0 - means[0]).powi(2)).sqrt(),
+        mean(&|g| (g.1 - means[1]).powi(2)).sqrt(),
+    ];
+
+    for kernel in [OptimizerKind::Nuts, OptimizerKind::MetropolisGibbs] {
+        let request = FitConfig {
+            population_prior: Some(serde_json::from_value(prior.clone()).unwrap()),
+            posterior_sampling: Some(PosteriorSamplingPolicy {
+                chains: 2,
+                warmup: 400,
+                draws: 1500,
+                retain_latent: true,
+                ..PosteriorSamplingPolicy::default()
+            }),
+            ..config(PopulationObjective::BayesianJointContinuous)
+        };
+        let run = |threads| {
+            fit_posterior_sampling(kernel, &plan, &population, &policy(threads), &request).unwrap()
+        };
+        let found = run(8);
+        let name = kernel.name();
+        assert_eq!(
+            found.parameters,
+            mantra_information::theta_parameter_names(&plan),
+            "{name}"
+        );
+        assert_eq!(found.parameters.len(), 2);
+        for (k, summary) in found.coordinates.iter().enumerate() {
+            let (error, sd_error) = (summary.mcse_mean.unwrap(), summary.mcse_sd.unwrap());
+            eprintln!(
+                "{name} {}: {} +- {error} against {}, sd {} +- {sd_error} against {}",
+                summary.name, summary.mean, means[k], summary.sd, sds[k]
+            );
+            assert!(error < 0.15 * sds[k], "{name}: too few effective draws");
+            assert!(
+                (summary.mean - means[k]).abs() < 4.0 * error,
+                "{name} mean {k}"
+            );
+            assert!(
+                (summary.sd - sds[k]).abs() < 4.0 * sd_error,
+                "{name} sd {k}"
+            );
+        }
+        // The package's own model, and every occasion's effect named in the retained draws.
+        assert_eq!(found.model, plan.model);
+        assert!(found.single_level_form.is_some());
+        let effects = &found.draws_artifact.header.effects;
+        assert_eq!(effects.len(), 5, "{effects:?}");
+        assert!(effects.contains(&"KAPPA_B__occasion_3".to_string()));
+        assert_eq!(found.draws_artifact.sha256, run(1).draws_artifact.sha256);
+    }
+}

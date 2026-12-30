@@ -1333,6 +1333,14 @@ impl crate::structured_line_search::StructuredLineSearchProblem for OccasionProb
             ],
         )
     }
+    fn coordinate_name(&self, index: usize) -> String {
+        crate::trust_region::plan_coordinate_name(
+            mantra_engine::LatentStructure::Occasion,
+            &self.model,
+            &self.point,
+            index,
+        )
+    }
 }
 
 /// Fits a model with an occasion-level random-effect block (see the module doc).

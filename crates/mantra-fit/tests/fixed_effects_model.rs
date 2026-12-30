@@ -1,13 +1,16 @@
 //! A model with no random effect (issue #389): a normal linear model, `y = THETA t + e`, whose
 //! maximum-likelihood estimate and observed information are closed-form (ordinary least squares).
 //! Every marginal optimizer fits it under `FixedEffectsLikelihood`, every approximation evaluates
-//! to it, and every stage with a latent vector refuses it by name.
+//! to it, the posterior samplers sample its population coordinates, the importance evaluation is its
+//! likelihood, and every stage with no meaning without random effects refuses it by name (#494).
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::SimulationConfig;
 use mantra_fit::{
-    estimate_parameter_uncertainty, fit_any, fit_with_optimizer, stage::fit_stage_with, FitConfig,
-    LatentStructureSettings, OptimizerKind, ParameterUncertaintyRequest,
+    estimate_parameter_uncertainty, evaluate_importance_sampling, fit_any, fit_posterior_sampling,
+    fit_with_optimizer, stage::fit_stage_with, FitConfig, ImportanceDiagnosticsRequest,
+    ImportanceSamplingPolicy, LatentStructureSettings, OptimizerKind, ParameterUncertaintyRequest,
+    PopulationObjective, PosteriorSamplingPolicy,
 };
 use mantra_model::{
     load_model_package, ExecutableModelPlan, MarginalApproximation, ModelPackage, RuntimePolicy,
@@ -39,11 +42,10 @@ fn fixture() -> (ModelPackage, ExecutableModelPlan, SegmentedPopulation) {
     (package, plan, population)
 }
 
-/// `(theta, sigma, negative log-likelihood, se(theta), se(sigma))` by least squares, from the
-/// event document's observation records.
-fn least_squares() -> (f64, f64, f64, f64, f64) {
+/// The event document's observation records, `(t, y)`.
+fn points() -> Vec<(f64, f64)> {
     let document: serde_json::Value = serde_json::from_slice(EVENTS).unwrap();
-    let points: Vec<(f64, f64)> = document["records"]
+    document["records"]
         .as_array()
         .unwrap()
         .iter()
@@ -54,7 +56,26 @@ fn least_squares() -> (f64, f64, f64, f64, f64) {
                 record["value"].as_f64().unwrap(),
             )
         })
-        .collect();
+        .collect()
+}
+
+/// The package's own `(theta, sigma)`.
+fn package_point(plan: &ExecutableModelPlan) -> (f64, f64) {
+    let value = |id: &str| {
+        plan.model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    (value("THETA"), value("SIGMA_ADD"))
+}
+
+/// `(theta, sigma, negative log-likelihood, se(theta), se(sigma))` by least squares, from the
+/// event document's observation records.
+fn least_squares() -> (f64, f64, f64, f64, f64) {
+    let points = points();
     let n = points.len() as f64;
     let stt: f64 = points.iter().map(|(t, _)| t * t).sum();
     let theta = points.iter().map(|(t, y)| t * y).sum::<f64>() / stt;
@@ -189,11 +210,16 @@ fn every_approximation_evaluates_to_the_likelihood_and_simulation_draws_no_effec
 }
 
 #[test]
-fn a_stage_with_a_latent_vector_refuses_a_model_with_none_by_name() {
+fn a_stage_over_random_effects_refuses_a_model_with_none_and_says_why() {
     let (_, plan, population) = fixture();
+    let runs = [
+        OptimizerKind::Nuts,
+        OptimizerKind::MetropolisGibbs,
+        OptimizerKind::ImportanceSampling,
+    ];
     for optimizer in OptimizerKind::ALL
         .into_iter()
-        .filter(|optimizer| !optimizer.fits_marginal_objective())
+        .filter(|optimizer| !optimizer.fits_marginal_objective() && !runs.contains(optimizer))
     {
         let error = fit_stage_with(
             "s",
@@ -207,10 +233,159 @@ fn a_stage_with_a_latent_vector_refuses_a_model_with_none_by_name() {
         .unwrap_err()
         .to_string();
         assert!(
-            error.contains("declares none") && error.contains("#389"),
+            error.contains("declares none")
+                && error.contains("random effects")
+                && error.contains("`rtr`")
+                && error.contains(FIXED_EFFECTS_LIKELIHOOD_NAME),
             "{}: {error}",
             optimizer.name()
         );
+    }
+}
+
+/// The importance evaluation of a model with no integral is its likelihood: exact, qualified and
+/// without Monte Carlo error, whatever number of draws is asked for.
+#[test]
+fn the_importance_evaluation_is_the_likelihood_itself() {
+    let (_, plan, population) = fixture();
+    let request = |diagnostics| FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(ImportanceSamplingPolicy {
+            diagnostics,
+            ..ImportanceSamplingPolicy::default()
+        }),
+        ..FitConfig::default()
+    };
+    let policy = RuntimePolicy::default();
+    let found =
+        evaluate_importance_sampling(&plan, &population, &policy, &request(Default::default()))
+            .unwrap();
+    // At the package's own point, the normal density of every record.
+    let (theta, sigma) = package_point(&plan);
+    let direct: f64 = points()
+        .iter()
+        .map(|(t, y)| {
+            let r = (y - theta * t) / sigma;
+            0.5 * r * r + sigma.ln() + 0.5 * (2.0 * std::f64::consts::PI).ln()
+        })
+        .sum();
+    assert!((found.objective - direct).abs() < 1e-9 * direct.abs());
+    assert_eq!((found.standard_error, found.expected_bias), (0.0, 0.0));
+    assert!(
+        found.qualified && found.failures.is_empty(),
+        "{:?}",
+        found.unqualified
+    );
+    let error = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &policy,
+        &request(ImportanceDiagnosticsRequest {
+            pareto_k: true,
+            ..Default::default()
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("likelihood is exact"), "{error}");
+}
+
+/// Both samplers give the posterior a quadrature of the least-squares likelihood under the declared
+/// prior gives. A latent block that adds a term, or a prior read twice, moves it.
+#[test]
+fn the_samplers_give_the_exact_posterior_of_the_population_coordinates() {
+    let (_, plan, population) = fixture();
+    let (theta_hat, sigma_hat, ..) = least_squares();
+    // Off the maximum, so that the prior moves the posterior by about its own width.
+    let (centre, spread) = (
+        [theta_hat * 1.05, sigma_hat.ln() + 0.2],
+        [0.05 * theta_hat, 0.15],
+    );
+    let prior = serde_json::json!({
+        "schema_version": "mantra.population-prior/v1alpha1", "factors": [
+        {"kind": "scalar", "parameter": "THETA", "measure": "natural",
+         "family": {"kind": "normal", "mean": centre[0], "dispersion": {"sd": spread[0]}}},
+        {"kind": "scalar", "parameter": "SIGMA_ADD", "measure": "chart", "chart": "log_positive",
+         "family": {"kind": "normal", "mean": centre[1], "dispersion": {"sd": spread[1]}}}]});
+
+    let records = points();
+    let n = records.len() as f64;
+    let mut grid = Vec::new();
+    for i in 0..201 {
+        for j in 0..201 {
+            let theta = theta_hat * (1.0 + 0.3 * (f64::from(i) / 100.0 - 1.0));
+            let s = sigma_hat.ln() + 1.2 * (f64::from(j) / 100.0 - 1.0);
+            let squares: f64 = records.iter().map(|(t, y)| (y - theta * t).powi(2)).sum();
+            let minus_log = n * s
+                + 0.5 * squares * (-2.0 * s).exp()
+                + 0.5 * ((theta - centre[0]) / spread[0]).powi(2)
+                + 0.5 * ((s - centre[1]) / spread[1]).powi(2);
+            grid.push((theta, s, minus_log));
+        }
+    }
+    let least = grid.iter().map(|g| g.2).fold(f64::INFINITY, f64::min);
+    let weight: Vec<f64> = grid.iter().map(|g| (least - g.2).exp()).collect();
+    let total: f64 = weight.iter().sum();
+    let mean = |of: &dyn Fn(&(f64, f64, f64)) -> f64| -> f64 {
+        grid.iter()
+            .zip(&weight)
+            .map(|(g, w)| of(g) * w)
+            .sum::<f64>()
+            / total
+    };
+    let (theta, sigma) = (mean(&|g| g.0), mean(&|g| g.1.exp()));
+    let sds = [
+        mean(&|g| (g.0 - theta).powi(2)).sqrt(),
+        mean(&|g| (g.1.exp() - sigma).powi(2)).sqrt(),
+    ];
+
+    for kernel in [OptimizerKind::Nuts, OptimizerKind::MetropolisGibbs] {
+        let request = |retain_latent| FitConfig {
+            population_objective: PopulationObjective::BayesianJointContinuous,
+            population_prior: Some(serde_json::from_value(prior.clone()).unwrap()),
+            posterior_sampling: Some(PosteriorSamplingPolicy {
+                chains: 2,
+                warmup: 1000,
+                draws: 4000,
+                retain_latent,
+                ..PosteriorSamplingPolicy::default()
+            }),
+            ..FitConfig::default()
+        };
+        let run = |threads, request: &FitConfig| {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            fit_posterior_sampling(kernel, &plan, &population, &policy, request)
+        };
+        let found = run(4, &request(false)).unwrap();
+        let name = kernel.name();
+        assert_eq!(found.natural.len(), 2);
+        for (k, exact) in [theta, sigma].into_iter().enumerate() {
+            let summary = &found.natural[k].summary;
+            let error = summary.mcse_mean.unwrap();
+            assert!(error < 0.1 * sds[k], "{name}: too few effective draws");
+            assert!(
+                (summary.mean - exact).abs() < 4.0 * error,
+                "{name} {}: {} +- {error} against {exact}",
+                summary.name,
+                summary.mean
+            );
+            assert!(
+                (summary.sd - sds[k]).abs() < 4.0 * summary.mcse_sd.unwrap(),
+                "{name} {}: sd {} against {}",
+                summary.name,
+                summary.sd,
+                sds[k]
+            );
+        }
+        let latent = found.potential.iter().find(|p| p.name == "latent").unwrap();
+        assert_eq!((latent.mean, latent.sd), (0.0, 0.0));
+        let single = run(1, &request(false)).unwrap();
+        assert_eq!(found.draws_artifact.sha256, single.draws_artifact.sha256);
+        let error = run(1, &request(true)).unwrap_err().to_string();
+        assert!(error.contains("the model has none"), "{error}");
     }
 }
 

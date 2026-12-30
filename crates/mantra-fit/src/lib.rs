@@ -15,6 +15,7 @@ mod chart;
 mod chart_box;
 pub mod chart_units;
 pub mod checkpointing;
+mod collapsed_variance;
 pub mod composition_stage;
 mod conditional_hessian_audit;
 mod config;

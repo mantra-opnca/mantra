@@ -232,10 +232,11 @@ crates/
                        One fit for every latent structure (#185, `any_fit.rs`): `mantra fit` routes
                        a plan by `mantra_engine::latent_structure` to its structure's fitter
                        (occasion, group, group chain, group+occasion), stepped by an optimizer the
-                       structure lists (#314: `rtr`; bfgs/lbfgs on all four; rbfgs on group and
-                       chain; natural-gradient on occasion, `structured_line_search.rs`; the three
-                       population searches, `global_search/structured.rs`; every other refused by
-                       name with its measured reason, `validation/structured_optimizers`); a
+                       structure lists (#314, #494: `rtr`, the line searches,
+                       `structured_line_search.rs`, and the three population searches,
+                       `global_search/structured.rs`; which reach `rtr`'s optimum and which are slow is
+                       `validation/structured_optimizers`; a line search that stopped at a variance it
+                       carried to zero asks the objective, `collapsed_variance.rs`); a
                        structured fit's closing compares two starts per block and resumes from
                        lower modes (#400, `structured_two_start.rs`; single-level: `two_start.rs`,
                        `episode.rs`); each

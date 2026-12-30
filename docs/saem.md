@@ -250,14 +250,15 @@ both sides by quadrature.
 
 **Records.** Every reader here takes a subject's whole observation term: the chains' target and the
 importance weights its value, the surrogate its second-order joint pass. So a likelihood that has
-that term needs nothing of its own, and the stage takes every family but process noise, whose law is
-a recursion over the subject's records that only the marginal fit reads:
+that term needs nothing of its own, and the stage takes every family:
 
 - built-in and user-defined continuous likelihoods, with left-censored records, and right- and
   interval-censored ones where the likelihood defines their probability (the built-in normal errors
   define the left tail only; the library's `normal` defines all three);
 - counts, categories, waiting times, mixed, observed-lag and hidden-Markov likelihoods, and
   `time_to_event` along the solve;
+- process noise with an exact Kalman law (issue #494), a term of the subject's whole record sequence
+  (`tests/process_noise_stages.rs` holds every stage to the records' joint Gaussian law);
 - aggregate records, their own censored values included.
 
 A censored record is scored by its tail probability, never a density. The evidence is recovery of an
@@ -349,6 +350,10 @@ agrees with an independent quadrature of the exact marginal likelihood within it
 (issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate
 underflows to zero in `f64` used to be a failed draw, which unqualified the estimate; since issue
 #357 it is scored in log space, and the evaluation there has no failed draw.
+
+On a model with no random effect (issue #494) there is no integral. The evaluation is then
+`FixedEffectsLikelihood` itself, read once per subject, with a standard error of zero; the boundary
+diagnostics say so, and a request for proposal diagnostics is refused.
 
 ## 4. The Louis information
 

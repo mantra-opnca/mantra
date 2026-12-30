@@ -334,6 +334,11 @@ pub struct PosteriorSampleResult {
     /// without them: `model` and the retained draws are in the package's own form.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_zero_form: Option<String>,
+    /// Where the plan has occasion effects (issue #494), the single-level form the sampler ran
+    /// on. The population coordinates and `model` are the package's own; retained effects are
+    /// named one per occasion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_level_form: Option<String>,
 }
 
 impl PosteriorSampleResult {

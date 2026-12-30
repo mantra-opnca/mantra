@@ -45,8 +45,10 @@ curvature, exact gradient and Hessian through `mantra-information`'s
 `mantra-fit`'s `adaptive_closure.rs` (`NonLaplace`). On a plan with no random effect (issue #389,
 `docs/model-ir.md` "Models with no random effect") every approximation resolves to
 `FixedEffectsLikelihood`, the likelihood of the records with no integral: every marginal optimizer
-and uncertainty report takes it under that name, and every stage with a latent vector refuses it by
-name (`mantra_engine::reject_fixed_effects_model`). `FirstOrderGaussianContinuous` (issue #305,
+and uncertainty report takes it under that name. `nuts`, `metropolis-gibbs` and the importance
+evaluation run on it (#494: the population coordinates' posterior, and the exact likelihood); every
+other stage refuses it by name with why its method has no meaning there
+(`stage.rs`, `no_meaning_without_random_effects`). `FirstOrderGaussianContinuous` (issue #305,
 `docs/first-order-recovery.md`) is a separately declared objective (`FitConfig::population_objective`,
 never a `MarginalApproximation`): the first-order Gaussian law at `eta = 0` with the observation
 variance `Var(y | mu)`, its exact score and full same-law Fisher from one assembly
@@ -136,7 +138,8 @@ declared evaluator once, at its last iterate, and is never authoritative in a pi
 `step_exponent` is 0.7, not the textbook 1: the burn-in's iterates are unbiased but wander with a
 lag-one autocorrelation near 0.9 where EM is slow, and a `1/k` step removes the offset it ends at
 only polynomially (`validation/saem/README.md`, "Schedules"). It takes every
-record family but process noise (issues #355, #308): each stage reads a subject's whole observation
+record family (issues #355, #308), process noise with an exact Kalman law since #494
+(`tests/process_noise_stages.rs`): each stage reads a subject's whole observation
 term, so a censored record is its tail probability (`-ln Phi`), refused only where the likelihood
 defines none, and a hidden chain its forward marginal. `tests/draw_m_step_families.rs` recovers
 thirteen families against quadrature by SAEM and importance-sampling EM, and
@@ -242,7 +245,9 @@ model included (`mantra_engine::zero_variance::is_zero_density`, gate GB), is a 
 `zero_density` or a NUTS divergence, never a failure, and #312's refusal elsewhere is unchanged), and its draws as a `mantra.posterior-draws/v1alpha1`
 NDJSON artifact under the digest the result records (moved out of the result by a bundle writer). Its
 `model` is its start unless `output_model` declares a posterior mean or median, named as a summary;
-every reader of a marginal fit refuses it by name. `mantra simulate --posterior-sample` simulates one
+every reader of a marginal fit refuses it by name. An occasion plan is sampled in its single-level
+form (#494, `PosteriorTarget::named_by` over `OccasionReplicas`) with the population coordinates, prior
+and summaries the package's own and the effects named by occasion. `mantra simulate --posterior-sample` simulates one
 replicate per draw a declared thinning rule selects, of new subjects or of the sampled subjects at
 their retained effects (`posterior_sampling::posterior_predictive`,
 `mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;

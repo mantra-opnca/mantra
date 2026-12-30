@@ -281,6 +281,35 @@ fn differences(held: &Value, plain: &Value, tolerance: f64, at: &str, out: &mut 
     }
 }
 
+/// The fields [`differences`] skips, checked against what they must say: the coordinates moved are
+/// the other model's and the effect is held, not moved; every model in the result has the
+/// package's own structure, expressions and variability; retained draws are those of the digest.
+fn skipped_fields_are_the_packages_own(held: &Value, plain: &Value) {
+    assert_eq!(held["header"]["active"], plain["header"]["active"]);
+    assert!(held["header"]["held"].to_string().contains(HELD));
+    let source = serde_json::to_value(&held_plan().model).unwrap();
+    let mut models = 0;
+    let mut waiting = vec![held];
+    while let Some(value) = waiting.pop() {
+        match value {
+            Value::Object(map) if map.contains_key("individual_parameters") => {
+                models += 1;
+                for key in ["individual_parameters", "bounded_variability"] {
+                    assert_eq!(map.get(key), source.get(key), "{key}");
+                }
+                assert_eq!(
+                    map["random_effects"][0]["structure"],
+                    source["random_effects"][0]["structure"]
+                );
+            }
+            Value::Object(map) => waiting.extend(map.values()),
+            Value::Array(items) => waiting.extend(items),
+            _ => {}
+        }
+    }
+    assert!(models > 0, "the result has no model");
+}
+
 fn payload(result: &StageResult) -> Value {
     serde_json::to_value(result).unwrap()
 }
@@ -288,7 +317,12 @@ fn payload(result: &StageResult) -> Value {
 /// `optimizer` on the held plan and on the hand-written model give one result, and the held one
 /// is the same bytes at one thread and at four.
 fn holds(optimizer: OptimizerKind) {
-    let mut held = payload(&run(optimizer, &held_plan(), 1));
+    let result = run(optimizer, &held_plan(), 1);
+    if let Some(sample) = result.posterior_sample() {
+        let draws = sample.verified_draws(None).unwrap();
+        assert!(!draws.is_empty());
+    }
+    let mut held = payload(&result);
     let mut plain = payload(&run(optimizer, &plain_plan(), 1));
     let mut found = Vec::new();
     differences(&held, &plain, 1e-9, "", &mut found);
@@ -305,6 +339,7 @@ fn holds(optimizer: OptimizerKind) {
         optimizer.name()
     );
     assert!(!plain.to_string().contains("held at zero"));
+    skipped_fields_are_the_packages_own(&held, &plain);
     // The package comes back in its own form.
     let reported = held["header"]["model"].take();
     let block = &reported["random_effects"][0];
@@ -519,7 +554,6 @@ fn every_effect_held_at_zero_is_the_fixed_effects_likelihood() {
     for optimizer in [
         OptimizerKind::IterativeTwoStage,
         OptimizerKind::Saem,
-        OptimizerKind::ImportanceSampling,
         OptimizerKind::Npag,
     ] {
         let error = fit_stage_with(
@@ -539,6 +573,51 @@ fn every_effect_held_at_zero_is_the_fixed_effects_likelihood() {
             "{text}"
         );
     }
+    // The stages a model with no random effect has a meaning for run as they do on that model.
+    let stage = |optimizer, plan: &ExecutableModelPlan| {
+        let mut request = self::config(optimizer, plan);
+        // No variance is left to put a prior on, and no effect to retain.
+        if request.population_prior.is_some() {
+            let mut prior = prior();
+            let factors = prior["factors"].as_array_mut().unwrap();
+            factors.retain(|factor| factor["kind"] == "scalar");
+            request.population_prior = Some(Box::new(serde_json::from_value(prior).unwrap()));
+            request.posterior_sampling.as_mut().unwrap().retain_latent = false;
+        }
+        fit_stage_with(
+            "none-left",
+            optimizer,
+            plan,
+            &population(),
+            &policy,
+            &request,
+            &LatentStructureSettings::default(),
+        )
+        .unwrap()
+    };
+    let importance = |plan| {
+        let result = stage(OptimizerKind::ImportanceSampling, plan);
+        let found = result.importance_evaluation().unwrap();
+        assert_eq!(found.standard_error, 0.0);
+        found.objective
+    };
+    let (held, declared) = (importance(&every), importance(&none));
+    assert!(
+        (held - declared).abs() <= 1e-9 * declared.abs(),
+        "{held} {declared}"
+    );
+    for optimizer in [OptimizerKind::Nuts, OptimizerKind::MetropolisGibbs] {
+        let means = |plan| -> Vec<f64> {
+            let result = stage(optimizer, plan);
+            let sample = result.posterior_sample().unwrap();
+            sample.coordinates.iter().map(|c| c.mean).collect()
+        };
+        let (held, declared) = (means(&every), means(&none));
+        assert_eq!(held.len(), declared.len());
+        for (a, b) in held.iter().zip(&declared) {
+            assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0), "{a} against {b}");
+        }
+    }
 }
 
 /// A SHASH effect at zero contributes the transform's own value at zero, `sinh(asinh(0) + e) / d`
@@ -557,7 +636,7 @@ fn a_transformed_effect_is_read_at_the_transform_of_zero() {
     let whole = plan.individual_values(&form.expanded(&eta)).unwrap();
     assert_eq!(reduced, whole);
     // The control: at a skewness of 0.3 the transform of zero moves the clearance.
-    let clearance = reduced[&SemanticId("CL_i".into())];
+    let clearance = reduced.clearance.value;
     assert!((clearance / 4.0 - 1.0).abs() > 0.05, "{clearance}");
 }
 

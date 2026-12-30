@@ -2,13 +2,13 @@
 //! structure's acceptance cohort, against `rtr`'s fit of the same cohort.
 //!
 //! For each structure (`tests/support/structured_cohorts.rs`) this fits `rtr`, every line-search
-//! optimizer (through `fit_any` where the catalog lists the structure for it, through
-//! `research_fit_any` where it does not) and every population search (polished by `rtr` over a box
-//! of the fixed effects and the structure's own variance coordinate), from one start, and records
-//! for each: whether the catalog lists it, whether it converged, its objective less `rtr`'s, the
-//! largest difference of a chart coordinate from `rtr`'s, its iterations, the gradient norm it
-//! stopped at and its wall time. `validation/scripts/render_structured_optimizers.py` renders the
-//! page and fails unless the catalog is exactly the evidence.
+//! optimizer and every population search (polished by `rtr` over a box of the fixed effects and the
+//! structure's own variance coordinate), from one start, and records for each: whether the catalog
+//! lists it, whether it converged, its objective less `rtr`'s, the largest difference of a chart
+//! coordinate from `rtr`'s, its iterations, the gradient norm it stopped at, what it said of a
+//! variance it carried to zero and its wall time.
+//! `validation/scripts/render_structured_optimizers.py` renders the page and fails where a fit
+//! reports convergence at a worse point than `rtr`'s (issue #494).
 //!
 //!     cargo run --release -p mantra-fit --example structured_optimizers_study -- [ROOT] [--output PATH]
 
@@ -24,7 +24,7 @@ mod group_hub;
 #[path = "../tests/support/group_occasion_recovery_fixture.rs"]
 mod group_occasion;
 
-use mantra_fit::any_fit::{fit_any, research_fit_any, AnyFitResult, LatentStructureSettings};
+use mantra_fit::any_fit::{fit_any, AnyFitResult, LatentStructureSettings};
 use mantra_fit::global_search::{polished_probe_config, CoordinateBox, CoordinateRange};
 use mantra_fit::OptimizerKind;
 use serde_json::{json, Value};
@@ -84,6 +84,11 @@ fn row(
         "largest_chart_difference": largest,
         "largest_chart_coordinate": coordinate,
         "iterations": result.iterations().len(),
+        "collapsed_variances": result
+            .boundary_diagnostics()
+            .iter()
+            .filter(|line| line.starts_with("collapsed_variance"))
+            .collect::<Vec<_>>(),
         "final_gradient_norm": result.iterations().last().map_or(f64::NAN, |it| it.gradient_norm),
         "wall_seconds": seconds,
     })
@@ -158,17 +163,8 @@ fn main() {
                     &config,
                     &settings,
                 )
-            } else if listed {
-                fit_any(
-                    optimizer,
-                    &case.plan,
-                    &case.population,
-                    &policy,
-                    &config,
-                    &settings,
-                )
             } else {
-                research_fit_any(
+                fit_any(
                     optimizer,
                     &case.plan,
                     &case.population,

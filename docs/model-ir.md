@@ -1678,8 +1678,8 @@ both posterior samplers and NPAG run on that model unchanged through one step (`
 the covariance, a zero for the effect in every subject's vector and draw, the `held` request, and
 `held_zero_form`, a line that says the method ran without the effect. The population searches and
 `full-fisher-rao-trust-region` keep the engine's mask. With every subject effect held at zero what
-is left is a model with no random effect: a marginal optimizer reports `FixedEffectsLikelihood`, and
-a stage over the effects refuses it by name. Refused by name, because the model without the effect
+is left is a model with no random effect, and each stage does with it what it does with one declared
+so ("Models with no random effect"). Refused by name, because the model without the effect
 would be another model: an effect an `iov_lumped` declaration, the `frem` section or a parameter
 relation names, one a mixture class gives a variance of its own, one whose correlation an expression
 reads, and every subject effect at zero beside a block at another level. A group held at zero at the
@@ -2132,11 +2132,14 @@ plan (`mantra_model::population_objective_name`), as an adaptive grid of one nod
   Hessian of the likelihood, or the expected information, which then carries no random-effect
   variance); a normal linear model recovers least squares and its standard errors
   (`crates/mantra-fit/tests/fixed_effects_model.rs`). Simulation draws residuals only.
-- Every stage with a latent vector refuses it by name before any work
-  (`mantra_engine::reject_fixed_effects_model`): the first-order and prior-moment Gaussian laws,
-  the iterative two-stage, SAEM and importance stages, the posterior samplers and NPAG; so does
-  `mantra laplace-adequacy`. A fixed-effects model with every parameter held is one evaluation
-  (issue #382).
+- The stages that keep a meaning run (issue #494). `nuts` and `metropolis-gibbs` sample the
+  posterior of the population coordinates. The importance evaluation is the likelihood itself, one
+  evaluation per subject with no Monte Carlo error.
+- The stages whose method is about the random effects refuse it by name before any work, and say why
+  (`mantra-fit`'s `stage.rs`, `no_meaning_without_random_effects`): the first-order and prior-moment
+  Gaussian laws, the iterative two-stage, SAEM and importance-EM stages, the variational bound and
+  NPAG. So does `mantra laplace-adequacy`. A fixed-effects model with every parameter held is one
+  evaluation (issue #382).
 - `mantra_model::cholesky` factors the 0x0 matrix to the empty factor, which is positive definite.
 
 ## Parameter relations (issue #98)
