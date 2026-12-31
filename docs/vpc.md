@@ -41,8 +41,8 @@ a run of its own; `mantra vpc` reads it and runs nothing.
   `exponential`, `weibull` and `lognormal` also model continuous variables and are compared as such),
   an observed-lag likelihood, or a hidden-Markov likelihood whose states mix continuous and discrete
   emissions is refused by name, with the check it needs: a categorical check (below) for a discrete
-  endpoint, a discrete mixture among them, or a hidden-Markov endpoint whose every state emits a
-  discrete distribution (issue #405); a Kaplan-Meier check (below) for an event time.
+  endpoint, a discrete mixture among them, an observed-lag one whose every branch is discrete (issue
+  #512), or a hidden-Markov endpoint whose every state emits a discrete distribution (issue #405); a Kaplan-Meier check (below) for an event time.
   A `mixed_likelihood` with a continuous component (a hurdle: a point mass at zero and a lognormal,
   say) is compared as continuous, and each bin also reports the fraction of its records at each atom,
   observed and the replicates' median and interval (`atom_fractions`): a draw from a continuous
@@ -312,7 +312,9 @@ A discrete endpoint (Poisson, negative binomial, Bernoulli-logit, a discrete lib
 `mixed_likelihood` whose every component is a point mass or a discrete distribution, such as a
 zero-inflated Poisson; issue #394) is checked by the proportion of each bin's records in each category.
 A hidden-Markov endpoint whose every state emits a discrete distribution is checked the same way: its
-records' predictive distribution is a mixture over the chain's paths (issue #405). A mixture with a
+records' predictive distribution is a mixture over the chain's paths (issue #405). So is an
+`observed_lag_likelihood` whose every branch is a discrete distribution (issue #512): the simulation draws
+a subject's records in order, each given the value it drew before. A mixture with a
 continuous component is compared by the continuous check, with its atom fractions.
 
 - **Categories:** `levels` (each declared value its own category, any other value refused by name) or

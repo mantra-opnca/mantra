@@ -288,6 +288,9 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
                 F::MixedLikelihood if discrete_mixture(custom) => {
                     "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
                 }
+                F::ObservedLagLikelihood if discrete_transitions(custom) => {
+                    "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
+                }
                 _ => "a check of its own, not built yet",
             }
         ))
@@ -1131,6 +1134,16 @@ fn discrete_mixture(custom: &mantra_model::CompiledCustomLikelihood) -> bool {
         && continuous_component(custom).is_none()
 }
 
+/// Whether every branch of an `observed_lag_likelihood` is a discrete distribution.
+fn discrete_transitions(custom: &mantra_model::CompiledCustomLikelihood) -> bool {
+    custom.observed_lag.as_ref().is_some_and(|lag| {
+        std::iter::once(&lag.initial)
+            .chain(lag.transitions.iter().map(|(_, branch)| branch))
+            .chain(&lag.otherwise)
+            .all(|branch| branch.family.is_discrete())
+    })
+}
+
 /// The discrete families a categorical check reads.
 fn discrete_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), String> {
     use mantra_model::{LikelihoodFamily as F, ResidualError};
@@ -1149,6 +1162,9 @@ fn discrete_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), Str
         F::Poisson | F::NegativeBinomial | F::BernoulliLogit => Ok(()),
         F::Distribution(d) if d.is_discrete() => Ok(()),
         F::MixedLikelihood if discrete_mixture(custom) => Ok(()),
+        // A law given the previous record whose every branch is discrete (issue #512): the
+        // simulation draws a subject's records in order, each from the branch its own draw selects.
+        F::ObservedLagLikelihood if discrete_transitions(custom) => Ok(()),
         // A chain whose every state emits a discrete law (issue #405): its records' predictive
         // law is a mixture of discrete laws over the chain's paths, which the simulation draws
         // path first, so its categories are compared as any discrete endpoint's.
