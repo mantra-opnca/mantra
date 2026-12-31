@@ -685,19 +685,6 @@ pub(crate) fn closed_form_m_step_with_prior(
 
     // Over a FREM plan's joint block every coordinate is free: a held one is refused by name.
     let joint = plan.frem().filter(|_| q > plan.eta_ids.len());
-    if let (Some(_), Some(prior)) = (joint, prior) {
-        if prior
-            .resolved_factors()
-            .iter()
-            .any(|factor| matches!(factor, ResolvedFactor::InverseWishart { .. }))
-        {
-            return Err(MantraError::Unsupported(
-                "an inverse-Wishart prior on the response effects' covariance has no conjugate \
-                 M-step on a FREM plan: they share the joint block with the covariates"
-                    .into(),
-            ));
-        }
-    }
     let free = match joint {
         Some(_) => (0..q).collect(),
         None => plan.omega_free_indices(),
@@ -1168,10 +1155,8 @@ fn penalized_regression(
             .sum();
         Ok(quadratic + prior.value(&at(delta))?)
     };
-    let mut delta = vec![0.0; k];
-    let mut value = objective(&delta)?;
-    for _ in 0..100 {
-        let x = at(&delta);
+    damped_newton(k, objective, |delta| {
+        let x = at(delta);
         let term = prior.term(&x)?;
         let gradient: Vec<f64> = (0..k)
             .map(|c| {
@@ -1199,6 +1184,21 @@ fn penalized_regression(
                 cholesky(&with(&metric)).map_err(|e| no_factor("penalized mean regression", e))?
             }
         };
+        Ok((gradient, factor))
+    })
+}
+
+/// Newton on `objective` from zero over `k` coordinates, each step halved until it does not raise
+/// it: `system` gives the gradient and a Cholesky factor of the curvature at a point.
+pub(super) fn damped_newton(
+    k: usize,
+    objective: impl Fn(&[f64]) -> Result<f64>,
+    system: impl Fn(&[f64]) -> Result<(Vec<f64>, Vec<Vec<f64>>)>,
+) -> Result<Vec<f64>> {
+    let mut delta = vec![0.0; k];
+    let mut value = objective(&delta)?;
+    for _ in 0..100 {
+        let (gradient, factor) = system(&delta)?;
         let step: Vec<f64> = mantra_engine::solve_cholesky(&factor, &gradient)?
             .into_iter()
             .map(|g| -g)
@@ -1249,6 +1249,12 @@ fn conjugate_inverse_wishart(
     let point = crate::read_coordinates(plan)?;
     let omega = point.layout().range(crate::ParameterBlockKind::Omega);
     let entries = plan.omega_free_coordinate_entries();
+    // A FREM plan's joint block is Omega's rows, then the covariates' (issue #494).
+    let joint = plan.frem().map(|block| {
+        let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
+        let factor = start + block.coordinate_dimension() - block.factor_entries.len();
+        (factor, &block.factor_entries)
+    });
     let free = plan.omega_free_indices();
     let mut on_replicated = Vec::new();
     for (f, factor) in prior.resolved_factors().iter().enumerate() {
@@ -1257,7 +1263,10 @@ fn conjugate_inverse_wishart(
         };
         let mut positions = Vec::with_capacity(density.q);
         for index in prior.factor_indices(f) {
-            let entry = index.checked_sub(omega.start).and_then(|i| entries.get(i));
+            let entry = match &joint {
+                Some((start, rows)) if index >= start => rows.get(index - start),
+                _ => index.checked_sub(omega.start).and_then(|i| entries.get(i)),
+            };
             let &(row, column) = entry.ok_or_else(|| {
                 MantraError::Validation(
                     "an inverse-Wishart factor reads a coordinate outside Omega's chart".into(),

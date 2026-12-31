@@ -25,7 +25,7 @@ pub(crate) struct DirichletDensity {
 }
 
 /// `ln pi` at the chart point `a`.
-fn log_weights(a: &[f64]) -> Vec<f64> {
+pub(crate) fn log_weights(a: &[f64]) -> Vec<f64> {
     let mut terms = a.to_vec();
     terms.push(0.0);
     let total = math::log_sum_exp(&terms);
@@ -33,7 +33,7 @@ fn log_weights(a: &[f64]) -> Vec<f64> {
 }
 
 /// `-sum_k c_k ln pi_k`, its gradient and its Hessian over the chart.
-fn weighted(c: &[f64], a: &[f64]) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+pub(crate) fn weighted(c: &[f64], a: &[f64]) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
     let logs = log_weights(a);
     let total: f64 = c.iter().sum();
     let pi: Vec<f64> = logs[..a.len()].iter().map(|&l| math::exp(l)).collect();

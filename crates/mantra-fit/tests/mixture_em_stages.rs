@@ -203,15 +203,34 @@ fn importance_em(iterations: usize) -> FitConfig {
     }
 }
 
-fn optimum(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> ScientificModel {
-    let config = FitConfig {
+/// `config` under the population prior `factors`.
+fn under(factors: Value, config: FitConfig) -> FitConfig {
+    let prior = serde_json::from_value(json!({
+        "schema_version": "mantra.population-prior/v1alpha1", "factors": factors}));
+    FitConfig {
+        population_prior: Some(Box::new(prior.unwrap())),
+        ..config
+    }
+}
+
+fn marginal() -> FitConfig {
+    FitConfig {
         max_iterations: 200,
         gradient_tolerance: 1e-7,
         ..FitConfig::default()
-    };
-    fit_with_optimizer(OptimizerKind::Rtr, plan, population, &policy(4), &config)
-        .unwrap()
-        .model
+    }
+}
+
+fn optimum(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> ScientificModel {
+    fit_with_optimizer(
+        OptimizerKind::Rtr,
+        plan,
+        population,
+        &policy(4),
+        &marginal(),
+    )
+    .unwrap()
+    .model
 }
 
 /// The two-stage stage's E-step is exact here, so its step is EM's: the exact optimum does not
@@ -240,6 +259,62 @@ fn the_two_stage_stage_ends_at_the_exact_optimum() {
     let fit = fit_iterative_two_stage(&plan, &population, &policy(4), &two_stage(60)).unwrap();
     let excess = exact(&fit.model, &subjects) - direct;
     assert!((-1e-3..0.05).contains(&excess), "it ends {excess} above");
+}
+
+/// Issue #494: under a Dirichlet on the class weights the weights' step is the posterior's, its
+/// maximizer in closed form at the exact class probabilities, and the MAP estimate `rtr` finds is
+/// the step's fixed point. A step that left the prior out moves from there, and gives the mean
+/// probability.
+#[test]
+fn a_dirichlet_on_the_class_weights_moves_them_as_the_marginal_fit_does() {
+    let (subjects, population) = data(40);
+    let plan = plan();
+    let factors = json!([{"kind": "dirichlet", "concentration": {"ONE": 9.0, "TWO": 4.0}}]);
+    let terms = class_terms(&plan.model, &subjects);
+    let count: f64 = (terms.iter())
+        .map(|terms| math::exp(terms[0] - sum_exp(terms)))
+        .sum();
+    let step = under(factors.clone(), two_stage(1));
+    let fit = fit_iterative_two_stage(&plan, &population, &policy(1), &step).unwrap();
+    let (found, expected) = (weights(&fit.model)[0], (count + 8.0) / (40.0 + 11.0));
+    assert!((found - expected).abs() < 1e-5, "{found} {expected}");
+
+    let config = under(factors, marginal());
+    let map = fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(4), &config);
+    let at = plan.with_model_values(map.unwrap().model).unwrap();
+    let change = |config: &FitConfig| {
+        let moved = fit_iterative_two_stage(&at, &population, &policy(4), config).unwrap();
+        moved.iterations[0].chart_change.expect("an iteration")
+    };
+    let moved = change(&step);
+    assert!(moved < 1e-4, "the posterior mode moved by {moved}");
+    assert!(change(&two_stage(1)) > 1e-2);
+    // Every draw stage takes the same step.
+    let (_, population) = data(12);
+    for config in [saem(2, 2), importance_em(1)] {
+        let config = under(
+            json!([{"kind": "dirichlet",
+            "concentration": {"ONE": 1e7, "TWO": 1e7}}]),
+            config,
+        );
+        let model = match config.saem {
+            Some(_) => {
+                fit_saem(&plan, &population, &policy(4), &config)
+                    .unwrap()
+                    .model
+            }
+            None => {
+                fit_importance_em(&plan, &population, &policy(4), &config)
+                    .unwrap()
+                    .model
+            }
+        };
+        assert!(
+            (weights(&model)[0] - 0.5).abs() < 1e-5,
+            "{:?}",
+            weights(&model)
+        );
+    }
 }
 
 /// The class weights' update is the mean of the subjects' posterior probabilities, by the exact

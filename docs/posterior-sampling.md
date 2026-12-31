@@ -302,7 +302,8 @@ Retained effects are then a group's: each member's, with `__member_2` and so on 
 group's own. `simulate --posterior-sample` simulates every member at its part of them, so the members
 of a new group share a new group effect (`tests/group_units.rs`).
 
-Plans with period effects, a held occasion covariance, or a dose whose parameters outlive its
+Period effects have a copy for each period (`KAPPA_CL__period_3`). Plans with a held occasion, period or
+group covariance, or a dose whose parameters outlive its
 occasion have no such form and are refused by name.
 `the_samplers_give_the_exact_posterior_in_the_packages_own_coordinates` (`tests/occasion_em_stages.rs`)
 holds both samplers to a quadrature of the exact posterior.

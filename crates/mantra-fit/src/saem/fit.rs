@@ -824,7 +824,12 @@ impl Driver<'_> {
             _ => maximized,
         };
         let candidate = match closed.with_covariance(&maximized).and_then(|candidate| {
-            classes::with_weights(candidate, class_probabilities.as_deref().unwrap_or(&[]))
+            classes::with_weights(
+                candidate,
+                class_probabilities.as_deref().unwrap_or(&[]),
+                self.population.subjects.len(),
+                self.prior.as_ref(),
+            )
         }) {
             Ok(candidate) => candidate,
             Err(error) => {
@@ -1289,6 +1294,11 @@ fn fit_in_region(
             crate::population_prior::VectorOrder::Chart,
         )?,
     };
+    crate::expectation_maximization::frem::refuse_unsupported_prior(
+        initial,
+        prior.as_ref(),
+        "the SAEM reference stage (issue #54)",
+    )?;
 
     // Every chain starts at its subject's conditional mode at the start, or at the prior mean
     // where there is none: the start's evaluation has none for the subject, or was not made.

@@ -236,7 +236,7 @@ two schedules are held to one point (`crates/mantra-fit/tests/variational_layers
 
 ## Refused
 
-Period effects, a plan
+A held occasion, period or group covariance, a plan
 with no random effect, and uncertainty options. Each is refused by name. So are model-triggered
 events: the step follows the derivative of the likelihood at the draws, which leaves out what the
 bound gains or loses where an event decision changes between draws.

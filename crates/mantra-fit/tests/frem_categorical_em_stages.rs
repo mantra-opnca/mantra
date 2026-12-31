@@ -485,6 +485,58 @@ fn the_two_stage_step_is_the_exact_em_step() {
     assert_eq!(named, MEANS.iter().map(|m| m.0).collect());
 }
 
+/// Issue #494: under a prior on cell logits, on a covariate's mean and on the whole joint covariance,
+/// the posterior mode `rtr` finds is a fixed point of the step, and is not one of the step without
+/// the prior.
+#[test]
+fn a_prior_on_the_joint_block_and_the_logits_has_the_marginal_fits_mode() {
+    let (_, population) = data(60);
+    let plan = plan();
+    let frem = plan.frem().unwrap();
+    let covariates = frem.covariates.iter().map(|c| &c.effect.0);
+    let effects: Vec<&String> = (plan.eta_ids.iter().map(|id| &id.0))
+        .chain(covariates)
+        .collect();
+    let q = effects.len();
+    let identity: Vec<Vec<f64>> = (0..q)
+        .map(|i| (0..q).map(|j| f64::from(u8::from(i == j))).collect())
+        .collect();
+    let normal = |id: &str, mean: f64, sd: f64| {
+        json!({"kind": "scalar", "parameter": id, "measure": "natural",
+            "family": {"kind": "normal", "mean": mean, "dispersion": {"sd": sd}}})
+    };
+    let logits = &frem.categories.as_ref().unwrap().logits;
+    let mut factors: Vec<Value> = logits.iter().map(|id| normal(&id.0, 1.0, 0.5)).collect();
+    for k in frem.free_means() {
+        let covariate = &frem.covariates[k];
+        factors.push(normal(&covariate.mean.0, frem.means[k] + 1.0, 0.3));
+    }
+    factors.push(json!({"kind": "inverse_wishart", "effects": effects,
+        "input": {"convention": "mode", "matrix": identity, "df": 20.0}}));
+    let under = |config: FitConfig| FitConfig {
+        population_prior: Some(Box::new(
+            serde_json::from_value(json!({
+                "schema_version": "mantra.population-prior/v1alpha1", "factors": factors}))
+            .unwrap(),
+        )),
+        ..config
+    };
+    let config = under(FitConfig {
+        max_iterations: 200,
+        gradient_tolerance: 1e-7,
+        ..FitConfig::default()
+    });
+    let map = fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(4), &config);
+    let at = plan.with_model_values(map.unwrap().model).unwrap();
+    let change = |config: &FitConfig| {
+        let moved = fit_iterative_two_stage(&at, &population, &policy(4), config).unwrap();
+        moved.iterations[0].chart_change.expect("an iteration")
+    };
+    let moved = change(&under(two_stage(1)));
+    assert!(moved < 1e-4, "the posterior mode moved by {moved}");
+    assert!(change(&two_stage(1)) > 1e-2);
+}
+
 /// The marginal optimum `rtr` finds is a fixed point, and the stage reaches it.
 #[test]
 fn the_two_stage_stage_ends_at_the_exact_optimum() {

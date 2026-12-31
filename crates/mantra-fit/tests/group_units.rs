@@ -171,9 +171,17 @@ fn importance(
 fn the_linear_hierarchies_have_their_exact_marginal_likelihood() {
     let group = group_hub::exact_group_reference(0.2, 0.3, 1.5, 4, 3);
     let both = group_occasion_hub::exact_group_occasion_reference(0.2, 0.15, 0.3, 1.5, 3, 2);
+    let nested =
+        group_occasion_hub::exact_group_occasion_period_reference(0.2, 0.15, 0.1, 0.3, 1.5, 3, 2);
     for (name, plan, population, exact) in [
         ("group", group.plan, group.population, group.reference_nll),
         ("both", both.plan, both.population, both.reference_nll),
+        (
+            "periods",
+            nested.plan,
+            nested.population,
+            nested.reference_nll,
+        ),
     ] {
         let found = importance(&plan, &population, 4);
         assert!(
@@ -201,9 +209,17 @@ fn the_first_order_law_of_linear_hierarchies_is_their_marginal_likelihood() {
     use mantra_information::FirstOrderInformationVariant;
     let group = group_hub::exact_group_reference(0.2, 0.3, 1.5, 4, 3);
     let both = group_occasion_hub::exact_group_occasion_reference(0.2, 0.15, 0.3, 1.5, 3, 2);
+    let nested =
+        group_occasion_hub::exact_group_occasion_period_reference(0.2, 0.15, 0.1, 0.3, 1.5, 3, 2);
     for (name, plan, population, exact) in [
         ("group", group.plan, group.population, group.reference_nll),
         ("both", both.plan, both.population, both.reference_nll),
+        (
+            "periods",
+            nested.plan,
+            nested.population,
+            nested.reference_nll,
+        ),
     ] {
         let config = FitConfig {
             population_objective: PopulationObjective::FirstOrderGaussianContinuous {
@@ -350,6 +366,65 @@ fn a_prior_on_each_level_has_the_group_fitters_mode_as_its_fixed_point() {
     let change = step(&with(two_stage(1)));
     assert!(change < 1e-4, "the posterior mode moved by {change}");
     assert!(step(&two_stage(1)) > 1e-2);
+}
+
+/// Period effects inside occasions, without a group level: the importance estimate is the occasion
+/// fitter's objective at its optimum, which the exact M-step does not leave. Fails if a period's
+/// copy is read in another period, if the copies are not all counted as draws of `Rho`, or if a
+/// level's covariance comes back as another's.
+#[test]
+fn period_effects_have_the_occasion_fitters_optimum_as_their_fixed_point() {
+    use mantra_fit::OptimizerKind;
+    let oracle =
+        group_occasion_hub::exact_group_occasion_period_reference(0.2, 0.3, 0.25, 0.3, 0.8, 8, 4);
+    let mut model = serde_json::to_value(&oracle.plan.model).unwrap();
+    model["random_effects"].as_array_mut().unwrap().pop();
+    let reads = &mut model["individual_parameters"][0]["expression"]["args"];
+    reads.as_array_mut().unwrap().pop();
+    let model: mantra_model::ScientificModel = serde_json::from_value(model).unwrap();
+    let (plan, population) = (model.compile().unwrap(), oracle.population);
+    let policy = cohorts::policy();
+    let marginal = FitConfig {
+        max_iterations: 200,
+        gradient_tolerance: 1e-8,
+        ..FitConfig::default()
+    };
+    let fit = mantra_fit::fit_any(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &marginal,
+        &Default::default(),
+    );
+    let fit = match fit {
+        Ok(mantra_fit::AnyFitResult::Occasion(fit)) => fit,
+        other => panic!("an occasion fit: {:?}", other.err()),
+    };
+    let optimum = plan.with_model_values(fit.model.clone()).unwrap();
+    let step = |start: &ExecutableModelPlan| {
+        let config = FitConfig {
+            population_objective: PopulationObjective::IterativeTwoStageGaussian,
+            max_iterations: 1,
+            ..FitConfig::default()
+        };
+        let moved =
+            mantra_fit::fit_iterative_two_stage(start, &population, &policy, &config).unwrap();
+        moved.iterations[0].chart_change.expect("an iteration")
+    };
+    let change = step(&optimum);
+    assert!(change < 1e-4, "the optimum moved by {change}");
+    assert!(step(&plan) > 1e-2);
+    let found = importance(&optimum, &population, 4);
+    assert!(
+        (found.objective - fit.objective).abs()
+            < 4.0 * found.standard_error + 1e-6 * fit.objective.abs(),
+        "{} (SE {}) against {}",
+        found.objective,
+        found.standard_error,
+        fit.objective
+    );
+    assert_eq!(found.model.random_effects.len(), 3);
 }
 
 /// A posterior predictive simulation of a group-level sample: at the sampled groups every member is

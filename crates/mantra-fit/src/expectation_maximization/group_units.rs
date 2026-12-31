@@ -5,12 +5,12 @@
 //! every effect any of its records reads,
 //!
 //! ```text
-//! u = [eta_1; ..; eta_m; kappa_11; ..; kappa_mG; tier effects, one copy an instance],
+//! u = [eta_1; ..; eta_m; kappa_11; ..; kappa_mG; period effects; tier effects, one copy an instance],
 //! ```
 //!
 //! `m`, `G` and each tier's number of instances the largest of any group. Every block is drawn once
 //! and repeated as `same` replicas, so the plan's free coordinates are the package's own, in its
-//! order: `Omega`, `Pi`, then each tier's covariance. A group with fewer members, occasions or
+//! order: `Omega`, `Pi`, `Rho`, then each tier's covariance. A group with fewer members, occasions or
 //! instances has copies no record reads, whose conditional law is their prior, exactly as a subject
 //! with fewer occasions has (`occasion_replicas`).
 //!
@@ -52,6 +52,9 @@ struct Layout {
     /// The occasion block's effects, and the occasions of any one member at most.
     occasion: usize,
     occasions: usize,
+    /// The period block's effects, and the periods of any one member at most.
+    period: usize,
+    periods: usize,
     /// Each tier's effects, and its instances in one group at most.
     tiers: Vec<(usize, usize)>,
 }
@@ -65,10 +68,14 @@ impl Layout {
         self.members * self.subject + (member * self.occasions + occasion) * self.occasion
     }
 
+    fn rho(&self, member: usize, period: usize) -> usize {
+        self.kappa(self.members, 0) + (member * self.periods + period) * self.period
+    }
+
     /// Where the tiers before `tier` end.
     fn tiers_before(&self, tier: usize) -> usize {
         let before = self.tiers[..tier].iter().map(|(n, copies)| n * copies);
-        self.kappa(self.members, 0) + before.sum::<usize>()
+        self.rho(self.members, 0) + before.sum::<usize>()
     }
 
     fn tier(&self, tier: usize, instance: usize) -> usize {
@@ -97,12 +104,13 @@ fn copy_of(id: &SemanticId, what: &str, copy: usize) -> SemanticId {
     }
 }
 
-fn occasion_copy(id: &SemanticId, member: usize, occasion: usize) -> SemanticId {
+/// Copy `copy` of a member's effect of a level nested in it (`what`).
+fn nested_copy(id: &SemanticId, member: usize, what: &str, copy: usize) -> SemanticId {
     SemanticId(format!(
-        "{}__member_{}__occasion_{}",
+        "{}__member_{}__{what}_{}",
         id.0,
         member + 1,
-        occasion + 1
+        copy + 1
     ))
 }
 
@@ -131,6 +139,12 @@ fn subject_block(model: &ScientificModel) -> Result<usize> {
 fn occasion_block(model: &ScientificModel) -> Result<usize> {
     position(model, "its occasion block", |level| {
         matches!(level, RandomEffectLevel::Occasion(_))
+    })
+}
+
+fn period_block(model: &ScientificModel) -> Result<usize> {
+    position(model, "its period block", |level| {
+        matches!(level, RandomEffectLevel::Period(_))
     })
 }
 
@@ -227,23 +241,25 @@ fn merged(plan: &ExecutableModelPlan, layout: &Layout) -> Result<ScientificModel
                 .collect()
         })
         .collect();
-    if layout.occasions > 0 {
-        let block = &plan.model.random_effects[occasion_block(&plan.model)?];
+    let mut nested = |at: usize, what: &str, groups: usize, lower| {
+        let block = &plan.model.random_effects[at];
         let ids = (0..layout.members)
-            .flat_map(|j| (0..layout.occasions).map(move |g| (j, g)))
+            .flat_map(|j| (0..groups).map(move |g| (j, g)))
             .map(|(j, g)| {
-                block
-                    .effects
-                    .iter()
-                    .map(|id| occasion_copy(id, j, g))
+                (block.effects.iter())
+                    .map(|id| nested_copy(id, j, what, g))
                     .collect()
             })
             .collect();
-        copies.push(Copies {
-            block,
-            lower: plan.pi_lower()?,
-            ids,
-        });
+        copies.push(Copies { block, lower, ids });
+    };
+    if layout.occasions > 0 {
+        let at = occasion_block(&plan.model)?;
+        nested(at, "occasion", layout.occasions, plan.pi_lower()?);
+    }
+    if layout.periods > 0 {
+        let at = period_block(&plan.model)?;
+        nested(at, "period", layout.periods, plan.rho_lower()?);
     }
     for (tier, compiled) in plan.group_chain.iter().enumerate() {
         let block = &plan.model.random_effects[tier_block(&plan.model, &compiled.covariate)?];
@@ -281,7 +297,7 @@ fn merged(plan: &ExecutableModelPlan, layout: &Layout) -> Result<ScientificModel
     block.same = same;
     model.random_effects.retain(|block| match block.level {
         RandomEffectLevel::Group { .. } => false,
-        RandomEffectLevel::Occasion(_) => layout.occasions == 0,
+        RandomEffectLevel::Occasion(_) | RandomEffectLevel::Period(_) => layout.occasions == 0,
         _ => true,
     });
     Ok(model)
@@ -379,9 +395,6 @@ impl GroupUnits {
                 "{what}: this group-level plan has no single-level form: {why}"
             )))
         };
-        if plan.period_block.is_some() {
-            return refuse("its period effects are nested in its occasions");
-        }
         if plan.frem().is_some() {
             return refuse("its covariates are part of each subject's joint block");
         }
@@ -411,6 +424,8 @@ impl GroupUnits {
             members: 1,
             occasion: plan.kappa_dimension(),
             occasions: 0,
+            period: plan.period_dimension(),
+            periods: 0,
             tiers: (plan.group_chain.iter())
                 .map(|tier| (tier.group_effect_ids.len(), 1))
                 .collect(),
@@ -421,9 +436,9 @@ impl GroupUnits {
             .collect();
         let own = compiled(&merged(plan, &member)?, shared, population)?;
         let by_occasion = OccasionReplicas::of(&own, population, policy, what)?;
-        let (own, members, occasions) = match by_occasion {
-            Some(form) => (form.plan, form.population, form.groups),
-            None => (own, population.clone(), 0),
+        let (own, members, occasions, periods) = match by_occasion {
+            Some(form) => (form.plan, form.population, form.groups, form.periods),
+            None => (own, population.clone(), 0, 0),
         };
 
         let instances: Vec<_> = groups.iter().map(instances).collect();
@@ -440,6 +455,7 @@ impl GroupUnits {
                 .max()
                 .unwrap_or(0),
             occasions,
+            periods,
             tiers: (member.tiers.iter().enumerate())
                 .map(|(tier, (n, _))| (*n, most(tier)))
                 .collect(),
@@ -483,6 +499,7 @@ impl GroupUnits {
                 }
                 // The occasion form's copies follow the subject's effects, the tiers' among them.
                 starts.extend((0..occasions).map(|g| (layout.kappa(j, g), layout.occasion)));
+                starts.extend((0..periods).map(|p| (layout.rho(j, p), layout.period)));
                 let places = starts.into_iter().flat_map(|(at, n)| at..at + n).collect();
                 events.extend(records[id].events.iter().cloned());
                 placed.push((records[id].clone(), places));
@@ -499,16 +516,23 @@ impl GroupUnits {
             draws: population.subjects.len(),
             coordinates: plan.omega_coordinate_dimension(),
         }];
-        if let Some(block) = &plan.occasion_block {
-            let rule = block.observed_rule(what)?;
+        if plan.occasion_block.is_some() {
             let schedules = mantra_exec::try_map(Axis::Subject, &population.subjects, |s| {
-                mantra_engine::occasions::build_subject_schedule(rule, s)
+                mantra_engine::occasions::build_subject_schedules_with_period(plan, s)
             })?;
             levels.push(LevelDraws {
                 level: "occasion".into(),
-                draws: schedules.iter().map(|s| s.group_count()).sum(),
+                draws: schedules.iter().map(|(s, _)| s.group_count()).sum(),
                 coordinates: plan.pi_coordinate_dimension(),
             });
+            if plan.period_block.is_some() {
+                let periods = schedules.iter().filter_map(|(_, p)| p.as_ref());
+                levels.push(LevelDraws {
+                    level: "period".into(),
+                    draws: periods.map(|p| p.group_count()).sum(),
+                    coordinates: plan.rho_coordinate_dimension(),
+                });
+            }
         }
         for (tier, compiled) in plan.group_chain.iter().enumerate() {
             levels.push(LevelDraws {
@@ -593,6 +617,10 @@ impl GroupUnits {
                     for g in 0..own {
                         point.extend(part(self.layout.kappa(j, g), self.layout.occasion));
                     }
+                    let periods = schedules.get(j).and_then(|(_, periods)| periods.as_ref());
+                    for p in 0..periods.map_or(0, |periods| periods.group_count()) {
+                        point.extend(part(self.layout.rho(j, p), self.layout.period));
+                    }
                 }
                 let source = &self.source;
                 let by_group = if source.occasion_block.is_some() {
@@ -648,6 +676,10 @@ impl GroupUnits {
         if self.layout.occasions > 0 {
             let at = self.layout.kappa(0, 0);
             parts.push((occasion_block(&model)?, at, self.layout.occasion));
+        }
+        if self.layout.periods > 0 {
+            let at = self.layout.rho(0, 0);
+            parts.push((period_block(&model)?, at, self.layout.period));
         }
         for (tier, compiled) in self.source.group_chain.iter().enumerate() {
             let at = self.layout.tier(tier, 0);

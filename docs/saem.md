@@ -216,7 +216,8 @@ effects, with `iov_lumped` and with a FREM block of continuous or categorical co
   every subject's records are scored by the occasion evaluator and by this form at latent vectors
   that tell the occasions apart, and a plan the two score differently is refused by name. The
   result's `model` is in the package's own form (Omega and Pi); `single_level_form` says that its
-  trace and effects are not. Period effects and a held Pi are refused.
+  trace and effects are not. Period effects inside the occasions are carried the same way, a copy for
+  each of the most periods of any subject (issue #494); a held Pi or Rho is refused.
 - **FREM.** The complete data are the effects and the covariates' coordinates together
   (`expectation_maximization/frem.rs`). A draw of the effects, whose target holds the observed
   covariates' density, is completed by the missing covariates' exact conditional normal law, mean
@@ -362,8 +363,8 @@ In a pipeline the stage starts from its source's model, as any stage does, so `s
 stage is an evaluation, not a fit: it is never converged and never authoritative, and a pipeline
 of the two names no authoritative fit. Its scope is wider than the EM stages': it also takes mixture
 classes with their own covariances and FREM's categorical and ordinal covariates (one integral per class), a free `omega` read
-and model-triggered events on any plan, because it reads values alone. Period effects
-and residual-effect bindings above the subject level are refused by name; an effect held at zero is taken out of the model first (issue #494). Its records are whatever the observation term scores,
+and model-triggered events on any plan, because it reads values alone. Residual-effect
+bindings above the subject level are refused by name; an effect held at zero is taken out of the model first (issue #494). Its records are whatever the observation term scores,
 censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
 agrees with an independent quadrature of the exact marginal likelihood within its standard error
 (issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate

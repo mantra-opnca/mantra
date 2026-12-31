@@ -70,7 +70,7 @@ not to be reported as one.
 ### Occasion effects (issue #494)
 
 On a plan with an occasion-level block the mixing distribution is still a distribution of the
-**subject-level** effects alone. An occasion's effects `kappa` stay Gaussian, a fresh draw of
+**subject-level** effects alone. An occasion's effects `kappa` (and a period's inside it) stay Gaussian, a fresh draw of
 `N(0, Pi)` in each occasion, and a support point's likelihood integrates them:
 
 ```text
@@ -196,7 +196,7 @@ By name:
 - group-level plans: a group's effect ties its subjects together, so the likelihood is the logarithm of
   an integral, over that effect, of a product of the subjects' mixtures. It is not concave in the
   support's weights, so neither the interior point's optimum nor the fixed-grid certificate exists;
-- mixture and FREM plans, and period effects or a held `Pi` on an occasion plan (a mixture's classes would be a second mixing
+- mixture and FREM plans, and a held `Pi` or `Rho` on an occasion plan (a mixture's classes would be a second mixing
   distribution over the same support), and a free `omega` cell read by an
   expression (occasion effects declared as `iov_lumped` are coordinates of the support, where those of
   an occasion-level block are integrated; an effect

@@ -375,6 +375,8 @@ impl Driver<'_> {
             classes::with_weights(
                 candidate,
                 &classes::mean_probabilities(&probabilities, order),
+                self.population.subjects.len(),
+                self.run.prior.as_ref().map(|prior| &prior.bound),
             )
         }) {
             Ok(candidate) => candidate,
@@ -547,6 +549,11 @@ fn fit_in_region(
         population,
         &stage_policy,
         config,
+    )?;
+    crate::expectation_maximization::frem::refuse_unsupported_prior(
+        initial,
+        run.prior.as_ref().map(|prior| &prior.bound),
+        "the iterative two-stage stage (issue #307)",
     )?;
     let mut driver = Driver {
         run,

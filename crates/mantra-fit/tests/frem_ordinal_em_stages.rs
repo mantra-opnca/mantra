@@ -117,6 +117,69 @@ fn the_stages_are_the_same_at_any_thread_count() {
     });
 }
 
+/// A prior the closed form cannot carry is refused before any step, and one on a mean is taken.
+#[test]
+fn a_prior_on_the_latent_scale_is_refused_by_name() {
+    let (_, population) = data(12);
+    let plan = plan();
+    let block = plan.frem().unwrap();
+    let k = block.free_thresholds()[0];
+    let covariate = &block.covariates[k];
+    let ordinal = covariate.ordinal.as_ref().unwrap();
+    let ones = vec![1.0; ordinal.thresholds.len()];
+    let under = |factor: serde_json::Value, config: FitConfig| FitConfig {
+        population_prior: Some(Box::new(
+            serde_json::from_value(serde_json::json!({
+                "schema_version": "mantra.population-prior/v1alpha1", "factors": [factor]}))
+            .unwrap(),
+        )),
+        ..config
+    };
+    let thresholds = serde_json::json!({"kind": "ordered_normal",
+        "parameters": ordinal.thresholds, "mean": ordinal.values, "sd": ones});
+    let loadings = serde_json::json!({"kind": "latent_loadings",
+        "effects": [covariate.effect], "sd": 1.0});
+    for factor in [thresholds, loadings] {
+        let policy = policy(4);
+        let refusals = [
+            fit_iterative_two_stage(
+                &plan,
+                &population,
+                &policy,
+                &under(factor.clone(), two_stage(1)),
+            )
+            .map(|_| ()),
+            fit_saem(
+                &plan,
+                &population,
+                &policy,
+                &under(factor.clone(), saem(1, 1)),
+            )
+            .map(|_| ()),
+            fit_importance_em(
+                &plan,
+                &population,
+                &policy,
+                &under(factor, importance_em(1)),
+            )
+            .map(|_| ()),
+        ];
+        for refusal in refusals {
+            let message = refusal.unwrap_err().to_string();
+            assert!(
+                message.contains("thresholds or latent loadings"),
+                "{message}"
+            );
+        }
+    }
+    let mean = &block.covariates[block.free_means()[0]].mean;
+    let prior = serde_json::json!({"kind": "scalar", "parameter": mean, "measure": "natural",
+        "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 1e-5}}});
+    let config = under(prior, two_stage(1));
+    let fit = fit_iterative_two_stage(&plan, &population, &policy(4), &config).unwrap();
+    assert!(value(&fit.model, &mean.0).abs() < 1e-4);
+}
+
 /// The capability matrix's plan: every stage takes it and moves its thresholds.
 #[test]
 fn the_capability_matrix_plan_runs_in_every_stage() {

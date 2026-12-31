@@ -105,6 +105,22 @@ pub(crate) const WHY_NOT_GROUPS: &str =
 
 /// Refuses every plan the stage is not defined for, by name.
 fn refuse(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> Result<()> {
+    if plan.frem().is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{NAME}: a FREM model takes the covariates and the effects as jointly normal and reads \
+             each covariate effect off their covariance, and a discrete distribution of the effects \
+             has no such joint law. Read the covariates in the individual parameters instead, or fit \
+             this model with `rtr`"
+        )));
+    }
+    if plan.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{NAME}: a population mixture's classes are a second discrete mixing distribution over \
+             the one the stage estimates, and the likelihood does not tell the two apart: the \
+             support itself shows a subpopulation as points of its own. Remove the mixture, or fit \
+             it with `rtr`"
+        )));
+    }
     refuse_unsupported_for(plan, population, NAME, Consumer::Nonparametric)?;
     if let Some(relation) = plan
         .parameter_relations

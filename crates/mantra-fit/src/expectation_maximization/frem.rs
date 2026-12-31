@@ -41,11 +41,50 @@ use mantra_types::{MantraError, ReductionOrder, Result};
 
 use super::statistics::{LatentPoint, PointClasses, SubjectLatentSet, SufficientStatistics};
 
+use crate::population_prior::resolve::ResolvedFactor;
+use crate::population_prior::BoundPopulationPrior;
 use crate::rtr_core::{ManifoldObjective, ObjectiveEvaluation};
 
 /// The nodes of the Gauss-Hermite rule along each ordinal covariate's own direction, by which a
 /// Gaussian point (the moment E-step's) is averaged over the intervals' terms.
 const INTERVAL_NODES: usize = 11;
+
+/// Refuses, by name, a population prior on the parts of a FREM block with ordinal covariates that
+/// the closed form moves by a change of location and scale ([`restore_latent_scales`]).
+pub(crate) fn refuse_unsupported_prior(
+    plan: &ExecutableModelPlan,
+    prior: Option<&BoundPopulationPrior>,
+    what: &str,
+) -> Result<()> {
+    let (Some(block), Some(prior)) = (plan.frem(), prior) else {
+        return Ok(());
+    };
+    if !(0..block.dimension()).any(|k| block.is_ordinal(k)) {
+        return Ok(());
+    }
+    let layout = crate::read_coordinates(plan)?;
+    let start = layout.layout().range(crate::ParameterBlockKind::Frem).start;
+    // The means and level shifts are the regression's; the thresholds and rows come after them.
+    let by_scale = start + block.free_means().len() + block.free_shifts().len()
+        ..start + block.coordinate_dimension();
+    for (f, factor) in prior.resolved_factors().iter().enumerate() {
+        let part = match factor {
+            ResolvedFactor::Flat { .. } => continue,
+            ResolvedFactor::InverseWishart { .. } => "the covariance they share a block with",
+            _ if (prior.factor_indices(f).iter()).any(|i| by_scale.contains(i)) => {
+                "their thresholds or latent loadings"
+            }
+            _ => continue,
+        };
+        return Err(MantraError::Unsupported(format!(
+            "{what}: the model has ordinal FREM covariates and the population prior a factor on \
+             {part}. The M-step moves a latent coordinate's thresholds, loadings and covariances \
+             together, by a change of its location and scale that the data cannot see and such a \
+             density can, so its maximizer has no closed form; `rtr` fits it, and `nuts` samples it"
+        )));
+    }
+    Ok(())
+}
 
 /// Refuses, by name, the FREM plans whose joint factor the M-step cannot move freely.
 pub(crate) fn refuse_unsupported_block(plan: &ExecutableModelPlan, what: &str) -> Result<()> {

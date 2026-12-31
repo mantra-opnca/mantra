@@ -85,8 +85,12 @@ fn at_zero(value: &mut Value, effects: &[SemanticId]) {
     }
 }
 
+/// Whether the level is an occasion's, or a period's inside one.
 fn of_occasions(level: &RandomEffectLevel) -> bool {
-    matches!(level, RandomEffectLevel::Occasion(_))
+    matches!(
+        level,
+        RandomEffectLevel::Occasion(_) | RandomEffectLevel::Period(_)
+    )
 }
 
 impl OccasionForm {

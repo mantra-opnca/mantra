@@ -481,6 +481,8 @@ pub struct GroupOccasionPeriodExactOracleResult {
     pub reference_nll: f64,
     pub laplace_nll: f64,
     pub design_matrix_max_abs_kernel_mismatch: f64,
+    pub plan: ExecutableModelPlan,
+    pub population: SegmentedPopulation,
 }
 
 struct GroupOccasionPeriodLinearDesign {
@@ -779,5 +781,7 @@ pub fn exact_group_occasion_period_reference(
         reference_nll,
         laplace_nll: closure.objective,
         design_matrix_max_abs_kernel_mismatch: max_design_check,
+        plan,
+        population,
     }
 }

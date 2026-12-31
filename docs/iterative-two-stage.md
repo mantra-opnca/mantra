@@ -369,7 +369,7 @@ unit, `docs/saem.md` "Scope"),
 `iov_lumped`, a FREM block of continuous, categorical or ordinal covariates (the last two since issue #494) and population mixtures. It takes every record family that evaluation
 scores, process noise with an exact Kalman law included (issue #494).
 
-Refused by name: a population mixture in which a class has a covariance of its own; period effects; a FREM block with
+Refused by name: a population mixture in which a class has a covariance of its own; a held occasion, period or group covariance; a FREM block with
 `same` replicas or held covariances; a right- or interval-censored record on a
 likelihood that defines no probability for one (the built-in normal errors); a free `omega` cell read
 beside a FREM block;
