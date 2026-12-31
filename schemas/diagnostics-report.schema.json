@@ -44,6 +44,46 @@
       ],
       "type": "object"
     },
+    "DiagnosticsSection": {
+      "description": "A part of the diagnostics report that a model may not define.",
+      "oneOf": [
+        {
+          "const": "eta_shrinkage",
+          "description": "`eta_shrinkage`: the subject-level random effects' spread against the prior.",
+          "type": "string"
+        },
+        {
+          "const": "epsilon_shrinkage",
+          "description": "`epsilon_shrinkage`: the spread of the individually weighted residuals.",
+          "type": "string"
+        },
+        {
+          "const": "individual_parameters",
+          "description": "`subjects[].individual_parameters`.",
+          "type": "string"
+        },
+        {
+          "const": "information_distance",
+          "description": "`subjects[].information_distance`.",
+          "type": "string"
+        },
+        {
+          "const": "geometric_leverage",
+          "description": "`residuals[].geometric_leverage` and `subjects[].mean_leverage`.",
+          "type": "string"
+        },
+        {
+          "const": "residuals",
+          "description": "`residuals[]`: PRED, IPRED and every residual taken from them.",
+          "type": "string"
+        },
+        {
+          "const": "npde",
+          "description": "`residuals[].npde`.",
+          "type": "string"
+        }
+      ]
+    },
     "EndpointEpsilonShrinkage": {
       "additionalProperties": false,
       "description": "One endpoint's residual ($\\epsilon$) shrinkage diagnostic (issue #46).",
@@ -58,24 +98,28 @@
         },
         "sd_iwres": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "sd_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
         "endpoint",
-        "sd_shrinkage_percent",
-        "sd_iwres",
         "observation_count"
       ],
       "type": "object"
     },
     "EpsilonShrinkage": {
       "additionalProperties": false,
-      "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic. The three spreads are `NaN`\n(`null` in JSON) where no residual pass ran (`observation_count: 0`).",
+      "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic. The three spreads are `NaN`\n(`null` in JSON) where fewer than two weighted residuals exist to take a spread of.",
       "properties": {
         "by_endpoint": {
           "description": "Per-endpoint IWRES spread and shrinkage; empty for single-endpoint models (issue #46). The\npooled fields above mix endpoints with different error models, so multi-endpoint reports\nshould be read through this breakdown.",
@@ -125,19 +169,28 @@
     },
     "EtaShrinkage": {
       "additionalProperties": false,
-      "description": "Per-parameter $\\eta$-shrinkage diagnostic for a random effect.",
+      "description": "Per-parameter $\\eta$-shrinkage diagnostic for a random effect. A spread needs two evaluated\nsubjects and a mean one: with fewer, the number is `NaN` (`null` in JSON), never a shrinkage of\n100% that no data showed (issue #512).",
       "properties": {
         "empirical_mean": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "empirical_sd": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "mean_individual_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "name": {
           "type": "string"
@@ -162,11 +215,17 @@
         },
         "sd_shrinkage_fraction": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "sd_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "shash_classification": {
           "type": [
@@ -296,25 +355,77 @@
         },
         "var_shrinkage_fraction": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "var_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
         "name",
-        "sd_shrinkage_fraction",
-        "sd_shrinkage_percent",
-        "var_shrinkage_fraction",
-        "var_shrinkage_percent",
-        "empirical_mean",
-        "empirical_sd",
-        "population_sd",
-        "mean_individual_shrinkage_percent"
+        "population_sd"
       ],
       "type": "object"
+    },
+    "EvaluationFailures": {
+      "additionalProperties": false,
+      "description": "The subjects no section of the report covers, because their evaluation failed.",
+      "properties": {
+        "evaluated_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectEvaluationFailure"
+          },
+          "type": "array"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_subjects",
+        "evaluated_subjects",
+        "failed_subjects",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "EvaluationStage": {
+      "oneOf": [
+        {
+          "enum": [
+            "identifiability_check",
+            "conditional_mode_search",
+            "final_hessian",
+            "laplace_log_determinant",
+            "predictions"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "quadrature_node",
+          "description": "One node of an adaptive Gauss-Hermite grid (issue #252). The failure's `partial_state`\ncarries the node's ordinal in `iteration` and its random-effect coordinates in `eta`.",
+          "type": "string"
+        }
+      ]
     },
     "GroupInformativeness": {
       "description": "Whether any member of a group has an included (observed or censored) record at all — the\ngroup-tier's narrower, two-state analogue of `crate::occasions::OccasionInformativeness` (see\nthe module doc comment for why the three-state version does not translate).",
@@ -1611,8 +1722,18 @@
     },
     "ParameterVariabilityDiagnostic": {
       "additionalProperties": false,
-      "description": "Comprehensive variability diagnostic for an individual random effect and its associated structural parameter.",
+      "description": "The natural-scale spread one random effect gives one parameter.",
       "properties": {
+        "basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VariabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "conventional_delta_cv_percent": {
           "format": "double",
           "type": [
@@ -1628,10 +1749,25 @@
           ]
         },
         "domain": {
-          "$ref": "#/$defs/ParameterDomain"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParameterDomain"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The population parameter's domain; an individual parameter's own expression has none."
         },
         "eta_id": {
           "type": "string"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter that reads the effect; absent from an earlier report.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "intrinsic_riemannian_dispersion": {
           "format": "double",
@@ -1666,6 +1802,7 @@
           "type": "number"
         },
         "parameter_id": {
+          "description": "The parameter whose law this is: a population parameter, or under\n`individual_parameter_expression` the individual parameter itself.",
           "type": "string"
         },
         "provenance": {
@@ -1679,7 +1816,6 @@
       "required": [
         "parameter_id",
         "eta_id",
-        "domain",
         "typical_value",
         "omega",
         "provenance"
@@ -2268,8 +2404,12 @@
           "type": "array"
         },
         "information_distance": {
+          "description": "`None` where no observed record informs the random effects, so there is no information to\nmeasure a distance in.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "mean_leverage": {
           "format": "double",
@@ -2294,8 +2434,41 @@
         "eta",
         "eta_standard_errors",
         "individual_parameters",
-        "individual_shrinkage_percent",
-        "information_distance"
+        "individual_shrinkage_percent"
+      ],
+      "type": "object"
+    },
+    "SubjectEvaluationFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "description": "The group whose joint evaluation failed, for a plan with a group-level random effect: every\nmember of it is lost together.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvaluationStage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the evaluation failed, where the evaluation says. Absent where the subject was\nevaluated and this report's own computation failed."
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "reason"
       ],
       "type": "object"
     },
@@ -2371,6 +2544,36 @@
       ],
       "type": "object"
     },
+    "UnavailableParameterVariability": {
+      "additionalProperties": false,
+      "description": "An effect whose spread on a parameter's natural scale is not reported, and why.",
+      "properties": {
+        "eta_id": {
+          "type": "string"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter that reads the effect, where one does.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "omega": {
+          "description": "The effect's own standard deviation, which holds whatever it acts on.",
+          "format": "double",
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "eta_id",
+        "omega",
+        "reason"
+      ],
+      "type": "object"
+    },
     "UnavailableResidual": {
       "additionalProperties": false,
       "description": "A residual that could not be produced for some records, with the reason. Never a silent `None`\nor a substituted number: the affected records carry `None` and are counted here.",
@@ -2400,6 +2603,57 @@
         "affected_records"
       ],
       "type": "object"
+    },
+    "UnavailableSection": {
+      "additionalProperties": false,
+      "description": "A section the model does not define, or that has nothing to compute it from.",
+      "properties": {
+        "endpoint": {
+          "description": "The endpoint it is unavailable for. Absent where it is unavailable for the whole model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "section": {
+          "$ref": "#/$defs/DiagnosticsSection"
+        },
+        "supported_command": {
+          "description": "A command that reports this quantity, or what stands in its place for such a model, with\n`MODEL` and `EVENTS` for the two files. Absent where there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "section",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "VariabilityBasis": {
+      "description": "What a row's law is read from (issue #508).",
+      "oneOf": [
+        {
+          "const": "declared_chart",
+          "description": "A `bounded_variability` declaration: the population parameter on its declared chart.",
+          "type": "string"
+        },
+        {
+          "const": "population_parameter_chart",
+          "description": "The individual parameter was proved to be the population parameter with the effect added on\nits chart; covariate terms are at zero.",
+          "type": "string"
+        },
+        {
+          "const": "individual_parameter_expression",
+          "description": "The individual parameter's own expression, every other effect at zero.",
+          "type": "string"
+        }
+      ]
     },
     "VariabilityProvenance": {
       "additionalProperties": false,
@@ -2447,6 +2701,17 @@
         "$ref": "#/$defs/EtaShrinkage"
       },
       "type": "array"
+    },
+    "evaluation_failures": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvaluationFailures"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The subjects the evaluation or this report could not compute, in the denominator. Every\nother section is over the evaluated subjects. Absent where none failed."
     },
     "iov_lumped_groups": {
       "description": "Presentational-only grouping of `iov_lumped` (issue #183) group etas by declaration\n(issue #183 round 3, RQ-d light approach): each entry names one declaration's ordered\ngroup eta names, so a caller can present \"occasion group 1/2/3 of CL_i\" instead of N\nunrelated named etas. Empty for a model with no `iov_lumped` declarations. Every named eta\nalready has its own ordinary entry in `eta_shrinkage`/`subjects[].etas` — this adds no new\nstatistics or provenance concept: a never-realized group's eta simply shows high shrinkage\ntoward its prior there, exactly like any other uninformed eta.",
@@ -2512,6 +2777,20 @@
       "description": "Residuals that could not be produced for some records, and why (issue #67).",
       "items": {
         "$ref": "#/$defs/UnavailableResidual"
+      },
+      "type": "array"
+    },
+    "unavailable_sections": {
+      "description": "Whole sections this model does not define, each with the reason and, where one exists, the\ncommand that reports the quantity (issue #512). Absent where every section was computed.",
+      "items": {
+        "$ref": "#/$defs/UnavailableSection"
+      },
+      "type": "array"
+    },
+    "unavailable_variability": {
+      "description": "Effects whose spread on a parameter's natural scale is not reported, and why (issue #508).",
+      "items": {
+        "$ref": "#/$defs/UnavailableParameterVariability"
       },
       "type": "array"
     },

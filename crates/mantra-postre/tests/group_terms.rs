@@ -94,6 +94,7 @@ fn term(plan: &ExecutableModelPlan, shifts: [f64; 2], sites: [&str; 2]) -> f64 {
         tolerance: 1e-10,
         max_iterations: 200,
         generic_ode_solver: policy.generic_ode_solver,
+        capture_failures: false,
     };
     let evaluation =
         evaluate_population_group_aware(plan, &population(shifts, sites), &settings, None, None)

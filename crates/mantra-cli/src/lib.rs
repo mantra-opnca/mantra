@@ -8001,6 +8001,7 @@ fn run(
                     tolerance: policy.eta_tolerance,
                     max_iterations: policy.eta_max_iterations,
                     generic_ode_solver: policy.generic_ode_solver,
+                    capture_failures: false,
                 };
                 let mut result = if plan.occasion_block.is_some() {
                     engine::group_occasion_population::evaluate_population_group_occasion_aware(
@@ -8144,12 +8145,6 @@ fn run(
                 !plan.group_chain.is_empty(),
             ) {
                 (true, false) => {
-                    if capture_failures {
-                        anyhow::bail!(
-                        "--capture-failures is not yet supported for occasion-level diagnostics \
-                         (no OccasionPopulationSettings equivalent exists); rerun without it"
-                    );
-                    }
                     let mut request: engine::OccasionDiagnosticsRequest =
                         match occasion_diagnostics_request {
                             Some(ref path) => read_json(path)?,
@@ -8203,12 +8198,6 @@ fn run(
                     (result, Some(request), Some(evaluation))
                 }
                 (false, true) => {
-                    if capture_failures {
-                        anyhow::bail!(
-                            "--capture-failures is not yet supported for group-level \
-                                 diagnostics; rerun without it"
-                        );
-                    }
                     let request: engine::group_diagnostics::GroupDiagnosticsRequest =
                         match group_diagnostics_request {
                             Some(ref path) => read_json(path)?,
@@ -8219,6 +8208,7 @@ fn run(
                             tolerance: policy.eta_tolerance,
                             max_iterations: policy.eta_max_iterations,
                             generic_ode_solver: policy.generic_ode_solver,
+                            capture_failures,
                         };
                     let evaluation =
                         engine::group_occasion_population::evaluate_population_group_aware(
@@ -8239,12 +8229,6 @@ fn run(
                     (result, None, None)
                 }
                 (true, true) => {
-                    if capture_failures {
-                        anyhow::bail!(
-                            "--capture-failures is not yet supported for group+occasion \
-                                 diagnostics; rerun without it"
-                        );
-                    }
                     let mut request: engine::group_diagnostics::GroupOccasionDiagnosticsRequest =
                         match group_occasion_diagnostics_request {
                             Some(ref path) => read_json(path)?,
@@ -8264,6 +8248,7 @@ fn run(
                             tolerance: policy.eta_tolerance,
                             max_iterations: policy.eta_max_iterations,
                             generic_ode_solver: policy.generic_ode_solver,
+                            capture_failures,
                         };
                     let evaluation = engine::group_occasion_population::evaluate_population_group_occasion_aware(
                             &plan, &population, &settings, None, None,
@@ -8319,7 +8304,11 @@ fn run(
                 let mut builder = bundle::RunBundleBuilder::new(
                     bundle_id,
                     "diagnostics",
-                    bundle::RunBundleStatus::Success,
+                    if result.evaluation_failures.is_some() {
+                        bundle::RunBundleStatus::Partial
+                    } else {
+                        bundle::RunBundleStatus::Success
+                    },
                     env,
                     model_bytes,
                     events_bytes,
