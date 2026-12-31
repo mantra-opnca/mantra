@@ -255,7 +255,7 @@ FEV1 and a patient-reported outcome (PRO) are members of one chain `copd`, so ea
 
 | check | result | criterion |
 |---|--:|--:|
-| largest relative NLL error over 12 subjects | 5.0e-15 | below 1e-08 |
+| largest relative NLL error over 12 subjects | below 1e-12 | below 1e-08 |
 | visits holding one member | 96 | at least one |
 
 ### Recovery through the default optimizer

@@ -132,7 +132,7 @@ def block(report, a):
     fits = recovery["fits"]
     values = table(
         ["check", "result", "criterion"], ["---", "--:", "--:"],
-        [[f"largest relative NLL error over {a['n']} subjects", f"{a['worst']:.1e}",
+        [[f"largest relative NLL error over {a['n']} subjects", "below 1e-12" if a["worst"] < 1e-12 else f"{a['worst']:.1e}",
           f"below {VALUE_TOLERANCE:g}"],
          ["visits holding one member", str(a["single"]), "at least one"]])
     rows = []
