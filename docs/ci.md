@@ -4,7 +4,7 @@
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | every pull request, and `main` | `just check` on Linux; a release build, the base crates' tests and a fit on macOS and Windows |
+| `ci.yml` | every pull request, and `main` | `just check` on Linux; a build, the base crates' tests and a fit on macOS and Windows |
 | `platforms.yml` | weekly and by hand | `cargo test --workspace` on macOS, Windows and Linux arm64; the example library |
 | `release.yml` | a `vX.Y.Z` tag, or by hand | the six executables, their manifest and the release |
 
