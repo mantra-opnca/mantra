@@ -62,17 +62,19 @@ pub fn analyze_geometry_with_profile_probes(
     let labels: Vec<String> = report.information.parameters.clone();
     // The report's coordinates by what each moves: one list, built from the plan.
     let coordinates = plan.chart_coordinates(&plan.theta_blocks());
-    if labels_of(&coordinates) != labels {
-        return Err(MantraError::Validation(
-            "profile probes: the information operator's coordinates are not the plan's own chart, \
-             so its eigendirections cannot be profiled"
-                .into(),
-        ));
-    }
+    let own_chart = labels_of(&coordinates) == labels;
     let objective = report.provenance.objective.clone().unwrap_or_default();
     let mut probes = Vec::with_capacity(report.weak_direction_probes.len());
     for straight in &report.weak_direction_probes {
         let outcome = unit_direction(straight, &labels).and_then(|direction| {
+            if !own_chart {
+                return Err(MantraError::Validation(
+                    "profile probes: the information operator's coordinates are not the plan's \
+                     own chart, so its eigendirections cannot be profiled"
+                        .to_string(),
+                )
+                .to_string());
+            }
             run_directional_profile(
                 &plan,
                 population,

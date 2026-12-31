@@ -217,17 +217,11 @@ fn a_profile_that_runs_out_of_iterations_keeps_every_point_and_warns() {
 
 #[test]
 fn a_profile_that_cannot_run_stays_in_the_report_as_a_failed_probe_with_its_error() {
-    // The Omega and residual information blocks are labelled in their own charts, which are not
-    // the model's chart coordinates a profile can move: the profile refuses by naming the label.
-    for (kind, label) in [
-        (
-            InformationKind::OmegaExpectedInformationLogCholesky,
-            "omega_cholesky_log_diag[ETA_KE]",
-        ),
-        (
-            InformationKind::ResidualExpectedInformationLogPositive,
-            "SIGMA",
-        ),
+    // The Omega and residual information blocks are in their own charts, which are not the model's
+    // chart coordinates a profile can move: each profile refuses, and the report keeps it.
+    for kind in [
+        InformationKind::OmegaExpectedInformationLogCholesky,
+        InformationKind::ResidualExpectedInformationLogPositive,
     ] {
         let report = analyze_geometry_with_profile_probes(
             &package(),
@@ -248,9 +242,7 @@ fn a_profile_that_cannot_run_stays_in_the_report_as_a_failed_probe_with_its_erro
             assert!(probe.anchor_objective.is_none());
             let error = probe.error.as_ref().unwrap();
             assert!(
-                error.contains(&format!(
-                    "direction coordinate \"{label}\" is not a model chart coordinate"
-                )),
+                error.contains("coordinates are not the plan's own chart"),
                 "{error}"
             );
             // The direction the straight probe moved along is still reported.
