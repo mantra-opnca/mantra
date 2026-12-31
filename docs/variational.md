@@ -212,6 +212,9 @@ result still gives every posterior on `z = L^-1 eta`. On a linear-Gaussian model
 the structured bound is the exact marginal and both schedules tested reach its maximum
 (`crates/mantra-fit/tests/occasion_em_stages.rs`).
 
+A plan with group effects is taken in the same way, a group as one unit with one joint posterior over
+its members' effects and its own (`docs/saem.md` "Scope").
+
 ## FREM, mixtures and records that read Omega (issue #494)
 
 These plans are taken too. A subject's data at `w` are then more than its records' term:
@@ -233,7 +236,7 @@ two schedules are held to one point (`crates/mantra-fit/tests/variational_layers
 
 ## Refused
 
-Group and period effects, a plan
+Period effects, a plan
 with no random effect, and uncertainty options. Each is refused by name. So are model-triggered
 events: the step follows the derivative of the likelihood at the draws, which leaves out what the
 bound gains or loses where an event decision changes between draws.

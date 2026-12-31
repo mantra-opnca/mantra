@@ -16,7 +16,13 @@ fn packages() -> Vec<std::path::PathBuf> {
     let layers = std::fs::read_dir(root.join("validation"))
         .unwrap()
         .map(|entry| entry.unwrap().path().join("fixtures"));
+    // One folder per feature below `fixtures/` (`frem/`, among others).
+    let features = std::fs::read_dir(root.join("fixtures"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir());
     let mut paths: Vec<_> = std::iter::once(root.join("fixtures"))
+        .chain(features)
         .chain(layers)
         .flat_map(|dir| std::fs::read_dir(dir).into_iter().flatten())
         .map(|entry| entry.unwrap().path())

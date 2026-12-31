@@ -72,6 +72,11 @@ pub fn fit_support_distribution(
         let result = fit_support_distribution(held.plan(), population, policy, &held.config)?;
         return held.support_distribution(result);
     }
+    if !bound.group_chain.is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{NAME}: {WHY_NOT_GROUPS}"
+        )));
+    }
     // Issue #494: a plan with occasion effects runs in its single-level form.
     let nodes = config
         .support_distribution
@@ -90,6 +95,13 @@ pub fn fit_support_distribution(
         fit_in_region(initial, population, policy, config, None)
     })?
 }
+
+/// Why a discrete mixing distribution of subjects has no estimate on a group-level plan.
+pub(crate) const WHY_NOT_GROUPS: &str =
+    "a group-level effect ties a group's subjects together, so the likelihood is the logarithm of an \
+     integral, over that effect, of a product of the subjects' mixtures. It is not concave in the \
+     support's weights, so neither the interior point's optimum nor the fixed-grid certificate \
+     exists; and groups of different sizes share no one support to mix over instead";
 
 /// Refuses every plan the stage is not defined for, by name.
 fn refuse(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> Result<()> {

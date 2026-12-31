@@ -4339,6 +4339,15 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::prediction_joint_second_order_sensitivities(
+            form,
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+        );
+    }
     reject_occasion_level_random_effects(
         model,
         "simulate_subject_with_joint_second_order_sensitivities",
@@ -4384,6 +4393,7 @@ pub(crate) fn joint_second_order_sensitivities_in_ode_lanes(
         || reject_group_level_random_effects(model, name).is_err()
         || reject_non_subject_residual_effect_bindings(model, name).is_err()
         || !model.iov_lumped.is_empty()
+        || subject_unit::of(model).is_some()
         || !matches!(model.kernel, CompiledComponent::GenericOde(_))
         || generic_ode_exponential::selected(model, generic_ode_solver)
     {
@@ -8910,6 +8920,15 @@ pub fn eta_first_order_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::prediction_sensitivities(
+            form,
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+        );
+    }
     if !model.held_zero_omega_indices().is_empty() {
         return held_zero_eta::simulate_subject_with_held_zero_sensitivities(model, subject, eta);
     }

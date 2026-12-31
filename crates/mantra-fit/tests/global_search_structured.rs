@@ -25,7 +25,6 @@ use mantra_fit::global_search::{
 };
 use mantra_fit::{FitConfig, OptimizerKind};
 use mantra_model::RuntimePolicy;
-use mantra_types::MantraError;
 
 /// The searches' polish budget: shorter than the line searches', which `rtr` and `lbfgs` need
 /// nowhere near.
@@ -162,10 +161,10 @@ fn an_unpolished_search_reports_its_best_candidate_on_every_structure() {
     }
 }
 
-/// What a structured search cannot read is refused by name before any candidate is scored: a
-/// polish optimizer the structure does not list, and gage's scale profiling.
+/// A search on a structured plan may be polished by the joint step, whose fit is then the result;
+/// what it cannot read, gage's scale profiling, is refused by name before any candidate is scored.
 #[test]
-fn what_a_structured_search_cannot_read_is_refused_by_name() {
+fn a_structured_search_takes_the_joint_step_and_refuses_scale_profiling_by_name() {
     let case = cases().remove(0);
     let mut config = with_variance(
         polished_probe_config(OptimizerKind::Multistart, &case.plan, &base()),
@@ -176,7 +175,7 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
         representatives: 1,
         alternative_optimum_tolerance: 0.0,
     });
-    let error = fit_any(
+    let result = fit_any(
         OptimizerKind::Multistart,
         &case.plan,
         &case.population,
@@ -184,12 +183,11 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
         &config,
         &LatentStructureSettings::default(),
     )
-    .unwrap_err();
-    assert!(
-        matches!(&error, MantraError::Unsupported(m)
-            if m.contains("joint-simultaneous") && m.contains("occasion-level")),
-        "{error}"
-    );
+    .unwrap();
+    assert!(result.occasion().is_some());
+    let polish = result.global_search().unwrap().polish.as_ref().unwrap();
+    assert_eq!(polish.optimizer, "joint-simultaneous");
+    assert!(polish.fits[0].failure.is_none(), "{:?}", polish.fits[0]);
 
     let mut config = probe_config(OptimizerKind::Gage, &case.plan, &base());
     if let mantra_fit::global_search::SearchAlgorithm::Gage(spec) =
@@ -315,7 +313,7 @@ fn a_scatter_search_fits_locally_through_the_structures_own_fitter() {
             case.name
         );
         local(&mut config, OptimizerKind::JointSimultaneous);
-        let error = fit_any(
+        let joint = fit_any(
             OptimizerKind::Ess,
             &case.plan,
             &case.population,
@@ -323,10 +321,10 @@ fn a_scatter_search_fits_locally_through_the_structures_own_fitter() {
             &config,
             &LatentStructureSettings::default(),
         )
-        .unwrap_err();
-        assert!(
-            matches!(&error, MantraError::Unsupported(m) if m.contains("joint-simultaneous")),
-            "{error}"
-        );
+        .unwrap();
+        for record in &joint.global_search().unwrap().local_searches {
+            assert_eq!(record.optimizer, "joint-simultaneous", "{}", case.name);
+            assert!(record.end.is_some(), "{}: {record:?}", case.name);
+        }
     }
 }

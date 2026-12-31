@@ -312,6 +312,77 @@ fn the_importance_evaluation_is_the_exact_likelihood() {
     assert_eq!(found.model, plan.model);
 }
 
+/// Issue #494: a prior names the package's blocks, which the single-level form does not have. With an
+/// inverse-Wishart on each level and a scalar prior the exact M-step's fixed point is the structured
+/// fitter's posterior mode. Fails if the occasion block's prior is dropped or counted once per
+/// occasion, if its copies are not all counted as draws, or if a level reads the other's prior.
+#[test]
+fn a_prior_on_each_level_has_the_structured_fitters_mode_as_its_fixed_point() {
+    let (_, population) = data(24);
+    let plan = plan();
+    let prior: mantra_fit::population_prior::PopulationPriorDocument =
+        serde_json::from_value(json!({
+            "schema_version": "mantra.population-prior/v1alpha1",
+            "factors": [
+                {"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_A", "ETA_B"],
+                 "input": {"convention": "mode", "matrix": [[0.4, 0.0], [0.0, 0.05]], "df": 20.0}},
+                {"kind": "inverse_wishart", "block": "IOV", "effects": ["KAPPA_B"],
+                 "input": {"convention": "mode", "matrix": [[0.4]], "df": 30.0}},
+                {"kind": "scalar", "parameter": "A", "measure": "natural",
+                 "family": {"kind": "normal", "mean": 9.0, "dispersion": {"sd": 0.05}}}
+            ]
+        }))
+        .unwrap();
+    let with = |config: FitConfig| FitConfig {
+        population_prior: Some(Box::new(prior.clone())),
+        ..config
+    };
+    let marginal = with(FitConfig {
+        max_iterations: 100,
+        gradient_tolerance: 1e-7,
+        ..FitConfig::default()
+    });
+    let fit = |config: &FitConfig| {
+        let settings = &Default::default();
+        match mantra_fit::fit_any(
+            OptimizerKind::Rtr,
+            &plan,
+            &population,
+            &policy(4),
+            config,
+            settings,
+        ) {
+            Ok(mantra_fit::AnyFitResult::Occasion(fit)) => fit.model.clone(),
+            other => panic!("an occasion fit: {:?}", other.err()),
+        }
+    };
+    let mode = fit(&marginal);
+    let start = plan.with_model_values(mode.clone()).unwrap();
+    let step = |config: &FitConfig| {
+        let moved = fit_iterative_two_stage(&start, &population, &policy(4), config).unwrap();
+        moved.iterations[0].chart_change.expect("an iteration")
+    };
+    let change = step(&with(two_stage(1)));
+    assert!(change < 1e-4, "the posterior mode moved by {change}");
+    // The prior is what holds it there: the likelihood's own step leaves it.
+    assert!(step(&two_stage(1)) > 1e-2);
+    // Every evaluator of the form reads the same prior value.
+    let evaluated = mantra_fit::evaluate_importance_sampling(
+        &start,
+        &population,
+        &policy(4),
+        &with(config(PopulationObjective::ImportanceSamplingContinuous)),
+    )
+    .unwrap();
+    let record = evaluated.population_prior.unwrap();
+    let direct =
+        mantra_fit::population_prior::population_prior_term_at_plan(&prior, &start).unwrap();
+    assert!(
+        (record.components.population_prior - direct.value).abs()
+            < 1e-10 * direct.value.abs().max(1.0)
+    );
+}
+
 #[test]
 #[ignore = "heavy: run with just check-heavy"]
 fn the_draw_stages_reach_the_exact_optimum() {

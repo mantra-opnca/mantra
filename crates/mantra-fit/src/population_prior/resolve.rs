@@ -918,18 +918,15 @@ fn latent_loadings(
 
 impl ResolvedPopulationPrior {
     /// Whether proper inverse-Wishart factors cover every one of Omega's `dimension` chart
-    /// coordinates: then the posterior over Omega is proper whatever the subject count.
+    /// coordinates: then the posterior over Omega is proper whatever the subject count. In a
+    /// single-level form (issue #494) Omega is every level's covariance, so each level counts.
     pub(crate) fn covers_omega_properly(&self, dimension: usize) -> bool {
         let covered: usize = self
             .factors
             .iter()
             .map(|factor| match factor {
-                ResolvedFactor::InverseWishart {
-                    level: BlockKey::Omega | BlockKey::Frem,
-                    addresses,
-                    ..
-                } => (addresses.iter())
-                    .filter(|address| address.block == BlockKey::Omega)
+                ResolvedFactor::InverseWishart { addresses, .. } => (addresses.iter())
+                    .filter(|address| address.block != BlockKey::Frem)
                     .count(),
                 _ => 0,
             })

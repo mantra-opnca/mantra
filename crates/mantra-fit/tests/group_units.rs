@@ -192,6 +192,317 @@ fn the_linear_hierarchies_have_their_exact_marginal_likelihood() {
     }
 }
 
+/// On a linear Gaussian hierarchy the first-order law is the marginal likelihood itself, so its value
+/// is the exact one, its score is the Laplace score, and its fit ends where the score is zero. Fails
+/// under a member's derivative placed at another's, records of two groups tied together or of one
+/// group left independent, and a coordinate named by the form instead of the plan.
+#[test]
+fn the_first_order_law_of_linear_hierarchies_is_their_marginal_likelihood() {
+    use mantra_information::FirstOrderInformationVariant;
+    let group = group_hub::exact_group_reference(0.2, 0.3, 1.5, 4, 3);
+    let both = group_occasion_hub::exact_group_occasion_reference(0.2, 0.15, 0.3, 1.5, 3, 2);
+    for (name, plan, population, exact) in [
+        ("group", group.plan, group.population, group.reference_nll),
+        ("both", both.plan, both.population, both.reference_nll),
+    ] {
+        let config = FitConfig {
+            population_objective: PopulationObjective::FirstOrderGaussianContinuous {
+                information: FirstOrderInformationVariant::Full,
+            },
+            max_iterations: 0,
+            allow_fewer_subjects_than_omega_coordinates: true,
+            ..FitConfig::default()
+        };
+        let policy = cohorts::policy();
+        let at_start =
+            mantra_fit::fit_first_order_gaussian(&plan, &population, &policy, &config).unwrap();
+        assert!(
+            (at_start.objective - exact).abs() < 1e-8 * exact.abs(),
+            "{name}: {} against {exact}",
+            at_start.objective
+        );
+        let (form, units) = single_level_form(&plan, &population, &policy)
+            .unwrap()
+            .unwrap();
+        let (laplace, _) =
+            population_laplace_nll_implicit_function_theorem_closure(&form, &units, &policy)
+                .unwrap();
+        let score = at_start.evaluation.score.as_ref().unwrap();
+        assert_eq!(score.len(), laplace.gradient.values.len());
+        for (a, b) in score.iter().zip(&laplace.gradient.values) {
+            assert!(
+                (a - b).abs() < 1e-6 * b.abs().max(1.0),
+                "{name}: {a} against {b}"
+            );
+        }
+        assert_eq!(at_start.model.parameters, plan.model.parameters, "{name}");
+        // The covariances are written back from their charts, to rounding.
+        let blocks = |model: &mantra_model::ScientificModel| model.random_effects.clone();
+        for (found, own) in blocks(&at_start.model).iter().zip(&blocks(&plan.model)) {
+            assert_eq!((&found.id, &found.effects), (&own.id, &own.effects));
+            assert_eq!(found.level, own.level);
+            for (a, b) in found
+                .covariance
+                .iter()
+                .flatten()
+                .zip(own.covariance.iter().flatten())
+            {
+                assert!((a - b).abs() < 1e-14, "{name}: {a} against {b}");
+            }
+        }
+        assert!(at_start.single_level_form.is_some());
+        assert_eq!(
+            at_start.evaluation.layout.parameters,
+            mantra_fit::geometric_uncertainty::coordinate_labels_of(&plan).unwrap(),
+            "{name}"
+        );
+        assert_eq!(at_start.evaluation.subjects.len(), units.subjects.len());
+        let of = |threads| {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..cohorts::policy()
+            };
+            let config = FitConfig {
+                max_iterations: 60,
+                ..config.clone()
+            };
+            mantra_fit::fit_first_order_gaussian(&plan, &population, &policy, &config).unwrap()
+        };
+        let fitted = of(1);
+        assert!(fitted.objective < exact, "{name}");
+        let one = serde_json::to_string(&fitted).unwrap();
+        for threads in [2, 8] {
+            assert!(
+                serde_json::to_string(&of(threads)).unwrap() == one,
+                "{name}"
+            );
+        }
+    }
+}
+
+/// A conjugate prior on each level's variance and a normal one on each fixed effect.
+fn prior_of(plan: &ExecutableModelPlan) -> mantra_fit::population_prior::PopulationPriorDocument {
+    let mut factors = Vec::new();
+    for parameter in &plan.model.parameters {
+        let (chart, mean) = match parameter.domain {
+            mantra_model::ParameterDomain::Real => ("identity_euclidean", parameter.value),
+            _ => ("log_positive", mantra_types::math::ln(parameter.value)),
+        };
+        factors.push(serde_json::json!({
+            "kind": "scalar", "parameter": parameter.id, "measure": "chart", "chart": chart,
+            "family": {"kind": "normal", "mean": mean, "dispersion": {"sd": 0.2}}}));
+    }
+    for block in &plan.model.random_effects {
+        let twice: Vec<Vec<f64>> = (block.covariance.iter())
+            .map(|row| row.iter().map(|v| 2.0 * v).collect())
+            .collect();
+        factors.push(serde_json::json!({
+            "kind": "inverse_wishart", "block": block.id, "effects": block.effects,
+            "input": {"convention": "mode", "matrix": twice, "df": 12.0}}));
+    }
+    serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.population-prior/v1alpha1", "factors": factors}))
+    .unwrap()
+}
+
+/// The exact M-step's fixed point under a prior on both levels is the group fitter's posterior
+/// mode. Fails if the group level's prior is dropped, if it is counted once per copy, or if a
+/// member's draws are not all counted.
+#[test]
+fn a_prior_on_each_level_has_the_group_fitters_mode_as_its_fixed_point() {
+    use mantra_fit::OptimizerKind;
+    let oracle = group_hub::exact_group_reference(0.2, 0.3, 1.5, 6, 3);
+    let (plan, population) = (oracle.plan, oracle.population);
+    let with = |config: FitConfig| FitConfig {
+        population_prior: Some(Box::new(prior_of(&plan))),
+        ..config
+    };
+    let marginal = with(FitConfig {
+        max_iterations: 200,
+        gradient_tolerance: 1e-8,
+        ..FitConfig::default()
+    });
+    let policy = cohorts::policy();
+    let fit = mantra_fit::fit_any(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &marginal,
+        &Default::default(),
+    );
+    let mode = match fit {
+        Ok(mantra_fit::AnyFitResult::Group(fit)) => fit.model.clone(),
+        other => panic!("a group fit: {:?}", other.err()),
+    };
+    let start = plan.with_model_values(mode).unwrap();
+    let two_stage = |iterations| FitConfig {
+        population_objective: PopulationObjective::IterativeTwoStageGaussian,
+        max_iterations: iterations,
+        allow_fewer_subjects_than_omega_coordinates: true,
+        ..FitConfig::default()
+    };
+    let step = |config: &FitConfig| {
+        let moved =
+            mantra_fit::fit_iterative_two_stage(&start, &population, &policy, config).unwrap();
+        moved.iterations[0].chart_change.expect("an iteration")
+    };
+    let change = step(&with(two_stage(1)));
+    assert!(change < 1e-4, "the posterior mode moved by {change}");
+    assert!(step(&two_stage(1)) > 1e-2);
+}
+
+/// A posterior predictive simulation of a group-level sample: at the sampled groups every member is
+/// predicted at its own effect plus its group's in that draw, and in new groups the members of one
+/// group share a new effect. Fails if a member reads another's effect, if the groups' effects are
+/// not redrawn, or if each member draws its own.
+#[test]
+fn a_posterior_predictive_simulation_reads_the_groups_effects() {
+    use mantra_fit::posterior_sampling::{
+        fit_posterior_sampling, posterior_predictive, PosteriorPredictiveRequest,
+        PosteriorSamplingPolicy, PredictiveSubjects,
+    };
+    use mantra_fit::OptimizerKind;
+    let oracle = group_hub::exact_group_reference(0.2, 0.3, 1.5, 4, 3);
+    let (plan, population) = (oracle.plan, oracle.population);
+    let policy = cohorts::policy();
+    let request = FitConfig {
+        population_objective: PopulationObjective::BayesianJointContinuous,
+        population_prior: Some(Box::new(prior_of(&plan))),
+        posterior_sampling: Some(PosteriorSamplingPolicy {
+            chains: 2,
+            warmup: 60,
+            draws: 20,
+            retain_latent: true,
+            ..PosteriorSamplingPolicy::default()
+        }),
+        ..FitConfig::default()
+    };
+    let sample = fit_posterior_sampling(
+        OptimizerKind::MetropolisGibbs,
+        &plan,
+        &population,
+        &policy,
+        &request,
+    )
+    .unwrap();
+    let draws = sample.verified_draws(None).unwrap();
+    let run = |subjects, threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..policy.clone()
+        };
+        posterior_predictive(
+            &sample,
+            &draws,
+            &plan,
+            &population,
+            &policy,
+            &mantra_engine::SimulationConfig {
+                seed: 494,
+                with_random_effects: true,
+                with_residual_noise: false,
+                ..Default::default()
+            },
+            &PosteriorPredictiveRequest { subjects, thin: 1 },
+            "hash",
+        )
+        .unwrap()
+    };
+    let rate = plan.model.parameters.iter().position(|p| p.id.0 == "RATE");
+    let header = &sample.draws_artifact.header;
+    let (form, _) = single_level_form(&plan, &population, &policy)
+        .unwrap()
+        .unwrap();
+    let units = mantra_engine::subject_unit::of(&form).unwrap();
+    // The prediction is `5 doses + (RATE + eta + kappa) t`: each record gives its subject's effect.
+    let effect = |report: &mantra_fit::posterior_sampling::PosteriorPredictiveReport,
+                  record: &mantra_engine::SimulatedRecord| {
+        let doses = (0..3)
+            .filter(|d| 24.0 * f64::from(*d) <= record.time)
+            .count() as f64;
+        let rate = report.replicate_draws[record.replicate].natural[rate.unwrap()];
+        (record.prediction - 5.0 * doses) / record.time - rate
+    };
+
+    let sampled = run(PredictiveSubjects::Sampled, 1);
+    let all = population.subjects.iter();
+    let observed: usize = all
+        .map(|s| {
+            let seen = |e: &&mantra_data::EventRecord| {
+                matches!(e.event, mantra_data::EventKind::Observation { .. })
+            };
+            s.events.iter().filter(seen).count()
+        })
+        .sum();
+    assert_eq!(
+        sampled.simulation.records.len(),
+        observed * sampled.replicate_draws.len()
+    );
+    for record in &sampled.simulation.records {
+        let picked = &sampled.replicate_draws[record.replicate];
+        let draw = (draws.iter())
+            .find(|d| d.chain == picked.chain && d.draw == picked.draw)
+            .unwrap();
+        let (unit, member) = (header.subjects.iter().enumerate())
+            .find_map(|(i, unit)| {
+                let at = units
+                    .members_of(unit)
+                    .position(|m| m.subject == record.subject);
+                at.map(|member| (i, member))
+            })
+            .unwrap();
+        let eta = &draw.eta.as_ref().unwrap()[unit];
+        // `u = [eta of each of three members; kappa]`.
+        assert_eq!(eta.len(), 4);
+        let found = effect(&sampled, record);
+        let expected = eta[member] + eta[3];
+        assert!(
+            (found - expected).abs() < 1e-9,
+            "{found} against {expected}"
+        );
+    }
+
+    let new = run(PredictiveSubjects::New, 1);
+    let mut by_group: std::collections::BTreeMap<(usize, usize), Vec<f64>> = Default::default();
+    for record in new.simulation.records.iter().filter(|r| r.time == 6.0) {
+        let unit = (header.subjects.iter())
+            .position(|unit| units.members_of(unit).any(|m| m.subject == record.subject))
+            .unwrap();
+        let members = by_group.entry((record.replicate, unit)).or_default();
+        members.push(effect(&new, record));
+    }
+    // Members of one group covary by the group's variance, those of two groups not at all.
+    let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
+    let within: Vec<f64> = by_group.values().map(|m| m[0] * m[1]).collect();
+    let between: Vec<f64> = (by_group.iter())
+        .filter_map(|((r, g), m)| Some(m[0] * by_group.get(&(*r, g + 1))?[0]))
+        .collect();
+    let expected = mean(
+        &(draws.iter())
+            .map(|draw| {
+                let labels = &header.parameters;
+                let at = labels.iter().position(|l| l.contains("group")).unwrap();
+                mantra_types::math::exp(2.0 * draw.population[at])
+            })
+            .collect::<Vec<_>>(),
+    );
+    eprintln!(
+        "within {}, between {}, sigma^2 {expected}",
+        mean(&within),
+        mean(&between)
+    );
+    assert!((mean(&within) / expected - 1.0).abs() < 0.5);
+    assert!(mean(&between).abs() < 0.3 * expected);
+    for (subjects, one) in [
+        (PredictiveSubjects::New, &new),
+        (PredictiveSubjects::Sampled, &sampled),
+    ] {
+        let eight = run(subjects, 8);
+        assert!(eight.simulation.records == one.simulation.records);
+    }
+}
+
 #[test]
 fn a_stage_on_groups_is_the_same_bits_at_every_thread_count() {
     for case in group_cases() {

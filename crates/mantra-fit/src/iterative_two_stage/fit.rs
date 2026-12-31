@@ -494,18 +494,23 @@ pub fn fit_iterative_two_stage(
     }
     // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
-        let mut result = fit_iterative_two_stage(&form.plan, &form.population, policy, config)?;
+        let threads = policy.num_threads;
+        let mut result =
+            mantra_engine::prepared::region(&form.population.subjects, threads, || {
+                fit_in_region(Some(&bound), &form.plan, &form.population, policy, config)
+            })??;
         result.model = form.restored(&result.model)?;
         result.single_level_form = Some(form.note());
         return Ok(result);
     }
     // The policy's thread count and the population's prepared streams, as every fitter runs in.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(initial, population, policy, config)
+        fit_in_region(None, initial, population, policy, config)
     })?
 }
 
 fn fit_in_region(
+    named: Option<&ExecutableModelPlan>,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -536,7 +541,13 @@ fn fit_in_region(
             .map(mantra_engine::covariates::resolve_subject_covariates)
             .collect(),
     )?;
-    let run = FitRunContext::start(initial, population, &stage_policy, config)?;
+    let run = FitRunContext::start_of(
+        named.unwrap_or(initial),
+        initial,
+        population,
+        &stage_policy,
+        config,
+    )?;
     let mut driver = Driver {
         run,
         population,

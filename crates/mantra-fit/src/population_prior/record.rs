@@ -415,14 +415,7 @@ impl ResolvedPopulationPrior {
         self: &std::sync::Arc<Self>,
         plan: &mantra_model::ExecutableModelPlan,
     ) -> mantra_types::Result<Vec<f64>> {
-        use super::bound::{BoundPopulationPrior, VectorOrder};
-        let point = crate::read_coordinates(plan)?;
-        let bound = BoundPopulationPrior::bind(
-            std::sync::Arc::clone(self),
-            point.layout(),
-            VectorOrder::Chart,
-        )?;
-        let x = point.to_vec();
+        let (bound, x) = self.at_plan(plan)?;
         let mut values = Vec::with_capacity(self.factors.len());
         for (f, factor) in self.factors.iter().enumerate() {
             values.push(match factor {

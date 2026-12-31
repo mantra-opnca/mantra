@@ -1199,18 +1199,23 @@ pub fn fit_saem(
     }
     // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
-        let mut result = fit_saem(&form.plan, &form.population, policy, config)?;
+        let threads = policy.num_threads;
+        let mut result =
+            mantra_engine::prepared::region(&form.population.subjects, threads, || {
+                fit_in_region(Some(&bound), &form.plan, &form.population, policy, config)
+            })??;
         result.model = form.restored(&result.model)?;
         result.single_level_form = Some(form.note());
         return Ok(result);
     }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(initial, population, policy, config)
+        fit_in_region(None, initial, population, policy, config)
     })?
 }
 
 #[allow(clippy::too_many_lines)]
 fn fit_in_region(
+    named: Option<&ExecutableModelPlan>,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -1263,7 +1268,13 @@ fn fit_in_region(
     )?;
     let mut blocks = BlockEvaluations::default();
     let run = if rules.marginal_evaluation {
-        let run = FitRunContext::start(initial, population, &stage_policy, config)?;
+        let run = FitRunContext::start_of(
+            named.unwrap_or(initial),
+            initial,
+            population,
+            &stage_policy,
+            config,
+        )?;
         blocks.record(of_population_evaluation(&run.evaluation));
         Some(run)
     } else {
@@ -1273,8 +1284,8 @@ fn fit_in_region(
         Some(run) => run.prior.as_ref().map(|prior| prior.bound.clone()),
         None => crate::population_prior::bound_for(
             config,
-            initial,
-            read_coordinates(initial)?.layout(),
+            named.unwrap_or(initial),
+            &crate::geometric_uncertainty::layout_of(named.unwrap_or(initial))?,
             crate::population_prior::VectorOrder::Chart,
         )?,
     };

@@ -24,7 +24,10 @@ Both samplers sample one target, written on the state each one steps in
 - **`metropolis-gibbs`.** Metropolis-within-Gibbs on the centred state `(c, eta)`, in sweeps:
   - each subject's effects by the conditional chains' kernels;
   - Omega by an exact inverse-Wishart draw where the prior allows one, otherwise by a walk;
-  - mu-referenced coefficients by the shear that holds every individual parameter fixed;
+  - mu-referenced coefficients by the shear that holds every individual parameter fixed. On a FREM
+    plan, a population mixture or a plan whose records read a free `omega` cell, a fixed effect that is
+    not mu-referenced alike for everyone moves each subject's effects with it, along that subject's
+    mode sensitivity at the start: a volume-preserving move fixed before the first draw;
   - every other coordinate by an adaptive walk.
 
   It evaluates one subject's term per subject proposal, and every subject's per proposal of a
@@ -294,6 +297,11 @@ occasions' copies sharing one covariance.
   each occasion, `new` subjects with a fresh one in each, under the draw's one occasion covariance.
 - `metropolis-gibbs` walks a covariance with more than one occasion copy; it has no conjugate draw for one.
 
+A plan with group effects is sampled in the same way, a group as one unit (`docs/saem.md` "Scope").
+Retained effects are then a group's: each member's, with `__member_2` and so on in their names, and the
+group's own. `simulate --posterior-sample` simulates every member at its part of them, so the members
+of a new group share a new group effect (`tests/group_units.rs`).
+
 Plans with period effects, a held occasion covariance, or a dose whose parameters outlive its
 occasion have no such form and are refused by name.
 `the_samplers_give_the_exact_posterior_in_the_packages_own_coordinates` (`tests/occasion_em_stages.rs`)
@@ -301,7 +309,7 @@ holds both samplers to a quadrature of the exact posterior.
 
 ## FREM, mixtures and records that read Omega (issue #494)
 
-`nuts` samples these plans on the same state, with every subject's data as they are given `w`:
+Both samplers take these plans, with every subject's data as they are given its effects:
 - **FREM.** The likelihood part includes the density of the subject's observed covariates given its
   effects, so the posterior is that of the joint model. The covariate means, level shifts, thresholds and
   the covariates' rows of the joint factor are population coordinates, and each needs a prior
@@ -315,7 +323,8 @@ holds both samplers to a quadrature of the exact posterior.
   the gradient over Omega.
 
 `crates/mantra-fit/tests/posterior_layers.rs` holds the potential to its terms written out and its
-gradient to differences in every population coordinate, for each kind.
+gradient to differences in every population coordinate, for each kind, and the two samplers' posteriors
+to one another.
 
 ## What it refuses
 
@@ -323,15 +332,15 @@ By name:
 - a run without a population prior;
 - a prior that leaves a coordinate without a density, or that a sampler cannot write on its chart
   (a chart-measure `flat` on an Omega diagonal);
-- group-level plans: the target's state is each
-  subject's effects under one Omega. An effect held at zero is not part of the state (issue #494): it is
-  taken out of the model, and is zero in every retained draw. Occasion effects declared as `iov_lumped` are such effects and
-  are sampled (`tests/occasion_em_stages.rs` holds the target to an RK4 solution);
 - process noise whose drift, diffusion or read-out has no exact Kalman law
   ([`differential-sde.md`](differential-sde.md)), and a censored record whose likelihood defines no probability for it;
 - Omega relations, fixed effects on the two-to-one square chart;
 - the other sampler's settings;
 - uncertainty requests, and a population objective other than `bayesian-joint-continuous`.
+
+An effect held at zero is not refused, and is not part of the state (issue #494): it is taken out of
+the model, and is zero in every retained draw. Occasion effects declared as `iov_lumped` are sampled
+(`tests/occasion_em_stages.rs` holds the target to an RK4 solution).
 
 Every other record family is taken, and so are model-triggered events (issue #308): the target reads
 a subject's whole observation term and its first-order pass. Where an event decision changes the

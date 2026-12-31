@@ -447,8 +447,9 @@ carry no information on is not refused when a prior informs it: the MAP is defin
 | `rtr` on an occasion-level plan (the occasion fitter) | value, gradient, Hessian and metric over `[fixed; Omega; Pi; Rho; residual]` |
 | `rtr` on a group-, group-chain or group- and occasion-level plan | value, gradient and Hessian of the trust region |
 | `FirstOrderGaussianContinuous`, the conditional and prior-moment laws | the law's score and Fisher information gain the prior's gradient and metric |
-| `iterative-two-stage` | a MAP-EM: the M-step is the conjugate update of each covered Omega group, `(N S + Psi)/(N + nu + q + 1)`, a penalized GLS for the mu-referenced coefficients (Newton on the GLS quadratic plus the prior, one exact step for a Gaussian on their charts), and the prior in the surrogate `Q`; acceptance compares `LaplaceContinuous` plus the prior. An inverse-Wishart on an Omega with `same` replicas has no conjugate update and is refused by name there |
-| `saem` | the same MAP M-step on the averaged statistics (issue #54) |
+| `iterative-two-stage` | a MAP-EM: the M-step is the conjugate update of each covered Omega group, `(N S + Psi)/(N + nu + q + 1)`, a penalized GLS for the mu-referenced coefficients (Newton on the GLS quadratic plus the prior, one exact step for a Gaussian on their charts), and the prior in the surrogate `Q`; acceptance compares `LaplaceContinuous` plus the prior. An inverse-Wishart on a unit repeated by `R` `same` replicas is `(N sum_r S_r + Psi)/(N(1 + R) + nu + q + 1)`, each copy a draw; one on a unit of which only a part is repeated has no conjugate update and is refused by name |
+| `saem`, `importance-em` | the same MAP M-step on their statistics (issues #54, #304) |
+| any of these stages on an occasion- or group-level plan (issue #494) | the prior names the package's own effects and blocks, and is read on the coordinates the plan shares with its single-level form |
 | `variational` (issue #55) | value and gradient added once to the bound, `map(GaussianVariationalBound)` |
 | `importance-sampling` (an evaluation, issue #304) | the prior's value at the point evaluated, added to the estimate and recorded as `map(ImportanceSamplingContinuous)`; nothing moves, so there is no gradient or metric to add |
 

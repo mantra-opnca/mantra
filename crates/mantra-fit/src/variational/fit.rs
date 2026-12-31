@@ -656,10 +656,19 @@ fn starts(
     policy.capture_subject_failures = true;
     policy.retry_captured_subjects = true;
     // It moves nothing: the stage has asked the population's size already.
-    let evaluation =
-        crate::run_context::FitRunContext::start_evaluation(plan, population, &policy, config)?
-            .evaluation
-            .clone();
+    // Each subject's own mode is read, which no population prior is part of.
+    let likelihood = FitConfig {
+        population_prior: None,
+        ..config.clone()
+    };
+    let run = crate::run_context::FitRunContext::start_evaluation(
+        plan,
+        plan,
+        population,
+        &policy,
+        &likelihood,
+    )?;
+    let evaluation = run.evaluation.clone();
     let basis = LatentBasis::of(plan)?;
     let mut failures = Vec::new();
     let mut found = Vec::with_capacity(population.subjects.len());

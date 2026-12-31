@@ -232,8 +232,18 @@ effects, with `iov_lumped` and with a FREM block of continuous or categorical co
   stationarity test is undecided there as well. Refused: `same` replicas and held covariances beside
   covariates.
 
-Group effects are refused because the subjects of a group are independent only given the group's
-effects: the chains, the statistics and the standard errors are per subject. The other structural
+- **Group effects (issue #494).** The subjects of a group are independent only given its effects, so
+  the group is the unit: one subject of the single-level form, whose latent vector holds each member's
+  effects, each of its occasions' and each tier's, with every level's covariance shared by `same`
+  replicas (`expectation_maximization/group_units.rs`). Each member's records are scored by the
+  package's own model at its part of that vector (`mantra_engine::subject_unit`). Before any work the
+  form is held to the group evaluator as an occasion plan's is. A group with fewer members, occasions
+  or instances than the largest draws the spare effects from their prior. Chains and streams are keyed
+  by the group's label, a failed subject fails its group by name, and each level's covariance needs as
+  many draws of its effects as it has free coordinates.
+
+A population prior names the package's own effects and blocks on every structure, and an
+inverse-Wishart on a level counts each of its copies as a draw. The other structural
 refusals are the iterative two-stage stage's, in the same words
 (`expectation_maximization::refuse_unsupported_for`): a mixture class with a covariance of its own, residual-effect bindings above the subject
 level and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). A free `omega` cell read by an expression
@@ -352,7 +362,7 @@ In a pipeline the stage starts from its source's model, as any stage does, so `s
 stage is an evaluation, not a fit: it is never converged and never authoritative, and a pipeline
 of the two names no authoritative fit. Its scope is wider than the EM stages': it also takes mixture
 classes with their own covariances and FREM's categorical and ordinal covariates (one integral per class), a free `omega` read
-and model-triggered events on any plan, because it reads values alone. Group and period effects,
+and model-triggered events on any plan, because it reads values alone. Period effects
 and residual-effect bindings above the subject level are refused by name; an effect held at zero is taken out of the model first (issue #494). Its records are whatever the observation term scores,
 censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
 agrees with an independent quadrature of the exact marginal likelihood within its standard error

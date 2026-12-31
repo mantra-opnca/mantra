@@ -191,12 +191,10 @@ impl PipelineRequest {
 }
 
 /// Whether one stage is defined for a plan of `structure` (issue #315). A marginal stage runs the
-/// structure's own fitter, which `rtr` names on every structure; a recovery stage runs where its
-/// law is defined: the first-order Gaussian law at `eta = 0` on single-level and occasion-level
-/// plans, every other recovery law on single-level plans only (the iterative two-stage E-step
-/// reads a single-level conditional covariance, and its M-step has no occasion or group
-/// covariance update; `docs/fit-pipeline.md`). The structured settings are read only by a
-/// marginal stage on a structured plan.
+/// structure's own fitter, which `rtr` names on every structure; every other stage runs a
+/// structured plan in its single-level form (issue #494), whose subjects are the groups of a
+/// group-level plan, and NPAG alone has no meaning over groups. The structured settings are read
+/// only by a marginal stage on a structured plan.
 pub fn validate_stage_for(
     stage_id: &str,
     optimizer: OptimizerKind,
@@ -205,51 +203,12 @@ pub fn validate_stage_for(
     structure: LatentStructure,
 ) -> Result<()> {
     if !optimizer.spec().latent_structures.contains(&structure) {
-        let defined: Vec<&str> = optimizer
-            .spec()
-            .latent_structures
-            .iter()
-            .map(|s| s.name())
-            .collect();
-        let why = match optimizer.spec().objective {
-            crate::ObjectiveSupport::MarginalIntegral => {
-                "rtr fits every latent structure with that structure's trust-region fitter".into()
-            }
-            crate::ObjectiveSupport::FirstOrderGaussian => format!(
-                "the first-order Gaussian law is defined for {} plans",
-                defined.join(" and ")
-            ),
-            crate::ObjectiveSupport::IterativeTwoStageGaussian => {
-                "the iterative two-stage stage's moments are sums over independent subjects, and \
-                 the subjects of a group are independent only given the group's effects"
-                    .to_string()
-            }
-            crate::ObjectiveSupport::ImportanceSamplingContinuous => {
-                "the importance-sampling evaluation estimates one integral per subject, and a \
-                 group's likelihood is one integral over all of its subjects"
-                    .to_string()
-            }
-            crate::ObjectiveSupport::StochasticApproximationEm => {
-                "the SAEM reference stage samples each subject's conditional distribution on its \
-                 own, and the subjects of a group are independent only given the group's effects"
-                    .to_string()
-            }
-            crate::ObjectiveSupport::ImportanceSamplingEm => {
-                "the importance-sampling EM stage samples each subject's conditional \
-                 distribution on its own, and the subjects of a group are independent only given \
-                 the group's effects"
-                    .to_string()
-            }
-            crate::ObjectiveSupport::GaussianVariationalBound => {
-                "the variational stage's posteriors are over the single-level random effects"
-                    .to_string()
-            }
-            crate::ObjectiveSupport::BayesianJointContinuous => {
-                "the posterior samplers' target is the single-level joint posterior".to_string()
-            }
-            crate::ObjectiveSupport::DiscreteMixingContinuous => {
-                "NPAG's support lives in the single-level random effects".to_string()
-            }
+        let why = if optimizer == OptimizerKind::Npag {
+            crate::nonparametric::fit::WHY_NOT_GROUPS.to_string()
+        } else {
+            let listed = optimizer.spec().latent_structures.iter();
+            let defined: Vec<&str> = listed.map(|s| s.name()).collect();
+            format!("it is defined for {} plans", defined.join(" and "))
         };
         return Err(MantraError::Unsupported(format!(
             "stage `{stage_id}`: {} is not defined for {} plans: {why} (issue #315)",

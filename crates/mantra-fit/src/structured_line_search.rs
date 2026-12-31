@@ -445,8 +445,9 @@ pub(crate) enum StructuredDriver {
     LineSearch(OptimizerKind),
     /// The group LASSO's proximal Newton iteration (issue #494, `group_lasso/structured.rs`).
     Penalized,
-    /// The population search `optimizer` ranked its candidates and ended `converged` or not by
-    /// its own declared stop; the fit reports at its best point and takes no step.
+    /// The population search `optimizer` ranked its candidates, or the joint step ran on the
+    /// plan's single-level form, and ended `converged` or not by its own declared stop; the fit
+    /// reports at the point it ended at and takes no step.
     AtPoint {
         optimizer: OptimizerKind,
         converged: bool,
@@ -710,18 +711,8 @@ pub(crate) fn structure_refusal(
         .iter()
         .map(|s| s.name())
         .collect();
-    let why = match (optimizer, structure) {
-        (OptimizerKind::JointSimultaneous, _) => {
-            "its joint step carries every subject's random effects as a state of the fit, which \
-             a structured plan would extend to every occasion's and group's: not built, since \
-             the mode searches it would replace are 12% of an occasion fit's iteration at \
-             K = 181 (issue #193)"
-        }
-        _ => {
-            "its objective takes subjects as independent, each with one vector of effects under \
-             one covariance block"
-        }
-    };
+    let why = "its objective takes subjects as independent, each with one vector of effects under \
+               one covariance block";
     let others: Vec<&str> = OptimizerKind::ALL
         .iter()
         .filter(|kind| {

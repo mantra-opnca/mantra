@@ -8,7 +8,11 @@
 //! fit starts from the same perturbed point, is run through `mantra_fit::fit_any` exactly as
 //! `mantra fit` runs it, and must converge to `rtr`'s objective within `OBJECTIVE_AGREEMENT` and
 //! to its estimates within `CHART_AGREEMENT` in each coordinate's chart (log variance, log
-//! parameter). `joint-simultaneous` is not built for a structured plan and is refused by name.
+//! parameter). `joint-simultaneous` steps the plan's single-level form (`joint_structured.rs`) and
+//! is reported by the structure's own fitter, whose objective this holds to `rtr`'s: a form that
+//! dropped a replica's tie or a group's shared effect would end elsewhere. Its own stationary
+//! point is near the marginal optimum and not on it (the Laplace expression at the carried effects),
+//! so it is held to `JOINT_GAP` above `rtr`, never below.
 
 #[path = "support/group_chain.rs"]
 mod chain;
@@ -49,6 +53,9 @@ fn stepping_optimizers() -> Vec<OptimizerKind> {
         })
         .collect()
 }
+
+/// How far above `rtr`'s optimum the joint step's own stationary point may lie, in nats.
+const JOINT_GAP: f64 = 5e-3;
 
 /// Whether `optimizer` reaches `rtr`'s optimum on `structure`'s cohort within the default budget
 /// (`validation/structured_optimizers` measures every pair).
@@ -109,21 +116,25 @@ fn assert_reaches_rtrs_optimum(case: &Case) {
     assert!(reference.converged(), "{}: rtr did not converge", case.name);
     let reference_estimates = chart_estimates(reference.model());
     for optimizer in stepping_optimizers() {
-        if optimizer == OptimizerKind::JointSimultaneous {
-            let error = fit(case, optimizer).unwrap_err();
-            assert!(
-                matches!(&error, MantraError::Unsupported(m)
-                    if m.contains(optimizer.name()) && m.contains(structure.name())),
-                "{}: {optimizer:?} is not listed and must be refused by name: {error}",
-                case.name
-            );
-            continue;
-        }
         assert!(
             optimizer.spec().latent_structures.contains(&structure),
             "{}: {optimizer:?} steps every structure",
             case.name
         );
+        if optimizer == OptimizerKind::JointSimultaneous {
+            let result = fit(case, optimizer).unwrap();
+            let gap = result.objective() - reference.objective();
+            eprintln!("{} joint-simultaneous: objective gap {gap:+.3e}", case.name);
+            assert!(result.converged(), "{}", case.name);
+            assert!(result.optimizer().starts_with("joint_simultaneous"));
+            assert_eq!(result.latent_structure(), structure);
+            assert!(
+                (-OBJECTIVE_AGREEMENT..JOINT_GAP).contains(&gap),
+                "{}: {gap:e}",
+                case.name
+            );
+            continue;
+        }
         if !reaches_rtr(optimizer, structure) {
             assert_runs_and_never_claims_a_worse_point(case, optimizer, reference.objective());
             continue;
@@ -187,20 +198,4 @@ fn every_listed_optimizer_reaches_rtrs_optimum_on_a_group_and_occasion_level_pla
 #[test]
 fn every_listed_optimizer_reaches_rtrs_optimum_on_a_group_chain_plan() {
     assert_reaches_rtrs_optimum(&cases().remove(3));
-}
-
-/// The catalog lists every structure for the optimizers this issue added, and refuses
-/// joint-simultaneous by name with its reason.
-#[test]
-fn the_catalog_lists_the_structures_the_acceptance_fits_hold() {
-    for case in cases() {
-        let structure = mantra_engine::latent_structure(&case.plan, "test").unwrap();
-        assert_ne!(structure, LatentStructure::SingleLevel, "{}", case.name);
-        let error = fit(&case, OptimizerKind::JointSimultaneous).unwrap_err();
-        assert!(
-            matches!(&error, MantraError::Unsupported(m)
-                if m.contains("joint-simultaneous") && m.contains("#193")),
-            "{error}"
-        );
-    }
 }

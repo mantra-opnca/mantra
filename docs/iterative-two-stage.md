@@ -363,12 +363,13 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 
 ## Capability and refusals
 
-The stage takes plans whose subjects are independent, with Gaussian effects, that the
-`LaplaceContinuous` evaluation supports: single-level ones, and since issue #308 occasion effects,
+The stage takes plans with Gaussian effects that the `LaplaceContinuous` evaluation supports:
+single-level ones, since issue #308 occasion effects, since issue #494 group effects (a group is one
+unit, `docs/saem.md` "Scope"),
 `iov_lumped`, a FREM block of continuous, categorical or ordinal covariates (the last two since issue #494) and population mixtures. It takes every record family that evaluation
 scores, process noise with an exact Kalman law included (issue #494).
 
-Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with
+Refused by name: a population mixture in which a class has a covariance of its own; period effects; a FREM block with
 `same` replicas or held covariances; a right- or interval-censored record on a
 likelihood that defines no probability for one (the built-in normal errors); a free `omega` cell read
 beside a FREM block;
@@ -484,9 +485,9 @@ occasion plan now runs in its single-level form, where the single-level Laplace 
 covariance and the `same`-replica update is the Pi update; `docs/saem.md` "Scope" states the form
 and the check it must pass. A FREM plan's moments are over the effects and the covariates together.
 On linear-Gaussian models, where the stage is exact EM, the exact maximum-likelihood estimate is a
-fixed point of its map (`tests/occasion_em_stages.rs`, `tests/frem_fit.rs`). A fit pipeline on a
-group-level plan refuses the stage by name before any stage runs: a group's subjects are
-independent only given its effects, and the statistics are sums over independent subjects.
+fixed point of its map (`tests/occasion_em_stages.rs`, `tests/frem_fit.rs`). On a
+group-level plan the statistics are sums over the groups, which are independent, and the group
+fitter's posterior mode is a fixed point of the map (`tests/group_units.rs`).
 
 ## Hand-off
 

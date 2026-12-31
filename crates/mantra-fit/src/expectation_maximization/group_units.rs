@@ -689,7 +689,7 @@ impl GroupUnits {
     pub(crate) fn note(&self) -> String {
         format!(
             "the stage ran on {}: its subjects are the groups, its effects are named by member, \
-             and the effects a smaller group does not have are drawn from their prior",
+             and the effects a smaller group does not have follow their prior alone",
             self.describe()
         )
     }

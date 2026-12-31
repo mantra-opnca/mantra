@@ -326,3 +326,25 @@ fn a_coefficient_beside_the_frem_section_is_shrunk() {
         "{error}"
     );
 }
+
+/// The joint step on a plan with a threshold covariate (issue #494). An interval's probability is
+/// not quadratic in the effects, so the step's own stationary point is near the marginal optimum
+/// and not on it.
+#[test]
+fn the_joint_step_ends_near_the_optimum() {
+    let (plan, population) = setup();
+    let rtr =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    let joint = fit_with_optimizer(
+        OptimizerKind::JointSimultaneous,
+        &plan,
+        &population,
+        &policy(),
+        &config(),
+    )
+    .unwrap();
+    let gap = joint.objective - rtr.objective;
+    eprintln!("joint-simultaneous: objective gap {gap:+.3e}");
+    assert!(joint.converged, "{:?}", joint.iterations.last());
+    assert!((-1e-5..1e-2).contains(&gap), "{gap:e}");
+}

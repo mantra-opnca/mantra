@@ -53,7 +53,24 @@ rows. The prior is read block by block (`linearization::linearized_covariance_bl
 dense matrix of the whole latent width, and `d V / d pi_c = sum_g J_g (d Pi / d pi_c) J_g^T`. The
 Pi (and Rho) log-Cholesky coordinates follow Omega's, in the closures' theta order. With no
 occasion block every sum is the single-level law's arithmetic, bit for bit. A conditional or
-prior-moment law, a group level and an occasion-level residual binding stay refused by name.
+prior-moment law and an occasion-level residual binding stay refused by name.
+
+### Group-level plans (issue #494)
+
+A group's effect is read by all its subjects, so the unit of the law is the root group: one Gaussian
+vector of every record of the group, whose latent vector holds each member's effects (and its
+occasions') and each tier's,
+
+```text
+V_g = J_g blockdiag(Omega x members, Pi x occasions, Sigma x instances) J_g^T + R_g
+```
+
+The records' jets are each member's own, placed at its effects in the group's vector
+(`mantra_engine::subject_unit`, the form `docs/saem.md` "Scope" describes). The score, the Fisher
+information and the uncertainty are over the package's own coordinates, and the result's
+`single_level_form` says which form ran. A failed subject fails its group. On a linear Gaussian
+hierarchy the law is the marginal likelihood, which `crates/mantra-fit/tests/group_units.rs` holds it
+to.
 
 Evidence: the occasion law reduces exactly to the single-level law with `omega + pi` when each
 subject has one occasion, and its score is the gradient of its value on every block, Pi's included
@@ -120,9 +137,9 @@ couples them across endpoints. A first-order fit's objective decomposition (issu
 Before any subject is evaluated, the objective refuses by name every plan whose density has a
 term the first-order law does not:
 
-- **Hierarchy:** group-level random effects, a population mixture. Occasion- and period-level
-  effects and `iov_lumped` are linearized with `eta` (above); the conditional and prior-moment laws
-  refuse them.
+- **Hierarchy:** a population mixture. Occasion- and period-level effects and `iov_lumped` are
+  linearized with `eta` (above), and group-level effects with their group's (above); the conditional
+  and prior-moment laws refuse them.
 - **Likelihoods:** custom likelihoods, which include transform-both-sides, sample-size-scaled,
   mixed, hidden-Markov, library-distribution and aggregate likelihoods (all desugar to custom).
 - **Plan features:** residual-effect bindings, observed lags, categorical and ordinal FREM

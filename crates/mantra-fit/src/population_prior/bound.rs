@@ -10,7 +10,7 @@
 
 use super::resolve::{ResolvedFactor, ResolvedPopulationPrior};
 pub(super) use super::roughness::Need;
-use crate::{CoordinateLayout, JointCoordinates};
+use crate::CoordinateLayout;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
 use std::sync::Arc;
@@ -404,11 +404,22 @@ impl BoundPopulationPrior {
 }
 
 impl ResolvedPopulationPrior {
-    /// `-log pi` at a plan's own point, read through the single-level chart.
+    /// This prior on a plan's own coordinates, every tier of a group chain among them, and the
+    /// plan's point.
+    pub(crate) fn at_plan(
+        self: &Arc<Self>,
+        plan: &ExecutableModelPlan,
+    ) -> Result<(BoundPopulationPrior, Vec<f64>)> {
+        let layout = crate::geometric_uncertainty::layout_of(plan)?;
+        let point = crate::geometric_uncertainty::coordinates_of(plan)?;
+        let bound = BoundPopulationPrior::bind(Arc::clone(self), &layout, VectorOrder::Theta)?;
+        Ok((bound, point))
+    }
+
+    /// `-log pi` at a plan's own point.
     pub(crate) fn value_at_plan(self: &Arc<Self>, plan: &ExecutableModelPlan) -> Result<f64> {
-        let point: JointCoordinates = crate::read_coordinates(plan)?;
-        BoundPopulationPrior::bind(Arc::clone(self), point.layout(), VectorOrder::Chart)?
-            .value(&point.to_vec())
+        let (bound, point) = self.at_plan(plan)?;
+        bound.value(&point)
     }
 
     /// Each factor's `-log pi` at a plan's own point.
@@ -416,8 +427,7 @@ impl ResolvedPopulationPrior {
         self: &Arc<Self>,
         plan: &ExecutableModelPlan,
     ) -> Result<Vec<f64>> {
-        let point: JointCoordinates = crate::read_coordinates(plan)?;
-        BoundPopulationPrior::bind(Arc::clone(self), point.layout(), VectorOrder::Chart)?
-            .factor_values(&point.to_vec())
+        let (bound, point) = self.at_plan(plan)?;
+        bound.factor_values(&point)
     }
 }

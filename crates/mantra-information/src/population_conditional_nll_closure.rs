@@ -2009,7 +2009,17 @@ impl MovingLogDet {
         policy: GradingPolicy,
     ) -> Result<Self> {
         let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
-        let higher = basis.compose(higher, theta_count, w, policy, None)?;
+        // A FREM subject's covariate term is part of the latent block and of its derivatives
+        // (issue #494): `I + B^T A B + d2g/dw2`.
+        let higher = crate::frem_term::with_covariate_term(
+            model,
+            basis.compose(higher, theta_count, w, policy, None)?,
+            theta_count,
+            basis.coordinates(),
+            w,
+            policy,
+            None,
+        )?;
         let layout = JetLayout::moving_basis(model, basis.coordinates());
         let k = w.len();
         let at = |j: usize| layout.latent_offset + j;

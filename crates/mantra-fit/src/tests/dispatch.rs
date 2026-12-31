@@ -658,6 +658,51 @@ fn a_structure_is_fitted_by_exactly_the_optimizers_the_catalog_lists_for_it() {
     }
 }
 
+/// The joint step's point on a structured plan is scored the same by the structure's own fitter and
+/// by the single-level form the step ran on (issue #494). Fails under a replica written with the
+/// wrong covariance, a shared effect counted once per member, or estimates restored to other
+/// coordinates.
+#[test]
+fn a_structure_scores_the_joint_steps_point_as_its_single_level_form_does() {
+    use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
+    let config = short_fit();
+    let policy = RuntimePolicy::default();
+    for (plan, population) in [
+        occasion_plan(),
+        group_plan(),
+        group_occasion_plan(),
+        group_chain_plan(),
+    ] {
+        let form = OccasionReplicas::of(&plan, &population, &policy, "test")
+            .unwrap()
+            .unwrap();
+        let joint = crate::joint_simultaneous::fit_named(
+            &plan,
+            &form.plan,
+            &form.population,
+            &policy,
+            &crate::dispatch::joint_simultaneous_production_config(config.clone()),
+        )
+        .unwrap();
+        let fitted = fit_any(
+            OptimizerKind::JointSimultaneous,
+            &plan,
+            &population,
+            &policy,
+            &config,
+            &any_fit::LatentStructureSettings::default(),
+        )
+        .unwrap();
+        let of_form = joint.marginal_objective_at_reconverged_modes;
+        assert!(
+            (fitted.objective() - of_form).abs() < 1e-7 * of_form.abs().max(1.0),
+            "{:?}: {} against the form's {of_form}",
+            fitted.latent_structure(),
+            fitted.objective()
+        );
+    }
+}
+
 /// `fit_any` with each optimizer a structure lists runs that structure's fitter with it, bit for
 /// bit what the structure's own entry point computes, and the result names the optimizer; a fit
 /// is bitwise independent of the thread count (issue #314).
@@ -686,6 +731,17 @@ fn every_listed_optimizer_runs_its_structures_fitter_bit_for_bit_at_any_thread_c
                 && kind.spec().latent_structures.contains(&structure)
         }) {
             let any = fit_any(optimizer, &plan, &population, &at(1), &config, &settings).unwrap();
+            if optimizer == OptimizerKind::JointSimultaneous {
+                // It steps the plan's single-level form, not the structure's own problem.
+                let many =
+                    fit_any(optimizer, &plan, &population, &at(4), &config, &settings).unwrap();
+                assert_eq!(any.latent_structure(), structure);
+                assert_eq!(
+                    serde_json::to_string(&any).unwrap(),
+                    serde_json::to_string(&many).unwrap()
+                );
+                continue;
+            }
             let direct: AnyFitResult = match structure {
                 LatentStructure::Occasion => occasion_fit::fit_occasion(
                     optimizer,

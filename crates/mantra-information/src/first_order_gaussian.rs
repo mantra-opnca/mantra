@@ -316,7 +316,11 @@ pub fn first_order_gaussian_declaration(
     let extensions = point == LinearizationPoint::Zero;
     let covariates = extensions && model.frem().is_some();
     let process_noise = extensions && model.process_noise().is_some();
-    let supported_hierarchy = if covariates {
+    let groups = extensions && mantra_engine::subject_unit::of(model).is_some();
+    let supported_hierarchy = if groups {
+        "group-level Gaussian random effects, their members' subject (and occasion) effects nested \
+         within them; each independent group is one law (issue #494)"
+    } else if covariates {
         "single-level subject Gaussian random effects, jointly Gaussian with the coordinates of the \
          continuous baseline covariates (issue #494)"
     } else if occasions {
@@ -332,13 +336,20 @@ pub fn first_order_gaussian_declaration(
             linearization: point,
             observation_scales,
             normalization,
-            linearization_point: if occasions {
+            linearization_point: if groups {
+                "every group's, subject's (and occasion's) effects = 0"
+            } else if occasions {
                 "eta = 0 and every occasion's (and period's) kappa = 0"
             } else {
                 point.description()
             }
             .into(),
-            random_effect_treatment: if covariates {
+            random_effect_treatment: if groups {
+                "marginalized to first order: linearized in every level's effects at zero, the \
+                 records of all of a group's members jointly N(f, J P J^T + R) with P the prior \
+                 covariance of the group's effects and its members' own, so members share the \
+                 group's part of J P J^T; not the Laplace marginal"
+            } else if covariates {
                 "marginalized to first order: linearized in eta at eta = 0, the records and the \
                  observed covariates' coordinates jointly N([f; mu], J S J^T + R) with S the joint \
                  covariance of effects and coordinates, a missing covariate marginalized; not the \

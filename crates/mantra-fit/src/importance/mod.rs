@@ -336,15 +336,18 @@ pub fn evaluate_importance_sampling(
     }
     // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
+        let threads = policy.num_threads;
         let mut result =
-            evaluate_importance_sampling(&form.plan, &form.population, policy, config)?;
+            mantra_engine::prepared::region(&form.population.subjects, threads, || {
+                evaluate_in_region(Some(&bound), &form.plan, &form.population, policy, config)
+            })??;
         // An evaluation moves no parameter.
         result.model = bound.model.clone();
         result.single_level_form = Some(form.note());
         return Ok(result);
     }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        evaluate_in_region(initial, population, policy, config)
+        evaluate_in_region(None, initial, population, policy, config)
     })?
 }
 
@@ -352,7 +355,8 @@ pub fn evaluate_importance_sampling(
 const DRAWS_AT_ONCE: usize = 1 << 20;
 
 #[allow(clippy::too_many_lines)]
-fn evaluate_in_region(
+pub(crate) fn evaluate_in_region(
+    named: Option<&ExecutableModelPlan>,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -385,7 +389,13 @@ fn evaluate_in_region(
     stage_policy.retain_conditional_covariance = true;
     stage_policy.capture_subject_failures = true;
     stage_policy.retry_captured_subjects = true;
-    let run = FitRunContext::start_evaluation(initial, population, &stage_policy, config)?;
+    let run = FitRunContext::start_evaluation(
+        named.unwrap_or(initial),
+        initial,
+        population,
+        &stage_policy,
+        config,
+    )?;
     let evaluation = &run.evaluation;
     let whitening = subject_whitening(initial)?;
     let settings = rules.settings();
@@ -622,7 +632,7 @@ fn evaluate_in_region(
         Some(prior) => Some(Box::new(prior.resolved.record(
             IMPORTANCE_SAMPLING_OBJECTIVE,
             likelihood,
-            &prior.resolved.factor_values_at_plan(initial)?,
+            &prior.factor_values_at(initial)?,
         ))),
         None => None,
     };

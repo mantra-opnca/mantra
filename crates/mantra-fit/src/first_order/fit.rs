@@ -42,6 +42,7 @@ use crate::chart::{
 };
 use crate::chart_units::{fixed_chart_units, frem_chart_units, omega_chart_units, ChartUnit};
 use crate::coordinates::{JointCoordinates, ParameterBlockKind};
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::metric_assembly::RidgeSchedule;
 use crate::{FitConfig, OptimizerKind};
 
@@ -286,6 +287,9 @@ struct AppliedMetric {
 
 struct Episode<'a> {
     base: &'a ExecutableModelPlan,
+    /// The plan the caller named and the single-level form `base` is of it, for a group-level plan
+    /// (issue #494); coordinates and results are named by the first.
+    grouped: Option<(&'a ExecutableModelPlan, &'a OccasionReplicas)>,
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
     config: &'a FitConfig,
@@ -485,8 +489,8 @@ pub fn fit_first_order_gaussian(
     policy.generic_ode_solver.tolerances.validate()?;
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
-    // Single-level and occasion-level plans (issue #315): the first-order law at zero linearizes
-    // every occasion's kappa too; the conditional and prior-moment laws are single-level.
+    // The first-order law at zero linearizes every occasion's kappa too (issue #315); the
+    // conditional and prior-moment laws are single-level.
     let structure = mantra_engine::latent_structure(initial, ENTRY_POINT)?;
     if !OptimizerKind::FullFisherRaoTrustRegion
         .spec()
@@ -505,18 +509,64 @@ pub fn fit_first_order_gaussian(
         .population_objective
         .first_order_law()
         .expect("checked by validate_population_objective");
+    // Issue #494: the independent units of a group-level plan are its groups, so its law is that of
+    // the single-level form whose subjects they are, over the plan's own coordinates.
+    if initial.group_chain.is_empty() {
+        return fit_law(None, initial, population, policy, config, law, variant);
+    }
+    let form =
+        OccasionReplicas::of(initial, population, policy, ENTRY_POINT)?.ok_or_else(|| {
+            MantraError::Validation(format!(
+                "{ENTRY_POINT}: a group-level plan has no unit form"
+            ))
+        })?;
+    mantra_engine::prepared::region(&form.population.subjects, policy.num_threads, || {
+        fit_law(
+            Some((initial, &form)),
+            &form.plan,
+            &form.population,
+            policy,
+            config,
+            law,
+            variant,
+        )
+    })?
+}
+
+fn fit_law(
+    grouped: Option<(&ExecutableModelPlan, &OccasionReplicas)>,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    law: GaussianLaw,
+    variant: FirstOrderInformationVariant,
+) -> Result<FirstOrderFitResult> {
     let rules = config.fisher_rao.clone().unwrap_or_default();
     let floor = config.covariance_pivot_floor()?;
-    let layout = mantra_information::first_order_gaussian_layout(initial)?;
+    let mut layout = mantra_information::first_order_gaussian_layout(initial)?;
     let map = FirstOrderChartMap::new(initial, &layout)?;
+    let named = grouped.map_or(initial, |(named, _)| named);
+    if grouped.is_some() {
+        let labels = crate::geometric_uncertainty::coordinate_labels_of(named)?;
+        if labels.len() != layout.parameters.len() {
+            return Err(MantraError::Validation(format!(
+                "{ENTRY_POINT}: a group-level plan of {} coordinates has a unit form of {}",
+                labels.len(),
+                layout.parameters.len()
+            )));
+        }
+        layout.parameters = labels;
+    }
     let prior = crate::population_prior::bound_for(
         config,
-        initial,
-        map.template.layout(),
+        named,
+        &crate::geometric_uncertainty::layout_of(named)?,
         crate::population_prior::VectorOrder::Theta,
     )?;
     let mut episode = Episode {
         base: initial,
+        grouped,
         population,
         policy,
         config,
@@ -547,7 +597,7 @@ pub fn fit_first_order_gaussian(
                 .iter()
                 .map(|f| format!("{}: {}", f.subject.0, f.message)),
         );
-        return Ok(finish(
+        return finish(
             &episode,
             plan,
             evaluation,
@@ -558,7 +608,7 @@ pub fn fit_first_order_gaussian(
             Vec::new(),
             None,
             diagnostics,
-        ));
+        );
     }
     let point = Point::new(plan, theta, evaluation, episode.prior.as_ref())?;
     run(episode, point)
@@ -838,7 +888,7 @@ fn run(mut episode: Episode<'_>, mut point: Point) -> Result<FirstOrderFitResult
         ));
     }
     let plan = point.plan;
-    let result = finish(
+    finish(
         &episode,
         plan,
         point.evaluation,
@@ -849,15 +899,14 @@ fn run(mut episode: Episode<'_>, mut point: Point) -> Result<FirstOrderFitResult
         trace,
         spectrum,
         diagnostics,
-    );
-    Ok(result)
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
 fn finish(
     episode: &Episode<'_>,
     plan: ExecutableModelPlan,
-    evaluation: FirstOrderEvaluation,
+    mut evaluation: FirstOrderEvaluation,
     objective: f64,
     converged: bool,
     stop: FirstOrderStop,
@@ -865,9 +914,25 @@ fn finish(
     iterations: Vec<FisherRaoIteration>,
     metric_spectrum: Option<crate::MetricSpectrum>,
     boundary_diagnostics: Vec<String>,
-) -> FirstOrderFitResult {
+) -> Result<FirstOrderFitResult> {
     let rules = episode.rules.clone();
     let mut boundary_diagnostics = boundary_diagnostics;
+    let units = theta_units(&plan, &episode.layout);
+    // A group-level plan is reported as itself, at the point its form reached.
+    let reported = match episode.grouped {
+        None => Ok(plan.clone()),
+        Some((named, form)) => {
+            evaluation
+                .layout
+                .parameters
+                .clone_from(&episode.layout.parameters);
+            if let Some(fisher) = &mut evaluation.fisher {
+                fisher.parameters.clone_from(&episode.layout.parameters);
+            }
+            form.restored(&plan.model)
+                .and_then(|model| named.with_model_values(model))
+        }
+    }?;
     // The episode's MAP target (issue #202): the law's value plus the prior, with its parts.
     let population_prior = match (&episode.prior, evaluation.value) {
         (Some(prior), Some(likelihood)) if finite_accepted_point => episode
@@ -885,10 +950,10 @@ fn finish(
         _ => None,
     };
     let uncertainty = match super::uncertainty::first_order_uncertainty(
-        &plan,
+        &reported,
         &evaluation,
         &episode.layout,
-        &theta_units(&plan, &episode.layout),
+        &units,
         converged,
         population_prior.as_deref(),
     ) {
@@ -903,7 +968,7 @@ fn finish(
     };
     let (conditional_modes, conditional_hessian_audit) =
         conditional_report(episode, &plan, &mut boundary_diagnostics);
-    FirstOrderFitResult {
+    Ok(FirstOrderFitResult {
         // A Gaussian law of each subject's records jointly: its covariance couples records across
         // endpoints, so the law has no endpoint terms (issue #225).
         objective_decomposition: Some(Box::new(
@@ -929,8 +994,10 @@ fn finish(
         ),
         step_control: rules.step_control,
         rules,
-        held: episode.base.held_parameter_request(),
-        model: plan.model.clone(),
+        held: (episode.grouped)
+            .map_or(episode.base, |(named, _)| named)
+            .held_parameter_request(),
+        model: reported.model.clone(),
         objective,
         converged,
         stop,
@@ -948,7 +1015,8 @@ fn finish(
         conditional_modes,
         conditional_hessian_audit,
         population_prior,
-    }
+        single_level_form: episode.grouped.map(|(_, form)| form.note()),
+    })
 }
 
 /// The conditional modes of a conditional law fit at its fitted point and their audit (issue

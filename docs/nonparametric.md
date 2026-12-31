@@ -193,7 +193,10 @@ points (`tests/stochastic_parallel_invariance.rs`, `just stochastic-invariance-s
 ## What it refuses
 
 By name:
-- group, mixture and FREM plans, and period effects or a held `Pi` on an occasion plan (a mixture's classes would be a second mixing
+- group-level plans: a group's effect ties its subjects together, so the likelihood is the logarithm of
+  an integral, over that effect, of a product of the subjects' mixtures. It is not concave in the
+  support's weights, so neither the interior point's optimum nor the fixed-grid certificate exists;
+- mixture and FREM plans, and period effects or a held `Pi` on an occasion plan (a mixture's classes would be a second mixing
   distribution over the same support), and a free `omega` cell read by an
   expression (occasion effects declared as `iov_lumped` are coordinates of the support, where those of
   an occasion-level block are integrated; an effect

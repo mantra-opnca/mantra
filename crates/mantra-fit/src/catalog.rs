@@ -234,16 +234,13 @@ pub struct OptimizerSpec {
     pub objective: ObjectiveSupport,
     /// The latent structures it fits (issue #185). On a structured plan the structure's fitter
     /// runs it: `rtr` steps its trust region, the line-search optimizers step the same exact
-    /// objective (issue #314), the first-order recovery step fits single-level and occasion-level
-    /// plans as a stage (issue #315). An optimizer is listed wherever its steps are built for the
+    /// objective (issue #314), and a stage runs the plan's single-level form, a group a subject
+    /// of it. An optimizer is listed wherever its steps are built for the
     /// structure (issue #494): one that is slow there runs, and says when it has not converged.
     /// Which reach `rtr`'s optimum on each structure's fixtures is
     /// `tests/structured_optimizers.rs`'s and `validation/structured_optimizers`'s to say.
     pub latent_structures: &'static [mantra_engine::LatentStructure],
 }
-
-const SINGLE_LEVEL: &[mantra_engine::LatentStructure] =
-    &[mantra_engine::LatentStructure::SingleLevel];
 
 const SINGLE_LEVEL_AND_OCCASION: &[mantra_engine::LatentStructure] = &[
     mantra_engine::LatentStructure::SingleLevel,
@@ -384,7 +381,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Gage,
@@ -448,8 +445,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::FirstOrderGaussian,
-        // Issue #315: the first-order law at zero linearizes every occasion's kappa too.
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::IterativeTwoStage,
@@ -465,7 +461,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::IterativeTwoStageGaussian,
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Saem,
@@ -481,7 +477,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::StochasticApproximationEm,
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::ImportanceSampling,
@@ -497,7 +493,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::ImportanceSamplingContinuous,
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::ImportanceEm,
@@ -513,7 +509,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::ImportanceSamplingEm,
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Variational,
@@ -529,7 +525,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::GaussianVariationalBound,
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Nuts,
@@ -545,7 +541,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::BayesianJointContinuous,
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::MetropolisGibbs,
@@ -561,7 +557,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::BayesianJointContinuous,
-        latent_structures: SINGLE_LEVEL_AND_OCCASION,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Npag,

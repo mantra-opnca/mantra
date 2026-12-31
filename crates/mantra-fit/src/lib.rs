@@ -63,6 +63,7 @@ pub mod iterative_two_stage;
 mod joint_pass;
 #[doc(hidden)]
 pub mod joint_simultaneous;
+mod joint_structured;
 mod line_search;
 mod marginal_approximation;
 mod metric_assembly;

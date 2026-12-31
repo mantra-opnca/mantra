@@ -648,6 +648,9 @@ pub fn fit_resolved(
         structured if structured.optimizer().is_population_search() => {
             crate::global_search::structured::run_structured(structured, plan, population, policy)?
         }
+        structured if structured.optimizer() == OptimizerKind::JointSimultaneous => {
+            crate::joint_structured::fit(plan, population, policy, structured)?
+        }
         AnyFitConfig::Occasion { optimizer, config } => AnyFitResult::Occasion(Box::new(
             fit_occasion(*optimizer, plan, population, policy, config)?,
         )),
@@ -1020,6 +1023,22 @@ impl AnyFitResult {
     /// Names a declared trust-region step other than rtr's own with the optimizer (issue #413).
     pub(crate) fn name_trust_region_step(&mut self, label: &str) {
         each!(self, r => r.optimizer = format!("{}[trust_region={label}]", r.optimizer))
+    }
+
+    /// Takes the joint step's name, metric and iterations, whose last point this result reports,
+    /// with what the step ran on (issue #494).
+    pub(crate) fn take_joint_path(
+        &mut self,
+        optimizer: String,
+        metric: String,
+        iterations: Vec<FitIteration>,
+        form: String,
+    ) {
+        each!(self, r => {
+            r.optimizer = optimizer;
+            r.metric = format!("{metric}; {form}");
+            r.iterations = iterations;
+        })
     }
 
     /// Adds a boundary diagnostic.

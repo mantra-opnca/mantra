@@ -189,6 +189,10 @@ pub struct FirstOrderFitResult {
     /// Always unavailable, by name: the law has no endpoint terms (issue #225).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
+    /// The form the fit ran in, where a subject of `evaluation` is a group of the plan's subjects
+    /// (issue #494). Omitted for every other plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_level_form: Option<String>,
 }
 
 impl FirstOrderFitResult {

@@ -180,8 +180,8 @@ numbers. `dQ` is maximized on the sample it is evaluated on, so it is biased up.
 
 ## Scope
 
-Plans whose subjects are independent: single-level ones, and since issue #308 ones with occasion
-effects, `iov_lumped`, FREM blocks of continuous, categorical or ordinal covariates and population mixtures, each as SAEM
+Single-level plans, and since issue #308 ones with occasion effects, since issue #494 ones with
+group effects (a group is one unit), `iov_lumped`, FREM blocks of continuous, categorical or ordinal covariates and population mixtures, each as SAEM
 takes it (`docs/saem.md` "Scope"). On a mixture both importance stages sample one integral per class
 a subject can be in, each at that class's own mode, and sum them under the class weights,
 $L_i = \sum_k w_k L_{ik}$. The EM stage's points carry each class's share, and its ascent test
@@ -189,7 +189,7 @@ includes the class weights' own change. The evaluation-only stage reports each c
 also takes classes with their own covariances. A cell a FREM subject's
 observed categories exclude has no integral: it takes no draw and is in no count (issue #494). Refused in the
 shared M-step's words (`expectation_maximization::refuse_unsupported_for`, consumer `DrawMStep`):
-a mixture class with a covariance of its own, group effects, residual-effect bindings above the subject level, a free `omega` cell read
+a mixture class with a covariance of its own, residual-effect bindings above the subject level, a free `omega` cell read
 beside a FREM block, and scaled charts. A plan that reads a free `omega` cell anywhere else has its Omega moved by the
 surrogate (`docs/iterative-two-stage.md`, "Omega read in an expression"), which the declared
 `conditional_maximization: first_order` does not do and refuses. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). Its records and model-triggered events are SAEM's too (`docs/saem.md`, "Scope");

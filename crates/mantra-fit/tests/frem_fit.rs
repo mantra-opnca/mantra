@@ -689,3 +689,41 @@ fn the_variational_bound_reaches_the_exact_joint_optimum() {
         );
     }
 }
+
+/// The joint step on a FREM plan (issue #494). The model is linear in the effects, so the
+/// Laplace log-determinant does not depend on them and the step's own stationary point is the
+/// marginal optimum. Fails under a covariate term left out of the blocks or of the
+/// log-determinant.
+#[test]
+fn the_joint_step_reaches_the_exact_optimum() {
+    let subjects = subjects(120);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let rtr =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    let joint = fit_with_optimizer(
+        OptimizerKind::JointSimultaneous,
+        &plan,
+        &population,
+        &policy(),
+        &config(),
+    )
+    .unwrap();
+    assert!(joint.converged, "{:?}", joint.iterations.last());
+    assert!(
+        joint.optimizer.contains("latent_coordinates=non-centered"),
+        "{}",
+        joint.optimizer
+    );
+    assert!(
+        (joint.objective - rtr.objective).abs() < 1e-5,
+        "{} against rtr's {}",
+        joint.objective,
+        rtr.objective
+    );
+    let oracle = oracle_objective(&joint.model, &subjects);
+    assert!(
+        (joint.objective - oracle).abs() < 1e-7 * oracle.abs(),
+        "{} against the dense elimination's {oracle}",
+        joint.objective
+    );
+}

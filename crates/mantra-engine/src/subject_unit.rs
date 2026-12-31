@@ -37,7 +37,10 @@ use mantra_types::{MantraError, Result, SubjectId};
 
 use crate::objective_decomposition::EndpointTerms;
 use crate::prepared::OwnedPopulation;
-use crate::SubjectModeCarrier;
+use crate::simulation_draws::{
+    DrawsRequest, SimulationDraws, SubjectDraws, SIMULATION_DRAWS_SCHEMA,
+};
+use crate::{PredictionJointSecondOrderSensitivity, PredictionSensitivity, SubjectModeCarrier};
 
 /// How many population points' member plans are kept: a sampler's chains and their proposals each
 /// ask at a point of their own.
@@ -447,6 +450,141 @@ pub(crate) fn joint_derivatives(
         });
     }
     sum.ok_or_else(|| MantraError::Validation(format!("{} has no member", unit.subject.0)))
+}
+
+/// `row` over a member's effects, in the unit's latent vector.
+fn placed_row(row: &[f64], effects: &[usize], latent: usize) -> Vec<f64> {
+    let mut placed = vec![0.0; latent];
+    for (&at, value) in effects.iter().zip(row) {
+        placed[at] = *value;
+    }
+    placed
+}
+
+/// Every member's records with their first derivatives over `[fixed; u]`, in the members' order.
+pub(crate) fn prediction_sensitivities(
+    form: &UnitForm,
+    plan: &ExecutableModelPlan,
+    unit: &SubjectEvents,
+    latent: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionSensitivity>> {
+    let members = form.over_members(plan, unit, latent, |plan, subject, eta| {
+        crate::eta_first_order_sensitivities(plan, subject, eta, solver)
+    })?;
+    Ok(members
+        .into_iter()
+        .flat_map(|(rows, effects)| {
+            rows.into_iter().map(move |row| PredictionSensitivity {
+                eta_derivatives: placed_row(&row.eta_derivatives, effects, latent.len()),
+                ..row
+            })
+        })
+        .collect())
+}
+
+/// Every member's records with their derivatives through second order over `[fixed; u]`, in the
+/// members' order. A record's derivatives in another member's effects are zero.
+pub(crate) fn prediction_joint_second_order_sensitivities(
+    form: &UnitForm,
+    plan: &ExecutableModelPlan,
+    unit: &SubjectEvents,
+    latent: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    let fixed = plan.fixed_parameter_ids.len();
+    let width = fixed + latent.len();
+    let members = form.over_members(plan, unit, latent, |plan, subject, eta| {
+        crate::simulate_subject_with_joint_second_order_sensitivities(plan, subject, eta, solver)
+    })?;
+    let mut records = Vec::new();
+    for (rows, effects) in members {
+        let at = joint_places(fixed, effects);
+        for row in rows {
+            let mut hessian = vec![vec![0.0; width]; width];
+            for (&i, of_member) in at.iter().zip(&row.hessian) {
+                hessian[i] = placed_row(of_member, &at, width);
+            }
+            records.push(PredictionJointSecondOrderSensitivity {
+                gradient: placed_row(&row.gradient, &at, width),
+                hessian,
+                ..row
+            });
+        }
+    }
+    Ok(records)
+}
+
+/// One draw of the unit simulated: its latent vector once, supplied or from its covariance on the
+/// unit's own stream, then `simulate` of every member at its part of it, given to the member as
+/// supplied effects. A member's residual draws are keyed by its own id, as in a simulation of the
+/// group-level plan.
+pub(crate) fn simulated_members(
+    form: &UnitForm,
+    plan: &ExecutableModelPlan,
+    unit: &SubjectEvents,
+    replicate: usize,
+    config: &crate::SimulationConfig,
+    draws: Option<&DrawsRequest>,
+    simulate: impl Fn(
+            &ExecutableModelPlan,
+            &SubjectEvents,
+            &DrawsRequest,
+        ) -> Result<Vec<crate::SimulatedRecord>>
+        + Sync
+        + Send,
+) -> Result<Vec<crate::SimulatedRecord>> {
+    let supplied = draws
+        .and_then(|draws| draws.supplied.as_ref())
+        .and_then(|supplied| supplied.subject(&unit.subject.0));
+    if supplied.is_some_and(|supplied| !supplied.residuals.is_empty()) {
+        return Err(MantraError::Unsupported(format!(
+            "supplied residual draws name a subject's records, and {} is a group of subjects",
+            unit.subject.0
+        )));
+    }
+    let latent = match supplied.and_then(|supplied| supplied.eta(plan)) {
+        Some(latent) => latent,
+        None if config.with_random_effects => {
+            let mut rng = crate::rng::KeyedRng::new(
+                config.seed,
+                config.run_id.as_deref(),
+                replicate,
+                &unit.subject.0,
+                "random_effects",
+            );
+            crate::simulate::sample_eta(plan.omega_lower()?, &mut rng)
+        }
+        None => vec![0.0; plan.eta_dimension()],
+    };
+    let guard_reads = draws.map(|draws| draws.guard_reads).unwrap_or_default();
+    let members = form.over_members(plan, unit, &latent, |plan, subject, eta| {
+        // Who enters depends on the group's effects too, which one member cannot draw again.
+        if crate::time_to_event::enters_from_origin(plan, subject) {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: entry law origin_population redraws a subject until it enters, and a \
+                 group's members share its effects; simulate the fitted package",
+                subject.subject.0
+            )));
+        }
+        let effects = plan.eta_ids.iter().map(|id| id.0.clone());
+        let own = DrawsRequest {
+            guard_reads,
+            supplied: Some(SimulationDraws {
+                schema: SIMULATION_DRAWS_SCHEMA.into(),
+                subjects: vec![SubjectDraws {
+                    subject: subject.subject.0.clone(),
+                    random_effects: effects.zip(eta.iter().copied()).collect(),
+                    residuals: Vec::new(),
+                }],
+            }),
+        };
+        simulate(plan, subject, &own)
+    })?;
+    Ok(members
+        .into_iter()
+        .flat_map(|(records, _)| records)
+        .collect())
 }
 
 /// The members' data information in the unit's latent vector.

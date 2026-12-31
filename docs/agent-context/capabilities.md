@@ -68,7 +68,8 @@ variance `Var(y | mu)`, its exact score and full same-law Fisher from one assemb
 whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`); on an occasion-level plan
 (issue #315) every kappa is linearized at zero with `eta`, `V = J blockdiag(Omega, Pi x K, Rho x M) J^T
 + R` read block by block (`linearization::linearized_covariance_blocks`), Pi's and Rho's log-Cholesky
-coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused.
+coordinates after Omega's, the jets from the occasion-aware pass; on a group-level plan (issue #494)
+the root group is the unit of the law, its members' jets placed by `mantra_engine::subject_unit`.
 Issue #494 (`mantra-information`'s `first_order_extensions.rs`) gave the law at zero lumped occasion
 effects, free `omega`/`sigma` reads (a read is its own coordinate, folded `T' F T`), continuous FREM
 covariates (records of the joint law, a `frem` layout block after Omega's) and process noise with an
@@ -88,9 +89,14 @@ package; a project runs each stage as an attempt linked by `initialized_from`. O
 marginal-integral stage meeting its own convergence rule is authoritative. Issue #315 runs stages on
 every latent structure: a marginal stage on a structured plan is its structure's `rtr` fitter
 (`StagePayload::StructuredFit`, the tagged `AnyFitResult`, with the stage's own `latent_structure`
-settings), the first-order law runs on single-level and occasion-level plans, the iterative
-two-stage, conditional and prior-moment stages on single-level plans only, and a stage not defined
-for the plan's structure is refused by name before any stage runs (`PipelineRequest::validate_for`).
+settings), every other stage runs a structured plan in its single-level form (issue #494), a
+group-level plan's subjects its root groups; the conditional and prior-moment laws are single-level
+and `npag` has no meaning over groups, refused by name before any stage runs
+(`PipelineRequest::validate_for`). A population prior names the package's own blocks there too
+(`RunPopulationPrior::of`, `FitRunContext::start_of`), and a posterior predictive simulation draws a
+group's effects once and simulates each member at them (`subject_unit::simulated_members`).
+`joint-simultaneous` (`joint_structured.rs`) steps the same form of an occasion- or group-level plan,
+and a FREM plan in its non-centered state; its fixed point there is its own, near the marginal optimum.
 `validation/occasion_first_order` is the evidence.
 `IterativeTwoStageGaussian` (issue #307, `docs/iterative-two-stage.md`; optimizer
 `iterative-two-stage`) is a second recovery stage, an EM iteration over the shared run context:

@@ -216,8 +216,7 @@ impl Driver<'_> {
     fn prior_value(&self, plan: &ExecutableModelPlan) -> Result<f64> {
         match &self.run.prior {
             Some(prior) => Ok(prior
-                .resolved
-                .factor_values_at_plan(plan)?
+                .factor_values_at(plan)?
                 .iter()
                 .fold(0.0, |sum, value| sum + value)),
             None => Ok(0.0),
@@ -1191,7 +1190,11 @@ pub fn fit_importance_em(
     }
     // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
-        let mut result = fit_importance_em(&form.plan, &form.population, policy, config)?;
+        let threads = policy.num_threads;
+        let mut result =
+            mantra_engine::prepared::region(&form.population.subjects, threads, || {
+                fit_in_region(Some(&bound), &form.plan, &form.population, policy, config)
+            })??;
         result.model = form.restored(&result.model)?;
         result.final_evaluation.model = form.restored(&result.final_evaluation.model)?;
         result.final_evaluation.single_level_form = Some(form.note());
@@ -1199,12 +1202,13 @@ pub fn fit_importance_em(
         return Ok(result);
     }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(initial, population, policy, config)
+        fit_in_region(None, initial, population, policy, config)
     })?
 }
 
 #[allow(clippy::too_many_lines)]
 fn fit_in_region(
+    named: Option<&ExecutableModelPlan>,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -1247,7 +1251,13 @@ fn fit_in_region(
             .map(mantra_engine::covariates::resolve_subject_covariates)
             .collect(),
     )?;
-    let run = FitRunContext::start(initial, population, &stage_policy, config)?;
+    let run = FitRunContext::start_of(
+        named.unwrap_or(initial),
+        initial,
+        population,
+        &stage_policy,
+        config,
+    )?;
     let mut blocks = BlockEvaluations::default();
     blocks.record(of_population_evaluation(&run.evaluation));
     let start = run.evaluation.clone();
@@ -1389,8 +1399,17 @@ fn fit_in_region(
         importance_em: None,
         ..config.clone()
     };
-    let final_evaluation =
-        crate::importance::evaluate_importance_sampling(&model, population, policy, &final_config)?;
+    let final_evaluation = match named {
+        Some(_) => {
+            crate::importance::evaluate_in_region(named, &model, population, policy, &final_config)
+        }
+        None => crate::importance::evaluate_importance_sampling(
+            &model,
+            population,
+            policy,
+            &final_config,
+        ),
+    }?;
     let objective = final_evaluation.objective;
     let finite_accepted_point = final_evaluation.finite_accepted_point && failures.is_empty();
     let mut boundary_diagnostics = vec![format!(

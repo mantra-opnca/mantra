@@ -406,21 +406,16 @@ pub fn apply_coordinates_of(
             coordinates.len()
         )));
     }
-    // Fixed effects, residual parameters and Omega alone (every single-level plan without FREM or
-    // mixture weights): one write, and no recompilation where values reach nothing else
-    // (`ExecutableModelPlan::with_free_population_values`, issue #304).
-    if frem_end == omega_count && pi_count == 0 && rho_count == 0 && group_count == 0 && w == 0 {
-        let lower = model.free_omega_lower_at(&coordinates[p + r..p + r + omega_count])?;
-        return model.with_free_population_values(
-            &coordinates[..p],
-            &coordinates[p..p + r],
-            lower.as_deref(),
-        );
-    }
-    let with_fixed = model.with_free_fixed_coordinates(&coordinates[..p])?;
-    let with_residual = with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
-    let with_omega =
-        with_residual.with_free_omega_coordinates(&coordinates[p + r..p + r + omega_count])?;
+    // Fixed effects, residual parameters and Omega: one write, no recompilation where values reach
+    // nothing else and one where they do (`ExecutableModelPlan::with_free_population_values`,
+    // issue #304). A Gibbs walk on a FREM plan spent nearly all of its time compiling the package
+    // once per block (issue #494).
+    let lower = model.free_omega_lower_at(&coordinates[p + r..p + r + omega_count])?;
+    let with_omega = model.with_free_population_values(
+        &coordinates[..p],
+        &coordinates[p..p + r],
+        lower.as_deref(),
+    )?;
     let with_omega = if frem_end == omega_count {
         with_omega
     } else {

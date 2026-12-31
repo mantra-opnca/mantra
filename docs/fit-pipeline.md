@@ -20,21 +20,21 @@ before any stage runs (`PipelineRequest::validate_for`):
 |---|---|---|---|
 | marginal (`rtr`) | the catalogued optimizer | `rtr[occasion; ...]` | the structure's `rtr[...]` fitter |
 | marginal (a line search or a population search) | yes | yes; some are slow there and say when they have not converged (`validation/structured_optimizers`) | the same |
-| `FirstOrderGaussianContinuous` / `full-fisher-rao-trust-region` | yes | yes: every kappa linearized at zero (`docs/first-order-recovery.md`) | refused: the law couples a group's subjects |
+| `FirstOrderGaussianContinuous` / `full-fisher-rao-trust-region` | yes | yes: every kappa linearized at zero (`docs/first-order-recovery.md`) | yes: the group is the unit of the law (issue #494) |
 | `FirstOrderConditionalGaussianContinuous`, `PriorMomentGaussianContinuous` | yes | refused | refused |
-| `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
-| `StochasticApproximationEm` / `saem` (issue #54, `docs/saem.md`) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
-| `ImportanceSamplingContinuous` / `importance-sampling` (issue #54: an evaluation at its source's estimates, never authoritative) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
-| `ImportanceSamplingEm` / `importance-em` (issue #304, `docs/importance-em.md`: Monte Carlo EM scored by an importance estimate, never authoritative) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
-| `BayesianJointContinuous` / `nuts`, `metropolis-gibbs` (issue #304, `docs/posterior-sampling.md`: a posterior sample, never converged or authoritative; hands on its start or a declared posterior summary) | yes | refused | refused |
-| `DiscreteMixingContinuous` / `npag` (issue #304, `docs/nonparametric.md`: a support distribution, never converged or authoritative; hands on the package at its shared parameters, Omega untouched) | yes | yes: the support over the subject-level effects, each occasion's integrated under `N(0, Pi)` (issue #494) | refused |
+| `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | yes, a group as one unit (issue #494, `docs/saem.md` "Scope") |
+| `StochasticApproximationEm` / `saem` (issue #54, `docs/saem.md`) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | yes, a group as one unit (issue #494, `docs/saem.md` "Scope") |
+| `ImportanceSamplingContinuous` / `importance-sampling` (issue #54: an evaluation at its source's estimates, never authoritative) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | yes, a group as one unit (issue #494, `docs/saem.md` "Scope") |
+| `ImportanceSamplingEm` / `importance-em` (issue #304, `docs/importance-em.md`: Monte Carlo EM scored by an importance estimate, never authoritative) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | yes, a group as one unit (issue #494, `docs/saem.md` "Scope") |
+| `BayesianJointContinuous` / `nuts`, `metropolis-gibbs` (issue #304, `docs/posterior-sampling.md`: a posterior sample, never converged or authoritative; hands on its start or a declared posterior summary) | yes | yes, in the single-level form (issue #494) | yes, a group as one unit (issue #494) |
+| `DiscreteMixingContinuous` / `npag` (issue #304, `docs/nonparametric.md`: a support distribution, never converged or authoritative; hands on the package at its shared parameters, Omega untouched) | yes | yes: the support over the subject-level effects, each occasion's integrated under `N(0, Pi)` (issue #494) | refused: over a shared group effect the likelihood is not concave in the support's weights |
 
 The decisions, taken under issue #315:
 
 - The first-order law at zero is extended to occasion- and period-level effects because its
   covariance is block-diagonal in the subject (`V = J blockdiag(Omega, Pi x K, Rho x M) J^T + R`).
-  A group level would make the group the unit of the law, with a covariance over every record of
-  the group; that is not built.
+  A group level makes the group the unit of the law, with a covariance over every record of the
+  group: since issue #494 the stage runs so, and so does every other stage but `npag`.
 - Issue #315 kept the iterative two-stage stage single-level. Since issue #308 it and the three
   sampling stages take an occasion-level plan by running on its single-level form, an effect per
   occasion with one shared covariance (`docs/saem.md` "Scope").

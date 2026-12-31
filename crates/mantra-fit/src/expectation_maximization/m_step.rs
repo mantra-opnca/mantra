@@ -9,6 +9,8 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use crate::population_prior::inverse_wishart::InverseWishartDensity;
+use crate::population_prior::resolve::ResolvedFactor;
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_engine::solve_cholesky_forward_substitution;
@@ -608,7 +610,8 @@ pub fn closed_form_m_step(
 /// maximization of a MAP-EM step. A prior on a mu-referenced coefficient joins its GLS (exactly,
 /// for a Gaussian on its chart coordinate, by Newton otherwise), each other coefficient held
 /// where it is; an inverse-Wishart on a group of Omega's free effects gives that group's moments
-/// the conjugate update `(N S + Psi) / (N + nu + q + 1)`.
+/// the conjugate update `(N S + Psi) / (N + nu + q + 1)`, and a group repeated by `R` `same`
+/// replicas `(N sum_r S_r + Psi) / (N (1 + R) + nu + q + 1)`, every copy being a draw.
 ///
 /// `unmoved_share` is a caller's declared floor under how far a variance may fall in one step
 /// (SAEM's annealing): a whitened coordinate whose second moment is exactly zero, because no chain
@@ -683,7 +686,6 @@ pub(crate) fn closed_form_m_step_with_prior(
     // Over a FREM plan's joint block every coordinate is free: a held one is refused by name.
     let joint = plan.frem().filter(|_| q > plan.eta_ids.len());
     if let (Some(_), Some(prior)) = (joint, prior) {
-        use crate::population_prior::resolve::ResolvedFactor;
         if prior
             .resolved_factors()
             .iter()
@@ -702,9 +704,10 @@ pub(crate) fn closed_form_m_step_with_prior(
     };
     let free_basis = sub(basis, &free, &free);
     let mut free_moments = sub(&centered, &free, &free);
-    if let Some(prior) = prior {
-        conjugate_inverse_wishart(plan, &free_basis, &mut free_moments, n, prior)?;
-    }
+    let on_replicated = match prior {
+        Some(prior) => conjugate_inverse_wishart(plan, &free_basis, &mut free_moments, n, prior)?,
+        None => Vec::new(),
+    };
     let mut unmoved = Vec::new();
     if let Some(share) = unmoved_share {
         for i in 0..free.len() {
@@ -781,7 +784,15 @@ pub(crate) fn closed_form_m_step_with_prior(
         let root = cholesky(&free_moments).map_err(|e| no_factor("second-moment matrix", e))?;
         product_lower(&free_basis, &root)
     } else {
-        replica_free_factor(plan, basis, &centered, &free, &free_basis, &free_moments)?
+        let moments = ReplicaMoments {
+            basis,
+            centered: &centered,
+            free: &free,
+            free_basis: &free_basis,
+            free_moments: &free_moments,
+            subjects: n,
+        };
+        replica_free_factor(plan, &moments, &on_replicated)?
     };
 
     // The new population values: an intercept on its population parameter's chart, a regressed
@@ -873,20 +884,37 @@ pub(crate) fn closed_form_m_step_with_prior(
     Ok(update)
 }
 
+/// What [`replica_free_factor`] reads: the whitened moments about the new means, over the whole
+/// Omega and over its free effects, and the number of subjects they average.
+struct ReplicaMoments<'a> {
+    basis: &'a [Vec<f64>],
+    centered: &'a [Vec<f64>],
+    free: &'a [usize],
+    free_basis: &'a [Vec<f64>],
+    free_moments: &'a [Vec<f64>],
+    subjects: f64,
+}
+
 /// Omega's free factor where `same` replicas tie a principal sub-block of the free effects to
 /// replica blocks uncorrelated with everything else. With the source ordered first in its group,
 /// `p(eta_s) p(eta_o | eta_s)` separates the complete-data likelihood into
 /// `Omega_ss = (S_ss + sum_r S_rr) / (1 + R)`, `B = S_os S_ss^-1` and
 /// `Omega_o|s = S_oo - S_os S_ss^-1 S_so`, all in latent units; the new free matrix is assembled
-/// from them and factored once (the free block's structure kept).
+/// from them and factored once (the free block's structure kept). An inverse-Wishart
+/// (`on_replicated`) on exactly a source block joins that block's pooled update.
 fn replica_free_factor(
     plan: &ExecutableModelPlan,
-    basis: &[Vec<f64>],
-    centered: &[Vec<f64>],
-    free: &[usize],
-    free_basis: &[Vec<f64>],
-    free_moments: &[Vec<f64>],
+    moments: &ReplicaMoments,
+    on_replicated: &[(Vec<usize>, InverseWishartDensity)],
 ) -> Result<Vec<Vec<f64>>> {
+    let &ReplicaMoments {
+        basis,
+        centered,
+        free,
+        free_basis,
+        free_moments,
+        subjects,
+    } = moments;
     let latent_free = congruence(free_basis, free_moments);
     let m = free.len();
     let groups: Vec<Vec<usize>> = plan
@@ -948,9 +976,35 @@ fn replica_free_factor(
             }
         }
         let count = 1.0 + replicas.len() as f64;
-        for row in pooled.iter_mut() {
-            for cell in row.iter_mut() {
-                *cell /= count;
+        let prior = on_replicated
+            .iter()
+            .find(|(positions, _)| positions.iter().any(|p| groups[g].contains(p)));
+        match prior {
+            None => {
+                for cell in pooled.iter_mut().flatten() {
+                    *cell /= count;
+                }
+            }
+            Some((positions, density)) => {
+                if positions.len() != source.len() {
+                    return Err(MantraError::Unsupported(
+                        "an inverse-Wishart on a covariance group of which only a part is \
+                         repeated by `same` replicas has no conjugate M-step: the replicas are \
+                         further draws of that part alone; fit it with a marginal optimizer"
+                            .into(),
+                    ));
+                }
+                // The density is in its unit's own order, ascending; so are `positions`.
+                let at: Vec<usize> = source
+                    .iter()
+                    .map(|p| positions.iter().take_while(|q| *q != p).count())
+                    .collect();
+                let total = subjects * count + density.nu + source.len() as f64 + 1.0;
+                for (row, &i) in pooled.iter_mut().zip(&at) {
+                    for (cell, &j) in row.iter_mut().zip(&at) {
+                        *cell = (subjects * *cell + density.scale[i][j]) / total;
+                    }
+                }
             }
         }
         let s_ss = sub(&latent_free, &source, &source);
@@ -1182,38 +1236,46 @@ fn penalized_regression(
 /// The conjugate update of each Omega group an inverse-Wishart covers: its whitened moments
 /// `S_w` become `(N S_w + B^-1 Psi B^-T) / (N + nu + q + 1)`, `B` the group's block of the free
 /// factor the statistics are whitened by, which is `(N S + Psi) / (N + nu + q + 1)` in latent
-/// units.
+/// units. A group with replicas is left for [`replica_free_factor`], which pools them, and its
+/// positions and density are returned. A factor's positions are read from the chart coordinates it
+/// is bound to, because a single-level form's Omega holds every level of the package's (issue #494).
 fn conjugate_inverse_wishart(
     plan: &ExecutableModelPlan,
     free_basis: &[Vec<f64>],
     free_moments: &mut [Vec<f64>],
     n: f64,
     prior: &crate::population_prior::BoundPopulationPrior,
-) -> Result<()> {
-    use crate::population_prior::resolve::{BlockKey, ResolvedFactor};
-    for factor in &prior.resolved_factors() {
-        let ResolvedFactor::InverseWishart {
-            level,
-            positions,
-            density,
-            ..
-        } = factor
-        else {
+) -> Result<Vec<(Vec<usize>, InverseWishartDensity)>> {
+    let point = crate::read_coordinates(plan)?;
+    let omega = point.layout().range(crate::ParameterBlockKind::Omega);
+    let entries = plan.omega_free_coordinate_entries();
+    let free = plan.omega_free_indices();
+    let mut on_replicated = Vec::new();
+    for (f, factor) in prior.resolved_factors().iter().enumerate() {
+        let ResolvedFactor::InverseWishart { density, .. } = factor else {
             continue;
         };
-        if *level != BlockKey::Omega {
+        let mut positions = Vec::with_capacity(density.q);
+        for index in prior.factor_indices(f) {
+            let entry = index.checked_sub(omega.start).and_then(|i| entries.get(i));
+            let &(row, column) = entry.ok_or_else(|| {
+                MantraError::Validation(
+                    "an inverse-Wishart factor reads a coordinate outside Omega's chart".into(),
+                )
+            })?;
+            if row == column {
+                positions.push(row);
+            }
+        }
+        let replicated = (plan.omega_replicas.iter())
+            .flat_map(|replica| &replica.source_indices)
+            .any(|index| positions.iter().any(|&p| free[p] == *index));
+        if replicated {
+            on_replicated.push((positions, density.clone()));
             continue;
         }
-        if !plan.omega_replicas.is_empty() {
-            return Err(MantraError::Validation(
-                "iterative-two-stage: an inverse-Wishart on Omega with `same` replicas has no \
-                 conjugate M-step (the replicas are further observations of a sub-block of the \
-                 unit); fit it with a marginal optimizer"
-                    .into(),
-            ));
-        }
         let q = positions.len();
-        let block = sub(free_basis, positions, positions);
+        let block = sub(free_basis, &positions, &positions);
         // B^-1 Psi B^-T, column by column through triangular solves.
         let scale = &density.scale;
         let mut half = vec![vec![0.0; q]; q];
@@ -1239,5 +1301,5 @@ fn conjugate_inverse_wishart(
             }
         }
     }
-    Ok(())
+    Ok(on_replicated)
 }

@@ -523,7 +523,8 @@ pub(crate) fn require_first_order_information(
 /// at `eta = 0` covers beyond it: an occasion-level (and period-level) block (issue #315), every
 /// kappa linearized at zero too, and (issue #494) lumped occasion effects, continuous FREM
 /// covariates, free `omega` and `sigma` reads and an exact process-noise law
-/// (`first_order_extensions`). A group level stays refused: its law couples the subjects of a group.
+/// (`first_order_extensions`). A group level is read in the plan's single-level form alone, whose
+/// subjects are its groups: its law couples the subjects of a group.
 pub(crate) fn require_first_order_law(
     model: &ExecutableModelPlan,
     entry_point: &str,
