@@ -2177,7 +2177,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
         } => {
             use mantra_api::fit::coordinate_listing::{model_coordinates, LimitsOf};
             let package = load_package(&model)?;
-            let plan = super::compile_checked(&package)?;
+            let plan = package.compile()?;
             let (plan, _) = super::apply_held_request(plan, &package, held_request.as_deref())?;
             let bounds: Option<mantra_api::fit::ConventionalTrustRegion> = trust_region_bounds
                 .as_deref()
