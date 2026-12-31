@@ -56,6 +56,7 @@ pub mod reduce_cli;
 mod score_cli;
 mod status_cli;
 mod tuning_cli;
+mod update_check;
 pub mod ui_contract;
 mod vpc_cli;
 
@@ -305,6 +306,7 @@ impl Command {
             Command::Optimizers => ("optimizers", true),
             Command::Commands => ("commands", true),
             Command::References { .. } => ("references", true),
+            Command::UpdateCheck { .. } => ("update-check", true),
             Command::HeldOutDensity { output, .. } => ("held-out-density", output.is_none()),
             Command::ObjectiveDecomposition { output, .. } => {
                 ("objective-decomposition", output.is_none())
@@ -2976,6 +2978,15 @@ enum Command {
         /// `text` (the default), `json` (`mantra.references/v1alpha1`), `bibtex`, or `markdown`
         /// (the whole of `docs/references/README.md`, pending credits included; takes no query).
         #[arg(long, default_value = "text", value_parser = ["text", "json", "bibtex", "markdown"])]
+        format: String,
+    },
+    /// Asks GitHub once whether a newer MANTRA release than this one is published, and prints
+    /// the installed version, the newest one and its page. Offline, a timeout, a rate limit or
+    /// no release are reported as such, with exit status 0. No other command checks.
+    /// `MANTRA_UPDATE_URL` names another address to ask.
+    UpdateCheck {
+        /// `text` (the default) or `json` (`mantra.update-check/v1alpha1`).
+        #[arg(long, default_value = "text", value_parser = ["text", "json"])]
         format: String,
     },
     /// Writes every registered JSON schema (the document catalog) to `--output-dir`, or with
@@ -11117,6 +11128,14 @@ fn run(
                 _ => attribution::references_text(query)?,
             };
             ctx.frontend.stdout(text.trim_end_matches('\n'));
+        }
+        Command::UpdateCheck { format } => {
+            let check = update_check::update_check();
+            let text = match format.as_str() {
+                "json" => serde_json::to_string_pretty(&check)?,
+                _ => update_check::render_text(&check),
+            };
+            ctx.frontend.stdout(&text);
         }
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
         Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),

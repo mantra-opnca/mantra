@@ -2026,6 +2026,15 @@ parity_cases <- function() {
     case("references json", "references",
       function(out) mantra::mantra_references(format = "json"),
       function(out) c("references", "--format", "json"),
+      report = "stdout"),
+    # Issue #513: the update check, answered by a file so that neither side reaches the network.
+    case("update check", "update-check",
+      function(out) {
+        Sys.setenv(MANTRA_UPDATE_URL = paste0("file://",
+          normalizePath("validation/r_cli_parity/fixtures/latest_release.json", winslash = "/")))
+        mantra::mantra_update_check(format = "json")
+      },
+      function(out) c("update-check", "--format", "json"),
       report = "stdout")
   )
 }
