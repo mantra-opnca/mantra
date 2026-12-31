@@ -2054,7 +2054,7 @@ without_volatile <- function(value, volatile, removed) {
   lapply(value, without_volatile, volatile = volatile, removed = removed)
 }
 
-same_text <- function(a, b, volatile, removed) {
+same_text <- function(a, b, volatile, removed, binary_only = NULL) {
   if (identical(a, b)) {
     return(TRUE)
   }
@@ -2064,6 +2064,9 @@ same_text <- function(a, b, volatile, removed) {
   parse <- function(text) tryCatch(jsonlite::fromJSON(text, simplifyVector = FALSE), error = function(e) NULL)
   left <- parse(a)
   right <- parse(b)
+  if (!is.null(binary_only)) {
+    right$commands <- Filter(function(entry) !grepl(binary_only, entry$name), right$commands)
+  }
   !is.null(left) && identical(without_volatile(left, volatile, removed), without_volatile(right, volatile, removed))
 }
 
@@ -2125,13 +2128,10 @@ run_case <- function(case, cli, scratch) {
     mantra:::read_text(file.path(cli_out, case$report))
   )
   if (!is.null(case$binary_only)) {
-    listing <- jsonlite::fromJSON(cli_text, simplifyVector = FALSE)
-    own <- grepl(case$binary_only, vapply(listing$commands, function(entry) entry$name, ""))
-    result$binary_only_commands <- lapply(listing$commands[own], function(entry) entry$name)
-    listing$commands <- listing$commands[!own]
-    cli_text <- as.character(jsonlite::toJSON(listing, auto_unbox = TRUE, digits = NA, null = "null"))
+    listed <- vapply(jsonlite::fromJSON(cli_text, simplifyVector = FALSE)$commands, function(entry) entry$name, "")
+    result$binary_only_commands <- as.list(grep(case$binary_only, listed, value = TRUE))
   }
-  result$report_identical <- same_text(r_text, cli_text, case$volatile, removed)
+  result$report_identical <- same_text(r_text, cli_text, case$volatile, removed, case$binary_only)
   result$report_bytes <- nchar(cli_text, type = "bytes")
   if (!case$report %in% c("output", "stdout")) {
     result$report_identical <- result$report_identical &&
