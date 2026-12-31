@@ -105,6 +105,7 @@ fn whitened(lower: &[Vec<f64>], covariance: &[Vec<f64>]) -> Result<Vec<Vec<f64>>
 /// latent vector; none where a mode or covariance was not kept.
 #[allow(clippy::type_complexity)]
 fn gaussians(
+    plan: &ExecutableModelPlan,
     found: &mantra_engine::SubjectEvaluation,
 ) -> Option<Vec<(Option<usize>, LatentPoint, Vec<f64>)>> {
     let gaussian = |s: &mantra_engine::SubjectEvaluation, class, weight| {
@@ -120,8 +121,10 @@ fn gaussians(
         Some(mixture) => mixture
             .classes
             .iter()
-            .enumerate()
-            .map(|(k, class)| gaussian(&class.evaluation, Some(k), class.posterior_probability))
+            .map(|class| {
+                let k = classes::class_position(plan, &class.class)?;
+                gaussian(&class.evaluation, Some(k), class.posterior_probability)
+            })
             .collect(),
     }
 }
@@ -165,7 +168,9 @@ impl Driver<'_> {
         let mut carried = Vec::new();
         for subject in &self.population.subjects {
             let id = &subject.subject;
-            let found = by_subject.get(id).and_then(|s| gaussians(s));
+            let found = by_subject
+                .get(id)
+                .and_then(|s| gaussians(&self.run.model, s));
             match found {
                 Some(gaussians) => {
                     self.carried.insert(

@@ -103,6 +103,9 @@ struct Driver<'a> {
     model: ExecutableModelPlan,
     /// The classes a subject can be of, `[None]` without a population mixture (issue #308).
     classes: Vec<Option<usize>>,
+    /// Whether each integral is the subject's: false for a cell of a categorical FREM covariate its
+    /// observed categories exclude (issue #494), which has no proposal, draw or weight.
+    admissible: Vec<bool>,
     /// Per subject, one after another for each of `classes`: a subject's integrals. Every list of
     /// proposals or samples below is in this order.
     proposals: Vec<Placed>,
@@ -254,7 +257,7 @@ impl Driver<'_> {
         let prior = crate::importance::prior_proposal(&self.model);
         let mut by_prior = Vec::new();
         for u in 0..which.len() {
-            if !which[u] {
+            if !which[u] || !self.admissible[u] {
                 continue;
             }
             let subject = &self.population.subjects[self.subject_of(u)];
@@ -265,7 +268,12 @@ impl Driver<'_> {
                 .and_then(|s| {
                     let s = match self.classes[u % self.classes.len()] {
                         None => s,
-                        Some(class) => &s.mixture.as_ref()?.classes.get(class)?.evaluation,
+                        // By id: an evaluation lists the classes the subject can be of.
+                        Some(class) => {
+                            let id = &self.model.population_mixture.as_ref()?.classes[class].id;
+                            let of_class = &s.mixture.as_ref()?.classes;
+                            &of_class.iter().find(|found| found.class == *id)?.evaluation
+                        }
                     };
                     Some(Proposal {
                         centre: s.eta_whitened.clone()?,
@@ -358,7 +366,7 @@ impl Driver<'_> {
         });
         let (mut subjects, mut samples) = (Vec::new(), Vec::new());
         for (u, placed) in placed.iter().enumerate() {
-            if let Ok((bound, sampler)) = placed {
+            if let (Ok((bound, sampler)), true) = (placed, self.admissible[u]) {
                 let plan = bound.as_ref().unwrap_or(&plans[u % plans.len()]);
                 subjects.push((plan, &self.population.subjects[self.subject_of(u)]));
                 samples.push((sampler.clone(), SubjectImportanceDraws::default()));
@@ -369,8 +377,15 @@ impl Driver<'_> {
         let mut samples = samples.into_iter();
         Ok(placed
             .iter()
-            .map(|placed| {
-                placed.as_ref().map_err(Clone::clone).map(|_| {
+            .zip(&self.admissible)
+            .map(|(placed, admissible)| {
+                placed.as_ref().map_err(Clone::clone).map(|(_, sampler)| {
+                    if !admissible {
+                        return SubjectSample {
+                            sampler: sampler.clone(),
+                            draws: SubjectImportanceDraws::default(),
+                        };
+                    }
                     let (sampler, draws) = samples.next().expect("a placed subject's sample");
                     SubjectSample { sampler, draws }
                 })
@@ -388,23 +403,35 @@ impl Driver<'_> {
             let subject = &self.population.subjects[self.subject_of(u)];
             mantra_engine::covariates::bind_subject_covariates(&plans[u % plans.len()], subject)
         })?;
-        let subjects: Vec<_> = bound
+        let drawn = |u: &usize| self.admissible[*u];
+        let subjects: Vec<_> = indices
             .iter()
-            .enumerate()
-            .map(|(u, bound)| {
+            .copied()
+            .filter(drawn)
+            .map(|u| {
+                let bound = &bound[u];
                 let plan = bound.as_ref().unwrap_or(&plans[u % plans.len()]);
                 (plan, &self.population.subjects[self.subject_of(u)])
             })
             .collect();
-        let mut grown: Vec<_> = samples
+        let mut grown: Vec<_> = indices
             .iter()
-            .map(|sample| (sample.sampler.clone(), sample.draws.clone()))
+            .copied()
+            .filter(drawn)
+            .map(|u| (samples[u].sampler.clone(), samples[u].draws.clone()))
             .collect();
         let solver = self.policy.generic_ode_solver;
         draw_subjects(&subjects, &whitening, solver, extra, &mut grown)?;
-        Ok(grown
-            .into_iter()
-            .map(|(sampler, draws)| SubjectSample { sampler, draws })
+        let mut grown = grown.into_iter();
+        Ok(samples
+            .iter()
+            .zip(&self.admissible)
+            .map(|(sample, admissible)| {
+                let found = admissible.then(|| grown.next().expect("a grown integral's sample"));
+                let (sampler, draws) =
+                    found.unwrap_or_else(|| (sample.sampler.clone(), sample.draws.clone()));
+                SubjectSample { sampler, draws }
+            })
             .collect())
     }
 
@@ -480,6 +507,7 @@ impl Driver<'_> {
             }
             let message = samples
                 .iter()
+                .filter(|sample| !sample.draws.draws.is_empty())
                 .find_map(|sample| sample.draws.estimate(subject.0.as_str()).err())
                 .map_or_else(|| "no draw has a weight".into(), |error| error.to_string());
             match (self.rules.failed_subject, &self.carried[i]) {
@@ -723,12 +751,16 @@ impl Driver<'_> {
                 })
                 .collect::<Vec<_>>()
             };
-            // A FREM subject's observed covariates are data beside its records (issue #308).
-            let covariates = |plan: &ExecutableModelPlan| {
-                plan.frem_subject_term()
-                    .map_err(|e| format!("subject {id}: {e}"))
+            // A FREM subject's observed covariates are data beside its records (issue #308), their
+            // means those of its cell under a categorical covariate (issue #494).
+            let covariates = |plans: &[ExecutableModelPlan]| {
+                std::iter::Iterator::map(plans.iter(), |plan| {
+                    plan.frem_subject_term()
+                        .map_err(|e| format!("subject {id}: {e}"))
+                })
+                .collect::<std::result::Result<Vec<_>, String>>()
             };
-            let (frem_old, frem_new) = (covariates(&bound_old[0])?, covariates(&bound_new[0])?);
+            let (frem_old, frem_new) = (covariates(&bound_old)?, covariates(&bound_new)?);
             let (mut at_old, mut at_new) = (values(&bound_old), values(&bound_new));
             let observation = |plan: &mut mantra_engine::kernel_program::SubjectValue<'_>,
                                frem: &Option<mantra_model::frem::FremSubjectTerm>,
@@ -753,7 +785,7 @@ impl Driver<'_> {
                     Some(value) => value,
                     None => observation(
                         &mut at_old[class],
-                        &frem_old,
+                        &frem_old[class],
                         &old.latent(&point.z),
                         &point.z,
                         "iterate",
@@ -763,8 +795,13 @@ impl Driver<'_> {
                 let shifted: Vec<f64> = point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
                 let eta_new = old.latent(&shifted);
                 let z_new = new.coordinates(&eta_new).map_err(|e| e.to_string())?;
-                let observation_new =
-                    observation(&mut at_new[class], &frem_new, &eta_new, &z_new, "candidate")?;
+                let observation_new = observation(
+                    &mut at_new[class],
+                    &frem_new[class],
+                    &eta_new,
+                    &z_new,
+                    "candidate",
+                )?;
                 changes.push(
                     (observation_old - observation_new)
                         + 0.5 * (squared_norm(&point.z) - squared_norm(&z_new))
@@ -926,7 +963,8 @@ impl Driver<'_> {
             self.trace.push(record);
             return Ok(Some(ImportanceEmStop::FailedSubjectUpdate));
         }
-        self.draws_evaluated += (draws * samples.len()) as u64;
+        let drawn = self.admissible.iter().filter(|drawn| **drawn).count();
+        self.draws_evaluated += (draws * drawn) as u64;
         let z_alpha =
             mantra_engine::diagnostics::standard_normal_quantile(1.0 - self.rules.ascent.alpha);
         let z_beta =
@@ -1017,7 +1055,7 @@ impl Driver<'_> {
                 return Ok(Some(ImportanceEmStop::DrawBudget));
             }
             samples = self.append(&samples, extra)?;
-            self.draws_evaluated += (extra * samples.len()) as u64;
+            self.draws_evaluated += (extra * drawn) as u64;
             draws += extra;
         };
 
@@ -1079,7 +1117,11 @@ impl Driver<'_> {
         let n = self.proposals.len();
         let which: Vec<bool> = match &moments {
             None => vec![true; n],
-            Some(moments) => moments.iter().map(Option::is_none).collect(),
+            Some(moments) => moments
+                .iter()
+                .zip(&self.admissible)
+                .map(|(proposal, admissible)| *admissible && proposal.is_none())
+                .collect(),
         };
         if let Some(moments) = moments {
             for (i, proposal) in moments.into_iter().enumerate() {
@@ -1201,6 +1243,13 @@ fn fit_in_region(
     let n = population.subjects.len();
     let classes = classes::class_indices(initial);
     let integrals = n * classes.len();
+    let mut admissible = vec![initial.population_mixture.is_none(); integrals];
+    for (i, subject) in population.subjects.iter().enumerate() {
+        for class in mantra_engine::frem::admissible_classes(initial, subject)? {
+            admissible[i * classes.len() + class] = true;
+        }
+    }
+    let effects = initial.eta_ids.len();
     let mut driver = Driver {
         population,
         policy: &stage_policy,
@@ -1213,6 +1262,15 @@ fn fit_in_region(
         model: initial.clone(),
         proposals: (0..integrals)
             .map(|u| {
+                if !admissible[u] {
+                    // Never drawn from: it keeps the integral's place in every list.
+                    return Ok(Proposal {
+                        centre: vec![0.0; effects],
+                        covariance: (0..effects)
+                            .map(|a| (0..effects).map(|b| f64::from(u8::from(a == b))).collect())
+                            .collect(),
+                    });
+                }
                 Err(failure(
                     &population.subjects[u / classes.len()].subject,
                     "proposal",
@@ -1221,6 +1279,7 @@ fn fit_in_region(
             })
             .collect(),
         classes,
+        admissible,
         carried: vec![None; n],
         draws_start: rules.draws,
         mode_placed: 0,

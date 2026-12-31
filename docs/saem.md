@@ -206,7 +206,7 @@ The stage is never authoritative in a pipeline; a marginal-integral stage after 
 ### Scope
 
 Plans whose subjects are independent: single-level ones, and since issue #308 ones with occasion
-effects, with `iov_lumped` and with a FREM block of continuous covariates.
+effects, with `iov_lumped` and with a FREM block of continuous or categorical covariates.
 
 - **Occasion effects.** The stage runs on the plan's single-level form
   (`expectation_maximization/occasion_replicas.rs`): with $G$ the most occasions any subject has,
@@ -221,7 +221,11 @@ effects, with `iov_lumped` and with a FREM block of continuous covariates.
   (`expectation_maximization/frem.rs`). A draw of the effects, whose target holds the observed
   covariates' density, is completed by the missing covariates' exact conditional normal law, mean
   and covariance both, and the shared M-step updates the joint covariance and the covariate means.
-  Refused: a categorical cell table (the cells are a mixture), an ordinal covariate (its latent
+  Categorical covariates (issue #494) are a mixture over the cells: the chains sample the effects
+  with the cell summed out, over the cells the subject's observed categories allow, each with its own
+  density of the observed covariates; every state is then a point of each such cell, weighted by its
+  probability (`docs/iterative-two-stage.md`, "Categorical FREM covariates"). The stationarity test
+  is undecided there, as on any mixture. Refused: an ordinal covariate (its latent
   coordinate is observed as an interval, whose conditional moments have no closed form), `same`
   replicas and held covariances beside covariates.
 

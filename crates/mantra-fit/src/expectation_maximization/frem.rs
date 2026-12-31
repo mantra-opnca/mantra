@@ -29,10 +29,7 @@ pub(crate) fn refuse_unsupported_block(plan: &ExecutableModelPlan, what: &str) -
     let Some(block) = plan.frem() else {
         return Ok(());
     };
-    let why = if block.categories.is_some() {
-        "its categorical covariates' cell table is a mixture over cells, and the M-step's moments \
-         are of one Gaussian"
-    } else if (0..block.dimension()).any(|k| block.is_ordinal(k)) {
+    let why = if (0..block.dimension()).any(|k| block.is_ordinal(k)) {
         "an ordinal covariate's latent coordinate is observed as an interval, so its conditional \
          distribution is a truncated Gaussian and the M-step's moments of it have no closed form"
     } else if !plan.omega_replicas.is_empty() {
@@ -45,8 +42,8 @@ pub(crate) fn refuse_unsupported_block(plan: &ExecutableModelPlan, what: &str) -
         return Ok(());
     };
     Err(MantraError::Unsupported(format!(
-        "{what} covers a FREM plan's continuous baseline covariates under a free joint \
-         covariance: {why}"
+        "{what} covers a FREM plan's continuous and categorical baseline covariates under a free \
+         joint covariance: {why}"
     )))
 }
 
@@ -168,20 +165,42 @@ pub(crate) fn statistics(
     let Some(joint) = joint_factor(plan)? else {
         return SufficientStatistics::accumulate_by_class(sets, classes, lower, order);
     };
+    // A cell of a categorical covariate shifts the covariates' means, so a point is lifted under
+    // the cell it is of (issue #494).
+    let of_class = super::classes::class_plans(plan)?;
     let indices: Vec<usize> = (0..sets.len()).collect();
     let lifted = mantra_exec::try_map(Axis::Subject, &indices, |&i| -> Result<_> {
         let SubjectLatentSet::Points { subject, points } = &sets[i] else {
             return Ok(sets[i].clone());
         };
-        let bound =
-            mantra_engine::covariates::bind_subject_covariates(plan, &population.subjects[i])?;
-        let lift = SubjectLift::new(bound.as_ref().unwrap_or(plan))?;
+        let lift_of = |plan: &ExecutableModelPlan| -> Result<SubjectLift> {
+            let bound =
+                mantra_engine::covariates::bind_subject_covariates(plan, &population.subjects[i])?;
+            SubjectLift::new(bound.as_ref().unwrap_or(plan))
+        };
+        let points = match classes.and_then(|classes| classes.of_subject.get(i)) {
+            None => {
+                let lift = lift_of(plan)?;
+                points.iter().map(|point| lift.point(point)).collect()
+            }
+            Some(found) => {
+                let mut lifts: Vec<Option<SubjectLift>> = of_class.iter().map(|_| None).collect();
+                let mut lifted = Vec::with_capacity(points.len());
+                for (point, &class) in points.iter().zip(found) {
+                    if lifts[class].is_none() {
+                        lifts[class] = Some(lift_of(&of_class[class])?);
+                    }
+                    lifted.extend(lifts[class].as_ref().map(|lift| lift.point(point)));
+                }
+                lifted
+            }
+        };
         Ok(SubjectLatentSet::Points {
             subject: subject.clone(),
-            points: points.iter().map(|point| lift.point(point)).collect(),
+            points,
         })
     })?;
-    SufficientStatistics::accumulate(&lifted, &joint, order)
+    SufficientStatistics::accumulate_by_class(&lifted, classes, &joint, order)
 }
 
 /// The group of each joint coordinate: coordinates the covariance's structure leaves uncorrelated
@@ -216,12 +235,15 @@ pub(super) fn joint_groups(plan: &ExecutableModelPlan) -> Vec<usize> {
     group
 }
 
-/// What the closed form moved of a FREM block: the covariate means and the covariate rows
-/// `[Lze Lzz]` of the joint factor.
+/// What the closed form moved of a FREM block: the covariate means, their shifts by category and
+/// the covariate rows `[Lze Lzz]` of the joint factor.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FremUpdate {
     pub means: Vec<f64>,
     pub rows: Vec<Vec<f64>>,
+    /// The categorical covariates' moved shifts of the covariate means, each beside its position
+    /// in the cell table's shifts (issue #494).
+    pub shifts: Vec<(usize, f64)>,
 }
 
 impl FremUpdate {
@@ -235,6 +257,11 @@ impl FremUpdate {
             .clone();
         block.means.clone_from(&self.means);
         block.rows.clone_from(&self.rows);
+        if let Some(categories) = &mut block.categories {
+            for &(index, value) in &self.shifts {
+                categories.shifts[index].value = value;
+            }
+        }
         plan.with_frem_coordinates(&block.coordinates())
     }
 }

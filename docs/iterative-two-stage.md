@@ -365,10 +365,10 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 
 The stage takes plans whose subjects are independent, with Gaussian effects, that the
 `LaplaceContinuous` evaluation supports: single-level ones, and since issue #308 occasion effects,
-`iov_lumped`, a FREM block of continuous covariates and population mixtures. It takes every record family that evaluation
+`iov_lumped`, a FREM block of continuous or categorical covariates (the latter since issue #494) and population mixtures. It takes every record family that evaluation
 scores, process noise with an exact Kalman law included (issue #494).
 
-Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with categorical or
+Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with
 ordinal covariates, `same` replicas or held covariances; a right- or interval-censored record on a
 likelihood that defines no probability for one (the built-in normal errors); a free `omega` cell read
 beside a FREM block;
@@ -391,8 +391,30 @@ within the class, so a subject's weights still sum to one.
   (`mantra_model::mu_reference::by_mixture_class`). A parameter joins only where every class
   references it by the same effect or reads it nowhere; otherwise the surrogate moves it.
 - *Omega.* One update over every point, because the classes share the covariance. A class with its
-  own is refused, and so are FREM's categorical covariates, whose cells shift the joint mean.
+  own is refused.
 - *The surrogate* evaluates each point under its own class.
+
+**Categorical FREM covariates (issue #494, `docs/frem.md`).** The cells of the cell table are the
+classes of such a mixture, and the complete data are the cell, the effects and the covariates'
+coordinates.
+
+- *The E-step.* A subject has points of the cells its observed categories allow and of no other. A
+  point's missing covariates are completed by their conditional law **in its own cell**, about that
+  cell's means.
+- *Level shifts.* A shift is a column of the regression, one in the cells it applies to and zero in
+  the rest, beside the typical values and the covariate means, in one weighted least squares over
+  the joint block. Every read of a shifted effect is of `eta' + delta`, so moving `delta` with
+  `eta'` leaves the individual parameters where the E-step found them, however the effect enters.
+- *Typical values.* The compiled plan reads `CL = g(mu + eta' + delta)`, whose structure does not say
+  which of `mu` and `delta` is the mean on the identity chart. The analysis reads the model before
+  that change of variable (`mantra_model::mu_reference::within_frem_cells`), where it is plain, and
+  moving `mu` with `eta'` gives the same value in every cell.
+- *Cell probabilities* move as class weights do; held logits and held shifts stay.
+
+On a linear-Gaussian model the stage's step equals the exact EM step written out densely in the
+natural units (`crates/mantra-fit/tests/frem_categorical_em_stages.rs`), and differs from the step
+of an implementation that completes a missing covariate about the reference cell or counts a subject
+in its most probable cell alone.
 
 The class-wise regression is what makes the stage usable here. On ten subjects with rich records
 (`validation/population_mixture`'s fixture), leaving the two clearances to the surrogate put the

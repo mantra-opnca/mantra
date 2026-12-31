@@ -590,7 +590,7 @@ impl Driver<'_> {
                     .collect()
             })
             .collect();
-        let of_class = self.class_probabilities(&model, &states)?;
+        let of_class = self.class_probabilities(&model, &sweeps, &states)?;
         // Each chain state is a point, or under a mixture a point of every class it may be of.
         let mut sets = Vec::with_capacity(sweeps.len());
         let mut classes_of_points = Vec::with_capacity(sweeps.len());
@@ -885,28 +885,35 @@ impl Driver<'_> {
         Ok(None)
     }
 
-    /// Each class's posterior probability given the records and each of `states`, per subject and
-    /// chain, under `model`; empty without a mixture.
+    /// Each class's posterior probability given a subject's data and each of `states`, the latent
+    /// vectors of `sweeps`' chains, per subject and chain, under `model`; zero for a cell the
+    /// subject's observed categories exclude, and empty without a mixture.
     fn class_probabilities(
         &self,
         model: &ExecutableModelPlan,
+        sweeps: &[SubjectSweep],
         states: &[Vec<Vec<f64>>],
     ) -> Result<Vec<Vec<Vec<f64>>>> {
-        if model.population_mixture.is_none() {
+        let Some(mixture) = &model.population_mixture else {
             return Ok(Vec::new());
-        }
+        };
         let solver = self.policy.generic_ode_solver;
         let indices: Vec<usize> = (0..states.len()).collect();
         mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let subject = &self.population.subjects[i];
             let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
-            let plans = class_plans(bound.as_ref().unwrap_or(model))?;
+            let plans = class_plans(bound.as_ref().unwrap_or(model), subject)?;
             states[i]
                 .iter()
-                .map(|eta| {
-                    let terms = class_log_terms(&plans, subject, eta, solver)?;
+                .zip(&sweeps[i].chains)
+                .map(|(eta, chain)| {
+                    let terms = class_log_terms(&plans, subject, &chain.z, eta, solver)?;
                     let total = math::log_sum_exp(&terms);
-                    Ok(terms.iter().map(|term| math::exp(term - total)).collect())
+                    let mut of_class = vec![0.0; mixture.classes.len()];
+                    for (plan, term) in plans.iter().zip(&terms) {
+                        of_class[plan.class] = math::exp(term - total);
+                    }
+                    Ok(of_class)
                 })
                 .collect()
         })

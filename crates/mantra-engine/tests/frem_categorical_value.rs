@@ -10,15 +10,21 @@
 //! covariates' patterns; a binary covariate with no continuous covariate at all; two categorical
 //! covariates with a declared interaction and partially missing categories.
 
-use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
-use mantra_engine::covariates::bind_series_backed_covariates;
+use mantra_data::{
+    compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
+};
+use mantra_engine::conditional_sampler::{class_log_terms, class_plans, subject_whitening};
+use mantra_engine::covariates::{bind_series_backed_covariates, bind_subject_covariates};
 use mantra_engine::evaluate_population;
 use mantra_model::frem_categorical::CompiledFremCategories;
-use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy,
+};
 use mantra_reference::frem::{
     reference_frem_categorical_subject_loglik, ReferenceCovariateTransform, ReferenceFremCell,
     ReferenceFremSubject,
 };
+use mantra_types::math;
 use serde_json::{json, Value};
 
 fn compile(document: &Value) -> mantra_types::Result<ExecutableModelPlan> {
@@ -427,6 +433,39 @@ fn oracle_nll(design: &Design, subject: &Subject) -> f64 {
     )
 }
 
+/// Minus the log of the conditional sampler's target (issue #494) integrated over the whitened
+/// effects. Each cell's log term less `z'z / 2` is a quadratic here, so its value and central
+/// differences at zero give its integral exactly; `p(y, z_O)` is the cells' sum.
+fn integrated_sampler_target(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> f64 {
+    let bound = bind_subject_covariates(plan, subject).unwrap();
+    let plan = bound.as_ref().unwrap_or(plan);
+    let classes = class_plans(plan, subject).unwrap();
+    let whitening = subject_whitening(plan).unwrap();
+    let solver = GenericOdeSolverPolicy::default();
+    let at = |a: f64, b: f64| -> Vec<f64> {
+        let z = [a, b];
+        let eta = whitening.latent(&z);
+        let terms = class_log_terms(&classes, subject, &z, &eta, solver).unwrap();
+        let prior = 0.5 * (a * a + b * b);
+        terms.into_iter().map(|term| term - prior).collect()
+    };
+    let (centre, corner) = (at(0.0, 0.0), at(1.0, 1.0));
+    let (a_up, a_down) = (at(1.0, 0.0), at(-1.0, 0.0));
+    let (b_up, b_down) = (at(0.0, 1.0), at(0.0, -1.0));
+    let logs: Vec<f64> = (0..classes.len())
+        .map(|k| {
+            let g = [0.5 * (a_up[k] - a_down[k]), 0.5 * (b_up[k] - b_down[k])];
+            let aa = 2.0 * centre[k] - a_up[k] - a_down[k];
+            let bb = 2.0 * centre[k] - b_up[k] - b_down[k];
+            let ab = a_up[k] + b_up[k] - corner[k] - centre[k];
+            let determinant = aa * bb - ab * ab;
+            let form = bb * g[0] * g[0] - 2.0 * ab * g[0] * g[1] + aa * g[1] * g[1];
+            centre[k] + 0.5 * form / determinant - 0.5 * math::ln(determinant)
+        })
+        .collect();
+    -math::log_sum_exp(&logs)
+}
+
 fn check(design: &Design, subjects: &[Subject]) {
     let population = population(&events(design, subjects));
     let plan =
@@ -447,6 +486,14 @@ fn check(design: &Design, subjects: &[Subject]) {
             "{}: joint objective {} vs exact {exact}",
             subject.name,
             evaluated.laplace_nll
+        );
+        let mut declared = population.subjects.iter();
+        let events = declared.find(|s| s.subject == evaluated.subject).unwrap();
+        let sampled = integrated_sampler_target(&plan, events);
+        assert!(
+            (sampled - exact).abs() < 1e-8 * exact.abs().max(1.0),
+            "{}: the sampler's target integrates to {sampled}, not {exact}",
+            subject.name
         );
         let evaluated_classes = evaluated
             .mixture

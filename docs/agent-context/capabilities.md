@@ -105,7 +105,11 @@ mixture (issue #308, all three EM stages; `expectation_maximization/classes.rs`)
 every class weighted by `P(k | y_i)`, one regression unit per subject and class
 (`MuDesign::of_plan`, `mu_reference::by_mixture_class`: a typical value one class alone reads is
 mu-referenced within it) and class weights at the mean posterior probability; a class with its own
-covariance and FREM's categorical cells are refused. Its stops are
+covariance is refused. FREM's categorical cells are such classes (issue #494): only a subject's
+admissible ones have points, each lifted about its own cell's covariate means, and the level shifts
+are columns of the same regression (`MuDesign::shifts`, `mu_reference::within_frem_cells`); a class
+is found in an evaluation by its id, never by its place, because an evaluation lists the admissible
+ones alone. `tests/frem_categorical_em_stages.rs` holds the step to a dense EM step. Its stops are
 named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_subject_update`,
 ...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
 latent seed that a following stage uses by default (`StageRequest::latent_seed`,
