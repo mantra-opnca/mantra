@@ -1,5 +1,7 @@
 <p class="lead">Each study pairs a model with synthetic event data. Save the two files in a separate directory for each study. Run the command in that directory with the <code>mantra</code> command (see <a href="installation.html">Installation</a>).</p>
 
+For other structures and endpoints, the book has a [model library](https://book.mantra.tools/model-library.html#sec-library-index) of the packages supplied with MANTRA. You can search it by model, author, endpoint or command. The packages and synthetic data are also in the repository's [examples directory](https://github.com/mantra-opnca/mantra/tree/main/examples).
+
 <section id="repeated-dosing">
 
 <p class="eyebrow">Pharmacokinetics</p>
