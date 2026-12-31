@@ -599,42 +599,42 @@ impl<'a> ConditionalSurrogate<'a> {
     }
 }
 
+/// An M-step's numeric objective as the trust region reads it: one with no finite value is
+/// infeasible, with why.
+pub(crate) fn as_evaluation(found: Result<SurrogateValue>) -> ObjectiveEvaluation {
+    let infeasible = |note: String| ObjectiveEvaluation {
+        value: None,
+        feasible: false,
+        gradient: Vec::new(),
+        hessian: None,
+        metric: None,
+        note: Some(note),
+    };
+    match found {
+        Ok(found) if found.value.is_finite() => {
+            let metric = mantra_model::cholesky(&found.hessian)
+                .is_ok()
+                .then(|| found.hessian.clone());
+            ObjectiveEvaluation {
+                value: Some(found.value),
+                feasible: true,
+                gradient: found.gradient,
+                hessian: Some(found.hessian),
+                metric,
+                note: None,
+            }
+        }
+        Ok(_) => infeasible("the surrogate is not finite here".into()),
+        Err(err) => infeasible(err.to_string()),
+    }
+}
+
 impl ManifoldObjective for ConditionalSurrogate<'_> {
     /// The surrogate's chart coordinates are the manifold's real coordinates, so natural and
     /// chart coincide. The metric is the exact Hessian where it is positive definite (the step is
     /// then a Newton step in a trust region of its own norm), the identity otherwise.
     fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation> {
-        match self.evaluate_at(natural) {
-            Ok(found) if found.value.is_finite() => {
-                let metric = mantra_model::cholesky(&found.hessian)
-                    .is_ok()
-                    .then(|| found.hessian.clone());
-                Ok(ObjectiveEvaluation {
-                    value: Some(found.value),
-                    feasible: true,
-                    gradient: found.gradient,
-                    hessian: Some(found.hessian),
-                    metric,
-                    note: None,
-                })
-            }
-            Ok(_) => Ok(ObjectiveEvaluation {
-                value: None,
-                feasible: false,
-                gradient: Vec::new(),
-                hessian: None,
-                metric: None,
-                note: Some("the surrogate is not finite here".into()),
-            }),
-            Err(err) => Ok(ObjectiveEvaluation {
-                value: None,
-                feasible: false,
-                gradient: Vec::new(),
-                hessian: None,
-                metric: None,
-                note: Some(err.to_string()),
-            }),
-        }
+        Ok(as_evaluation(self.evaluate_at(natural)))
     }
 }
 

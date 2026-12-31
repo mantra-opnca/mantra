@@ -265,11 +265,12 @@ predictive.
   by name;
 - the `iterative-two-stage`, `saem`, `importance-em` and `importance-sampling` stages (issue #308,
   `docs/saem.md` "Scope"), for continuous baseline covariates and, since issue #494, categorical
-  ones under the general location model: the complete data are the effects, the covariates and the
-  cell together, so a missing covariate enters by its conditional mean and covariance and a missing
-  category by its cells' probabilities (`docs/iterative-two-stage.md`, "Categorical FREM
-  covariates"). The EM stages refuse an ordinal covariate, a `same` replica and a held covariance;
-  the importance evaluation takes an ordinal covariate;
+  ones under the general location model and ordinal ones under the latent threshold model: the
+  complete data are the effects, the covariates and the cell together, so a missing covariate enters
+  by its conditional mean and covariance, a missing category by its cells' probabilities, and a
+  recorded ordinal level by its interval's truncated moments (`docs/iterative-two-stage.md`,
+  "Categorical FREM covariates" and "Ordinal FREM covariates"). The EM stages refuse a `same`
+  replica and a held covariance;
 - `frem construct`, `report`, `simulate` and `predict`;
 - `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a `frem simulate` report only: uncorrected,
   under either experiment; under `joint` the drawn covariates are checked as their own variables, and a

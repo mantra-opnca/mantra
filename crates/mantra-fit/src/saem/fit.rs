@@ -556,7 +556,8 @@ impl Driver<'_> {
         let score_pass = !burn_in
             && self.rules.stationarity_test
             && self.prior.is_none()
-            && model.population_mixture.is_none();
+            && model.population_mixture.is_none()
+            && !has_ordinal_covariates(&model);
         let swept = self.sweep(iteration, adapting, score_pass)?;
         let mut sweeps = Vec::with_capacity(swept.len());
         for outcome in swept {
@@ -768,6 +769,19 @@ impl Driver<'_> {
         let refused = |record: &mut SaemIteration, detail: String| {
             record.refusal = Some(detail);
         };
+        if let Err(error) = crate::expectation_maximization::frem::move_thresholds(
+            &mut closed,
+            self.population,
+            || points.clone(),
+            order,
+            self.rules.conditional_maximization_steps,
+            self.config.gradient_tolerance,
+        ) {
+            refused(&mut record, crate::result::rejection_detail(&error));
+            self.statistics = Some(statistics);
+            self.trace.push(record);
+            return Ok(Some(SaemStop::MStepFailed));
+        }
         let maximized = match surrogate::conditional_maximization(
             closed.base.clone(),
             self.population,
@@ -876,7 +890,11 @@ impl Driver<'_> {
         }
         record.chart_change = Some(crate::chart::chart_change(&model, &candidate)?);
         record.accepted = true;
-        self.statistics = Some(statistics.shifted(&closed.shift, order)?);
+        let mut statistics = statistics.shifted(&closed.shift, order)?;
+        if let Some(frem) = &closed.frem {
+            frem.rescale(&model, &mut statistics);
+        }
+        self.statistics = Some(statistics);
         self.class_probabilities = class_probabilities;
         self.retained = retained;
         self.chains = chains;
@@ -978,6 +996,12 @@ impl Driver<'_> {
             return Ok(Some(undecided(
                 "a mixture's score is over the subject's class as well as its effects, and the \
                  test's complete data are the effects alone",
+            )));
+        }
+        if has_ordinal_covariates(&self.model) {
+            return Ok(Some(undecided(
+                "an ordinal covariate's interval is no Gaussian term of the effects, and the \
+                 test's score is derived for those alone",
             )));
         }
         let Some(average) = &self.score else {
@@ -1473,4 +1497,10 @@ fn fit_in_region(
         population_prior: close.population_prior,
         population_prior_alone,
     })
+}
+
+/// Whether `model` has an ordinal FREM covariate.
+fn has_ordinal_covariates(model: &ExecutableModelPlan) -> bool {
+    let block = model.frem();
+    block.is_some_and(|block| (0..block.dimension()).any(|k| block.is_ordinal(k)))
 }

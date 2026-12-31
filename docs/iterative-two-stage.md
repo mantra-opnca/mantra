@@ -365,11 +365,11 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 
 The stage takes plans whose subjects are independent, with Gaussian effects, that the
 `LaplaceContinuous` evaluation supports: single-level ones, and since issue #308 occasion effects,
-`iov_lumped`, a FREM block of continuous or categorical covariates (the latter since issue #494) and population mixtures. It takes every record family that evaluation
+`iov_lumped`, a FREM block of continuous, categorical or ordinal covariates (the last two since issue #494) and population mixtures. It takes every record family that evaluation
 scores, process noise with an exact Kalman law included (issue #494).
 
 Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with
-ordinal covariates, `same` replicas or held covariances; a right- or interval-censored record on a
+`same` replicas or held covariances; a right- or interval-censored record on a
 likelihood that defines no probability for one (the built-in normal errors); a free `omega` cell read
 beside a FREM block;
 a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
@@ -415,6 +415,27 @@ On a linear-Gaussian model the stage's step equals the exact EM step written out
 natural units (`crates/mantra-fit/tests/frem_categorical_em_stages.rs`), and differs from the step
 of an implementation that completes a missing covariate about the reference cell or counts a subject
 in its most probable cell alone.
+
+**Ordinal FREM covariates (issue #494, `docs/frem.md`, "The latent threshold model").** A recorded
+level says which interval a latent coordinate `u` is in. The complete data are the effects and every
+covariate coordinate, the latent ones included.
+
+- *The E-step.* Given the effects and the other covariates, `u` is normal, and given its interval
+  (or, for two ordinals, its rectangle) a truncated normal. Its mean and covariance come exactly from
+  the gradient and Hessian of the rectangle's log-probability. The two-stage stage's Gaussian point
+  is averaged over the interval by an 11-node Gauss-Hermite rule along each direction the latent mean
+  moves in.
+- *The M-step.* The latent threshold model fixes `u`'s mean at zero and its factor's diagonal at one.
+  The closed form moves both freely with the thresholds held, and then the same law is written with
+  the definition restored, which moves the thresholds: `tau' = (tau - m) / s`, the latent row over
+  `s`. That is parameter-expanded EM (Liu, Rubin and Wu 1998), and it raises the same likelihood. A
+  covariate with three thresholds or more has gaps this does not reach; a trust-region step on the
+  rectangles' own log-probability moves them. Held thresholds stay, and `u` then keeps its scale.
+
+The two-stage stage's Gaussian is an approximation here: the exact conditional law of the effects is
+a normal density times the interval's probability. On the linear-Gaussian fixture of
+`crates/mantra-fit/tests/frem_ordinal_em_stages.rs`, whose likelihood `mantra-reference` has exactly,
+the stage ends 1.6e-5 above the exact optimum. A fit that never reads the levels ends 23.6 above.
 
 The class-wise regression is what makes the stage usable here. On ten subjects with rich records
 (`validation/population_mixture`'s fixture), leaving the two clearances to the surrogate put the

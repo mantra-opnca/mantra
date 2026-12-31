@@ -225,9 +225,12 @@ effects, with `iov_lumped` and with a FREM block of continuous or categorical co
   with the cell summed out, over the cells the subject's observed categories allow, each with its own
   density of the observed covariates; every state is then a point of each such cell, weighted by its
   probability (`docs/iterative-two-stage.md`, "Categorical FREM covariates"). The stationarity test
-  is undecided there, as on any mixture. Refused: an ordinal covariate (its latent
-  coordinate is observed as an interval, whose conditional moments have no closed form), `same`
-  replicas and held covariances beside covariates.
+  is undecided there, as on any mixture. Ordinal covariates under the latent threshold model (issue
+  #494) are seen as intervals of their latent coordinates: a state is completed by those coordinates'
+  mean and covariance given the effects and the intervals, a truncated normal law's, and the M-step
+  moves the thresholds too (`docs/iterative-two-stage.md`, "Ordinal FREM covariates"). The
+  stationarity test is undecided there as well. Refused: `same` replicas and held covariances beside
+  covariates.
 
 Group effects are refused because the subjects of a group are independent only given the group's
 effects: the chains, the statistics and the standard errors are per subject. The other structural

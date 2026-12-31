@@ -355,6 +355,17 @@ impl MeanRegression {
                 chart: None,
                 values: vec![1.0; subject_first.len()],
             }));
+            // So is the latent mean of an ordinal covariate with free thresholds, which take it over
+            // (`super::frem::restore_latent_scales`).
+            columns.extend(block.free_thresholds().into_iter().map(|k| Column {
+                effect: block.response_dimension + k,
+                coefficient: block.covariates[k].effect.clone(),
+                intercept: true,
+                covariate_mean: Some(k),
+                covariate_shift: None,
+                chart: None,
+                values: vec![1.0; subject_first.len()],
+            }));
             columns.extend(shift_columns(block, design, subject_first.len()));
         }
         let moved: BTreeSet<usize> = mu_referenced_effects(plan)
@@ -776,9 +787,15 @@ pub(crate) fn closed_form_m_step_with_prior(
         means: block.means.clone(),
         rows: free_factor[block.response_dimension..].to_vec(),
         shifts: Vec::new(),
+        latents: Vec::new(),
     });
+    let mut latent_means = vec![0.0; joint.map_or(0, |block| block.dimension())];
     for (column, d) in columns.iter().zip(&delta) {
         if let (Some(k), Some(frem), Some(block)) = (column.covariate_mean, &mut frem, joint) {
+            if block.is_ordinal(k) {
+                latent_means[k] = *d;
+                continue;
+            }
             let from = block.means[k];
             frem.means[k] = from + d;
             moves.push(PopulationMove {
@@ -820,6 +837,9 @@ pub(crate) fn closed_form_m_step_with_prior(
             to,
         });
         values.push((column.coefficient.clone(), to));
+    }
+    if let (Some(block), Some(frem)) = (joint, &mut frem) {
+        frem.latents = super::frem::restore_latent_scales(block, &mut frem.rows, &latent_means);
     }
     let with_values = with_fixed_values(plan, &values)?;
     let free_factor = match joint {
@@ -1026,14 +1046,18 @@ fn penalized_regression(
     let point = crate::read_coordinates(plan)?;
     let fixed = point.layout().range(crate::ParameterBlockKind::Fixed);
     let free_ids = plan.free_fixed_parameter_ids();
-    let index: Vec<usize> = columns
+    // None for an ordinal covariate's latent mean, which is no coordinate of the fit's.
+    let index: Vec<Option<usize>> = columns
         .iter()
         .map(|column| {
             if let (Some(k), Some(block)) = (column.covariate_mean, plan.frem()) {
+                if block.is_ordinal(k) {
+                    return Ok(None);
+                }
                 // The FREM chart's first coordinates are the free covariate means.
                 let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
                 let position = block.free_means().iter().position(|&free| free == k);
-                return position.map(|offset| start + offset).ok_or_else(|| {
+                return position.map(|offset| Some(start + offset)).ok_or_else(|| {
                     MantraError::Numerical(format!(
                         "the covariate mean {} has no free coordinate",
                         column.coefficient.0
@@ -1045,7 +1069,7 @@ fn penalized_regression(
                 let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
                 let position = block.free_shifts().iter().position(|&free| free == shift);
                 return position
-                    .map(|offset| start + block.free_means().len() + offset)
+                    .map(|offset| Some(start + block.free_means().len() + offset))
                     .ok_or_else(|| {
                         MantraError::Numerical(format!(
                             "the level shift {} has no free coordinate",
@@ -1056,7 +1080,7 @@ fn penalized_regression(
             free_ids
                 .iter()
                 .position(|id| *id == column.coefficient)
-                .map(|offset| fixed.start + offset)
+                .map(|offset| Some(fixed.start + offset))
                 .ok_or_else(|| {
                     MantraError::Numerical(format!(
                         "the mu-referenced coefficient {} has no free coordinate",
@@ -1069,8 +1093,10 @@ fn penalized_regression(
     let k = columns.len();
     let at = |delta: &[f64]| -> Vec<f64> {
         let mut x = x0.clone();
-        for (c, &i) in index.iter().enumerate() {
-            x[i] += delta[c];
+        for (at, d) in index.iter().zip(delta) {
+            if let Some(i) = *at {
+                x[i] += d;
+            }
         }
         x
     };
@@ -1091,14 +1117,17 @@ fn penalized_regression(
         let gradient: Vec<f64> = (0..k)
             .map(|c| {
                 (0..k).map(|d| gram[c][d] * delta[d]).sum::<f64>() - rhs[c]
-                    + term.gradient[index[c]]
+                    + index[c].map_or(0.0, |i| term.gradient[i])
             })
             .collect();
         let with = |matrix: &[Vec<f64>]| -> Vec<Vec<f64>> {
             (0..k)
                 .map(|c| {
                     (0..k)
-                        .map(|d| gram[c][d] + matrix[index[c]][index[d]])
+                        .map(|d| {
+                            let prior = index[c].zip(index[d]).map_or(0.0, |(i, j)| matrix[i][j]);
+                            gram[c][d] + prior
+                        })
                         .collect()
                 })
                 .collect()

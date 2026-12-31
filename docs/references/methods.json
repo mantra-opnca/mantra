@@ -436,7 +436,7 @@
         }
       ],
       "doc": "docs/iterative-two-stage.md",
-      "variant": "An EM-type recovery stage: each E-step is one complete production LaplaceContinuous evaluation read as a Gaussian at each subject's mode, with covariance W^-1 from the exact observed whitened conditional Hessian of the Laplace term's own factor; the M-step (shared unchanged with SAEM and importance EM) updates Omega in closed form through its factor (L chol(S_w)), mu-referenced population parameters by GLS in the whitened basis, and everything else by a conditional-maximization step on the declared ConditionalGaussianMomentSurrogate, which also moves Omega where the model reads a covariance cell in an expression. Every iterate is evaluated by LaplaceContinuous; it is an initializer with no uncertainty, and MANTRA states it is not LaplaceContinuous, FOCE/FOCEI or NONMEM's METHOD=ITS.",
+      "variant": "An EM-type recovery stage: each E-step is one complete production LaplaceContinuous evaluation read as a Gaussian at each subject's mode, with covariance W^-1 from the exact observed whitened conditional Hessian of the Laplace term's own factor; the M-step (shared unchanged with SAEM and importance EM) updates Omega in closed form through its factor (L chol(S_w)), mu-referenced population parameters by GLS in the whitened basis, and everything else by a conditional-maximization step on the declared ConditionalGaussianMomentSurrogate, which also moves Omega where the model reads a covariance cell in an expression. Ordinal FREM covariates enter by their latent coordinates' truncated normal moments, and the M-step moves those coordinates' mean and scale freely before it restores their definition, which moves the thresholds. Every iterate is evaluated by LaplaceContinuous; it is an initializer with no uncertainty, and MANTRA states it is not LaplaceContinuous, FOCE/FOCEI or NONMEM's METHOD=ITS.",
       "credits": [
         {
           "key": "steimer1984",
@@ -462,6 +462,13 @@
           "quote": "replacing a complicated M-step of EM with several computationally simpler CM-steps",
           "status": "pending",
           "pending_reason": "abstract read only through a summarizing web fetch; needs a direct read of the text"
+        },
+        {
+          "key": "liu1998",
+          "role": "variant_implemented",
+          "claim": "The parameter-expanded EM (PX-EM) algorithm: an M-step over a model expanded by a parameter the data do not identify, mapped back to the original model; MANTRA's M-step for ordinal FREM covariates expands the latent coordinate's mean and scale.",
+          "status": "pending",
+          "pending_reason": "text not read; need PDF"
         },
         {
           "key": "bauer2019",

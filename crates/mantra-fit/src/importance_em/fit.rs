@@ -27,8 +27,8 @@ use crate::expectation_maximization::classes;
 use crate::expectation_maximization::first_order_maximization::WeightedDraw;
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::{
-    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SurrogatePoint,
-    CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
+    ClosedFormUpdate, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
+    SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 use crate::held_zero_form::HeldAtZero;
 use crate::iterative_two_stage::FailedSubjectPolicy;
@@ -573,7 +573,7 @@ impl Driver<'_> {
             record.refusal = Some(detail);
             Ok(Err(ImportanceEmStop::MStepFailed))
         };
-        let closed = match crate::expectation_maximization::frem::statistics(
+        let mut closed = match crate::expectation_maximization::frem::statistics(
             &model,
             self.population,
             &sets,
@@ -597,7 +597,7 @@ impl Driver<'_> {
         record.population_moves = closed.moves.clone();
         // The surrogate's points: every weighted point in latent units, moved with the closed
         // form's means so that each individual parameter stays where the E-step drew it.
-        let surrogate_points = || -> Vec<Vec<SurrogatePoint>> {
+        let surrogate_points = |closed: &ClosedFormUpdate| -> Vec<Vec<SurrogatePoint>> {
             points
                 .iter()
                 .enumerate()
@@ -623,13 +623,24 @@ impl Driver<'_> {
         let prior = self.run.prior.as_ref().map(|prior| &prior.bound);
         let steps = self.rules.conditional_maximization_steps;
         let tolerance = self.config.gradient_tolerance;
+        let shifted = closed.clone();
+        if let Err(error) = crate::expectation_maximization::frem::move_thresholds(
+            &mut closed,
+            self.population,
+            || surrogate_points(&shifted),
+            order,
+            steps,
+            tolerance,
+        ) {
+            return refuse(record, crate::result::rejection_detail(&error));
+        }
         let outcome = match self.rules.conditional_maximization {
             ConditionalMaximizationMethod::TrustRegion => {
                 crate::expectation_maximization::surrogate::conditional_maximization(
                     closed.base.clone(),
                     self.population,
                     self.policy,
-                    surrogate_points(),
+                    surrogate_points(&closed),
                     &closed.values,
                     closed.omega_moments.as_ref(),
                     prior,

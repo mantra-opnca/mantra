@@ -109,7 +109,11 @@ covariance is refused. FREM's categorical cells are such classes (issue #494): o
 admissible ones have points, each lifted about its own cell's covariate means, and the level shifts
 are columns of the same regression (`MuDesign::shifts`, `mu_reference::within_frem_cells`); a class
 is found in an evaluation by its id, never by its place, because an evaluation lists the admissible
-ones alone. `tests/frem_categorical_em_stages.rs` holds the step to a dense EM step. Its stops are
+ones alone. `tests/frem_categorical_em_stages.rs` holds the step to a dense EM step. An ordinal covariate
+(issue #494) enters by its latent coordinate's truncated moments (`frem.rs`'s `SubjectLift`), and the
+M-step moves the latent mean and scale freely and then restores their definition, which moves the
+thresholds (`restore_latent_scales`; a third gap by `move_thresholds`); the two-stage stage's fixed
+point is then near the exact optimum, not at it (`tests/frem_ordinal_em_stages.rs`). Its stops are
 named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_subject_update`,
 ...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
 latent seed that a following stage uses by default (`StageRequest::latent_seed`,

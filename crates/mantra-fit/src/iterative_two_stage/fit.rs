@@ -263,7 +263,7 @@ impl Driver<'_> {
             return Ok(Some(IterativeTwoStageStop::FailedSubjectUpdate));
         }
         let order = self.policy.execution.reduction();
-        let closed = match crate::expectation_maximization::frem::statistics(
+        let mut closed = match crate::expectation_maximization::frem::statistics(
             &model,
             self.population,
             &sets,
@@ -319,6 +319,18 @@ impl Driver<'_> {
                 SubjectLatentSet::Failed(_) => Vec::new(),
             })
             .collect();
+        if let Err(error) = crate::expectation_maximization::frem::move_thresholds(
+            &mut closed,
+            self.population,
+            || points.clone(),
+            order,
+            self.rules.conditional_maximization_steps,
+            self.config.gradient_tolerance,
+        ) {
+            record.refusal = Some(crate::result::rejection_detail(&error));
+            self.trace.push(record);
+            return Ok(Some(IterativeTwoStageStop::MStepFailed));
+        }
         let maximized = match crate::expectation_maximization::surrogate::conditional_maximization(
             closed.base.clone(),
             self.population,
