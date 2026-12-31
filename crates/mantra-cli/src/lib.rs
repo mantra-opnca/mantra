@@ -56,8 +56,8 @@ pub mod reduce_cli;
 mod score_cli;
 mod status_cli;
 mod tuning_cli;
-mod update_check;
 pub mod ui_contract;
+mod update_check;
 mod vpc_cli;
 
 #[derive(Debug, Parser)]
@@ -69,28 +69,39 @@ mod vpc_cli;
 pub struct Cli {
     #[command(subcommand)]
     command: Command,
-    /// Write `generic_ode` solver and conditional-mode loop telemetry to this path (issue #112
-    /// follow-up). A cost diagnostic, not runtime policy: it changes no numerical result and is
-    /// deliberately a process-level flag rather than a `RuntimePolicy` field, so it never travels
-    /// in a run bundle. Applies to whichever subcommand is run.
+    /// Write `generic_ode` solver and conditional-mode loop telemetry to this path. The file is a cost
+    /// diagnostic. Asking for it changes no numerical result, and a run bundle does not record it.
+    /// Applies to whichever subcommand is run.
     #[arg(long, global = true, value_name = "PATH")]
     solver_telemetry: Option<PathBuf>,
-    /// Where a run's batches of model solves are computed (issues #425, #88): `off` (the default),
-    /// on this machine's threads, or `cuda`, on its first CUDA device. Runtime policy like
-    /// `--threads`: no result changes by a bit. Taken by `simulate`, by `sir` of a single-level fit,
-    /// by `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`, `variational`,
-    /// `metropolis-gibbs`, `nuts`, `lbfgs`, `bfgs`, `rbfgs`, `rtr` (a `LaplaceContinuous` fit's mode searches and its
-    /// gradients; a metric or Hessian stays on the threads), `natural-gradient`, `fisher`, `euclidean` (its mode searches), `gage`, `cma-es`, `multistart` or `ess` (a search's candidates), by `information --kind complete_data_louis`, by `qsp cohort`, `qsp
-    /// surrogate-cohort`, `qsp abc`, `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp
-    /// fit` with a search under `weighted_residual_cost` (its candidates' scores), by
-    /// `held-out-density`, and by `postre bank` and the `postre` methods on a draw bank (its draws
-    /// and redraws), for a model whose value-only `generic_ode` solves step by `tsit45_jet` or
-    /// `vern7_jet`, or a closed form other than transit absorption (where the items are observation terms, and a simulation's records); any other run, and a program built without a device back end (the R package),
-    /// refuses it by name. `saem`, `complete_data_louis`, `sir`, a population search and a
-    /// subject-surface bank need such a second-order method too, `variational` and `nuts` the checkpointed
-    /// adjoint (`--ode-gradient`) under such a first-order one, and `lbfgs` and `bfgs` the
-    /// contracted adjoint (`--ode-gradient contracted_adjoint`) under such a higher-order one; `rbfgs` and `rtr` take it too, and without it only their mode searches run there. What a device does not finish is
-    /// computed here and counted on stderr.
+    /// The hardware that solves a run's batches of models. `off` (the default) uses this machine's
+    /// threads, and `cuda` uses its first CUDA device. The choice is runtime policy, like `--threads`,
+    /// and changes no result by a bit.
+    ///
+    /// `fit` accepts `cuda` with `importance-sampling`, `importance-em`, `npag`, `saem`,
+    /// `variational`, `metropolis-gibbs`, `nuts`, `lbfgs`, `bfgs`, `rbfgs`, `rtr`, `natural-gradient`,
+    /// `fisher`, `euclidean`, `gage`, `cma-es`, `multistart` and `ess`. With `euclidean` the mode
+    /// searches run on the device. With `gage`, `cma-es`, `multistart` and `ess` a search's candidates
+    /// do. With `rtr`, the mode searches and gradients of a `LaplaceContinuous` fit run on the device,
+    /// and a metric or Hessian stays on the threads.
+    ///
+    /// The other commands that accept it are `simulate`, `sir` of a single-level fit,
+    /// `information --kind complete_data_louis`, `held-out-density`, `postre bank` and the `postre`
+    /// methods on a draw bank (the draws and redraws), `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`,
+    /// `qsp simulate --vpop`, `qsp sensitivity` of an output, and `qsp fit` with a search under
+    /// `weighted_residual_cost` (the candidates' scores).
+    ///
+    /// The model must qualify as well. Its value-only `generic_ode` solves step by `tsit45_jet` or
+    /// `vern7_jet`, or it is a closed form other than transit absorption (the items are then
+    /// observation terms, and a simulation's records). `saem`, `complete_data_louis`, `sir`, a
+    /// population search and a subject-surface bank need such a second-order method too. `variational`
+    /// and `nuts` need the checkpointed adjoint (`--ode-gradient`) under such a first-order method.
+    /// `lbfgs` and `bfgs` need the contracted adjoint (`--ode-gradient contracted_adjoint`) under such
+    /// a higher-order method. `rbfgs` and `rtr` take the contracted adjoint too, and without it only
+    /// their mode searches run on the device.
+    ///
+    /// Any other run, and a program built without a device back end (the R package), refuses it by
+    /// name. Work the device does not finish is computed on this machine and counted on stderr.
     #[arg(long, global = true, value_name = "DEVICE", default_value = "off", value_parser = ["off", "cuda"])]
     device: String,
     /// Override the `generic_ode` solver method for value-only solves (issue #137): `bdf`
@@ -115,10 +126,9 @@ pub struct Cli {
     /// solves. See `--generic-ode-solver-value-only`.
     #[arg(long, global = true, value_name = "METHOD")]
     generic_ode_solver_higher_order: Option<String>,
-    /// Relative error tolerance of every `generic_ode` solve (issues #251, #253). Default `1e-8`,
-    /// bit for bit what results were computed at before this flag existed. Loosening it is an
-    /// explicit accuracy trade: faster, with a measured shift in the optimum
-    /// (`validation/generic_ode_speed/README.md`). Must be in (0, 1e-2].
+    /// Relative error tolerance of every `generic_ode` solve. Default `1e-8`. A looser tolerance is
+    /// faster and shifts the optimum by a measured amount (`validation/generic_ode_speed/README.md`).
+    /// Must be in (0, 1e-2].
     #[arg(long, global = true, value_name = "RTOL")]
     generic_ode_rtol: Option<f64>,
     /// Which backend executes a `generic_ode` component (issue #139): `auto` (the default) takes
@@ -134,7 +144,7 @@ pub struct Cli {
     generic_ode_backend: Option<String>,
     /// The linear solver of a `generic_ode`'s implicit (`bdf`, `esdirk34`, `rodas4`) value-only and
     /// first-order solves and of the checkpointed adjoint (issue #329, slice 5): `dense` (the
-    /// default, every result's bits as before), `sparse` (sparse LU over the Jacobian's detected
+    /// default), `sparse` (sparse LU over the Jacobian's detected
     /// pattern: the same solve to the solver's tolerance, not the same bits), or `auto` (sparse
     /// where the component has at least 40 states and its derivatives' structural pattern fills at
     /// most 15% of the square, dense otherwise; decided from the structure, never from a solve).
@@ -158,8 +168,8 @@ pub struct Cli {
     generic_ode_atol: Option<f64>,
     /// Factor applied to `--generic-ode-atol` for the derivative slots of the second- and
     /// higher-order `generic_ode` solves (issue #256, gate C); value slots keep the plain `atol`.
-    /// Default `1e2` (derivative atol `1e-8` at the default `atol`). `1` reproduces the earlier
-    /// behaviour bit for bit. Must be at least 1.
+    /// Default `1e2` (derivative atol `1e-8` at the default `atol`). `1` gives the derivative
+    /// slots the same `atol` as the value slots. Must be at least 1.
     #[arg(long, global = true, value_name = "FACTOR")]
     generic_ode_deriv_atol_factor: Option<f64>,
     /// Absolute tolerance of one named state of every `generic_ode` solve, in place of
@@ -369,8 +379,8 @@ struct StoppingArgs {
     #[arg(long, value_name = "RADIUS")]
     radius_max: Option<f64>,
     /// Armijo sufficient-decrease constant of the line-search optimizers: a step is taken when it
-    /// delivers at least this fraction of the decrease its gradient predicts (default 1e-2; the
-    /// value before issue #278 was 1e-4, which accepts a step however long it is).
+    /// delivers at least this fraction of the decrease its gradient predicts (default 1e-2). A
+    /// value as small as 1e-4 accepts much longer steps.
     #[arg(long, value_name = "C1")]
     armijo_c1: Option<f64>,
     /// Factor a rejected line-search step is multiplied by (default 0.5).
@@ -745,23 +755,26 @@ pub struct RuntimePolicyArgs {
     /// says so in its result's `execution` entry.
     #[arg(long, default_value = "strict", value_parser = ["strict", "relaxed"])]
     numerical_mode: String,
-    /// How a subject's joint conditional derivative of third or fourth order is taken (issue
-    /// #434): `auto` (the default, issue #476) takes `factored` where the fit reads such a
-    /// derivative and the model is covered and `direct` elsewhere, decided before the fit from the
-    /// model, the data and the request; `direct` carries the joint coordinate through the kernel;
-    /// `factored` runs the kernel
-    /// over its individual values and scores each record over them and the residual parameters,
-    /// then takes the sum into the joint coordinate by Faa di Bruno's formula. The same
-    /// derivative, not the same bits: like `--numerical-mode relaxed`, a factored fit agrees with
-    /// the direct one to a tolerance (`docs/execution-contract.md`) and says so in its result's
-    /// `execution` entry, which a direct fit does not have. A `generic_ode` is covered through the individual parameters its
-    /// dynamics read, on the matrix exponential or, integrated, under a higher-order method whose
-    /// steps read the state alone (`tsit45_jet`, `vern7_jet`, `rodas4_jet`). `factored` is refused by name for a plan whose
-    /// records read the parameters other than through the kernel's individual values (transit
-    /// absorption and matrix-exponential kernels, a `generic_ode` its factored dynamics do not
-    /// cover or integrated under another higher-order method, initial amounts or doses read from
-    /// the parameters, lumped occasion effects, series-backed covariates, hidden chains,
-    /// likelihoods that read the state).
+    /// How each subject's third- and fourth-order joint conditional derivatives are computed. `auto`
+    /// (the default) takes `factored` where the fit reads such a derivative and the model is covered,
+    /// and `direct` elsewhere. The choice is made before the fit from the model, the data and the
+    /// request.
+    ///
+    /// `direct` carries the joint coordinate through the kernel. `factored` runs the kernel over its
+    /// individual values, scores each record over them and the residual parameters, then takes the sum
+    /// into the joint coordinate by Faa di Bruno's formula. The derivative is the same, the bits are
+    /// not. As under `--numerical-mode relaxed`, a factored fit agrees with the direct one to a
+    /// tolerance (`docs/execution-contract.md`) and says so in its result's `execution` entry, which a
+    /// direct fit does not have.
+    ///
+    /// A `generic_ode` is covered through the individual parameters its dynamics read, on the matrix
+    /// exponential or, integrated, under a higher-order method whose steps read the state alone
+    /// (`tsit45_jet`, `vern7_jet`, `rodas4_jet`). `factored` is refused by name for a plan whose
+    /// records read the parameters other than through the kernel's individual values: transit
+    /// absorption and matrix-exponential kernels, a `generic_ode` its factored dynamics do not cover or
+    /// integrated under another higher-order method, initial amounts or doses read from the parameters,
+    /// lumped occasion effects, series-backed covariates, hidden chains, and likelihoods that read the
+    /// state.
     #[arg(long, default_value = "auto", value_parser = clap::builder::PossibleValuesParser::new(types::JointPassRealization::NAMES))]
     joint_pass: String,
     /// How a fit's gradient is taken through an integrated `generic_ode` (issue #329, slice 5):

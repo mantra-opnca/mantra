@@ -4,6 +4,9 @@
 # once through the `mantra` binary with the same arguments. A case passes when
 #
 #   - the report is the same bytes (the `--output` file, or stdout for a command with none),
+#   - the R warnings are the binary's `warning:` lines, one for one,
+#   - the status is the same: success, a failure the command reports (exit status 1, which R
+#     also warns of), or an error, whose message R raises as a `mantra_error`,
 #   - every other file the command writes is the same bytes, and
 #   - a run bundle's manifest is the same apart from the three fields that name the run itself
 #     (`bundle_id`, `created_at`, `environment`), so every artifact's SHA-256 is the same; the R
@@ -113,6 +116,17 @@ parity_cases <- function() {
       output = path)
     path
   }
+  # A committed bundle with one stored file changed, one copy for both sides.
+  tampered_bundle <- function(out) {
+    path <- file.path(dirname(out), "tampered")
+    if (!dir.exists(path)) {
+      dir.create(path)
+      file.copy(list.files("validation/run-bundle/golden_bundle", full.names = TRUE), path,
+        recursive = TRUE)
+      cat(" ", file = file.path(path, "events.json"), append = TRUE)
+    }
+    path
+  }
   # A hidden chain with no member, a model-event rule and a rule register in their text forms
   # (issue #396), and the oral fixture with each, written into a case's own directory as the
   # input of the removal cases.
@@ -144,9 +158,9 @@ parity_cases <- function() {
   )
   child_flags <- c("--child", paste0("pk=", children[["pk"]]), "--child", paste0("pd=", children[["pd"]]))
   case <- function(id, command, r, cli, report = "output", files = character(), bundle = FALSE,
-                   volatile = NULL, binary_only = NULL) {
+                   volatile = NULL, binary_only = NULL, status = "success") {
     list(id = id, command = command, r = r, cli = cli, report = report, files = files, bundle = bundle,
-      volatile = volatile, binary_only = binary_only)
+      volatile = volatile, binary_only = binary_only, status = status)
   }
   list(
     case("bind-data", "bind-data",
@@ -1635,6 +1649,16 @@ parity_cases <- function() {
       function(out) c("fit", group_iov_model, group_events, "--max-iterations", "12",
         "--bundle", file.path(out, "bundle")),
       bundle = TRUE),
+    # A check that does not pass is a report with exit status 1, not an error.
+    case("verify-bundle (failure report)", "verify-bundle",
+      function(out) mantra::mantra_verify_bundle(tampered_bundle(out)),
+      function(out) c("verify-bundle", tampered_bundle(out)),
+      report = "stdout", status = "failure"),
+    # A hard error: the same message from both, and no report.
+    case("evaluate-population (error)", "evaluate-population",
+      function(out) mantra::mantra_evaluate_population(oral_model, group_model),
+      function(out) c("evaluate-population", oral_model, group_model),
+      status = "error"),
     case("verify-bundle", "verify-bundle",
       function(out) mantra::mantra_verify_bundle("validation/run-bundle/golden_bundle"),
       function(out) c("verify-bundle", "validation/run-bundle/golden_bundle")),
@@ -2095,18 +2119,84 @@ manifest_without_run <- function(path, volatile) {
   manifest
 }
 
+setdiff_once <- function(values, drop) {
+  at <- match(drop, values)
+  if (is.na(at)) values else values[-at]
+}
+
+# Each R warning is one `warning:` line (or block of lines) of the binary's stderr, and no other
+# `warning:` line is there.
+same_warnings <- function(warnings, stderr) {
+  text <- paste(stderr, collapse = "\n")
+  sum(startsWith(stderr, "warning: ")) ==
+    sum(vapply(warnings, function(w) 1L + lengths(regmatches(w, gregexpr("\nwarning: ", w))), 1L)) &&
+    all(vapply(warnings, function(w) grepl(paste0("warning: ", w), text, fixed = TRUE), TRUE))
+}
+
+# A command that ends in an error on both sides: the R condition's message is what the binary
+# prints after `Error: `.
+run_error_case <- function(case, cli, cli_out, r_value, warnings, result) {
+  if (!inherits(r_value, "mantra_error")) {
+    result$error <- "R: no `mantra_error` was raised"
+    return(result)
+  }
+  argv <- c(case$cli(cli_out), "--output", file.path(cli_out, "report.json"))
+  stderr_path <- file.path(dirname(cli_out), "cli.stderr")
+  if (in_process_cli) {
+    run <- jsonlite::fromJSON(
+      mantra:::rust_run(c("mantra", argv), mantra:::package_version(), "parity", NULL),
+      simplifyVector = FALSE
+    )
+    result$cli <- "in process"
+    result$report_identical <- identical(run$status, "error") &&
+      identical(run$error, conditionMessage(r_value))
+    result$warnings_identical <- identical(as.character(unlist(run$warnings)), warnings)
+    return(result)
+  }
+  stdout <- suppressWarnings(system2(cli, shQuote(argv), stdout = TRUE, stderr = stderr_path))
+  stderr <- readLines(stderr_path, warn = FALSE)
+  first <- strsplit(conditionMessage(r_value), "\n", fixed = TRUE)[[1]][[1]]
+  result$report_identical <- !is.null(attr(stdout, "status")) &&
+    !file.exists(file.path(cli_out, "report.json")) &&
+    any(grepl(first, stderr, fixed = TRUE))
+  result$warnings_identical <- same_warnings(warnings, stderr)
+  result
+}
+
 run_case <- function(case, cli, scratch) {
   r_out <- file.path(scratch, "r")
   cli_out <- file.path(scratch, "cli")
   dir.create(r_out, recursive = TRUE)
   dir.create(cli_out, recursive = TRUE)
   result <- list(id = case$id, command = case$command)
-  r_value <- tryCatch(case$r(r_out), error = function(error) error)
+  status_expected <- if (is.null(case$status)) "success" else case$status
+  failure_notice <- sprintf("`mantra %s` reported failure (the CLI exits with status 1)", case$command)
+  warnings <- character()
+  r_value <- tryCatch(
+    withCallingHandlers(case$r(r_out), warning = function(condition) {
+      warnings <<- c(warnings, conditionMessage(condition))
+      invokeRestart("muffleWarning")
+    }),
+    error = function(error) error
+  )
+  failure_noticed <- failure_notice %in% warnings
+  warnings <- setdiff_once(warnings, failure_notice)
+  result$status <- status_expected
+  result$warnings <- length(warnings)
+  if (status_expected == "error") {
+    return(run_error_case(case, cli, cli_out, r_value, warnings, result))
+  }
   if (inherits(r_value, "error")) {
     result$error <- paste("R:", conditionMessage(r_value))
     return(result)
   }
-  argv <- case$cli(cli_out)
+  # A case may make an input on both sides with an earlier command run through R. The warnings the
+  # CLI side's setup raises are the ones the R side's setup added to `warnings`, not the command's.
+  argv <- withCallingHandlers(case$cli(cli_out), warning = function(condition) {
+    warnings <<- setdiff_once(warnings, conditionMessage(condition))
+    invokeRestart("muffleWarning")
+  })
+  result$warnings <- length(warnings)
   if (identical(case$report, "output")) argv <- c(argv, "--output", file.path(cli_out, "report.json"))
   stderr_path <- file.path(scratch, "cli.stderr")
   if (in_process_cli) {
@@ -2114,19 +2204,27 @@ run_case <- function(case, cli, scratch) {
       mantra:::rust_run(c("mantra", argv), mantra:::package_version(), "parity", NULL),
       simplifyVector = FALSE
     )
-    if (!identical(run$status, "success")) {
+    if (!identical(run$status, status_expected)) {
       result$error <- paste("CLI", run$status, run$error)
       return(result)
     }
     stdout <- if (length(run$stdout)) run$stdout[[length(run$stdout)]] else character()
+    cli_warnings <- unlist(run$warnings)
+    result$warnings_identical <- identical(as.character(cli_warnings), warnings)
     result$cli <- "in process"
   } else {
     stdout <- suppressWarnings(system2(cli, shQuote(argv), stdout = TRUE, stderr = stderr_path))
     status <- attr(stdout, "status")
-    if (!is.null(status) && status != 0L) {
+    expected_exit <- if (status_expected == "failure") 1L else 0L
+    if (!identical(if (is.null(status)) 0L else as.integer(status), expected_exit)) {
       result$error <- paste("CLI exited", status, paste(readLines(stderr_path), collapse = " "))
       return(result)
     }
+    result$warnings_identical <- same_warnings(warnings, readLines(stderr_path, warn = FALSE))
+  }
+  if (status_expected == "failure" && !failure_noticed) {
+    result$error <- "R: the failure status was not warned of"
+    return(result)
   }
   removed <- new.env(parent = emptyenv())
   removed$keys <- character()
@@ -2179,7 +2277,7 @@ run_case <- function(case, cli, scratch) {
 }
 
 case_passed <- function(result) {
-  is.null(result$error) && isTRUE(result$report_identical) &&
+  is.null(result$error) && isTRUE(result$report_identical) && isTRUE(result$warnings_identical) &&
     all(vapply(result$files, function(file) isTRUE(file$identical), logical(1))) &&
     (is.null(result$bundle) || with(result$bundle, isTRUE(manifest_identical) &&
       files == files_identical && identical(frontend, "mantra-r") && isTRUE(argv_recorded) &&
