@@ -137,7 +137,8 @@ impl FremCommand {
 pub(crate) const FREM_REPORT_KIND: &str = "frem_report";
 pub(crate) const FREM_CONTRAST_DRAWS_KIND: &str = "frem_contrast_draws";
 
-fn write_new(path: &std::path::Path, bytes: &[u8], overwrite: bool) -> Result<()> {
+/// Writes a file that is new, or one `--overwrite` says to replace.
+pub(crate) fn write_new(path: &std::path::Path, bytes: &[u8], overwrite: bool) -> Result<()> {
     if path.exists() && !overwrite {
         bail!("{} exists; pass --overwrite to replace it", path.display());
     }

@@ -41,6 +41,7 @@ impl BuildIdentity {
             features: [
                 ("device-cuda", cfg!(feature = "device-cuda")),
                 ("kernel-jit", cfg!(feature = "kernel-jit")),
+                ("model-text", cfg!(feature = "model-text")),
             ]
             .into_iter()
             .filter(|(_, enabled)| *enabled)

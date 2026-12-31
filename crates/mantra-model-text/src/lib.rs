@@ -7,6 +7,7 @@
 //!
 //! - [`analyze`] is the one entry point over a text that may be unfinished: tree, declarations,
 //!   diagnostics with ranges and, where the text is complete, the compiled result.
+//! - [`CheckReport`] is what an analysis says, for a person and as JSON.
 //! - [`export`] writes a package as a document, and refuses rather than lose a field.
 //! - [`format()`] lays a document out again; it never goes through the package.
 //! - [`reference()`] is every readable row and diagnostic code as a page, `docs/model-text-reference.md`.
@@ -40,6 +41,7 @@
 
 mod analysis;
 mod assemble;
+mod check;
 mod diagnostic;
 mod export;
 mod format;
@@ -53,6 +55,7 @@ pub mod vocabulary;
 
 pub use analysis::{analyze, Analysis, Compiled};
 pub use assemble::Declared;
+pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
 pub use export::{export, export_in, ExportError};
 pub use format::{format, Formatted};

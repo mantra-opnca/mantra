@@ -2064,6 +2064,7 @@ dependencies = [
  "mantra-kernel-cuda",
  "mantra-kernel-jit",
  "mantra-macros",
+ "mantra-model-text",
  "mantra-reference",
  "mantra-sites",
  "mantra-types",

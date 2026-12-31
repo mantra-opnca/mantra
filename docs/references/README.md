@@ -571,6 +571,11 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `model review` |  | typed model-editing operations on a package |
 | `model kinds` |  | typed model-editing operations on a package |
 | `model templates` |  | typed model-editing operations on a package |
+| `dsl check` |  | reads a model document |
+| `dsl build` |  | translates a model document into a package |
+| `dsl fmt` |  | lays a model document out |
+| `dsl export` |  | translates a package into a model document |
+| `dsl reference` |  | prints the model language's reference page |
 | `model expand` |  | typed model-editing operations on a package |
 | `model apply` |  | typed model-editing operations on a package |
 | `model patch` |  | typed model-editing operations on a package |

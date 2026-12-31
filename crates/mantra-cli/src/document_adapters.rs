@@ -517,6 +517,10 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("exchange petab-import", "problem", "petab_problem"),
     // A batch of `mantra model` operations: that command's own file, never a contract here.
     ("*", "to_batch", "model_operations"),
+    // A `.mantra` document (issue #503), the text a package is built from.
+    ("dsl check", "file", "model_text"),
+    ("dsl build", "file", "model_text"),
+    ("dsl fmt", "file", "model_text"),
     // The document service's own subjects: any registered contract.
     ("document show", "file", "any_document"),
     ("document check", "file", "any_document"),

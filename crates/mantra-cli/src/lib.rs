@@ -23,6 +23,8 @@ pub mod discriminate_cli;
 pub mod document_adapters;
 pub mod document_catalog;
 pub mod document_cli;
+#[cfg(feature = "model-text")]
+pub mod dsl_cli;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;
 pub mod exchange_cli;
@@ -318,6 +320,8 @@ impl Command {
             Command::Pbpk { action } => (action.name(), true),
             Command::Reduce { action } => (action.name(), true),
             Command::Mmf { action } => (action.name(), true),
+            #[cfg(feature = "model-text")]
+            Command::Dsl { action } => (action.name(), true),
             Command::Exchange { action } => (action.name(), true),
             Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
@@ -3016,6 +3020,14 @@ enum Command {
     Model {
         #[command(subcommand)]
         action: model_cli::ModelCommand,
+    },
+    /// Models as text (issue #503, `docs/model-text.md`): a `.mantra` document that says a whole
+    /// model in readable rows, checked with each finding at its line, built into an ordinary model
+    /// package, laid out, and written from a package.
+    #[cfg(feature = "model-text")]
+    Dsl {
+        #[command(subcommand)]
+        action: dsl_cli::DslCommand,
     },
     /// The full random-effects model workflow (issue #212, `docs/frem.md`): construct a FREM
     /// package from a base model and declared baseline covariates, report a fitted one's
@@ -8960,6 +8972,8 @@ fn run(
             return reduce_cli::run(ctx, action, generic_ode_solver);
         }
         Command::Mmf { action } => return mmf_cli::run(ctx, action),
+        #[cfg(feature = "model-text")]
+        Command::Dsl { action } => return dsl_cli::run(ctx, action),
         Command::Exchange { action } => {
             exchange_cli::run(ctx, action, generic_ode_solver)?;
             return Ok(Exit::Success);

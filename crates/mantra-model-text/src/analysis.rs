@@ -22,7 +22,7 @@ pub struct Compiled {
     pub semantic_hash: String,
     pub canonical_digest: String,
     /// The plan's compilation notices.
-    pub notices: Vec<String>,
+    pub notices: Vec<Value>,
 }
 
 /// A document as one version of its text says it.
@@ -161,7 +161,7 @@ fn compile(package: &ModelPackage) -> Result<(Compiled, Vec<String>), String> {
         notices: plan
             .compilation_notices()
             .iter()
-            .map(|n| serde_json::to_value(n).unwrap_or_default().to_string())
+            .map(|n| serde_json::to_value(n).expect("a notice serializes"))
             .collect(),
     };
     Ok((compiled, plan.unit_report.unverified.clone()))

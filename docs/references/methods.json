@@ -6521,6 +6521,26 @@
       "reason": "typed model-editing operations on a package"
     },
     {
+      "command": "dsl check",
+      "reason": "reads a model document"
+    },
+    {
+      "command": "dsl build",
+      "reason": "translates a model document into a package"
+    },
+    {
+      "command": "dsl fmt",
+      "reason": "lays a model document out"
+    },
+    {
+      "command": "dsl export",
+      "reason": "translates a package into a model document"
+    },
+    {
+      "command": "dsl reference",
+      "reason": "prints the model language's reference page"
+    },
+    {
       "command": "model expand",
       "reason": "typed model-editing operations on a package"
     },

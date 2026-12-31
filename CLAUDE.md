@@ -141,7 +141,7 @@ Analysis requests and research capabilities:
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
-- **Models as text** (#503, `docs/model-text.md`, library only until `mantra dsl` exists): `.mantra` documents to and
+- **Models as text** (#503, `docs/model-text.md`, `mantra dsl`): `.mantra` documents to and
   from an ordinary package, checked with source ranges; an undeclared name is an error, an export is read back or refused.
 - **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
   request expanded into an ordinary binding; states by one table; conformance never evaluated.

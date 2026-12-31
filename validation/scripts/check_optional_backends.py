@@ -7,12 +7,16 @@ by default, and the R package must build and behave the same without it. This ch
 
 - a crate other than `mantra-kernel-jit` names a `cranelift*` dependency, or one other than
   `mantra-kernel-cuda` a `cudarc*` dependency, in any section;
-- either crate is reachable through ordinary dependencies from `mantra-api` (any feature),
+- any of them is reachable through ordinary dependencies from `mantra-api` (any feature),
   from `mantra-cli`'s library with no default feature (what a dependent that turns them off
-  links), or from the R package's manifest with the features it asks for.
+  links), from `mantra-tui`, or from the R package's manifest with the features it asks for.
 
-The `mantra` binary itself links it through `mantra-cli`'s default `kernel-jit` feature and
+The `mantra` binary itself links `mantra-kernel-jit` through `mantra-cli`'s default `kernel-jit` feature and
 installs it at start (`src/main.rs`); every compiled step gives the engine's bits.
+
+`mantra-model-text` (issue #503) is fenced the same way: `mantra dsl` is the `mantra` binary's own, and
+the R package and the explorer (`mantra-tui`) build without the language. It has no dependency of its
+own to keep from other crates, only the crates that may not reach it.
 
 A dev-dependency is not followed: it builds for a crate's own tests and reaches no dependent. An
 optional dependency counts where a feature that is on names it.
@@ -29,6 +33,8 @@ from pathlib import Path
 
 # Each fenced crate and the prefix of the dependencies only it may name.
 BACKENDS = {"mantra-kernel-jit": "cranelift", "mantra-kernel-cuda": "cudarc"}
+# What no root below reaches: the back ends, and the model language, an optional part of the binary.
+OUTSIDE = (*BACKENDS, "mantra-model-text")
 # The crate the self-test's manifests are written about.
 FENCED = "mantra-kernel-jit"
 R_MANIFEST = "bindings/r/src/rust/Cargo.toml"
@@ -112,13 +118,14 @@ def check(root):
             if dependency.startswith(prefix):
                 problems.append(f"Cargo.toml: {dependency} is a workspace dependency; {owner} pins its own")
     roots = [("mantra-api (any feature)", "mantra-api", (), True, True),
-             ("mantra-cli (no default features)", "mantra-cli", (), False, False)]
+             ("mantra-cli (no default features)", "mantra-cli", (), False, False),
+             ("mantra-tui", "mantra-tui", (), True, False)]
     r_manifest = root / R_MANIFEST
     if r_manifest.exists():
         manifests["mantra-r"] = tomllib.loads(r_manifest.read_text())
         roots.append(("the R package", "mantra-r", (), True, False))
     for one in roots:
-        for owner in BACKENDS:
+        for owner in OUTSIDE:
             path = reaches(manifests, [one], owner)
             if path:
                 problems.append(f"{owner} is reachable: {' -> '.join(path)}")
@@ -166,7 +173,8 @@ def main():
     problems = check(root)
     if problems:
         raise SystemExit("\n".join(problems))
-    print(f"optional back ends: {' and '.join(BACKENDS)} are outside the supported library and the R package")
+    print(f"optional back ends: {', '.join(OUTSIDE)} are outside the supported library, the explorer "
+          "and the R package")
 
 
 if __name__ == "__main__":
