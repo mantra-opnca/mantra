@@ -471,6 +471,16 @@
   }
  },
  "objective_literal_allowlist": {},
+ "name_test_allowlist": {
+  "crates/mantra-authoring/src/model_map/dependency.rs::details::omega[": {
+   "sites": 1,
+   "reason": "the map's own node id for a covariance cell, reached only for an id no parameter declares"
+  },
+  "crates/mantra-model-text/src/vocabulary.rs::label::sigma_": {
+   "sites": 1,
+   "reason": "a field name of the grammar (`sigma_add`), never an id a user declares"
+  }
+ },
  "schema_constant_allowlist": {},
  "not_in_repo_map": {},
  "fan_out_issues": [

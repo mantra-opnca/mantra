@@ -5,6 +5,12 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
 
 - Never call a quantity simply "the FIM" when its expectation, chart, random-effect
   treatment, or approximation is not declared.
+- An id is a name and carries no meaning (issues #507 to #511). What a parameter, effect or
+  compartment is comes from its declaration: no code tests an id or a coordinate label for a prefix
+  or suffix (`log_`, `ETA_`, `omega_`, `_i`), and `just check` fails on one that does. A user names
+  what they mean, a parameter by its id and a variance by its effect's id, with the scale as a
+  field of its own (`mantra-model`'s `CoordinateTarget` and `ChartCoordinate`); they are never asked
+  to type a name MANTRA built. A label in a report is display text that nothing reads back.
 - Missing, censored, excluded, dose, and observed records are distinct states.
 - Per-subject values, including covariates, are explicit typed representations,
   not an implicit "value of some column at event time" read carried forward
