@@ -20,12 +20,13 @@ mod mixture;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::any_fit::{fit_any, LatentStructureSettings};
-use mantra_fit::global_search::{CoordinateBox, CoordinateRange};
+use mantra_fit::global_search::{CoordinateBox, CoordinateRange, CoordinateTarget};
 use mantra_fit::{
     fit_with_optimizer, ConventionalTrustRegion, FitConfig, FitResult, OptimizerKind,
     TrustRegionStep,
 };
-use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::chart_coordinate::ChartCoordinate;
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy, SemanticId};
 
 fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
     let plan = load_model_package(include_bytes!(
@@ -46,13 +47,13 @@ fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
     (plan, population)
 }
 
-/// A box of `half_width` chart units either side of the start on every coordinate of `labels`.
-fn wide(labels: &[String], half_width: f64) -> Vec<CoordinateBox> {
-    labels
+/// A box of `half_width` chart units either side of the start on every one of `coordinates`.
+fn wide(coordinates: &[ChartCoordinate], half_width: f64) -> Vec<CoordinateBox> {
+    coordinates
         .iter()
-        .map(|label| CoordinateBox {
-            label: label.clone(),
-            range: CoordinateRange::Offset([-half_width, half_width]),
+        .map(|coordinate| CoordinateBox {
+            target: coordinate.target.clone(),
+            range: CoordinateRange::chart_offset(-half_width, half_width),
             scale: None,
         })
         .collect()
@@ -73,21 +74,17 @@ fn single_level(config: &FitConfig, policy: &RuntimePolicy) -> mantra_types::Res
     fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, policy, config)
 }
 
-fn labels(plan: &ExecutableModelPlan) -> Vec<String> {
-    mantra_information::theta_parameter_names(plan)
+fn coordinates(plan: &ExecutableModelPlan) -> Vec<ChartCoordinate> {
+    plan.chart_coordinates(&plan.theta_blocks())
 }
 
-/// The chart coordinate of `label` (`log_<id>`) in a fitted model.
-fn log_coordinate(fit: &FitResult, label: &str) -> f64 {
-    let id = label.strip_prefix("log_").unwrap();
-    let value = fit
-        .model
-        .parameters
-        .iter()
-        .find(|parameter| parameter.id.0 == id)
-        .unwrap()
-        .value;
-    mantra_types::math::ln(value)
+/// The log of the positive parameter `coordinate` moves, in `model`.
+fn log_value(model: &mantra_model::ScientificModel, coordinate: &ChartCoordinate) -> f64 {
+    let CoordinateTarget::Parameter { id } = &coordinate.target else {
+        panic!("{} is not a parameter", coordinate.target);
+    };
+    let parameter = model.parameters.iter().find(|p| p.id == *id).unwrap();
+    mantra_types::math::ln(parameter.value)
 }
 
 #[test]
@@ -97,7 +94,11 @@ fn the_conventional_step_reaches_rtrs_optimum_on_the_single_level_fixture() {
     let policy = cohorts::policy();
     let reference = single_level(&base, &policy).unwrap();
     assert!(reference.converged);
-    let fit = single_level(&conventional(&base, wide(&labels(&plan), 10.0)), &policy).unwrap();
+    let fit = single_level(
+        &conventional(&base, wide(&coordinates(&plan), 10.0)),
+        &policy,
+    )
+    .unwrap();
     assert!(fit.converged, "{:?}", fit.iterations.last());
     assert_eq!(
         fit.optimizer,
@@ -125,30 +126,24 @@ fn a_side_that_cuts_the_optimum_off_holds_the_fit_there() {
     let base = cohorts::config();
     let policy = cohorts::policy();
     let reference = single_level(&base, &policy).unwrap();
-    let labels = labels(&plan);
-    let start_of = |label: &str| {
-        mantra_types::math::ln(
-            plan.model
-                .parameters
-                .iter()
-                .find(|parameter| Some(parameter.id.0.as_str()) == label.strip_prefix("log_"))
-                .unwrap()
-                .value,
-        )
-    };
+    let coordinates = coordinates(&plan);
+    let start_of = |coordinate: &ChartCoordinate| log_value(&plan.model, coordinate);
     // The logged parameter (structural or residual) the fit moves furthest.
-    let moved = |label: &str| (log_coordinate(&reference, label) - start_of(label)).abs();
-    let label = labels
+    let moved = |coordinate: &ChartCoordinate| {
+        (log_value(&reference.model, coordinate) - start_of(coordinate)).abs()
+    };
+    let label = coordinates
         .iter()
-        .filter(|label| label.starts_with("log_"))
+        .filter(|c| matches!(c.target, CoordinateTarget::Parameter { .. }) && c.is_log())
         .max_by(|a, b| moved(a).total_cmp(&moved(b)))
         .unwrap()
         .clone();
     let start = start_of(&label);
-    let optimum = log_coordinate(&reference, &label);
+    let optimum = log_value(&reference.model, &label);
     assert!(
         (optimum - start).abs() > 0.1,
-        "{label}: {start} -> {optimum}"
+        "{}: {start} -> {optimum}",
+        label.target
     );
     // The side halfway from the start to the optimum, the other one far away.
     let side = start + 0.5 * (optimum - start);
@@ -157,19 +152,20 @@ fn a_side_that_cuts_the_optimum_off_holds_the_fit_there() {
     } else {
         [side, start + 5.0]
     };
-    let mut bounds = wide(&labels, 10.0);
-    bounds.retain(|bound| bound.label != label);
+    let mut bounds = wide(&coordinates, 10.0);
+    bounds.retain(|bound| bound.target != label.target);
     bounds.push(CoordinateBox {
-        label: label.clone(),
-        range: CoordinateRange::Absolute(range),
+        target: label.target.clone(),
+        range: CoordinateRange::chart(range[0], range[1]),
         scale: None,
     });
     let fit = single_level(&conventional(&base, bounds), &policy).unwrap();
     assert!(fit.converged, "{:?}", fit.iterations.last());
-    let held = log_coordinate(&fit, &label);
+    let held = log_value(&fit.model, &label);
     assert!(
         (held - side).abs() < 1e-3 && range[0] < held && held < range[1],
-        "{label}: held at {held}, side {side}"
+        "{}: held at {held}, side {side}",
+        label.target
     );
     assert!(fit.objective > reference.objective);
     // Named, so the fit's uncertainty is not qualified; no other coordinate is at a side.
@@ -180,7 +176,10 @@ fn a_side_that_cuts_the_optimum_off_holds_the_fit_there() {
         .collect();
     assert_eq!(at_bound.len(), 1, "{at_bound:?}");
     assert!(
-        at_bound[0].starts_with(&format!("estimate_at_declared_bound: {label} = ")),
+        at_bound[0].starts_with(&format!(
+            "estimate_at_declared_bound: {} = ",
+            label.describe()
+        )),
         "{}",
         at_bound[0]
     );
@@ -201,10 +200,7 @@ fn the_conventional_step_reaches_rtrs_optimum_on_every_structure() {
             .unwrap_or_else(|error| panic!("{}: {error}", case.name))
         };
         let reference = run(&cohorts::config());
-        let names = match case.name {
-            "group_chain" => mantra_information::group_chain_theta_parameter_names(&case.plan),
-            _ => labels(&case.plan),
-        };
+        let names = coordinates(&case.plan);
         let fit = run(&conventional(&cohorts::config(), wide(&names, 10.0)));
         assert!(fit.converged(), "{}", case.name);
         assert_eq!(
@@ -234,7 +230,7 @@ fn the_conventional_step_reaches_rtrs_optimum_on_every_structure() {
 #[test]
 fn a_conventional_fit_is_the_same_bytes_at_any_thread_count() {
     let (plan, _) = fixture();
-    let config = conventional(&cohorts::config(), wide(&labels(&plan), 10.0));
+    let config = conventional(&cohorts::config(), wide(&coordinates(&plan), 10.0));
     let bytes = |threads: usize| {
         let policy = RuntimePolicy {
             num_threads: Some(threads),
@@ -250,8 +246,8 @@ fn a_conventional_fit_is_the_same_bytes_at_any_thread_count() {
 #[test]
 fn the_conventional_step_is_refused_where_it_cannot_be_taken() {
     let (plan, population) = fixture();
-    let labels = labels(&plan);
-    let config = conventional(&cohorts::config(), wide(&labels, 10.0));
+    let coordinates = coordinates(&plan);
+    let config = conventional(&cohorts::config(), wide(&coordinates, 10.0));
     let error = fit_with_optimizer(
         OptimizerKind::Lbfgs,
         &plan,
@@ -263,8 +259,8 @@ fn the_conventional_step_is_refused_where_it_cannot_be_taken() {
     .to_string();
     assert!(error.contains("trust_region_step"), "{error}");
 
-    let mut outside = wide(&labels, 10.0);
-    outside[0].range = CoordinateRange::Offset([1.0, 2.0]);
+    let mut outside = wide(&coordinates, 10.0);
+    outside[0].range = CoordinateRange::chart_offset(1.0, 2.0);
     let error = single_level(
         &conventional(&cohorts::config(), outside),
         &cohorts::policy(),
@@ -329,8 +325,8 @@ fn a_search_hands_the_step_to_its_rtr_polish_under_the_searched_package_box() {
             same_optimum_radius: 1e-3,
         }),
         coordinates: vec![CoordinateBox {
-            label: "log_CL".into(),
-            range: CoordinateRange::Offset([0.5, 1.0]),
+            target: CoordinateTarget::parameter("CL"),
+            range: CoordinateRange::chart_offset(0.5, 1.0),
             scale: None,
         }],
         held: HeldCoordinates::PackageValues,
@@ -346,8 +342,8 @@ fn a_search_hands_the_step_to_its_rtr_polish_under_the_searched_package_box() {
         }),
     };
     let side = vec![CoordinateBox {
-        label: "log_CL".into(),
-        range: CoordinateRange::Offset([0.25, 2.0]),
+        target: CoordinateTarget::parameter("CL"),
+        range: CoordinateRange::chart_offset(0.25, 2.0),
         scale: None,
     }];
     let (plan, population) = fixture();
@@ -377,14 +373,11 @@ fn a_search_hands_the_step_to_its_rtr_polish_under_the_searched_package_box() {
     let report = result.global_search.as_deref().unwrap();
     let polish = report.polish.as_ref().unwrap();
     assert_eq!(polish.fits.len(), 2);
-    let package_cl = mantra_types::math::ln(
-        plan.model
-            .parameters
-            .iter()
-            .find(|parameter| parameter.id.0 == "CL")
-            .unwrap()
-            .value,
+    let clearance = ChartCoordinate::of_parameter(
+        &SemanticId("CL".into()),
+        mantra_model::ParameterDomain::Positive,
     );
+    let package_cl = log_value(&plan.model, &clearance);
     for fit in &polish.fits {
         assert!(fit.failure.is_none(), "{:?}", fit.failure);
         // The reported fit is the result itself, moved out of the report.
@@ -395,7 +388,7 @@ fn a_search_hands_the_step_to_its_rtr_polish_under_the_searched_package_box() {
             fitted.optimizer
         );
         // Every polish stays inside the searched package's box, whatever it started from.
-        let cl = log_coordinate(fitted, "log_CL");
+        let cl = log_value(&fitted.model, &clearance);
         assert!(
             cl > package_cl + 0.25 && cl < package_cl + 2.0,
             "{cl} {package_cl}"

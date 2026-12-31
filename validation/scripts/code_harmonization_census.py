@@ -14,6 +14,8 @@ The mechanical part is read from the source:
   tests);
 - string literals that are exactly an objective's name, outside the constant that owns it;
 - schema identifiers (`"mantra.<name>/v..."`) held by more than one `const`;
+- tests of a string against a naming convention (`log_`, `ETA_`, `omega_`, `_i`), which would read
+  meaning from what something is called (issue #507);
 - the crates neither CLAUDE.md's repo map nor its long form names;
 - change fan-out per issue, from the commits that name it (`git log --grep`).
 
@@ -24,7 +26,8 @@ artifact lineage table and the allowlists. An allowlist entry is keyed by an anc
 
 `--check` fails on a wildcard arm over a catalog enum that is neither an accessor (one variant
 arm and a wildcard returning `None`) nor allowlisted, on an objective literal outside its owner,
-on a schema identifier held twice, on a validation script's optimizer list naming an optimizer the
+on a schema identifier held twice, on a test against a naming convention that is not allowlisted, on a
+validation script's optimizer list naming an optimizer the
 catalog does not accept, on a workspace crate missing from the repo map, and on an
 allowlist entry that no longer matches anything (so the list cannot rot). It reads only files, a
 second or two. The inventory carries line numbers and git history, which move with every commit,
@@ -465,6 +468,30 @@ def in_attribute(source, offset):
     return source.code[line_start:offset].lstrip().startswith("#[")
 
 
+# A string method that takes a string apart, and the prefixes and suffixes people put on the ids of
+# parameters and effects (and MANTRA on its coordinate labels). An id is compared whole, or looked
+# up; what it stands for is in the model.
+NAME_TEST = re.compile(
+    r"\.(?:starts_with|ends_with|strip_prefix|strip_suffix|trim_start_matches|trim_end_matches|split_once"
+    r"|rsplit_once|split|find|contains|replace|replacen)\(\s*&?$"
+)
+NAME_CONVENTION = re.compile(
+    r"^(?:(?:log|logit|eta|kappa|theta|omega|sigma|eps|tv|pop|mu|iiv|iov)[_\[].*|_(?:i|pop|iiv|iov))$", re.IGNORECASE
+)
+
+
+def name_tests(sources):
+    """Every production test of a string against a naming convention."""
+    return [
+        {"file": source.rel, "line": source.line(offset), "function": source.enclosing_fn(offset), "value": value}
+        for source in sources
+        for offset, value in source.literals
+        if NAME_CONVENTION.match(value)
+        and not source.in_test(offset)
+        and NAME_TEST.search(source.code[max(0, offset - 80):offset])
+    ]
+
+
 def literal_scan(sources):
     objective_literals, objective_consts = [], defaultdict(list)
     schema_consts = defaultdict(list)
@@ -631,6 +658,7 @@ def census(root, classification, with_git):
         "routing": routing,
         "match_sites": sites,
         "objective_literals": objective_literals,
+        "name_tests": name_tests(sources),
         "objective_constants": objective_consts,
         "schema_constants_held_twice": {k: v for k, v in schema_consts.items() if len(v) > 1},
         "schema_constants": len(schema_consts),
@@ -681,6 +709,16 @@ def problems(report, classification):
         f"{s['file']}:{s['line']}: the literal \"{s['value']}\" in `{s['function']}`; "
         "read the constant that owns the name"
         for s in at[key]
+    ])
+    names, tested = Counter(), defaultdict(list)
+    for site in report["name_tests"]:
+        key = f"{site['file']}::{site['function']}::{site['value']}"
+        names[key] += 1
+        tested[key].append(site)
+    _allowed(found, "name test", names, classification["name_test_allowlist"], lambda key: [
+        f"{s['file']}:{s['line']}: `{s['function']}` tests a name for \"{s['value']}\"; what an id is called says "
+        "nothing (AGENTS.md): read the model's declaration, or mantra-model's ChartCoordinate"
+        for s in tested[key]
     ])
     for name, owners in report["objective_constants"].items():
         if len(owners) > 1:

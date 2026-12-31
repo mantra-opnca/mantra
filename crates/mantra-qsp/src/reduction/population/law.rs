@@ -75,9 +75,9 @@ impl Chart {
         }
         let residual = plan.free_residual_log_coordinates();
         labels.extend(plan.free_residual_coordinate_labels());
-        for label in plan.free_residual_coordinate_labels() {
+        for coordinate in plan.chart_coordinates(&[mantra_model::ChartBlock::Residual]) {
             units.push(1.0);
-            kinds.push(if label.starts_with("log_") {
+            kinds.push(if coordinate.is_log() {
                 CoordinateKind::Log
             } else {
                 CoordinateKind::Other

@@ -494,6 +494,24 @@ class Study:
         alone = self.raw("model", "review", oral).stdout
         (samples / "review_oral.json").write_bytes((alone + ("" if alone.endswith("\n") else "\n")).encode())
         alone = json.loads(alone)
+        self.claim("each parameter says the scale a fit steps it on and its start there",
+                   [(p["estimated_on"], round(p["start_on_that_scale"], 6)) for p in alone["parameters"]
+                    if p["id"] == "CL"] == [("log scale", 1.386294)],
+                   parameters=[{k: p[k] for k in ("id", "estimated_on", "start_on_that_scale")}
+                               for p in alone["parameters"]])
+        box = self.scratch / "box.json"
+        box.write_bytes(json.dumps({"bounds": [
+            {"target": {"kind": "parameter", "id": "CL"}, "range": {"natural": [1.0, 4.5]}},
+            {"target": {"kind": "parameter", "id": "V"}, "range": {"natural_offset": [None, 5.0]}},
+        ]}).encode())
+        listed = self.raw("model", "coordinates", oral, "--trust-region-bounds", box).stdout
+        (samples / "coordinates_box.json").write_bytes((listed + ("" if listed.endswith("\n") else "\n")).encode())
+        limits = {c["target"].get("id"): c.get("limits") for c in json.loads(listed)["coordinates"]}
+        self.claim("a box in the model's units is shown on both scales, an open side as open",
+                   [round(x, 6) for x in limits["CL"]["chart"]] == [0.0, 1.504077]
+                   and limits["CL"]["start_inside"] and limits["V"]["natural"][0] is None
+                   and abs(limits["V"]["natural"][1] - 25.0) < 1e-9 and limits["Ka"] is None,
+                   limits=limits)
         block = alone["random_effects"][0]
         self.claim("every variance is reported as a variance with its standard deviation, every covariance with its correlation",
                    [(e["variance"], e["sd"]) for e in block["effects"]] == [(0.09, 0.3), (0.09, 0.3), (0.16, 0.4)]

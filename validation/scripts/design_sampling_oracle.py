@@ -136,7 +136,7 @@ p.write_bytes((json.dumps(out, indent=2) + "\n").encode())
 print(json.dumps({k: out[k] for k in ("oral_k3", "iv_bolus_k2")}, indent=1)[:2500])
 
 # The design request that declares this oracle's optimum as its independent reference
-# (`mantra.experimental-design-request/v1alpha2`, issue #49).
+# (`mantra.experimental-design-request/v1alpha3`, issue #49).
 SUBJECTS = [f"subject-{i}" for i in range(1, N + 1)]
 
 
@@ -145,12 +145,12 @@ def slots(times):
 
 
 request = {
-    "schema_version": "mantra.experimental-design-request/v1alpha2",
+    "schema_version": "mantra.experimental-design-request/v1alpha3",
     "information": {"operator": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
                     "local_point": {"coordinates": [
-                        {"label": "log_CL", "natural_value": 4.0},
-                        {"label": "log_V", "natural_value": 20.0},
-                        {"label": "log_Ka", "natural_value": 1.2}]}},
+                        {"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0},
+                        {"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0},
+                        {"target": {"kind": "parameter", "id": "Ka"}, "natural_value": 1.2}]}},
     "criterion": {"kind": "d"},
     "singularity": {"policy": "non_evaluable", "reciprocal_condition_floor": 1e-12},
     "design": {"horizon": {"start": 0.0, "end": T_MAX},

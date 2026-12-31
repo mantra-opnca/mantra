@@ -440,15 +440,15 @@ def conventional(nominal, local=False):
     for the local fit and every polish: the step fides takes, which reached the published optimum
     from start 29 of the previous run where `rtr`'s Riemannian step stalled."""
     return {"kind": "conventional",
-            "bounds": [{"label": f"log_{p}", "range": {"absolute": r}} for p, r in box(nominal, local).items()]}
+            "bounds": [{"target": {"kind": "parameter", "id": p}, "range": {"chart": r}} for p, r in box(nominal, local).items()]}
 
 
 def multistart(nominal, local=False):
     return {
-        "schema_version": "mantra.global-search-request/v1alpha1",
+        "schema_version": "mantra.global-search-request/v1alpha2",
         "algorithm": {"kind": "multistart", "starts": STARTS, "include_package_start": False,
                       "same_optimum_radius": 1e-3},
-        "coordinates": [{"label": f"log_{p}", "range": {"absolute": r}} for p, r in box(nominal, local).items()],
+        "coordinates": [{"target": {"kind": "parameter", "id": p}, "range": {"chart": r}} for p, r in box(nominal, local).items()],
         "held": "package_values",
         "box_policy": {"kind": "reflect"},
         "budget": {"evaluations": STARTS},

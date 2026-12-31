@@ -20,11 +20,11 @@
 //! Scale profiling (a gage engineering option) is refused by name: its closed-form profile and its
 //! proof are an `eta = 0` construction of a single-level plan.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::LatentStructure;
+use mantra_model::chart_coordinate::ChartCoordinate;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
@@ -47,10 +47,10 @@ pub(crate) struct StructuredChart<'a> {
 }
 
 impl SearchChart for StructuredChart<'_> {
-    fn parameter_names(&self) -> Result<Vec<String>> {
+    fn chart_coordinates(&self) -> Result<Vec<ChartCoordinate>> {
         Ok(match self.structure {
             LatentStructure::GroupChain => {
-                mantra_information::group_chain_theta_parameter_names(self.base)
+                mantra_information::group_chain_theta_coordinate_targets(self.base)
             }
             LatentStructure::SegmentedOccasion => unreachable!(
                 "a segmented occasion-level plan is refused before this point (issue #293)"
@@ -59,7 +59,7 @@ impl SearchChart for StructuredChart<'_> {
             | LatentStructure::Occasion
             | LatentStructure::Group
             | LatentStructure::GroupOccasion => {
-                mantra_information::theta_parameter_names(self.base)
+                self.base.chart_coordinates(&self.base.theta_blocks())
             }
         })
     }
@@ -643,16 +643,5 @@ fn polished_point(
         structure,
         base: &plan,
     };
-    let names = chart.parameter_names().ok()?;
-    let values = chart.coordinates().ok()?;
-    let by_name: BTreeMap<&str, f64> = names
-        .iter()
-        .map(String::as_str)
-        .zip(values.iter().copied())
-        .collect();
-    space
-        .labels
-        .iter()
-        .map(|label| by_name.get(label.as_str()).copied())
-        .collect()
+    super::values_of(&chart, &space.coordinates).ok()
 }

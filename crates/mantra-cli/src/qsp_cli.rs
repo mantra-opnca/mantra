@@ -224,7 +224,7 @@ pub enum QspCommand {
         output: Option<PathBuf>,
     },
     /// Global sensitivity of one protocol output over the model's chart coordinates
-    /// (`mantra.qsp-sensitivity-result/v1alpha1`): a `mantra.surface-exploration-request/v1alpha1`
+    /// (`mantra.qsp-sensitivity-result/v1alpha1`): a `mantra.surface-exploration-request/v1alpha2`
     /// with a `morris` or `saltelli_sobol` design over a box of chart coordinates and one
     /// `supplied_quantity` evaluand named by the target (`protocol_output:EXPERIMENT/ENDPOINT@TIME`
     /// or `derived_metric:EXPERIMENT/METRIC`, `@time` for a metric's time). The measure is
@@ -237,7 +237,7 @@ pub enum QspCommand {
         model: PathBuf,
         /// The `mantra.qsp-protocol/v1alpha1`.
         protocol: PathBuf,
-        /// The `mantra.surface-exploration-request/v1alpha1`.
+        /// The `mantra.surface-exploration-request/v1alpha2`.
         exploration: PathBuf,
         /// The experiment the target is read under.
         #[arg(long)]
@@ -322,7 +322,7 @@ pub enum QspCommand {
         measurements: PathBuf,
         /// The `mantra.qsp-calibration-request/v1alpha1`.
         request: PathBuf,
-        /// The `mantra.surface-exploration-request/v1alpha1`: axes, nuisance treatment, design
+        /// The `mantra.surface-exploration-request/v1alpha2`: axes, nuisance treatment, design
         /// and summaries; anchored at `model` (the package's values) or `fit_report` (`--fit`).
         exploration: PathBuf,
         /// A `mantra.qsp-fit-result/v1alpha1` of the same inputs and objective to anchor at.

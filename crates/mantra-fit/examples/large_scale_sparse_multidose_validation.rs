@@ -525,7 +525,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // polish), every coordinate in a box of half-width one chart unit around the start. The row
     // times one generation of cold candidate evaluations run across `Axis::Candidate`, each of
     // which fans its subjects out in turn, and checks it is the same on one thread and on all.
-    let search_labels = mantra_fit::geometric_uncertainty::PopulationMetricField::new(
+    let search_chart = mantra_fit::geometric_uncertainty::PopulationMetricField::new(
         &initial_plan,
         &population,
         &single_policy,
@@ -533,17 +533,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         1e-4,
         0.0,
     )?
-    .parameter_names()?;
+    .chart_coordinates();
     // Issue #413's declared step for rtr: the same one iteration as the `rtr` row, over the box the
     // searches use, so the row times the dense Hessian and the two-dimensional subproblem.
     let conventional_config = FitConfig {
         trust_region_step: mantra_fit::TrustRegionStep::Conventional(
             mantra_fit::ConventionalTrustRegion {
-                bounds: search_labels
+                bounds: search_chart
                     .iter()
-                    .map(|label| mantra_fit::global_search::CoordinateBox {
-                        label: label.clone(),
-                        range: mantra_fit::global_search::CoordinateRange::Offset([-1.0, 1.0]),
+                    .map(|coordinate| mantra_fit::global_search::CoordinateBox {
+                        target: coordinate.target.clone(),
+                        range: mantra_fit::global_search::CoordinateRange::chart_offset(-1.0, 1.0),
                         scale: None,
                     })
                     .collect(),
@@ -558,11 +558,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             global_search: Some(Box::new(GlobalSearchRequest {
                 schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
                 algorithm,
-                coordinates: search_labels
+                coordinates: search_chart
                     .iter()
-                    .map(|label| CoordinateBox {
-                        label: label.clone(),
-                        range: CoordinateRange::Offset([-1.0, 1.0]),
+                    .map(|coordinate| CoordinateBox {
+                        target: coordinate.target.clone(),
+                        range: CoordinateRange::chart_offset(-1.0, 1.0),
                         scale: None,
                     })
                     .collect(),

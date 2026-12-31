@@ -56,11 +56,12 @@ fn request(
     declared: Option<f64>,
 ) -> ExperimentalDesignRequest {
     let mut coordinates = vec![
-        json!({"label": "log_CL", "natural_value": 4.0}),
-        json!({"label": "log_V", "natural_value": 20.0}),
+        json!({"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0}),
+        json!({"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0}),
     ];
     if kind == "oral" {
-        coordinates.push(json!({"label": "log_Ka", "natural_value": 1.2}));
+        coordinates
+            .push(json!({"target": {"kind": "parameter", "id": "Ka"}, "natural_value": 1.2}));
     }
     let subjects: Vec<String> = (1..=24).map(|i| format!("subject-{i}")).collect();
     let samples: Vec<Value> = baseline
@@ -348,11 +349,21 @@ fn a_local_point_that_disagrees_with_the_model_is_rejected() {
     req.information.local_point.coordinates[1].natural_value = 21.0;
     let err =
         run_experimental_design(&package, &template, &req, &RuntimePolicy::default()).unwrap_err();
-    assert!(err.to_string().contains("log_V is declared as 21"), "{err}");
-    req.information.local_point.coordinates.swap(0, 1);
+    assert!(err.to_string().contains("V is declared as 21"), "{err}");
+    // Every quantity is declared once; the order they are written in carries no meaning.
+    let twice = req.information.local_point.coordinates[0].clone();
+    req.information.local_point.coordinates[1] = twice;
     let err =
         run_experimental_design(&package, &template, &req, &RuntimePolicy::default()).unwrap_err();
-    assert!(err.to_string().contains("ordered coordinates"), "{err}");
+    assert!(err.to_string().contains("CL is declared twice"), "{err}");
+    req.information.local_point.coordinates.remove(1);
+    let err =
+        run_experimental_design(&package, &template, &req, &RuntimePolicy::default()).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("is also about V, which it does not declare"),
+        "{err}"
+    );
 }
 
 /// The report is a deterministic function of the request once the measured runtime is set aside.

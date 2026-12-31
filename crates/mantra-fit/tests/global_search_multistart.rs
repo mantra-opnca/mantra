@@ -32,8 +32,8 @@ fn population() -> SegmentedPopulation {
 
 fn offset(label: &str, low: f64, high: f64) -> CoordinateBox {
     CoordinateBox {
-        label: label.into(),
-        range: CoordinateRange::Offset([low, high]),
+        target: CoordinateTarget::parameter(label),
+        range: CoordinateRange::chart_offset(low, high),
         scale: None,
     }
 }
@@ -52,9 +52,9 @@ fn request(starts: usize, representatives: usize, radius: f64) -> GlobalSearchRe
         schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
         algorithm: SearchAlgorithm::Multistart(spec(starts, radius)),
         coordinates: vec![
-            offset("log_CL", -1.0, 1.0),
-            offset("log_V", -1.0, 1.0),
-            offset("log_Ka", -1.0, 1.0),
+            offset("CL", -1.0, 1.0),
+            offset("V", -1.0, 1.0),
+            offset("Ka", -1.0, 1.0),
         ],
         held: HeldCoordinates::PackageValues,
         box_policy: BoxPolicy::Reflect,
@@ -111,9 +111,12 @@ fn direct_from(point: &[f64], coordinates: &[CoordinateBox]) -> FitResult {
     )
     .unwrap();
     let mut full = field.coordinates().unwrap();
-    let labels = field.parameter_names().unwrap();
+    let chart = field.chart_coordinates();
     for (coordinate, value) in coordinates.iter().zip(point) {
-        let index = labels.iter().position(|l| *l == coordinate.label).unwrap();
+        let index = chart
+            .iter()
+            .position(|c| c.is_named_by(&coordinate.target))
+            .unwrap();
         full[index] = *value;
     }
     let start = field.apply_coordinates(&full).unwrap();
@@ -184,15 +187,17 @@ fn only_the_best_scored_starts_are_fitted() {
 #[test]
 fn a_start_that_cannot_be_scored_is_counted_and_never_fitted() {
     let mut req = request(15, 16, 0.05);
+    // The factor entry of the first two effects, and the second's diagonal entry.
+    let omega = plan().chart_coordinates(&[mantra_model::chart_coordinate::ChartBlock::Omega]);
     req.coordinates = vec![
         CoordinateBox {
-            label: "omega_log_cholesky_1_0".into(),
-            range: CoordinateRange::Absolute([1.0, 2.0]),
+            target: omega[1].target.clone(),
+            range: CoordinateRange::chart(1.0, 2.0),
             scale: None,
         },
         CoordinateBox {
-            label: "omega_log_cholesky_1_1".into(),
-            range: CoordinateRange::Absolute([-40.0, 0.0]),
+            target: omega[2].target.clone(),
+            range: CoordinateRange::chart(-40.0, 0.0),
             scale: None,
         },
     ];

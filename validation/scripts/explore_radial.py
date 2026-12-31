@@ -31,6 +31,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+from request_targets import parameter
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DIR = ROOT / "validation/explore"
@@ -50,9 +51,9 @@ def mantra(*args):
 def request(name, axes, radii, curve, metric, directions="metric_eigenvectors", nuisance="held_at_anchor",
             write=False):
     body = {
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "fit_report"},
-        "axes": [{"coordinate": a} for a in axes],
+        "axes": [{"target": a} for a in axes],
         "nuisance_treatment": {"kind": nuisance},
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
         "design": {"kind": "fisher_radial", "radii": radii, "directions": directions, "curve": curve,
@@ -109,7 +110,7 @@ FITARG = fit_path
 chart = {"kind": "chart_ray"}
 natural = {"kind": "natural_ray"}
 geodesic = {"kind": "geodesic", "steps_per_interval": 4, "metric_step": 1e-3}
-three = ["log_CL", "log_V", "log_Ka"]
+three = [parameter(k) for k in ("CL", "V", "Ka")]
 
 runs = {}
 specs = {
@@ -128,7 +129,7 @@ for name, (axes, radii, curve, metric) in specs.items():
     runs[name] = explore(path, name, FITARG)
     timings[name] = time.time() - t
 t = time.time()
-runs["omega"] = explore(request("radial_omega", ["omega_log_cholesky_0_0"], [1, 2, 4, 8, 16, 32, 64, 2048], chart,
+runs["omega"] = explore(request("radial_omega", [{"kind": "variance", "effect": "ETA_CL"}], [1, 2, 4, 8, 16, 32, 64, 2048], chart,
                                 "observed_laplace_hessian", directions="coordinate_axes"), "omega", FITARG)
 timings["omega"] = time.time() - t
 
@@ -136,16 +137,16 @@ timings["omega"] = time.time() - t
 # offsets scaled by the held metric, so the two surfaces are read at identical displacements.
 t = time.time()
 prof_radii = [0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
-prof, prof_pts = explore(request("radial_profile", ["log_CL"], prof_radii, chart, "observed_laplace_hessian",
+prof, prof_pts = explore(request("radial_profile", [parameter("CL")], prof_radii, chart, "observed_laplace_hessian",
                                  directions="coordinate_axes", nuisance="profiled"), "profile", FITARG)
 pa = prof["summaries"][0]
 v_prof = pa["directions"][0]["vector"][0]
 offsets = [r * v_prof for r in prof_radii]
-probe, _ = explore(request("radial_probe", ["log_CL"], [1.0], chart, "observed_laplace_hessian",
+probe, _ = explore(request("radial_probe", [parameter("CL")], [1.0], chart, "observed_laplace_hessian",
                            directions="coordinate_axes"), "probe", FITARG)
 g_held = probe["summaries"][0]["metric_matrix"][0][0]
 held_radii = [o * math.sqrt(g_held) for o in offsets]
-held, held_pts = explore(request("radial_held", ["log_CL"], held_radii, chart, "observed_laplace_hessian",
+held, held_pts = explore(request("radial_held", [parameter("CL")], held_radii, chart, "observed_laplace_hessian",
                                  directions="coordinate_axes"), "held", FITARG)
 timings["profile_vs_held"] = time.time() - t
 ha = held["summaries"][0]

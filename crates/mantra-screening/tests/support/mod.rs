@@ -112,6 +112,7 @@ pub fn two_compartment() -> Proposal {
         "two_compartment",
         "a peripheral compartment the sparse schedule may or may not support",
         vec![TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: param("Q", 2.0, "L/h"),
             volume: param("VP", 40.0, "L"),
         }],

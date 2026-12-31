@@ -1,12 +1,19 @@
-//! The `mantra.surface-exploration-request/v1alpha1` contract (issue #65): a detachable analysis
+//! The `mantra.surface-exploration-request/v1alpha2` contract (issue #65): a detachable analysis
 //! artifact naming *which surface* is scanned, over *which coordinates*, with *which treatment of
 //! every other coordinate*. It changes neither the model hash nor the fitted-data objective.
 
+pub use mantra_model::chart_coordinate::{
+    ChartCoordinate, CoordinateRange, CoordinateTarget, ScaledValue, ScaledValues,
+};
 use mantra_model::{ApproximationKind, MarginalApproximation};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const SURFACE_EXPLORATION_REQUEST_SCHEMA: &str = "mantra.surface-exploration-request/v1alpha1";
+pub const SURFACE_EXPLORATION_REQUEST_SCHEMA: &str = "mantra.surface-exploration-request/v1alpha2";
+/// The version that named coordinates by label: read, and its labels refused where they are
+/// resolved, with the typed form to write.
+pub const SURFACE_EXPLORATION_REQUEST_SCHEMA_V1ALPHA1: &str =
+    "mantra.surface-exploration-request/v1alpha1";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -44,32 +51,24 @@ pub enum AnchorSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AxisSpec {
-    /// A coordinate label from the model's own chart-coordinate order
-    /// (e.g. `log_CL`, `omega_log_cholesky_0_0`); the report echoes the full list.
-    pub coordinate: String,
-    /// The scanned box. Required by every design except `fisher_radial`, whose extent is a set of
+    /// The declared parameter or random effect the scanned coordinate moves.
+    #[serde(alias = "coordinate")]
+    pub target: CoordinateTarget,
+    /// The scanned box, on the scale it states, both sides given. Required by every design except `fisher_radial`, whose extent is a set of
     /// Fisher-norm radii rather than a box (and which rejects a range).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub range: Option<AxisRange>,
+    pub range: Option<CoordinateRange>,
 }
 
 /// A tensor grid's frame coordinate (issue #361): a model chart coordinate that is not an axis,
-/// held at each declared chart value in turn.
+/// held at each declared value in turn.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FrameSpec {
-    pub coordinate: String,
-    /// Distinct finite chart values, in the order the frames are drawn.
-    pub values: Vec<f64>,
-}
-
-/// Ranges are declared in the axis's *chart* coordinates: the chart is the model's own declared
-/// domain chart (log for positive, identity for real, ...), never an implicit natural-scale grid.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum AxisRange {
-    ChartOffsetFromAnchor { min: f64, max: f64 },
-    ChartAbsolute { min: f64, max: f64 },
+    #[serde(alias = "coordinate")]
+    pub target: CoordinateTarget,
+    /// Distinct finite values on one stated scale, in the order the frames are drawn.
+    pub values: ScaledValues,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -92,10 +91,11 @@ pub enum NuisanceTreatment {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NuisanceValue {
-    /// A model chart coordinate label that is not a scanned axis.
-    pub coordinate: String,
-    /// Value in that chart coordinate (not the natural scale).
-    pub value: f64,
+    /// A coordinate of the model that is not a scanned axis.
+    #[serde(alias = "coordinate")]
+    pub target: CoordinateTarget,
+    /// Its value, on the scale it states.
+    pub value: ScaledValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -140,15 +140,39 @@ fn default_start_agreement() -> f64 {
     1e-6
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChartBound {
-    /// A model chart coordinate label that is not a scanned axis.
-    pub coordinate: String,
+    /// A coordinate of the model that is not a scanned axis.
+    pub target: CoordinateTarget,
+    /// Its sides, on the scale it states; a `null` side is open.
+    pub range: CoordinateRange,
+}
+
+/// [`ChartBound`] as a document writes it, with the chart sides of the first version.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenBound {
+    #[serde(alias = "coordinate")]
+    target: CoordinateTarget,
     #[serde(default)]
-    pub min: Option<f64>,
+    range: Option<CoordinateRange>,
     #[serde(default)]
-    pub max: Option<f64>,
+    min: Option<f64>,
+    #[serde(default)]
+    max: Option<f64>,
+}
+
+impl<'de> Deserialize<'de> for ChartBound {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let written = WrittenBound::deserialize(deserializer)?;
+        Ok(Self {
+            target: written.target,
+            range: written
+                .range
+                .unwrap_or(CoordinateRange::Chart([written.min, written.max])),
+        })
+    }
 }
 
 fn default_true() -> bool {
@@ -379,7 +403,8 @@ pub enum MorrisScheme {
 #[serde(deny_unknown_fields)]
 pub struct MorrisGroup {
     pub id: String,
-    pub axes: Vec<String>,
+    /// The axes in it, each by its axis's `target`.
+    pub axes: Vec<CoordinateTarget>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -552,7 +577,12 @@ impl ExplorationRequest {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        if self.schema_version != SURFACE_EXPLORATION_REQUEST_SCHEMA {
+        if ![
+            SURFACE_EXPLORATION_REQUEST_SCHEMA,
+            SURFACE_EXPLORATION_REQUEST_SCHEMA_V1ALPHA1,
+        ]
+        .contains(&self.schema_version.as_str())
+        {
             return Err(format!(
                 "unsupported schema_version {:?}; expected {SURFACE_EXPLORATION_REQUEST_SCHEMA}",
                 self.schema_version
@@ -587,7 +617,7 @@ impl ExplorationRequest {
             ));
         }
         for (i, a) in self.axes.iter().enumerate() {
-            if self.axes[..i].iter().any(|b| b.coordinate == a.coordinate) {
+            if self.axes[..i].iter().any(|b| b.target == a.target) {
                 return Err("axes must name distinct coordinates".into());
             }
         }
@@ -596,22 +626,22 @@ impl ExplorationRequest {
                 (None, true) => continue,
                 (Some(_), true) => {
                     return Err(format!(
-                        "axis {:?}: a fisher_radial design takes radii, not an axis range",
-                        axis.coordinate
+                        "axis {}: a fisher_radial design takes radii, not an axis range",
+                        axis.target
                     ))
                 }
-                (None, false) => {
-                    return Err(format!("axis {:?}: a range is required", axis.coordinate))
-                }
+                (None, false) => return Err(format!("axis {}: a range is required", axis.target)),
                 (Some(r), false) => r,
             };
-            let (AxisRange::ChartOffsetFromAnchor { min, max }
-            | AxisRange::ChartAbsolute { min, max }) = *range;
-            if !(min.is_finite() && max.is_finite() && min < max) {
-                return Err(format!(
-                    "axis {:?}: range must be finite with min < max",
-                    axis.coordinate
-                ));
+            let bounded = |side: Option<f64>| side.filter(|side| side.is_finite());
+            match range.declared().map(bounded) {
+                [Some(min), Some(max)] if min < max => {}
+                _ => {
+                    return Err(format!(
+                        "axis {}: range must be finite with min < max",
+                        axis.target
+                    ))
+                }
             }
         }
         if self.evaluands.len() != 1 {
@@ -779,7 +809,7 @@ impl ExplorationRequest {
                 if points_per_axis < 2 {
                     return Err("points_per_axis must be at least 2".into());
                 }
-                let frames = frame.as_ref().map_or(1, |f| f.values.len());
+                let frames = frame.as_ref().map_or(1, |f| f.values.numbers().len());
                 let total = points_per_axis
                     .checked_pow(self.axes.len() as u32)
                     .and_then(|n| n.checked_mul(frames));
@@ -794,25 +824,26 @@ impl ExplorationRequest {
                     ));
                 }
                 if let Some(frame) = frame {
-                    if frame.values.is_empty() {
+                    let values = frame.values.numbers();
+                    if values.is_empty() {
                         return Err("a frame coordinate declares at least one value".into());
                     }
-                    if frame.values.iter().any(|v| !v.is_finite()) {
+                    if values.iter().any(|v| !v.is_finite()) {
                         return Err("a frame coordinate's values are finite".into());
                     }
-                    let mut seen: Vec<u64> = frame.values.iter().map(|v| v.to_bits()).collect();
+                    let mut seen: Vec<u64> = values.iter().map(|v| v.to_bits()).collect();
                     seen.sort_unstable();
                     seen.dedup();
-                    if seen.len() != frame.values.len() {
+                    if seen.len() != values.len() {
                         return Err(
                             "a frame coordinate's values are distinct: a frame is never ambiguous"
                                 .into(),
                         );
                     }
-                    if self.axes.iter().any(|a| a.coordinate == frame.coordinate) {
+                    if self.axes.iter().any(|a| a.target == frame.target) {
                         return Err(format!(
-                            "the frame coordinate {:?} is a scanned axis; a frame steps another coordinate",
-                            frame.coordinate
+                            "the frame coordinate {} is a scanned axis; a frame steps another coordinate",
+                            frame.target
                         ));
                     }
                     if self
@@ -913,7 +944,7 @@ impl ExplorationRequest {
                                 .into(),
                         );
                     }
-                    let mut seen: Vec<&str> = Vec::new();
+                    let mut seen: Vec<&CoordinateTarget> = Vec::new();
                     let mut ids: Vec<&str> = Vec::new();
                     for group in groups {
                         if group.axes.is_empty() || ids.contains(&group.id.as_str()) {
@@ -924,14 +955,14 @@ impl ExplorationRequest {
                         }
                         ids.push(&group.id);
                         for axis in &group.axes {
-                            if !self.axes.iter().any(|a| &a.coordinate == axis) {
+                            if !self.axes.iter().any(|a| &a.target == axis) {
                                 return Err(format!(
-                                    "morris group {:?} names {axis:?}, which is not an axis",
+                                    "morris group {:?} names {axis}, which is not an axis",
                                     group.id
                                 ));
                             }
-                            if seen.contains(&axis.as_str()) {
-                                return Err(format!("axis {axis:?} is in two morris groups"));
+                            if seen.contains(&axis) {
+                                return Err(format!("axis {axis} is in two morris groups"));
                             }
                             seen.push(axis);
                         }

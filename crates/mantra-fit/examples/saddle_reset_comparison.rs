@@ -25,7 +25,8 @@ use mantra_fit::{
     fit_with_optimizer, FitConfig, FitResult, OptimizerKind, SaddleAuditRequest, SaddleMetric,
     SaddlePolicy,
 };
-use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_model::chart_coordinate::{ChartBlock, CoordinateTarget};
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy, SemanticId};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -295,30 +296,29 @@ fn natural_start(case: &Case, population_index: usize, start_index: usize) -> Mo
 }
 
 // ----------------------------------------------------------------------------------------------
-// Chart steps on a package, by the chart's coordinate labels (`log_X` for a positive or
-// nonnegative parameter, `omega_log_cholesky_i_j` for the one random-effect block).
+// Chart steps on a package: each coordinate by what it moves (a positive or nonnegative parameter
+// on its log, or an entry of the one random-effect block's log-Cholesky factor), with its unit.
 
-fn chart_labels(package: &ModelPackage) -> Vec<(String, f64)> {
+fn chart(package: &ModelPackage) -> Vec<(CoordinateTarget, f64)> {
     let plan = package.compile().unwrap();
-    let mut labels: Vec<(String, f64)> = plan
-        .free_fixed_coordinate_labels()
-        .into_iter()
-        .map(|label| (label, 1.0))
-        .collect();
     let omega = plan.free_omega_matrix();
-    for (i, j) in plan.omega_free_coordinate_entries() {
-        let scale = if i == j { 1.0 } else { f64::sqrt(omega[i][i]) };
-        labels.push((format!("omega_log_cholesky_{i}_{j}"), scale));
-    }
-    labels.extend(
-        plan.free_residual_coordinate_labels()
-            .into_iter()
-            .map(|label| (label, 1.0)),
+    let rows = plan.omega_free_coordinate_entries();
+    let mut scales = vec![1.0; plan.chart_coordinates(&[ChartBlock::Fixed]).len()];
+    scales.extend(
+        rows.iter()
+            .map(|&(i, j)| if i == j { 1.0 } else { f64::sqrt(omega[i][i]) }),
     );
-    labels
+    let coordinates =
+        plan.chart_coordinates(&[ChartBlock::Fixed, ChartBlock::Omega, ChartBlock::Residual]);
+    scales.resize(coordinates.len(), 1.0);
+    coordinates
+        .into_iter()
+        .map(|c| c.target)
+        .zip(scales)
+        .collect()
 }
 
-fn stepped(package: &ModelPackage, step: &[(String, f64)]) -> ModelPackage {
+fn stepped(package: &ModelPackage, step: &[(CoordinateTarget, f64)]) -> ModelPackage {
     let mut moved = package.clone();
     let block = &mut moved.scientific_model.random_effects[0];
     let n = block.covariance.len();
@@ -333,25 +333,31 @@ fn stepped(package: &ModelPackage, step: &[(String, f64)]) -> ModelPackage {
             };
         }
     }
-    for (label, delta) in step {
-        if let Some(id) = label.strip_prefix("log_") {
-            let parameter = moved
-                .scientific_model
-                .parameters
-                .iter_mut()
-                .find(|parameter| parameter.id.0 == id)
-                .unwrap_or_else(|| panic!("no parameter for {label}"));
-            parameter.value *= mantra_types::math::exp(*delta);
-        } else if let Some(cell) = label.strip_prefix("omega_log_cholesky_") {
-            let (i, j) = cell.split_once('_').unwrap();
-            let (i, j): (usize, usize) = (i.parse().unwrap(), j.parse().unwrap());
-            if i == j {
-                lower[i][i] *= mantra_types::math::exp(*delta);
-            } else {
-                lower[i][j] += delta;
-            }
+    let names = block.effects.clone();
+    let row = |effect: &SemanticId| names.iter().position(|name| name == effect).unwrap();
+    let mut factor = |i: usize, j: usize, delta: f64| {
+        if i == j {
+            lower[i][i] *= mantra_types::math::exp(delta);
         } else {
-            panic!("no chart step for {label}");
+            lower[i][j] += delta;
+        }
+    };
+    for (target, delta) in step {
+        match target {
+            CoordinateTarget::Parameter { id } => {
+                let parameter = moved
+                    .scientific_model
+                    .parameters
+                    .iter_mut()
+                    .find(|parameter| parameter.id == *id)
+                    .unwrap_or_else(|| panic!("no parameter for {target}"));
+                parameter.value *= mantra_types::math::exp(*delta);
+            }
+            CoordinateTarget::Variance { effect } => factor(row(effect), row(effect), *delta),
+            CoordinateTarget::CovarianceFactor { effects: [a, b] } => {
+                factor(row(a), row(b), *delta)
+            }
+            other => panic!("no chart step for {other}"),
         }
     }
     let block = &mut moved.scientific_model.random_effects[0];
@@ -446,22 +452,27 @@ fn run_arm(
             while spent.iterations < BUDGET {
                 let Some(current) = &incumbent else { break };
                 let at = package_at(case, current);
-                let step: Vec<(String, f64)> = if arm == "chart_jitter" {
+                let step: Vec<(CoordinateTarget, f64)> = if arm == "chart_jitter" {
                     case.structural
                         .iter()
-                        .map(|id| (format!("log_{id}"), JITTER_SD * stream.normal()))
+                        .map(|id| {
+                            (
+                                CoordinateTarget::parameter(id.to_string()),
+                                JITTER_SD * stream.normal(),
+                            )
+                        })
                         .collect()
                 } else {
                     // Uniform in the unit-reference ball: z ~ N(0, I), r = Delta U^(1/d).
-                    let labels = chart_labels(&at);
-                    let z: Vec<f64> = labels.iter().map(|_| stream.normal()).collect();
+                    let chart = chart(&at);
+                    let z: Vec<f64> = chart.iter().map(|_| stream.normal()).collect();
                     let length = f64::sqrt(z.iter().map(|v| v * v).sum::<f64>());
                     let radius = BALL_RADIUS
-                        * mantra_types::math::powf(stream.uniform(), 1.0 / labels.len() as f64);
-                    labels
+                        * mantra_types::math::powf(stream.uniform(), 1.0 / chart.len() as f64);
+                    chart
                         .iter()
                         .zip(&z)
-                        .map(|((label, scale), v)| (label.clone(), scale * radius * v / length))
+                        .map(|((target, scale), v)| (target.clone(), scale * radius * v / length))
                         .collect()
                 };
                 let candidate = fit(
@@ -491,6 +502,16 @@ fn run_arm(
                 return (None, spent, Some("the first fit failed".into()));
             };
             spent.add(&first);
+            let audited = package_at(case, &first);
+            let coordinates = {
+                let plan = audited.compile().unwrap();
+                plan.chart_coordinates(&plan.theta_blocks())
+            };
+            // The report's own coordinate, found in the plan it was read on.
+            let target = |label: &str| {
+                let found = coordinates.iter().find(|c| c.label == label);
+                found.expect("an audited coordinate").target.clone()
+            };
             let direction = first
                 .saddle_audit
                 .as_ref()
@@ -500,7 +521,7 @@ fn run_arm(
                     curvature
                         .direction
                         .iter()
-                        .map(|c| (c.coordinate.clone(), DIRECTIONAL_STEP * c.value))
+                        .map(|c| (target(&c.coordinate), DIRECTIONAL_STEP * c.value))
                         .collect::<Vec<_>>()
                 });
             let Some(step) = direction else {
@@ -516,7 +537,7 @@ fn run_arm(
             spent.restarts += 1;
             let resumed = fit(
                 optimizer,
-                &stepped(&package_at(case, &first), &step),
+                &stepped(&audited, &step),
                 population,
                 &plain(BUDGET - spent.iterations),
             );

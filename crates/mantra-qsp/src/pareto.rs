@@ -24,15 +24,16 @@ use crate::request::{
 use crate::wrc::{minimize, WeightedResidualCost, WrcStopReason, WrcStopping, WRC_OPTIMIZER};
 use mantra_engine::support_likelihood::{sobol_grid, SupportBox};
 use mantra_fit::deterministic_calibration::WEIGHTED_RESIDUAL_COST_NAME;
-use mantra_fit::global_search::{CoordinateBox, CoordinateRange};
+use mantra_fit::global_search::CoordinateBox;
 use mantra_fit::pareto::{
     dominates, duplicates, nondominated, traverse, Certificate, DominatedBy, Smooth, SolveStatus,
     Traversal, TraversalConfig, VectorEvaluation, VectorObjective, EPSILON_CONSTRAINT_ALGORITHM,
 };
 use mantra_fit::OptimizerKind;
 use mantra_manifolds::{ManifoldFactor, ProductManifold};
+use mantra_model::chart_coordinate::{find_coordinate, labels_of, ChartBlock, ChartCoordinate};
 use mantra_model::held::HeldParameterRequest;
-use mantra_model::{ModelPackage, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{ExecutionProvenance, MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -473,51 +474,39 @@ fn partition(
 
 /// Each coordinate's declared sides, in chart order.
 fn resolve_box(
-    labels: &[String],
+    plan: &ExecutableModelPlan,
+    coordinates: &[ChartCoordinate],
     start: &[f64],
     declared: &[CoordinateBox],
 ) -> Result<Vec<(f64, f64)>> {
-    let mut sides: Vec<Option<(f64, f64)>> = vec![None; labels.len()];
+    let mut sides: Vec<Option<(f64, f64)>> = vec![None; coordinates.len()];
     for one in declared {
-        let i = labels.iter().position(|l| *l == one.label).ok_or_else(|| {
-            invalid(format!(
-                "box: the cost has no estimated coordinate {} (it has: {})",
-                one.label,
-                labels.join(", ")
-            ))
-        })?;
+        let i = find_coordinate("box", coordinates, Some(plan), &one.target)?;
         if one.scale.is_some() {
             return Err(invalid(format!(
                 "box: {} declares a scale; the traversal measures every coordinate by its box's \
                  width and reads none",
-                one.label
+                one.target
             )));
         }
-        let (low, high) = match one.range {
-            CoordinateRange::Absolute([a, b]) => (a, b),
-            CoordinateRange::Offset([a, b]) => (start[i] + a, start[i] + b),
-        };
-        if !(low.is_finite() && high.is_finite() && low < high) {
-            return Err(invalid(format!(
-                "box: the range of {} is [{low}, {high}]; it needs finite sides and an interior",
-                one.label
-            )));
-        }
+        let [low, high] = one.range.both_sides(&coordinates[i], start[i])?;
         if !(low..=high).contains(&start[i]) {
             return Err(invalid(format!(
-                "box: the package's {} = {} is outside [{low}, {high}]; a start is refused, never \
-                 clipped",
-                one.label, start[i]
+                "box: the package's {} is {} on its {}, outside [{low}, {high}]; a start is \
+                 refused, never clipped",
+                one.target,
+                start[i],
+                coordinates[i].scale_name()
             )));
         }
         if sides[i].replace((low, high)).is_some() {
-            return Err(invalid(format!("box: {} is given twice", one.label)));
+            return Err(invalid(format!("box: {} is given twice", one.target)));
         }
     }
-    labels
+    coordinates
         .iter()
         .zip(sides)
-        .map(|(l, s)| s.ok_or_else(|| invalid(format!("box: {l} has no range"))))
+        .map(|(c, s)| s.ok_or_else(|| invalid(format!("box: {} has no range", c.target))))
         .collect()
 }
 
@@ -559,9 +548,10 @@ pub fn run(
         .collect();
     let (group_of, objectives) =
         partition(request, protocol, measurements, &compiled.report, &scored)?;
-    let labels = plan.fixed_coordinate_labels();
+    let chart = plan.chart_coordinates(&[ChartBlock::Fixed]);
+    let labels = labels_of(&chart);
     let start = plan.fixed_coordinates();
-    let sides = resolve_box(&labels, &start, &request.bounds)?;
+    let sides = resolve_box(plan, &chart, &start, &request.bounds)?;
     let widths: Vec<f64> = sides.iter().map(|(l, u)| u - l).collect();
 
     let mut starts = vec![start.clone()];

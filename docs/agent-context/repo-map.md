@@ -33,7 +33,11 @@ crates/
                        `background::spawn_service` is the one way library code starts a thread of its
                        own (#425): a named service outside every run, with no task context, that no
                        result depends on (the engine's background program compilers)
-  mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
+  mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing;
+                       `chart_coordinate.rs` (#507) is the one owner of what a fit's coordinate is: its
+                       target by declared ids (`CoordinateTarget`), its chart with an exact inverse, the
+                       stated scales a request writes (`CoordinateRange`, `ScaledValue`) and the refusal
+                       of an old label, which prints the target to write instead
   mantra-authoring    model authoring (#59): the one typed operation vocabulary (`TransformOperation`,
                        moved from mantra-project), `apply_operations` under a `Gate` (`Compile` for a
                        project revision, `Load` for a file edit, which reports whether the result
@@ -81,6 +85,8 @@ crates/
                        point by branch and bound with a stated gap, and the law `exp(-d^2 / 2 s^2) / Z`
                        with moving panel edges on every carrier; `geometric/records.rs` adds the knots
                        to a subject and scores its records;
+                       `effect_variability.rs` (#508): an effect's variability on the natural scale, read
+                       from the model's declarations and never from an effect's id, else unavailable with why;
                        `steady_state.rs` (#495): the periodic state a steady-state reset sets, on every
                        carrier, and the refusals of what has none (`mantra-reference`'s is the oracle);
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
@@ -270,6 +276,9 @@ crates/
                        `pareto.rs` (#350): the epsilon-constraint traversal of several smooth objectives
                        by an augmented Lagrangian around the unchanged `rtr_core`, and the dominance and
                        duplicate rules of an archive;
+                       `coordinate_listing.rs` (#507, `mantra model coordinates`): what a fit would step
+                       and the limits a box or search request resolves to, by the fitter's own resolver,
+                       with nothing evaluated;
                        `held_zero_form.rs` (#494): a plan with effects held at zero run on the model
                        without them (`mantra-model`'s `held_zero_form.rs`) and its result put back;
                        `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the

@@ -6,6 +6,7 @@ use mantra_types::math;
 mod support;
 
 use mantra_identifiability::*;
+use mantra_model::chart_coordinate::{CoordinateTarget, ScaledValue};
 use support::*;
 
 const ORAL_MODEL: &str =
@@ -135,8 +136,8 @@ fn explicit_points_replace_only_the_named_coordinates() {
         evaluation_points: vec![EvaluationPointSpec::Explicit {
             label: "slow-absorption".into(),
             coordinates: vec![CoordinateValue {
-                coordinate: "log_Ka".into(),
-                value: math::ln(0.3_f64),
+                target: CoordinateTarget::parameter("Ka"),
+                value: ScaledValue::Natural(0.3),
             }],
         }],
         ..request(OperatorSpec::EtaZeroExpectedFim)
@@ -151,8 +152,8 @@ fn explicit_points_replace_only_the_named_coordinates() {
         evaluation_points: vec![EvaluationPointSpec::Explicit {
             label: "bad".into(),
             coordinates: vec![CoordinateValue {
-                coordinate: "log_Nope".into(),
-                value: 0.0,
+                target: CoordinateTarget::parameter("Nope"),
+                value: ScaledValue::Chart(0.0),
             }],
         }],
         ..request(OperatorSpec::EtaZeroExpectedFim)

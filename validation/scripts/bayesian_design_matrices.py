@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from request_targets import omega_point, parameter
 
 SAMPLES = {"sparse": [0.5, 6.0], "rich": [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0], "rare": [0.5, 4.0, 12.0]}
 TM50, HILL, TM50_MISSPECIFIED = 47.7, 3.4, 60.0
@@ -229,12 +230,10 @@ def local_point(model):
     sm = model["scientific_model"]
     coords = []
     for p in sm["parameters"]:
-        label = p["id"] if p["domain"] == "real" else f"log_{p['id']}"
-        coords.append((p["role"] == "residual", {"label": label, "natural_value": p["value"]}))
+        coords.append((p["role"] == "residual",
+                       {"target": parameter(p["id"]), "natural_value": p["value"]}))
     ordered = [c for r, c in coords if not r] + [c for r, c in coords if r]
-    omega = sm["random_effects"][0]["covariance"]
-    ordered += [{"label": f"omega_log_cholesky_{a}_{b}", "natural_value": omega[a][b]}
-                for a in range(len(omega)) for b in range(a + 1)]
+    ordered += omega_point(sm["random_effects"][0])
     return {"coordinates": ordered}
 
 
@@ -246,7 +245,7 @@ def request(model, groups, analysis_prior, truth, decision, replicates, seed, sa
     if sampling:
         # A posterior study: `(sampler, rules)`, the sampler declared beside its rules.
         sim["posterior_sampler"], sim["posterior_sampling"] = sampling
-    return {"schema_version": "mantra.experimental-design-request/v1alpha2",
+    return {"schema_version": "mantra.experimental-design-request/v1alpha3",
             "information": {"operator": {"kind": "first_order_fisher_rao", "variant": "full"},
                             "local_point": local_point(model)},
             "design": {"horizon": {"start": 0.0, "end": 24.0}, "groups": [

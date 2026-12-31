@@ -5,6 +5,8 @@
 //! would each miss one of these.
 
 use mantra_explore::*;
+use mantra_model::chart_coordinate::ChartLaw;
+use mantra_model::ParameterDomain;
 use mantra_types::math;
 
 type Obj = dyn Fn(&[f64]) -> Result<f64, String> + Sync;
@@ -34,7 +36,7 @@ fn request(
         axes: labels
             .iter()
             .map(|l| AxisSpec {
-                coordinate: (*l).into(),
+                target: CoordinateTarget::parameter(*l),
                 range: None,
             })
             .collect(),
@@ -69,10 +71,20 @@ fn run(
     let names: Vec<String> = labels.iter().map(|s| (*s).into()).collect();
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: names.clone(),
+        coordinates: names
+            .iter()
+            .zip(charts)
+            .map(|(name, chart)| ChartCoordinate {
+                law: ChartLaw::Domain(match *chart {
+                    "log_positive" => ParameterDomain::Positive,
+                    _ => ParameterDomain::Real,
+                }),
+                ..ChartCoordinate::unmodelled(name)
+            })
+            .collect(),
         natural_parameter_names: names,
         anchor: vec![0.0; labels.len()],
-        charts: charts.iter().map(|s| (*s).into()).collect(),
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: None,
@@ -353,10 +365,7 @@ fn request_validation_rejects_ambiguous_radial_requests() {
     );
     base.validate().unwrap();
     let mut with_range = base.clone();
-    with_range.axes[0].range = Some(AxisRange::ChartAbsolute {
-        min: -1.0,
-        max: 1.0,
-    });
+    with_range.axes[0].range = Some(CoordinateRange::chart(-1.0, 1.0));
     assert!(with_range.validate().unwrap_err().contains("radii"));
     let mut descending = base.clone();
     descending.design = DesignSpec::FisherRadial {
@@ -396,10 +405,7 @@ fn request_validation_rejects_ambiguous_radial_requests() {
         max_candidates: 100,
         frame: None,
     };
-    no_design.axes[0].range = Some(AxisRange::ChartAbsolute {
-        min: -1.0,
-        max: 1.0,
-    });
+    no_design.axes[0].range = Some(CoordinateRange::chart(-1.0, 1.0));
     assert!(no_design
         .validate()
         .unwrap_err()

@@ -18,10 +18,11 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::SubjectModeCache;
 use mantra_fit::group_lasso::ProductionObjective;
 use mantra_fit::FitResult;
+use mantra_model::chart_coordinate::CoordinateTarget;
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
-use crate::bank::{AxisKind, BankAxis};
+use crate::bank::BankAxis;
 use crate::candidates::{Column, Dictionary};
 use crate::objective::{structure_package, BankObjective, RecycledEvaluation, SupportExit};
 
@@ -67,18 +68,22 @@ impl ExactBackend {
             seeds.record(subject.subject.clone(), subject.eta.clone());
         }
         let objective = ProductionObjective::new(plan, population, policy, seeds)?;
-        let (labels, base) = (objective.labels().to_vec(), objective.base().to_vec());
+        let (chart, base) = (objective.coordinates().to_vec(), objective.base().to_vec());
         // A coefficient's coordinate is its parameter id (a real-domain parameter on the
         // identity chart).
         let coefficient_index = columns
             .iter()
             .map(|c| {
                 let id = &dictionary.groups[c.group].forms[c.form].coefficients[c.function];
-                labels.iter().position(|label| label == id).ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "the coefficient `{id}` is not a free coordinate of the full structure"
-                    ))
-                })
+                let target = CoordinateTarget::parameter(id.as_str());
+                chart
+                    .iter()
+                    .position(|c| c.target == target)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "the coefficient `{id}` is not a free coordinate of the full structure"
+                        ))
+                    })
             })
             .collect::<Result<Vec<usize>>>()?;
         let nuisance_index: Vec<usize> = (0..base.len())
@@ -86,29 +91,7 @@ impl ExactBackend {
             .collect();
         let axes = nuisance_index
             .iter()
-            .map(|&k| {
-                let label = &labels[k];
-                let chart = if let Some(rest) = label.strip_prefix("omega_log_cholesky_") {
-                    match rest.split_once('_') {
-                        Some((a, b)) if a == b => "log_cholesky_diagonal",
-                        _ => "log_cholesky_lower",
-                    }
-                } else if label.starts_with("log_") {
-                    "log"
-                } else {
-                    "identity"
-                };
-                BankAxis {
-                    kind: AxisKind::Shared,
-                    population: label.clone(),
-                    individual_parameter: String::new(),
-                    effect: None,
-                    moves_with: Vec::new(),
-                    coordinate: label.clone(),
-                    chart: chart.into(),
-                    base: base[k],
-                }
-            })
+            .map(|&k| BankAxis::shared(&chart[k], base[k]))
             .collect();
         Ok(Self {
             objective,

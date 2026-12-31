@@ -10,7 +10,8 @@ use std::collections::BTreeMap;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::SubjectModeCache;
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::chart_coordinate::{ChartCoordinate, ChartLaw, CoordinateTarget};
+use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -127,8 +128,14 @@ impl GroupLassoRequest {
         Ok(())
     }
 
-    pub(super) fn layout(&self, labels: &[String]) -> Result<Layout> {
+    pub(super) fn layout(&self, coordinates: &[ChartCoordinate]) -> Result<Layout> {
         let request = self;
+        let of = |parameter: &str| {
+            let target = CoordinateTarget::parameter(parameter);
+            coordinates.iter().position(|c| c.target == target)
+        };
+        let is_its_value =
+            |k: &usize| matches!(coordinates[*k].law, ChartLaw::Domain(ParameterDomain::Real));
         let refuse = |message: String| Err(MantraError::Validation(message));
         request.check()?;
         let mut blocks = Vec::new();
@@ -140,7 +147,7 @@ impl GroupLassoRequest {
             }
             let mut block = Vec::new();
             for parameter in &group.parameters {
-                let Some(k) = labels.iter().position(|label| label == parameter) else {
+                let Some(k) = of(parameter).filter(is_its_value) else {
                     return refuse(format!(
                         "group `{}`: `{parameter}` is not a free real-domain fixed effect of the \
                          plan (a penalized coefficient's chart coordinate is its value)",
@@ -160,15 +167,15 @@ impl GroupLassoRequest {
             weights.push(weight);
         }
         // Every other coordinate is its own unpenalized block.
-        for k in 0..labels.len() {
+        for k in 0..coordinates.len() {
             if !seen.contains(&k) {
                 blocks.push(vec![k]);
                 weights.push(0.0);
             }
         }
-        let mut units = vec![1.0; labels.len()];
+        let mut units = vec![1.0; coordinates.len()];
         for (parameter, unit) in &request.units {
-            let Some(k) = labels.iter().position(|label| label == parameter) else {
+            let Some(k) = of(parameter) else {
                 return refuse(format!(
                     "a unit is declared for `{parameter}`, which is no coordinate"
                 ));
@@ -197,7 +204,7 @@ pub fn fit_group_lasso(
     request.check()?;
     let objective = ProductionObjective::new(plan.clone(), population, policy, seeds)?;
     let labels = objective.labels().to_vec();
-    let Layout { penalty, units } = request.layout(&labels)?;
+    let Layout { penalty, units } = request.layout(objective.coordinates())?;
     let fit = proximal_newton(
         &Whole(FollowedObjective::new(&objective)),
         &units,

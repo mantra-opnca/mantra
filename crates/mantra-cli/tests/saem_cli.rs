@@ -320,7 +320,7 @@ fn a_search_seed_from_a_saem_or_importance_attempt_is_refused_by_name() {
             bundle.to_str().unwrap(),
         ]));
         let request = serde_json::json!({
-            "schema_version": "mantra.global-search-request/v1alpha1",
+            "schema_version": "mantra.global-search-request/v1alpha2",
             "algorithm": {
                 "kind": "cma_es", "population": 6, "initial_step": 0.2,
                 "initial_mean": "package_start", "restarts": {"kind": "none"},
@@ -331,7 +331,7 @@ fn a_search_seed_from_a_saem_or_importance_attempt_is_refused_by_name() {
                              "values": []},
                     "generations": [0], "copies": 1}]}
             },
-            "coordinates": [{"label": "log_CL", "range": {"offset": [-1.0, 1.0]}}],
+            "coordinates": [{"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-1.0, 1.0]}}],
             "held": "package_values",
             "box_policy": {"kind": "reflect"},
             "budget": {"evaluations": 24},

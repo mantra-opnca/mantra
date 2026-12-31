@@ -186,7 +186,7 @@ pub(crate) fn plan_coordinate_name(
     let named = || {
         let order = plan_chart_order(&chart, point).ok()??;
         let place = order.iter().position(|&at| at == index)?;
-        chart.parameter_names().ok()?.get(place).cloned()
+        Some(chart.chart_coordinates().ok()?.get(place)?.describe())
     };
     named().unwrap_or_else(|| format!("chart coordinate {index}"))
 }

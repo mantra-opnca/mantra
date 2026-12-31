@@ -1,17 +1,26 @@
 {
-  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "schema_version": "mantra.surface-exploration-request/v1alpha2",
   "anchor": {
     "kind": "fit_report"
   },
   "axes": [
     {
-      "coordinate": "log_CL"
+      "target": {
+        "kind": "parameter",
+        "id": "CL"
+      }
     },
     {
-      "coordinate": "log_V"
+      "target": {
+        "kind": "parameter",
+        "id": "V"
+      }
     },
     {
-      "coordinate": "log_Ka"
+      "target": {
+        "kind": "parameter",
+        "id": "Ka"
+      }
     }
   ],
   "nuisance_treatment": {

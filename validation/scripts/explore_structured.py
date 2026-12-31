@@ -70,8 +70,8 @@ def mantra(*args):
 
 def explore(nuisance, points, summaries):
     request = {
-        "schema_version": "mantra.surface-exploration-request/v1alpha1", "anchor": {"kind": "model"},
-        "axes": [{"coordinate": "CL", "range": {"kind": "chart_offset_from_anchor", "min": -0.4, "max": 0.6}}],
+        "schema_version": "mantra.surface-exploration-request/v1alpha2", "anchor": {"kind": "model"},
+        "axes": [{"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-0.4, 0.6]}}],
         "nuisance_treatment": nuisance,
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
         "design": {"kind": "tensor_grid", "points_per_axis": points}, "summaries": summaries}

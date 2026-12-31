@@ -198,45 +198,7 @@ pub(crate) fn restrict_to_free_residuals(
 /// own (issues #98/#186) — this count must match `OmegaPrecomputedDerivatives::for_omega`'s own
 /// `m` exactly, since callers size `theta_dim` from this function independently of `for_omega`.
 pub fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
-    // Issue #199: a held-nonzero structural/residual parameter has no fitting coordinate — name
-    // only the free ones. `joint_blocks_from`'s own theta assembly (via
-    // `free_theta_prefix_positions`) selects the identical set, in the identical order, from the
-    // raw joint AD tensors, so this list and that function's `theta_gradient`/`theta_hessian`
-    // output always agree on both length and position.
-    let mut names = model.free_fixed_coordinate_labels();
-    names.extend(model.free_residual_coordinate_labels());
-    for (a, b) in model.omega_free_coordinate_entries() {
-        names.push(format!("omega_log_cholesky_{a}_{b}"));
-    }
-    // A FREM plan's covariate block (issue #212), after Omega: the moving basis carries these
-    // as chart coordinates, so the closures' theta order puts them here.
-    names.extend(model.frem_coordinate_labels());
-    // Pi's and Rho's free sub-blocks (issue #325): a held group is no coordinate, and with none held
-    // the free dimension is the whole.
-    for (a, b) in model.pi_free_coordinate_entries() {
-        names.push(format!("pi_log_cholesky_{a}_{b}"));
-    }
-    for (a, b) in model.rho_free_coordinate_entries() {
-        names.push(format!("rho_log_cholesky_{a}_{b}"));
-    }
-    // Issue #81 axis 1 phase 4b-ii-C: `sigma_group_log_cholesky_*`, empty for a plan without a
-    // group-level block (`group_dimension() == 0`), the same "empty when absent" convention
-    // `pi`/`rho` established — every eta-only/occasion-only closure, which never sees a
-    // group-bearing plan, is unaffected bit for bit.
-    if model.group_chain.len() == 1 {
-        // The tier's free sub-block (issue #325): a held group or cell is no coordinate.
-        for (a, b) in model.group_free_coordinate_entries(0) {
-            names.push(format!("sigma_group_log_cholesky_{a}_{b}"));
-        }
-    } else {
-        let t = model.group_dimension();
-        for a in 0..t {
-            for b in 0..=a {
-                names.push(format!("sigma_group_log_cholesky_{a}_{b}"));
-            }
-        }
-    }
-    names
+    mantra_model::chart_coordinate::labels_of(&model.chart_coordinates(&model.theta_blocks()))
 }
 
 /// One subject's implicit-function-theorem closure: `d(eta_hat)/d(theta)`, and the exact

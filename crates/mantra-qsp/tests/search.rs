@@ -4,8 +4,9 @@
 //! the denominators with their reasons and are never polished; the result is thread-invariant.
 
 use mantra_fit::global_search::{
-    BoxPolicy, CoordinateBox, CoordinateRange, GlobalSearchRequest, HeldCoordinates,
-    MultistartSpec, PolishSpec, SearchAlgorithm, SearchBudget, GLOBAL_SEARCH_REQUEST_SCHEMA,
+    BoxPolicy, CoordinateBox, CoordinateRange, CoordinateTarget, GlobalSearchRequest,
+    HeldCoordinates, MultistartSpec, PolishSpec, SearchAlgorithm, SearchBudget,
+    GLOBAL_SEARCH_REQUEST_SCHEMA,
 };
 use mantra_fit::OptimizerKind;
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
@@ -43,23 +44,21 @@ fn threads(n: usize) -> RuntimePolicy {
 const STARTS: usize = 12;
 
 /// A multistart over the estimated rate constants, one chart unit either way of the package's
-/// value, with `log_KSYN`'s box running far past any plausible synthesis rate: the starts with
+/// value, with `KSYN`'s box running far past any plausible synthesis rate: the starts with
 /// the largest values cannot be solved and are failed candidates.
 fn multistart(representatives: usize) -> GlobalSearchRequest {
     let offset = |label: &str| CoordinateBox {
-        label: label.into(),
-        range: CoordinateRange::Offset([-1.0, 1.0]),
+        target: CoordinateTarget::parameter(label),
+        range: CoordinateRange::chart_offset(-1.0, 1.0),
         scale: None,
     };
-    let mut coordinates: Vec<CoordinateBox> = [
-        "log_KON", "log_KOFF", "log_KINT", "log_KDEG", "log_KACT", "log_KS",
-    ]
-    .into_iter()
-    .map(offset)
-    .collect();
+    let mut coordinates: Vec<CoordinateBox> = ["KON", "KOFF", "KINT", "KDEG", "KACT", "KS"]
+        .into_iter()
+        .map(offset)
+        .collect();
     coordinates.push(CoordinateBox {
-        label: "log_KSYN".into(),
-        range: CoordinateRange::Absolute([-2.5, 60.0]),
+        target: CoordinateTarget::parameter("KSYN"),
+        range: CoordinateRange::chart(-2.5, 60.0),
         scale: None,
     });
     GlobalSearchRequest {
@@ -283,14 +282,14 @@ fn a_search_polishes_under_a_box_that_holds_its_starts_but_not_the_package_point
     let kon = search
         .coordinates
         .iter_mut()
-        .find(|coordinate| coordinate.label == "log_KON")
+        .find(|coordinate| coordinate.target == CoordinateTarget::parameter("KON"))
         .unwrap();
-    kon.range = CoordinateRange::Offset([0.5, 1.0]);
+    kon.range = CoordinateRange::chart_offset(0.5, 1.0);
     request.trust_region_step =
         mantra_fit::TrustRegionStep::Conventional(mantra_fit::ConventionalTrustRegion {
             bounds: vec![CoordinateBox {
-                label: "log_KON".into(),
-                range: CoordinateRange::Offset([0.25, 2.0]),
+                target: CoordinateTarget::parameter("KON"),
+                range: CoordinateRange::chart_offset(0.25, 2.0),
                 scale: None,
             }],
             scales: Vec::new(),

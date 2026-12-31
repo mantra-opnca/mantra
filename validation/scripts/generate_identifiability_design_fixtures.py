@@ -95,7 +95,7 @@ events = {
 (out / "amount_one_compartment.events.json").write_bytes((json.dumps(events, indent=2) + "\n").encode())
 print("wrote", out)
 
-REQUEST = "mantra.identifiability-request/v1alpha1"
+REQUEST = "mantra.identifiability-request/v1alpha2"
 ORAL = root / "validation/design_sampling/fixtures"
 
 

@@ -40,8 +40,8 @@ fn base() -> FitConfig {
 fn with_variance(mut config: FitConfig, case: &Case) -> FitConfig {
     let request = config.global_search.as_deref_mut().unwrap();
     request.coordinates.push(CoordinateBox {
-        label: case.variance.into(),
-        range: CoordinateRange::Offset([-0.5, 0.5]),
+        target: case.variance_target(),
+        range: CoordinateRange::chart_offset(-0.5, 0.5),
         scale: None,
     });
     config
@@ -195,7 +195,7 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
         &mut config.global_search.as_deref_mut().unwrap().algorithm
     {
         spec.engineering.scale_profile = Some(mantra_fit::global_search::ScaleProfileSpec {
-            coordinate: "log_V".into(),
+            target: mantra_fit::global_search::CoordinateTarget::parameter("V"),
             rule: mantra_fit::global_search::ScaleProfileRule::LikelihoodProfile,
         });
     }

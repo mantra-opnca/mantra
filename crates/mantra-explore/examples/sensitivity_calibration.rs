@@ -36,10 +36,10 @@ fn main() {
     let labels: Vec<String> = (0..d).map(|i| format!("x{i}")).collect();
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: labels.clone(),
+        coordinates: labels.iter().map(ChartCoordinate::unmodelled).collect(),
         natural_parameter_names: labels.clone(),
         anchor: vec![0.0; d],
-        charts: vec!["identity".into(); d],
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: None,
@@ -60,8 +60,8 @@ fn main() {
             axes: labels
                 .iter()
                 .map(|c| AxisSpec {
-                    coordinate: c.clone(),
-                    range: Some(AxisRange::ChartAbsolute { min: lo, max: hi }),
+                    target: CoordinateTarget::parameter(c),
+                    range: Some(CoordinateRange::chart(lo, hi)),
                 })
                 .collect(),
             nuisance_treatment: NuisanceTreatment::HeldAtAnchor,

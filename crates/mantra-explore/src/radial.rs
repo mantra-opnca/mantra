@@ -7,6 +7,8 @@
 
 use crate::report::*;
 use crate::request::*;
+use mantra_model::chart_coordinate::{ChartCoordinate, ChartLaw};
+use mantra_model::ParameterDomain;
 use mantra_types::math;
 use nalgebra::{DMatrix, DVector};
 
@@ -197,7 +199,7 @@ pub(crate) fn plan(
     profiled: bool,
     coordinates: &[String],
     idx: &[usize],
-    charts: &[String],
+    chart: &[ChartCoordinate],
     anchor: &[f64],
     metric: &MetricFn<'_>,
 ) -> Result<RadialPlan, String> {
@@ -205,7 +207,10 @@ pub(crate) fn plan(
     let (g, block) = restricted(&full, idx, profiled)?;
     let (labels, vectors) = directions(kind, &g, coordinates)?;
     let x0: Vec<f64> = idx.iter().map(|&i| anchor[i]).collect();
-    let is_log: Vec<bool> = idx.iter().map(|&i| charts[i] == "log_positive").collect();
+    let is_log: Vec<bool> = idx
+        .iter()
+        .map(|&i| chart[i].law == ChartLaw::Domain(ParameterDomain::Positive))
+        .collect();
     let mut points = vec![RayPoint {
         tag: RadialTag {
             direction: None,

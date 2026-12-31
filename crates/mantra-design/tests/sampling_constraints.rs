@@ -32,9 +32,9 @@ fn base() -> Value {
         "schema_version": EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
         "information": {"operator": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
                         "local_point": {"coordinates": [
-                            {"label": "log_CL", "natural_value": 4.0},
-                            {"label": "log_V", "natural_value": 20.0},
-                            {"label": "log_Ka", "natural_value": 1.2}]}},
+                            {"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0},
+                            {"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0},
+                            {"target": {"kind": "parameter", "id": "Ka"}, "natural_value": 1.2}]}},
         "design": {"horizon": {"start": 0.0, "end": 24.0},
                    "groups": [{"id": "all", "subjects": subjects(), "samples": [
                        {"id": "s1", "time": 2.0}, {"id": "s2", "time": 6.0}, {"id": "s3", "time": 12.0}]}]},
@@ -237,8 +237,7 @@ fn a_fixed_sample_cannot_move() {
 fn optional_samples_count_limits_and_budgets_are_discrete_choices() {
     let mut request = base();
     // Two samples inform CL and V with Ka known (the principal block), so both branches are evaluable.
-    request["parameters"] =
-        json!({"treatment": {"treatment": "principal_block", "interest": ["log_CL", "log_V"]}});
+    request["parameters"] = json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]}});
     request["design"]["groups"][0]["samples"][2]["role"] = json!("optional");
     request["design"]["groups"][0]["samples"][2]["cost"] = json!(1.0);
     let report = run_value(request.clone()).unwrap();

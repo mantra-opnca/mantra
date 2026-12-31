@@ -31,6 +31,7 @@ pub(crate) mod structured;
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_data::SegmentedPopulation;
+use mantra_model::chart_coordinate::{find_coordinate, ChartCoordinate, ChartLaw};
 use mantra_model::ExecutableModelPlan;
 use mantra_model::RuntimePolicy;
 use mantra_types::{MantraError, Result};
@@ -179,11 +180,12 @@ pub fn search_with_local(
                 context.pilot = None;
                 context.streams = base_streams.clone();
             }
-            let profiled = spec
-                .engineering
-                .scale_profile
-                .as_ref()
-                .and_then(|profile| space.labels.iter().position(|l| *l == profile.coordinate));
+            let profiled = spec.engineering.scale_profile.as_ref().and_then(|profile| {
+                space
+                    .coordinates
+                    .iter()
+                    .position(|c| c.is_named_by(&profile.target))
+            });
             let mut algorithm = Gage::new(spec, space, request.box_policy, seeds, false)?
                 .without_spread_on(profiled);
             if spec.engineering.pilot_runs.is_some() {
@@ -501,23 +503,25 @@ fn scale_profiler(
     space: &SearchSpace,
     profile: &ScaleProfileSpec,
 ) -> Result<objective::ScaleProfiler> {
-    let coordinate = space
-        .labels
-        .iter()
-        .position(|label| *label == profile.coordinate)
-        .ok_or_else(|| {
-            MantraError::Validation(format!(
-                "global search: scale_profile names {}, which is not a searched coordinate",
-                profile.coordinate
-            ))
-        })?;
-    let parameter = profile.coordinate.strip_prefix("log_").ok_or_else(|| {
-        MantraError::Validation(format!(
-            "global search: scale_profile names {}, which is not the log chart of a positive \
-             parameter",
-            profile.coordinate
-        ))
-    })?;
+    let coordinate = find_coordinate(
+        "global search: scale_profile, among the searched coordinates",
+        &space.coordinates,
+        Some(plan),
+        &profile.target,
+    )?;
+    let parameter = match &space.coordinates[coordinate] {
+        ChartCoordinate {
+            target: CoordinateTarget::Parameter { id },
+            law: ChartLaw::Domain(mantra_model::ParameterDomain::Positive),
+            ..
+        } => id.0.as_str(),
+        other => {
+            return Err(MantraError::Validation(format!(
+                "global search: scale_profile names {}, which is not a positive parameter",
+                other.target
+            )))
+        }
+    };
     let separation = mantra_model::scale_separation::prove_scale_separation(&plan.model, parameter)
         .map_err(|reason| {
             MantraError::Validation(format!(
@@ -767,9 +771,8 @@ pub(crate) fn run(
                 point: fit
                     .model
                     .compile()
-                    .and_then(|plan| seed_values_at(&plan, population, &space.labels))
-                    .ok()
-                    .map(|values| values.into_iter().map(|value| value.value).collect()),
+                    .and_then(|plan| point_at(&plan, population, &space.coordinates))
+                    .ok(),
                 result: Some(Box::new(fit)),
                 structured_result: None,
                 failure: None,
@@ -942,10 +945,10 @@ impl LocalSolver for FitLocalSolver<'_> {
         let point = fit
             .model
             .compile()
-            .and_then(|plan| seed_values_at(&plan, self.population, &self.space.labels));
+            .and_then(|plan| point_at(&plan, self.population, &self.space.coordinates));
         match point {
-            Ok(values) => LocalSolve {
-                point: Some(values.into_iter().map(|value| value.value).collect()),
+            Ok(point) => LocalSolve {
+                point: Some(point),
                 objective: Some(fit.objective),
                 converged: fit.converged,
                 iterations: fit.iterations.len(),
@@ -1110,12 +1113,12 @@ pub fn probe_config(
         return config.clone();
     }
     let coordinates = plan
-        .free_fixed_coordinate_labels()
+        .chart_coordinates(&[mantra_model::chart_coordinate::ChartBlock::Fixed])
         .into_iter()
         .zip(crate::chart_units::fixed_chart_units(plan))
-        .map(|(label, unit)| CoordinateBox {
-            label,
-            range: CoordinateRange::Offset([-0.05, 0.05]),
+        .map(|(coordinate, unit)| CoordinateBox {
+            target: coordinate.target,
+            range: CoordinateRange::chart_offset(-0.05, 0.05),
             // A search asks for the unit of a coordinate that has none of its own.
             scale: (unit == crate::chart_units::ChartUnit::OwnEntry).then_some(1.0),
         })
@@ -1223,16 +1226,79 @@ pub fn polished_probe_config(
     probe
 }
 
-/// The values of `labels` at `plan`'s own point, in chart coordinates: a seed taken from a fitted
-/// model (an attempt's estimates, issue #306), on a single-level plan or a structured one (issue
-/// #314). A label the plan has no coordinate for is refused.
+/// The values of `targets` at `plan`'s own point: a seed taken from a fitted model (an attempt's
+/// estimates, issue #306), on a single-level plan or a structured one (issue #314). A target the
+/// plan has no coordinate for is refused.
 pub fn seed_values_at(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
-    labels: &[String],
+    targets: &[CoordinateTarget],
 ) -> Result<Vec<SeedValue>> {
+    let (coordinates, values) = chart_at(plan, population)?;
+    targets
+        .iter()
+        .map(|target| {
+            let index = find_coordinate(
+                "global search: the seed's model",
+                &coordinates,
+                Some(plan),
+                target,
+            )?;
+            Ok(SeedValue {
+                target: target.clone(),
+                value: ScaledValue::Chart(values[index]),
+            })
+        })
+        .collect()
+}
+
+/// `plan`'s own point in the coordinates of another plan of the same model.
+fn point_at(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    coordinates: &[ChartCoordinate],
+) -> Result<Vec<f64>> {
+    let (own, values) = chart_at(plan, population)?;
+    values_in(&own, &values, coordinates)
+}
+
+/// The values of `coordinates` at `chart`'s own point.
+fn values_of(chart: &dyn SearchChart, coordinates: &[ChartCoordinate]) -> Result<Vec<f64>> {
+    values_in(
+        &chart.chart_coordinates()?,
+        &chart.coordinates()?,
+        coordinates,
+    )
+}
+
+fn values_in(
+    own: &[ChartCoordinate],
+    values: &[f64],
+    coordinates: &[ChartCoordinate],
+) -> Result<Vec<f64>> {
+    coordinates
+        .iter()
+        .map(|coordinate| {
+            own.iter()
+                .position(|c| c.is_same_place(&coordinate.target))
+                .map(|index| values[index])
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "global search: the fitted model has no coordinate for {}",
+                        coordinate.target
+                    ))
+                })
+        })
+        .collect()
+}
+
+/// `plan`'s chart and its point there, in the order of its latent structure's closure.
+fn chart_at(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Result<(Vec<ChartCoordinate>, Vec<f64>)> {
     let structure = mantra_engine::latent_structure(plan, "seed_values_at")?;
-    let (names, values) = if structure == mantra_engine::LatentStructure::SingleLevel {
+    if structure == mantra_engine::LatentStructure::SingleLevel {
         let policy = RuntimePolicy::default();
         let field = crate::geometric_uncertainty::PopulationMetricField::new(
             plan,
@@ -1242,29 +1308,15 @@ pub fn seed_values_at(
             1e-4,
             0.0,
         )?;
-        (field.parameter_names()?, field.coordinates()?)
-    } else {
-        // An occasion- or group-level plan's chart (issue #314).
-        use space::SearchChart;
-        let chart = structured::StructuredChart {
-            structure,
-            base: plan,
-        };
-        (chart.parameter_names()?, chart.coordinates()?)
+        return Ok((field.chart_coordinates(), field.coordinates()?));
+    }
+    // An occasion- or group-level plan's chart (issue #314).
+    let chart = structured::StructuredChart {
+        structure,
+        base: plan,
     };
-    labels
-        .iter()
-        .map(|label| {
-            let index = names.iter().position(|name| name == label).ok_or_else(|| {
-                MantraError::Validation(format!(
-                    "global search: the seed's model has no coordinate {label} (it has: {})",
-                    names.join(", ")
-                ))
-            })?;
-            Ok(SeedValue {
-                label: label.clone(),
-                value: values[index],
-            })
-        })
-        .collect()
+    Ok((
+        SearchChart::chart_coordinates(&chart)?,
+        SearchChart::coordinates(&chart)?,
+    ))
 }

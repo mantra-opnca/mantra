@@ -55,7 +55,7 @@ fn boxes(labels: &[String], range: CoordinateRange) -> Vec<CoordinateBox> {
     labels
         .iter()
         .map(|label| CoordinateBox {
-            label: label.clone(),
+            target: CoordinateTarget::parameter(label),
             range,
             scale: None,
         })
@@ -197,7 +197,7 @@ fn analytic(full: bool) -> Value {
             for seed in 0..runs {
                 let req = request(
                     algorithm.clone(),
-                    boxes(&space.labels, CoordinateRange::Absolute([-5.0, 5.0])),
+                    boxes(&space.labels, CoordinateRange::chart(-5.0, 5.0)),
                     budget,
                     1_000 + seed as u64,
                     InventorySpec {
@@ -265,40 +265,48 @@ fn s3() -> (mantra_model::ExecutableModelPlan, SegmentedPopulation) {
     )
 }
 
+/// The one random effect's variance.
+fn s3_variance() -> CoordinateTarget {
+    let (plan, _) = s3();
+    plan.chart_coordinates(&[mantra_model::chart_coordinate::ChartBlock::Omega])[0]
+        .target
+        .clone()
+}
+
 fn s3_request(algorithm: SearchAlgorithm, evaluations: usize, polish: bool) -> GlobalSearchRequest {
     let mut req = request(
         algorithm,
         vec![
             CoordinateBox {
-                label: "log_KA".into(),
-                range: CoordinateRange::Absolute([-4.6, 1.6]),
+                target: CoordinateTarget::parameter("KA"),
+                range: CoordinateRange::chart(-4.6, 1.6),
                 scale: None,
             },
             CoordinateBox {
-                label: "log_KE".into(),
-                range: CoordinateRange::Absolute([-4.6, 1.6]),
+                target: CoordinateTarget::parameter("KE"),
+                range: CoordinateRange::chart(-4.6, 1.6),
                 scale: None,
             },
             CoordinateBox {
-                label: "log_A".into(),
-                range: CoordinateRange::Offset([-1.5, 1.5]),
+                target: CoordinateTarget::parameter("A"),
+                range: CoordinateRange::chart_offset(-1.5, 1.5),
                 scale: None,
             },
             // The residual scales and the variance too, so that candidates are ranked by the
             // objective the polish minimizes.
             CoordinateBox {
-                label: "log_SIGMA_ADD".into(),
-                range: CoordinateRange::Offset([-2.0, 2.0]),
+                target: CoordinateTarget::parameter("SIGMA_ADD"),
+                range: CoordinateRange::chart_offset(-2.0, 2.0),
                 scale: None,
             },
             CoordinateBox {
-                label: "log_SIGMA_PROP".into(),
-                range: CoordinateRange::Offset([-2.0, 2.0]),
+                target: CoordinateTarget::parameter("SIGMA_PROP"),
+                range: CoordinateRange::chart_offset(-2.0, 2.0),
                 scale: None,
             },
             CoordinateBox {
-                label: "omega_log_cholesky_0_0".into(),
-                range: CoordinateRange::Offset([-2.0, 2.0]),
+                target: s3_variance(),
+                range: CoordinateRange::chart_offset(-2.0, 2.0),
                 scale: None,
             },
         ],

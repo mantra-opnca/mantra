@@ -276,7 +276,7 @@ The report is bitwise identical for `--threads 1` and `--threads 4` (`crates/man
 | path | what |
 |---|---|
 | `fixtures/oral.{model,events}.json`, `fixtures/iv_bolus.{model,events}.json` | model packages and event templates |
-| `fixtures/oral.design-request.json`, `fixtures/iv_bolus.design-request.json` | versioned `mantra.experimental-design-request/v1alpha2` |
+| `fixtures/oral.design-request.json`, `fixtures/iv_bolus.design-request.json` | versioned `mantra.experimental-design-request/v1alpha3` |
 | `reports/oracle.json` | independent analytical reference |
 | `reports/oral.design-report.json`, `reports/iv_bolus.design-report.json` | `mantra.experimental-design-report/v1alpha2`: fingerprints, every branch, start and trace, comparators, reference, per-world information and criterion, time-derivative check, selected event document with lineage, replicate-level results |
 | `assets/*.png` | figures above |

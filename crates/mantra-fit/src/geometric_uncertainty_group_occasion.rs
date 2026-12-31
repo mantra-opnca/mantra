@@ -121,6 +121,11 @@ pub struct GroupOccasionMetricField<'a> {
 }
 
 impl<'a> GroupOccasionMetricField<'a> {
+    /// The plan the field is read at.
+    pub fn model(&self) -> &ExecutableModelPlan {
+        self.model
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         model: &'a ExecutableModelPlan,

@@ -1,5 +1,5 @@
 {
- "schema_version": "mantra.experimental-design-request/v1alpha2",
+ "schema_version": "mantra.experimental-design-request/v1alpha3",
  "information": {
   "operator": {
    "kind": "first_order_fisher_rao",
@@ -8,27 +8,48 @@
   "local_point": {
    "coordinates": [
     {
-     "label": "A",
+     "target": {
+      "kind": "parameter",
+      "id": "A"
+     },
      "natural_value": 10.0
     },
     {
-     "label": "B",
+     "target": {
+      "kind": "parameter",
+      "id": "B"
+     },
      "natural_value": 0.5
     },
     {
-     "label": "log_SIGMA_ADD",
+     "target": {
+      "kind": "parameter",
+      "id": "SIGMA_ADD"
+     },
      "natural_value": 0.3
     },
     {
-     "label": "omega_log_cholesky_0_0",
+     "target": {
+      "kind": "variance",
+      "effect": "ETA_A"
+     },
      "natural_value": 1.0
     },
     {
-     "label": "omega_log_cholesky_1_0",
+     "target": {
+      "kind": "covariance",
+      "effects": [
+       "ETA_B",
+       "ETA_A"
+      ]
+     },
      "natural_value": 0.05
     },
     {
-     "label": "omega_log_cholesky_1_1",
+     "target": {
+      "kind": "variance",
+      "effect": "ETA_B"
+     },
      "natural_value": 0.04
     }
    ]

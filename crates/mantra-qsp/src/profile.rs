@@ -25,6 +25,7 @@ use mantra_fit::deterministic_calibration::{
 };
 use mantra_identifiability::{analyze_matrix, Combination, SpectrumAssessment, ThresholdSpec};
 use mantra_information::InformationKind;
+use mantra_model::chart_coordinate::{labels_of, ChartBlock, ChartCoordinate};
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId};
 use schemars::JsonSchema;
@@ -275,8 +276,8 @@ pub fn profile(
         let candidate = surface.at(c).map_err(|error| error.to_string())?;
         Ok(surface.values(&candidate))
     };
-    let labels = surface.labels();
-    let charts = surface.charts();
+    let coordinates = surface.coordinates();
+    let labels = labels_of(&coordinates);
     let description = match &cost {
         Some(_) => format!(
             "{name}: {}; the model deterministic given the parameters, the residual \
@@ -292,10 +293,10 @@ pub fn profile(
     let anchor_point = surface.anchor();
     let context = SurfaceContext {
         anchor_kind: anchor_kind.into(),
-        coordinate_labels: labels.clone(),
+        coordinates,
+        plan: Some(surface.plan),
         natural_parameter_names: surface.ids().into_iter().map(|id| id.0).collect(),
         anchor: anchor_point.clone(),
-        charts,
         evaluand_description: description,
         gradient_objective: None,
         objective_name: Some(name.into()),
@@ -366,36 +367,12 @@ impl Surface<'_> {
         anchor
     }
 
-    fn labels(&self) -> Vec<String> {
-        let mut labels = self.plan.fixed_coordinate_labels();
+    fn coordinates(&self) -> Vec<ChartCoordinate> {
+        let mut blocks = vec![ChartBlock::Fixed];
         if self.residuals {
-            labels.extend(self.plan.residual_coordinate_labels());
+            blocks.push(ChartBlock::Residual);
         }
-        labels
-    }
-
-    fn charts(&self) -> Vec<String> {
-        let plan = self.plan;
-        let mut charts: Vec<String> = plan
-            .fixed_parameter_ids
-            .iter()
-            .map(|id| {
-                plan.model
-                    .parameters
-                    .iter()
-                    .find(|p| p.id == *id)
-                    .map_or("unknown", |p| p.domain.chart_name())
-                    .to_string()
-            })
-            .collect();
-        if self.residuals {
-            charts.extend(
-                plan.residual_parameter_ids()
-                    .iter()
-                    .map(|id| plan.residual_coordinate_domain(id).chart_name().to_string()),
-            );
-        }
-        charts
+        self.plan.chart_coordinates(&blocks)
     }
 
     fn at(&self, c: &[f64]) -> Result<ExecutableModelPlan> {

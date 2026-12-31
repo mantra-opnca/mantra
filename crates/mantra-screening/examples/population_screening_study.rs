@@ -552,6 +552,7 @@ fn transformed(base: &[u8], operations: &[TransformOperation]) -> Vec<u8> {
 
 fn add_peripheral(q: f64, vp: f64) -> TransformOperation {
     TransformOperation::AddPeripheral {
+        individuals: None,
         clearance: param("Q", q, "L/h"),
         volume: param("VP", vp, "L"),
     }
@@ -559,6 +560,7 @@ fn add_peripheral(q: f64, vp: f64) -> TransformOperation {
 
 fn add_second_peripheral(q: f64, vp: f64) -> TransformOperation {
     TransformOperation::AddPeripheral {
+        individuals: None,
         clearance: param("Q2", q, "L/h"),
         volume: param("VP2", vp, "L"),
     }
@@ -816,6 +818,7 @@ fn per_dose_rule() -> mantra_model::OccasionRule {
 /// Lumped inter-occasion variability on clearance: one eta per dosing occasion of three.
 fn lumped_iov_on_clearance(variance: f64) -> TransformOperation {
     TransformOperation::AddIovLumped {
+        effects: None,
         id: "CL_IOV".into(),
         individual_parameter: "CL_i".into(),
         block: "IIV".into(),

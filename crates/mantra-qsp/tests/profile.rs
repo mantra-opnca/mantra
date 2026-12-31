@@ -4,9 +4,9 @@
 //! as an open profile and a null direction of the named operator.
 
 use mantra_explore::{
-    AnchorSpec, AxisRange, AxisSpec, DesignSpec, EvaluandKind, EvaluandSpec, ExplorationRequest,
-    Lineage, NuisanceTreatment, ProfilePolicy, SummaryResult, SummarySpec, SuppliedObjective,
-    SURFACE_EXPLORATION_REQUEST_SCHEMA,
+    AnchorSpec, AxisSpec, CoordinateRange, CoordinateTarget, DesignSpec, EvaluandKind,
+    EvaluandSpec, ExplorationRequest, Lineage, NuisanceTreatment, ProfilePolicy, SummaryResult,
+    SummarySpec, SuppliedObjective, SURFACE_EXPLORATION_REQUEST_SCHEMA,
 };
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 use mantra_qsp::fit::fit;
@@ -145,11 +145,8 @@ fn exploration(
         marginal_approximation: Default::default(),
         anchor: AnchorSpec::FitReport,
         axes: vec![AxisSpec {
-            coordinate: coordinate.into(),
-            range: Some(AxisRange::ChartOffsetFromAnchor {
-                min: -half_width,
-                max: half_width,
-            }),
+            target: CoordinateTarget::parameter(coordinate),
+            range: Some(CoordinateRange::chart_offset(-half_width, half_width)),
         }],
         nuisance_treatment: NuisanceTreatment::Profiled {
             profile: ProfilePolicy::default(),
@@ -206,7 +203,7 @@ fn the_likelihood_profile_is_named_and_reads_a_wilks_interval() {
         &measurements(),
         &request,
         Some(&fitted),
-        &exploration("log_KON", 0.3, 7, true),
+        &exploration("KON", 0.3, 7, true),
         &policy(),
         lineage(),
     )
@@ -289,7 +286,7 @@ fn a_product_the_data_cannot_separate_is_a_null_direction_and_an_open_profile() 
         &measurements(),
         &request,
         Some(&fitted),
-        &exploration("log_SCALE", 1.0, 5, true),
+        &exploration("SCALE", 1.0, 5, true),
         &policy(),
         lineage(),
     )
@@ -340,7 +337,7 @@ fn a_relative_cost_takes_no_wilks_set() {
         &measurements(),
         &request,
         Some(&fitted),
-        &exploration("log_KON", 0.5, 3, true),
+        &exploration("KON", 0.5, 3, true),
         &policy(),
         lineage(),
     )
@@ -355,7 +352,7 @@ fn a_relative_cost_takes_no_wilks_set() {
 #[test]
 fn a_disagreeing_declaration_is_refused() {
     let (package, request) = (package(), request("request.json"));
-    let mut named = exploration("log_KON", 0.5, 3, false);
+    let mut named = exploration("KON", 0.5, 3, false);
     named.evaluands[0].supplied = Some(SuppliedObjective {
         name: "WeightedResidualCost".into(),
         likelihood_scale: true,
@@ -380,7 +377,7 @@ fn a_disagreeing_declaration_is_refused() {
         &measurements(),
         &request,
         None,
-        &exploration("log_KON", 0.5, 3, false),
+        &exploration("KON", 0.5, 3, false),
         &policy(),
         lineage(),
     )

@@ -151,6 +151,8 @@ Analysis requests and research capabilities:
 - **Method credits** (#427, `docs/references/README.md`, `mantra references`): a new or changed
   method updates `docs/references/methods.json` and `bibliography.json` in the same commit; only
   credits checked in the text are shown, and `tests/attribution.rs` fails on an unmapped surface.
+- **Coordinates by declared id** (#507 to #511, `docs/model-authoring.md`, `mantra model coordinates`): a
+  request names a parameter or effect with a stated scale, never a label; the listing previews its limits.
 - **Command catalog** (#430, `mantra commands`, `mantra.command-spec/v1alpha1`): the parser's own
   listing that R generates its functions from.
 - **QSP calibration** (#329, `docs/qsp.md`, `mantra qsp`): a protocol's experiments as
@@ -179,6 +181,7 @@ The authoritative, tool-agnostic list of invariants is [`AGENTS.md`](AGENTS.md).
 `docs/agent-context/scientific-constraints.md`, before touching model, engine, information, fit or
 geometry code: the bullets below are headings for rules stated there, not the rules. In short:
 
+- An id carries no meaning: nothing is read from how a name is spelled, and no user types a name MANTRA built (#507).
 - A quantity like "the FIM" always states its expectation, chart and random-effect treatment.
 - Missing, censored, excluded, dose and observed are distinct record states, never merged or dropped.
 - Model, data binding, analysis request and runtime policy are separate artifacts.
@@ -364,7 +367,7 @@ cargo run -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.js
   (`validation/r_cli_parity/`) unless it is `interactive` or writes a project store.
 - `just check` runs the code-harmonization census (#339, `docs/code-harmonization-g3.md`). It fails
   on an unallowlisted wildcard arm over a catalog enum, an objective name written as a literal
-  outside its owning constant, a schema identifier held by two constants, a crate missing from the
+  outside its owning constant, a prefix or suffix test for a naming convention, a schema identifier held by two constants, a crate missing from the
   repo map above and its long form, and a script optimizer list the catalog does not accept.
 - A new on-demand recipe needs a class in `validation/on_demand.json`.
 - Never edit `validation/dag.json` by hand (#499). After adding, removing or moving a line of

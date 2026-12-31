@@ -72,6 +72,7 @@ fn add_peripheral_turns_the_oral_model_into_a_compiling_two_compartment_model() 
     let out = apply_operations(
         &oral(),
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: param("Q", 2.0, "L/h"),
             volume: param("VP", 40.0, "L"),
         }],
@@ -114,6 +115,7 @@ fn add_peripheral_turns_the_oral_model_into_a_compiling_two_compartment_model() 
     let three = apply_operations(
         &out.bytes,
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: param("Q2", 1.0, "L/h"),
             volume: param("VP2", 60.0, "L"),
         }],
@@ -131,6 +133,7 @@ fn add_peripheral_turns_the_oral_model_into_a_compiling_two_compartment_model() 
     let clash = apply_operations(
         &oral(),
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: param("V", 2.0, "L/h"),
             volume: param("VP", 40.0, "L"),
         }],
@@ -361,6 +364,7 @@ fn every_operation_word_is_its_serde_tag() {
             value: 0.0,
         },
         TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: param("Q", 1.0, "L/h"),
             volume: param("V2", 1.0, "L"),
         },
@@ -1309,6 +1313,7 @@ fn add_peripheral_reaches_a_mammillary_and_an_intravenous_component_and_refuses_
     let out = edit(
         &two,
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: q.clone(),
             volume: v.clone(),
         }],
@@ -1326,6 +1331,7 @@ fn add_peripheral_reaches_a_mammillary_and_an_intravenous_component_and_refuses_
     let out = edit(
         &iv,
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: q.clone(),
             volume: v.clone(),
         }],
@@ -1345,6 +1351,7 @@ fn add_peripheral_reaches_a_mammillary_and_an_intravenous_component_and_refuses_
     assert!(refused(
         &bytes,
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: q.clone(),
             volume: v.clone()
         }]
@@ -1357,6 +1364,7 @@ fn add_peripheral_reaches_a_mammillary_and_an_intravenous_component_and_refuses_
     assert!(refused(
         &bytes,
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: q.clone(),
             volume: v.clone()
         }]
@@ -1372,6 +1380,7 @@ fn add_peripheral_reaches_a_mammillary_and_an_intravenous_component_and_refuses_
     assert!(refused(
         &bytes,
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: q.clone(),
             volume: v.clone()
         }]
@@ -1381,6 +1390,7 @@ fn add_peripheral_reaches_a_mammillary_and_an_intravenous_component_and_refuses_
     assert!(refused(
         &generic,
         &[TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: q,
             volume: v
         }]
@@ -1798,6 +1808,7 @@ fn add_iov_lumped_adds_tied_occasion_etas_that_compile_to_a_lumped_plan() {
     let out = edit(
         &oral(),
         &[TransformOperation::AddIovLumped {
+            effects: None,
             id: "CL_IOV".into(),
             individual_parameter: "CL_i".into(),
             block: "IIV".into(),
@@ -1864,6 +1875,7 @@ fn add_iov_lumped_adds_tied_occasion_etas_that_compile_to_a_lumped_plan() {
     let error = apply_operations(
         &oral(),
         &[TransformOperation::AddIovLumped {
+            effects: None,
             id: "CL_IOV".into(),
             individual_parameter: "CL_i".into(),
             block: "IIV".into(),
@@ -1878,6 +1890,7 @@ fn add_iov_lumped_adds_tied_occasion_etas_that_compile_to_a_lumped_plan() {
         "{error}"
     );
     let op = TransformOperation::AddIovLumped {
+        effects: None,
         id: "CL_IOV".into(),
         individual_parameter: "CL_i".into(),
         block: "IIV".into(),
@@ -1914,6 +1927,7 @@ fn free_covariances(bytes: &[u8]) -> Vec<(String, String)> {
 #[test]
 fn no_occasion_eta_of_add_iov_lumped_covaries_with_anything() {
     let lumped = |id: &str, individual: &str, block: &str| TransformOperation::AddIovLumped {
+        effects: None,
         id: id.into(),
         individual_parameter: individual.into(),
         block: block.into(),
@@ -2333,6 +2347,7 @@ fn split_cl(classes: &[&str], values: &[f64]) -> TransformOperation {
             initial: vec![1.0 / classes.len() as f64; classes.len()],
         },
         split: vec![MixtureSplit {
+            ids: None,
             parameter: "CL".into(),
             values: values.to_vec(),
         }],
@@ -2421,6 +2436,7 @@ fn mixture_operations_refuse_by_name_what_they_cannot_write() {
                 values: vec![0.5, 0.5],
             },
             split: vec![MixtureSplit {
+                ids: None,
                 parameter: "NOPE".into(),
                 values: vec![1.0, 2.0],
             }],

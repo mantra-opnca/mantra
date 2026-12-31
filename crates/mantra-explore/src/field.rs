@@ -22,6 +22,7 @@ use mantra_fit::geometric_uncertainty_group_occasion::{
 use mantra_fit::geometric_uncertainty_occasion::{
     OccasionExperimentalMetricKind, OccasionMetricField,
 };
+use mantra_model::chart_coordinate::{ChartBlock, ChartCoordinate};
 use mantra_model::{ApproximationKind, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::Result;
 
@@ -219,44 +220,40 @@ impl<'a> SurfaceField<'a> {
         })
     }
 
-    /// The chart each coordinate is expressed in, from the structure's own parameter descriptors.
-    /// `None` for the plain structure, whose coordinate labels carry their chart. A structured
-    /// field names coordinates by the natural parameter they move (`CL`, `pi_variance[..]`) while
-    /// the coordinate itself is the log / log-Cholesky chart value, so an axis range is in chart
-    /// units and the report must say which chart.
-    pub(crate) fn coordinate_charts(&self) -> Result<Option<Vec<String>>> {
-        let charts: Vec<String> = match self {
-            Self::Plain(_) => return Ok(None),
-            Self::Occasion(f) => f
-                .natural_parameter_descriptors()?
-                .into_iter()
-                .map(|d| d.chart)
-                .collect(),
-            Self::Group(f) => f
-                .natural_parameter_descriptors()?
-                .into_iter()
-                .map(|d| d.chart)
-                .collect(),
-            Self::GroupChain(f) => f
-                .natural_parameter_descriptors()?
-                .into_iter()
-                .map(|d| d.chart)
-                .collect(),
-            Self::GroupOccasion(f) => f
-                .natural_parameter_descriptors()?
-                .into_iter()
-                .map(|d| d.chart)
-                .collect(),
+    /// The chart's coordinates in the field's own order: what each moves and its law. A
+    /// structured field labels a coordinate by the natural parameter it moves (`CL`,
+    /// `pi_variance[..]`), which its report keeps as display text.
+    pub(crate) fn chart_coordinates(&self) -> Result<Vec<ChartCoordinate>> {
+        let structured = |plan: &ExecutableModelPlan| {
+            let mut blocks = vec![
+                ChartBlock::Fixed,
+                ChartBlock::Omega,
+                ChartBlock::Pi,
+                ChartBlock::Rho,
+            ];
+            blocks.extend((0..plan.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+            blocks.push(ChartBlock::Residual);
+            plan.chart_coordinates(&blocks)
         };
-        if charts.len() != self.coordinates()?.len() {
+        let mut coordinates = match self {
+            Self::Plain(f) => return Ok(f.chart_coordinates()),
+            Self::Occasion(f) => structured(f.model()),
+            Self::Group(f) => structured(f.model()),
+            Self::GroupChain(f) => structured(f.model()),
+            Self::GroupOccasion(f) => structured(f.model()),
+        };
+        let labels = self.parameter_names()?;
+        if labels.len() != coordinates.len() {
             return Err(mantra_types::MantraError::Validation(format!(
-                "the structure declares {} natural parameters for {} chart coordinates; their \
-                 charts cannot be paired one to one",
-                charts.len(),
-                self.coordinates()?.len()
+                "the structure names {} coordinates and its chart has {}",
+                labels.len(),
+                coordinates.len()
             )));
         }
-        Ok(Some(charts))
+        for (coordinate, label) in coordinates.iter_mut().zip(labels) {
+            coordinate.label = label;
+        }
+        Ok(coordinates)
     }
 
     pub(crate) fn natural_values_at(&self, c: &[f64]) -> Result<Vec<f64>> {

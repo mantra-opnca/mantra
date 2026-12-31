@@ -2286,6 +2286,8 @@ mod tests {
                 .collect(),
             entries: entries.to_vec(),
             base: vec![0.0; entries.len()],
+            targets: Vec::new(),
+            laws: Vec::new(),
         }
     }
 

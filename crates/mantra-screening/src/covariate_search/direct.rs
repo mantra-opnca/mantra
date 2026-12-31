@@ -189,10 +189,12 @@ pub(crate) fn fitted_values(
         .filter_map(|p| {
             value(base, &p.id.0).map(|base| SharedValue {
                 coordinate: p.id.0.clone(),
+                target: Some(mantra_model::CoordinateTarget::parameter(p.id.0.as_str())),
                 value: p.value,
                 base,
-                natural: None,
-                natural_base: None,
+                natural: Some(p.value),
+                natural_base: Some(base),
+                natural_unavailable: None,
             })
         })
         .collect();

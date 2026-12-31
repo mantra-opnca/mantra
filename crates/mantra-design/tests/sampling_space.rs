@@ -24,9 +24,9 @@ fn base(designs: Value) -> Value {
         "schema_version": EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
         "information": {"operator": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
                         "local_point": {"coordinates": [
-                            {"label": "log_CL", "natural_value": 4.0},
-                            {"label": "log_V", "natural_value": 20.0},
-                            {"label": "log_Ka", "natural_value": 1.2}]}},
+                            {"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0},
+                            {"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0},
+                            {"target": {"kind": "parameter", "id": "Ka"}, "natural_value": 1.2}]}},
         "design": {"horizon": {"start": 0.0, "end": 24.0},
                    "groups": [{"id": "g", "subjects": ["subject-1"], "size": 24, "samples": [
                        {"id": "s1", "time": 0.5}, {"id": "s2", "time": 2.0},

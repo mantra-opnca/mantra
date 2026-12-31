@@ -20,6 +20,7 @@ pub mod composition_stage;
 mod conditional_hessian_audit;
 mod config;
 pub mod conventional_trust_region;
+pub mod coordinate_listing;
 mod coordinates;
 mod derivatives;
 mod descent;

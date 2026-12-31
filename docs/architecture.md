@@ -608,7 +608,7 @@ Hessian, to central differences of the command's own values.
 
 ## Identifiability assessment (issue #61)
 
-`mantra-identifiability` holds `mantra.identifiability-request/v1alpha1` and `-report/v1alpha1`
+`mantra-identifiability` holds `mantra.identifiability-request/v1alpha2` and `-report/v1alpha1`
 (`mantra identifiability`). It classifies the eigen-directions of a *named* information operator from
 `mantra-information` as null, weak or informed, using the shared `mantra-geometry` eigensolver, and adds a
 seeded point audit (principal angles between subspaces), a bounded alternative-solution probe (reusing
@@ -626,7 +626,7 @@ project comparison's body), and a versioned pure policy decides from the frozen 
 
 ## Sampling design (issue #45)
 
-The same crate holds a separate artifact for experimental design: `mantra.experimental-design-request/v1alpha1`
+The same crate holds a separate artifact for experimental design: `mantra.experimental-design-request/v1alpha3`
 and `-report/v1alpha1` (`mantra_design::sampling`, `mantra design-sampling`). It chooses observation times by
 D-optimality over the declared `IndividualExpectedFimAtEtaZero` object, searching on the shared `rtr_core`
 trust-region core over an ordered-simplex chart. It is not a decision request and never enters the model

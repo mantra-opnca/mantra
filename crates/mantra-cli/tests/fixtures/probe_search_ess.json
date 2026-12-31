@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.global-search-request/v1alpha1",
+  "schema_version": "mantra.global-search-request/v1alpha2",
   "algorithm": {
     "kind": "ess",
     "refset_size": 3,
@@ -11,9 +11,9 @@
     "local": {"optimizer": "rtr", "first_after": 0, "every": 1, "balance": 0.5, "max_fits": 1, "max_iterations": 20}
   },
   "coordinates": [
-    {"label": "log_CL", "range": {"offset": [-0.05, 0.05]}},
-    {"label": "log_V", "range": {"offset": [-0.05, 0.05]}},
-    {"label": "log_Ka", "range": {"offset": [-0.05, 0.05]}}
+    {"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-0.05, 0.05]}},
+    {"target": {"kind": "parameter", "id": "V"}, "range": {"chart_offset": [-0.05, 0.05]}},
+    {"target": {"kind": "parameter", "id": "Ka"}, "range": {"chart_offset": [-0.05, 0.05]}}
   ],
   "held": "package_values",
   "box_policy": {"kind": "reflect"},

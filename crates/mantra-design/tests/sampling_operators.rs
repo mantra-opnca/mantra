@@ -33,14 +33,19 @@ const THETA: [(&str, f64); 5] = [
     ("SIGMA_PROP", 0.15),
 ];
 
+const EFFECTS: [&str; 3] = ["ETA_CL", "ETA_V", "ETA_KA"];
+
 fn local_point() -> Value {
     let mut c: Vec<Value> = THETA
         .iter()
-        .map(|(id, v)| json!({"label": format!("log_{id}"), "natural_value": v}))
+        .map(|(id, v)| json!({"target": {"kind": "parameter", "id": id}, "natural_value": v}))
         .collect();
     for (a, row) in OMEGA.iter().enumerate() {
         for (b, v) in row.iter().enumerate().take(a + 1) {
-            c.push(json!({"label": format!("omega_log_cholesky_{a}_{b}"), "natural_value": v}));
+            let effects = [EFFECTS[a], EFFECTS[b]];
+            c.push(
+                json!({"target": {"kind": "covariance", "effects": effects}, "natural_value": v}),
+            );
         }
     }
     json!({"coordinates": c})

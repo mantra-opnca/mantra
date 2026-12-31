@@ -46,16 +46,16 @@ fn json_of(args: &[&str]) -> Value {
 
 fn request(seeded: Value) -> Value {
     json!({
-        "schema_version": "mantra.global-search-request/v1alpha1",
+        "schema_version": "mantra.global-search-request/v1alpha2",
         "algorithm": {
             "kind": "cma_es", "population": 6, "initial_step": 0.2,
             "initial_mean": "package_start", "restarts": {"kind": "none"},
             "injection": {"seeded": seeded}
         },
         "coordinates": [
-            {"label": "log_CL", "range": {"offset": [-1.0, 1.0]}},
-            {"label": "log_V", "range": {"offset": [-1.0, 1.0]}},
-            {"label": "log_Ka", "range": {"offset": [-1.0, 1.0]}}
+            {"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-1.0, 1.0]}},
+            {"target": {"kind": "parameter", "id": "V"}, "range": {"chart_offset": [-1.0, 1.0]}},
+            {"target": {"kind": "parameter", "id": "Ka"}, "range": {"chart_offset": [-1.0, 1.0]}}
         ],
         "held": "package_values",
         "box_policy": {"kind": "reflect"},
@@ -258,8 +258,8 @@ fn a_seed_from_a_project_attempt_is_resolved_and_its_digest_checked() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|v| v["label"] == "log_CL")
-        .unwrap()["value"]
+        .find(|v| v["target"] == json!({"kind": "parameter", "id": "CL"}))
+        .unwrap()["value"]["chart"]
         .as_f64()
         .unwrap();
     let expected = mantra_api::types::math::ln(cl);

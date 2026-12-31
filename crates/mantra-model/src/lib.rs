@@ -4,6 +4,7 @@ use mantra_types::math;
 mod affine_state;
 pub mod algebraic;
 pub mod binary_scale;
+pub mod chart_coordinate;
 pub mod clock_switches;
 pub mod clocks;
 mod individual_tape;
@@ -13,6 +14,10 @@ mod tape_recording_tests;
 pub use affine_state::{
     AffineSplit, AffineSplitAnalysis, AffineSplitSummary, AffineSplitUnavailable,
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
+};
+pub use chart_coordinate::{
+    find_coordinate, labels_of, ChartBlock, ChartCoordinate, ChartLaw, CoordinateRange,
+    CoordinateTarget,
 };
 pub mod aggregate;
 pub mod chi_square;

@@ -17,6 +17,7 @@ use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor, SpdPoint,
 };
+use mantra_model::chart_coordinate::{ChartBlock, ChartCoordinate};
 use mantra_model::MarginalApproximation;
 use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, OdeGradientRealization, ReductionOrder, Result};
@@ -303,21 +304,25 @@ pub(crate) fn has_free_network_weights(model: &ExecutableModelPlan) -> bool {
         .any(|weight| free.contains(&weight))
 }
 
-/// [`PopulationMetricField::parameter_names`] of a plan alone: the labels of [`coordinates_of`]'s
-/// fixed, residual, Omega, FREM and mixture-weight coordinates.
+/// The chart of [`coordinates_of`], each coordinate by what it moves: fixed, residual, Omega,
+/// FREM, occasion, period and mixture-weight blocks.
+pub fn chart_coordinates_of(model: &ExecutableModelPlan) -> Vec<ChartCoordinate> {
+    model.chart_coordinates(&[
+        ChartBlock::Fixed,
+        ChartBlock::Residual,
+        ChartBlock::Omega,
+        ChartBlock::Frem,
+        ChartBlock::Pi,
+        ChartBlock::Rho,
+        ChartBlock::MixtureWeights,
+    ])
+}
+
+/// [`PopulationMetricField::parameter_names`] of a plan alone: [`chart_coordinates_of`]'s labels.
 pub fn coordinate_labels_of(model: &ExecutableModelPlan) -> Result<Vec<String>> {
-    let mut names = model.free_fixed_coordinate_labels();
-    names.extend(model.free_residual_coordinate_labels());
-    for (a, b) in model.omega_free_coordinate_entries() {
-        names.push(format!("omega_log_cholesky_{a}_{b}"));
-    }
-    names.extend(model.frem_coordinate_labels());
-    if let Some(point) = crate::mixture_weight_chart_point(model)? {
-        for a in 0..point.coordinate_dimension() {
-            names.push(format!("mixture_weight_phi_{a}"));
-        }
-    }
-    Ok(names)
+    Ok(mantra_model::chart_coordinate::labels_of(
+        &chart_coordinates_of(model),
+    ))
 }
 
 /// [`PopulationMetricField::coordinates`] of a plan alone: the chart, not the metric (issue #222's
@@ -1470,6 +1475,11 @@ impl<'a> PopulationMetricField<'a> {
     /// but evaluating it here would be pure overhead.
     pub fn parameter_names(&self) -> Result<Vec<String>> {
         coordinate_labels_of(self.model)
+    }
+
+    /// The chart's coordinates by what each moves, in [`Self::parameter_names`]' order.
+    pub fn chart_coordinates(&self) -> Vec<ChartCoordinate> {
+        chart_coordinates_of(self.model)
     }
 
     /// The metric this field declares, as an uncertainty report names it (issue #106).

@@ -130,8 +130,10 @@ pub(crate) struct BranchChart {
     /// The branch's design with every non-searched value filled in (fixed times, left-out samples,
     /// fixed sizes); the searched values are overwritten by [`BranchChart::point`].
     pub template: DesignPoint,
-    /// Human-readable labels of the natural coordinates, in order.
+    /// Human-readable labels of the searched times, in order.
     pub labels: Vec<String>,
+    /// The same of the groups' weights, which follow them where the allocation is searched.
+    pub weight_labels: Vec<String>,
 }
 
 pub struct DesignSpace {
@@ -945,6 +947,7 @@ impl DesignSpace {
         let mut factors = Vec::new();
         let mut maps = Vec::new();
         let mut labels = Vec::new();
+        let mut weight_labels = Vec::new();
         let mut template = self.baseline();
         let h = self.horizon;
         for (gi, g) in self.groups.iter().enumerate() {
@@ -1064,7 +1067,7 @@ impl DesignSpace {
                 total,
             });
             for g in &self.groups {
-                labels.push(format!("{}:weight", g.id));
+                weight_labels.push(format!("{}:weight", g.id));
             }
         }
         Ok(BranchChart {
@@ -1072,6 +1075,7 @@ impl DesignSpace {
             maps,
             template,
             labels,
+            weight_labels,
         })
     }
 }

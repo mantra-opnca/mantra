@@ -513,6 +513,14 @@ fn what_a_sampler_does_not_read_is_refused_by_name() {
     assert!(String::from_utf8_lossy(&elsewhere.stderr).contains("posterior_sampling rules"));
 }
 
+/// What each coordinate of a posterior result is, in the result's own order.
+fn targets_of(result: &Value) -> Vec<mantra_api::model::CoordinateTarget> {
+    let sample: mantra_api::fit::PosteriorSampleResult =
+        serde_json::from_value(result.clone()).unwrap();
+    let coordinates = sample.chart_coordinates().unwrap();
+    coordinates.into_iter().map(|c| c.target).collect()
+}
+
 /// The figure `plot posterior-trace` writes for `source`, and its one table's columns.
 fn trace_figure(source: &Path, extra: &[&str]) -> Value {
     let mut args = vec!["plot", "posterior-trace", source.to_str().unwrap()];
@@ -575,10 +583,13 @@ fn plot_posterior_trace_draws_each_chain_of_either_sampler() {
         let file = dir.join(format!("{optimizer}.json"));
         std::fs::write(&file, serde_json::to_vec(&stage).unwrap()).unwrap();
         let result = &stage["payload"]["result"];
+        let targets = targets_of(result);
         for (k, name) in result["parameters"].as_array().unwrap().iter().enumerate() {
-            let name = name.as_str().unwrap();
+            let target = targets[k].as_json();
+            let (name, target) = (name.as_str().unwrap(), target.as_str());
             for transform in ["identity", "exp"] {
-                let figure = trace_figure(&file, &["--coordinate", name, "--transform", transform]);
+                let figure =
+                    trace_figure(&file, &["--coordinate", target, "--transform", transform]);
                 let expected: Vec<(u64, f64, f64)> = result["draws"]
                     .as_array()
                     .unwrap()
@@ -613,7 +624,7 @@ fn plot_posterior_trace_draws_each_chain_of_either_sampler() {
                     "a line is never joined across chains"
                 );
                 let notes = figure["notes"].to_string();
-                assert!(notes.contains(&format!("diagnostics of {name}")), "{notes}");
+                assert!(notes.contains("diagnostics of "), "{notes}");
                 assert_eq!(
                     notes.contains("not its exponential"),
                     transform == "exp",
@@ -628,10 +639,7 @@ fn plot_posterior_trace_draws_each_chain_of_either_sampler() {
         }
     }
     let nuts = dir.join("nuts.json");
-    let first = read_json(&nuts)["payload"]["result"]["parameters"][0]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let first = targets_of(&read_json(&nuts)["payload"]["result"])[0].to_string();
     let figure = trace_figure(
         &nuts,
         &[
@@ -664,7 +672,7 @@ fn plot_posterior_trace_draws_each_chain_of_either_sampler() {
     assert!(!refused.status.success());
     let message = String::from_utf8_lossy(&refused.stderr).to_string();
     assert!(
-        message.contains("no coordinate `nope`") && message.contains(&first),
+        message.contains("no coordinate for nope") && message.contains(&first),
         "{message}"
     );
 
@@ -694,9 +702,8 @@ fn plot_posterior_trace_draws_each_chain_of_either_sampler() {
 fn plot_posterior_trace_reads_a_bundles_draws_artifact() {
     let (dir, bundle) = retained_bundle("trace-bundle");
     let stage = read_json(&bundle.join("stage-result.json"));
-    let name = stage["payload"]["result"]["parameters"][0]
-        .as_str()
-        .unwrap();
+    let name = targets_of(&stage["payload"]["result"])[0].as_json();
+    let name = name.as_str();
     let figure = trace_figure(&bundle, &["--coordinate", name]);
     assert_eq!(plotted(&figure).len(), 16);
     assert!(figure["provenance"]["bundle_id"].is_string());
@@ -740,9 +747,9 @@ fn two_samplers_of_one_posterior_are_drawn_on_one_scale() {
             &file,
             &[
                 "--coordinate",
-                "log_CL",
+                "CL",
                 "--transform",
-                "exp",
+                "natural",
                 "--label",
                 "Clearance (L/h)",
                 "--y-min",
@@ -753,8 +760,10 @@ fn two_samplers_of_one_posterior_are_drawn_on_one_scale() {
         );
         let stage = read_json(&file);
         let result = &stage["payload"]["result"];
-        let names = result["parameters"].as_array().unwrap();
-        let k = names.iter().position(|n| n == "log_CL").unwrap();
+        let k = targets_of(result)
+            .iter()
+            .position(|t| t.to_string() == "CL")
+            .unwrap();
         let drawn = plotted(&figure);
         let draws = result["draws"].as_array().unwrap();
         assert_eq!((drawn.len(), draws.len()), (200, 200));

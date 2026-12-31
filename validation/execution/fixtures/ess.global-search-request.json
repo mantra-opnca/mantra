@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.global-search-request/v1alpha1",
+  "schema_version": "mantra.global-search-request/v1alpha2",
   "algorithm": {
     "kind": "ess",
     "refset_size": 3,
@@ -32,18 +32,24 @@
   },
   "coordinates": [
     {
-      "label": "log_KIN",
+      "target": {
+        "kind": "parameter",
+        "id": "KIN"
+      },
       "range": {
-        "offset": [
+        "chart_offset": [
           -1.0,
           1.0
         ]
       }
     },
     {
-      "label": "log_IC50",
+      "target": {
+        "kind": "parameter",
+        "id": "IC50"
+      },
       "range": {
-        "offset": [
+        "chart_offset": [
           -3.0,
           3.0
         ]

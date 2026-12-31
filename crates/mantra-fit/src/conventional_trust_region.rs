@@ -16,7 +16,7 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::global_search::CoordinateBox;
+use crate::global_search::{CoordinateBox, CoordinateRange, CoordinateTarget};
 
 /// Which step an `rtr` fit takes (issue #413). An analysis request; the default, `rtr`'s own
 /// Riemannian step, serializes to nothing.
@@ -47,15 +47,16 @@ impl TrustRegionStep {
 
 /// The contract of a [`ConventionalTrustRegion`] read on its own (`mantra fit
 /// --trust-region-bounds FILE`).
-pub const CONVENTIONAL_TRUST_REGION_SCHEMA: &str = "mantra.conventional-trust-region/v1alpha1";
+pub const CONVENTIONAL_TRUST_REGION_SCHEMA: &str = "mantra.conventional-trust-region/v1alpha2";
 
 /// The box and units of a conventional trust region.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConventionalTrustRegion {
-    /// The bounded coordinates, each with its box in chart coordinates (the population search's
-    /// `CoordinateBox`: a label as `mantra explore` names it, an `absolute` or `offset` range, and
-    /// the scale of a coordinate with no unit of its own). Every coordinate not named is unbounded.
+    /// The bounded coordinates, each the declared parameter or random effect it moves and a range
+    /// that states its scale (`natural`, `natural_offset`, `chart` or `chart_offset`), with the
+    /// unit of a coordinate that has none of its own. A `null` side is open. Every coordinate not
+    /// named is unbounded.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bounds: Vec<CoordinateBox>,
     /// The unit of each unbounded coordinate that has none of its own (a `real`-domain fixed
@@ -68,7 +69,8 @@ pub struct ConventionalTrustRegion {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CoordinateScale {
-    pub label: String,
+    #[serde(alias = "label")]
+    pub target: CoordinateTarget,
     pub scale: f64,
 }
 
@@ -230,10 +232,10 @@ pub enum BoundSide {
     Upper,
 }
 
-/// The step with every `offset` side written as the `absolute` side it names at `chart`'s point.
+/// The step with every offset side written as the chart side it names at `chart`'s point.
 /// A population search's polishes each start from their own point, and a box is the search's,
 /// read from the searched package's value as the search's own box is; anchored here, a polish
-/// reads the same box whatever it starts from. A label the chart does not hold is left as
+/// reads the same box whatever it starts from. A target the chart does not hold is left as
 /// declared, for the polish's resolver to refuse by name.
 pub(crate) fn anchored_at(
     step: &TrustRegionStep,
@@ -242,25 +244,26 @@ pub(crate) fn anchored_at(
     let TrustRegionStep::Conventional(request) = step else {
         return Ok(step.clone());
     };
-    if !request.bounds.iter().any(|bound| {
-        matches!(
-            bound.range,
-            crate::global_search::CoordinateRange::Offset(_)
-        )
-    }) {
+    let is_offset = |range: &CoordinateRange| match range {
+        CoordinateRange::NaturalOffset(_) | CoordinateRange::ChartOffset(_) => true,
+        CoordinateRange::Natural(_) | CoordinateRange::Chart(_) => false,
+    };
+    if !request.bounds.iter().any(|bound| is_offset(&bound.range)) {
         return Ok(step.clone());
     }
-    let labels = chart.parameter_names()?;
+    let coordinates = chart.chart_coordinates()?;
     let point = chart.coordinates()?;
     let mut anchored = request.clone();
     for bound in &mut anchored.bounds {
-        if let crate::global_search::CoordinateRange::Offset([low, high]) = bound.range {
-            if let Some(index) = labels.iter().position(|label| *label == bound.label) {
-                bound.range = crate::global_search::CoordinateRange::Absolute([
-                    point[index] + low,
-                    point[index] + high,
-                ]);
-            }
+        if !is_offset(&bound.range) {
+            continue;
+        }
+        if let Some(index) = coordinates
+            .iter()
+            .position(|c| c.is_named_by(&bound.target))
+        {
+            bound.range =
+                CoordinateRange::Chart(bound.range.sides(&coordinates[index], point[index])?);
         }
     }
     Ok(TrustRegionStep::Conventional(anchored))
@@ -268,8 +271,8 @@ pub(crate) fn anchored_at(
 
 /// Resolves a conventional trust region's box and units against `chart` (read at `plan`, the
 /// fit's start): every bounded coordinate's sides and unit, every declared scale, each other
-/// coordinate's chart unit. Refused by name: an unknown label, a coordinate named twice, a side
-/// that is not finite or a box with no interior, a scale on a coordinate with a unit of its own, a
+/// coordinate's chart unit. Refused by name: an unknown target, a coordinate named twice, a side
+/// that is not a number or a box with no interior or no side, a scale on a coordinate with a unit of its own, a
 /// `real`-domain coordinate with no declared unit (`unitless_real_coordinate`). An offset side is
 /// read from the package's point; whether a fit's own start lies inside the box is its loop's check
 /// (`StepGeometry::require_start_inside`), since a search's polish starts elsewhere.
@@ -285,7 +288,7 @@ pub fn resolve_geometry(
         prefix: "conventional trust region",
         verb: "stepped",
     };
-    let labels = chart.parameter_names()?;
+    let labels = chart.chart_coordinates()?;
     let start = chart.coordinates()?;
     let units = chart.chart_units(plan)?;
     if units.len() != labels.len() || start.len() != labels.len() {
@@ -299,7 +302,7 @@ pub fn resolve_geometry(
     }
     let coordinates = ChartCoordinates {
         plan,
-        labels: &labels,
+        coordinates: &labels,
         start: &start,
         units: &units,
     };
@@ -308,23 +311,26 @@ pub fn resolve_geometry(
     let mut lower = vec![f64::NEG_INFINITY; n];
     let mut upper = vec![f64::INFINITY; n];
     let mut named = vec![false; n];
-    let mut name = |index: usize, label: &str| -> Result<()> {
+    let mut name = |index: usize| -> Result<()> {
         if std::mem::replace(&mut named[index], true) {
             return Err(MantraError::Validation(format!(
-                "conventional trust region: {label} is named twice"
+                "conventional trust region: {} is named twice",
+                labels[index].target
             )));
         }
         Ok(())
     };
     for bound in &request.bounds {
         let resolved = resolve_coordinate(context, &coordinates, bound)?;
-        name(resolved.index, &bound.label)?;
-        if !(resolved.low.is_finite() && resolved.high.is_finite() && resolved.low < resolved.high)
-        {
+        name(resolved.index)?;
+        if resolved.low.is_nan() || resolved.high.is_nan() || resolved.low >= resolved.high {
             return Err(MantraError::Validation(format!(
-                "conventional trust region: the box of {} is [{}, {}]; a declared box has finite \
-                 sides and an interior",
-                bound.label, resolved.low, resolved.high
+                "conventional trust region: the box of {} is [{}, {}] on its {}; a declared box \
+                 has an interior",
+                bound.target,
+                resolved.low,
+                resolved.high,
+                labels[resolved.index].scale_name()
             )));
         }
         unit[resolved.index] = resolved.unit;
@@ -332,25 +338,19 @@ pub fn resolve_geometry(
         upper[resolved.index] = resolved.high;
     }
     for scale in &request.scales {
-        let index = coordinate_index(context, &coordinates, &scale.label)?;
-        name(index, &scale.label)?;
+        let index = coordinate_index(context, &coordinates, &scale.target)?;
+        name(index)?;
         if !(scale.scale.is_finite() && scale.scale > 0.0) {
             return Err(MantraError::Validation(format!(
                 "conventional trust region: the scale of {} is {}; a scale is a positive number",
-                scale.label, scale.scale
+                scale.target, scale.scale
             )));
         }
-        unit[index] = coordinate_unit(
-            context,
-            &coordinates,
-            index,
-            &scale.label,
-            Some(scale.scale),
-        )?;
+        unit[index] = coordinate_unit(context, &coordinates, index, Some(scale.scale))?;
     }
     for index in 0..n {
         if unit[index].is_nan() {
-            unit[index] = coordinate_unit(context, &coordinates, index, &labels[index], None)?;
+            unit[index] = coordinate_unit(context, &coordinates, index, None)?;
         }
     }
     Ok(StepGeometry { unit, lower, upper })
@@ -500,7 +500,15 @@ pub(crate) fn plan_declared_bound_diagnostics(
         structure,
         base: &fitted_plan,
     };
-    declared_bound_diagnostics(&start.parameter_names()?, &at.coordinates()?, &geometry)
+    declared_bound_diagnostics(
+        &start
+            .chart_coordinates()?
+            .iter()
+            .map(|coordinate| coordinate.describe())
+            .collect::<Vec<_>>(),
+        &at.coordinates()?,
+        &geometry,
+    )
 }
 
 /// The metric gradient norm the conventional step's gradient stop reads, `rtr`'s own

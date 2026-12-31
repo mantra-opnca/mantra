@@ -128,10 +128,10 @@ fn explore(request: Value) -> Result<Exploration, String> {
 
 fn base_request(evaluand: Value, design: Value, summaries: Value) -> Value {
     json!({
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
         "marginal_approximation": {"kind": "adaptive_gauss_hermite_continuous", "nodes_per_dimension": NODES},
-        "axes": [{"coordinate": "log_KE", "range": {"kind": "chart_offset_from_anchor", "min": -0.3, "max": 0.3}}],
+        "axes": [{"target": {"kind": "parameter", "id": "KE"}, "range": {"kind": "chart_offset_from_anchor", "min": -0.3, "max": 0.3}}],
         "nuisance_treatment": {"kind": "held_at_anchor"},
         "evaluands": [evaluand],
         "design": design,
@@ -338,7 +338,7 @@ fn radial_audit_with_the_adaptive_hessian_is_the_surface_curvature() {
         json!([{"kind": "fisher_radial_audit", "evaluand": "nll"}]),
     );
     let mut request = request;
-    request["axes"] = json!([{"coordinate": "log_KE"}]);
+    request["axes"] = json!([{"target": {"kind": "parameter", "id": "KE"}}]);
     let exploration = explore(request).unwrap();
     let Some(SummaryResult::FisherRadialAudit(audit)) = exploration.report.summaries.first() else {
         panic!("expected a fisher_radial_audit summary");
@@ -389,7 +389,7 @@ fn a_structured_plan_rejects_the_adaptive_surface_by_name() {
     ))
     .unwrap();
     let mut request = request;
-    request.axes[0].coordinate = "CL".into();
+    request.axes[0].target = CoordinateTarget::parameter("CL");
     let error = run_exploration(
         &plan,
         &population(),
@@ -409,7 +409,7 @@ fn a_directional_profile_scores_the_declared_adaptive_objective() {
     let request = |approximation: Value| -> DirectionalProfileRequest {
         serde_json::from_value(json!({
             "schema_version": DIRECTIONAL_PROFILE_REQUEST_SCHEMA,
-            "direction": [{"coordinate": "log_KE", "component": 1.0}],
+            "direction": [{"target": {"kind": "parameter", "id": "KE"}, "component": 1.0}],
             "half_range": 0.1,
             "points_per_side": 1,
             "marginal_approximation": approximation,

@@ -84,9 +84,9 @@ def wilson(k, n, z=1.96):
 
 def request(mle, nuisance, summaries, half):
     return {
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "fit_report"},
-        "axes": [{"coordinate": "log_CL", "range": {"kind": "chart_absolute", "min": mle - half, "max": mle + half}}],
+        "axes": [{"target": {"kind": "parameter", "id": "CL"}, "range": {"chart": [mle - half, mle + half]}}],
         "nuisance_treatment": {"kind": nuisance},
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
         "design": {"kind": "tensor_grid", "points_per_axis": POINTS},

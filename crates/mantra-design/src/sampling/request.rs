@@ -1,4 +1,4 @@
-//! The `mantra.experimental-design-request/v1alpha2` contract (issues #45, #49).
+//! The `mantra.experimental-design-request/v1alpha3` contract (issues #45, #49).
 //!
 //! An experimental-design request is a detachable analysis artifact, distinct from a #66 decision
 //! request: a decision picks an intervention against exposure targets, a design picks *when to
@@ -16,10 +16,15 @@
 use std::collections::BTreeMap;
 
 use mantra_information::{FirstOrderInformationVariant, LaplaceDraws};
+use mantra_model::CoordinateTarget;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const EXPERIMENTAL_DESIGN_REQUEST_SCHEMA: &str = "mantra.experimental-design-request/v1alpha2";
+pub const EXPERIMENTAL_DESIGN_REQUEST_SCHEMA: &str = "mantra.experimental-design-request/v1alpha3";
+/// The version whose coordinates were labels. Its requests that name none are read as they are,
+/// and one that does is refused with the typed form to write.
+pub const EXPERIMENTAL_DESIGN_REQUEST_SCHEMA_V1ALPHA2: &str =
+    "mantra.experimental-design-request/v1alpha2";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -74,7 +79,7 @@ pub struct InformationSpec {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub comparators: Vec<OperatorSpec>,
     /// The parameter point the information is evaluated at, declared by the request. It must equal
-    /// the point the model package compiles to (labels in the operator's order and natural values);
+    /// the point the model package compiles to (every coordinate of the operator, by natural value);
     /// a disagreement is an explicit error, never a silent override of either side. A Bayesian or
     /// robust criterion's worlds are declared relative to it.
     pub local_point: LocalPoint,
@@ -182,16 +187,17 @@ pub enum TimeDerivativeSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LocalPoint {
-    /// The coordinates in the operator's order: their labels (`log_CL`, `log_SIGMA_ADD`,
-    /// `omega_log_cholesky_1_0`, ...) and the natural value each stands for (the parameter value,
-    /// or for an Omega coordinate the covariance cell `Omega[a][b]` of its row and column).
+    /// Every quantity the operator's information is about, in any order: a parameter's own value,
+    /// a random effect's variance, or the covariance of two effects.
     pub coordinates: Vec<LocalCoordinate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LocalCoordinate {
-    pub label: String,
+    /// A parameter, the variance of a random effect, or the covariance of two.
+    #[serde(alias = "label")]
+    pub target: CoordinateTarget,
     pub natural_value: f64,
 }
 
@@ -231,10 +237,10 @@ pub enum ParameterTreatment {
     Full,
     /// The principal submatrix of the parameters of interest: information about them *with the
     /// others known*. A different scientific question from the Schur complement.
-    PrincipalBlock { interest: Vec<String> },
+    PrincipalBlock { interest: Vec<CoordinateTarget> },
     /// The Schur complement `G_II - G_IN G_NN^-1 G_NI`: information about the parameters of
     /// interest with the nuisance parameters unknown. Its D-criterion is Ds-optimality.
-    SchurComplement { interest: Vec<String> },
+    SchurComplement { interest: Vec<CoordinateTarget> },
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
@@ -255,8 +261,9 @@ pub enum CriterionSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LabelledMatrix {
-    /// Row and column labels, the criterion chart's coordinate labels, in any order.
-    pub labels: Vec<String>,
+    /// What each row and column is about: coordinates of the criterion chart, in any order.
+    #[serde(alias = "labels")]
+    pub targets: Vec<CoordinateTarget>,
     pub values: Vec<Vec<f64>>,
 }
 
@@ -265,7 +272,8 @@ pub struct LabelledMatrix {
 pub enum ContrastSpec {
     /// An explicit contrast in the criterion chart.
     Explicit {
-        labels: Vec<String>,
+        #[serde(alias = "labels")]
+        targets: Vec<CoordinateTarget>,
         values: Vec<f64>,
     },
     /// The gradient, in the criterion chart, of a named scalar estimand at the local point.
@@ -276,7 +284,10 @@ pub enum ContrastSpec {
 #[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
 pub enum EstimandSpec {
     /// A fixed effect itself (or its log, in the operator chart): `c` is the unit vector.
-    Parameter { label: String },
+    Parameter {
+        #[serde(alias = "label")]
+        target: CoordinateTarget,
+    },
     /// A typical-subject derived metric (#64): the named metric of a derived-metric request,
     /// evaluated on one template subject's scenario at zero random effects. Its gradient in the
     /// fixed effects is a central difference in each fixed-effect chart coordinate at `step` (a
@@ -948,8 +959,12 @@ pub struct PosteriorDecisionSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
 pub enum DecisionTargetSpec {
-    /// One fixed-effect chart coordinate (`log_CL`, or a real coefficient itself).
-    Coordinate { label: String },
+    /// One estimated structural parameter on the scale it is estimated on: the log of a positive
+    /// parameter, a real coefficient itself.
+    Coordinate {
+        #[serde(alias = "label")]
+        target: CoordinateTarget,
+    },
     /// `ln(p(profile) / p(reference))` of an individual parameter at zero random effects, at two
     /// declared covariate profiles (each covariate the parameter reads, by id). A profile value
     /// outside the template subjects' range is reported as an extrapolation.

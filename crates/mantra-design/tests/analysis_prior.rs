@@ -34,14 +34,19 @@ const THETA: [(&str, f64); 5] = [
     ("SIGMA_PROP", 0.15),
 ];
 
+const EFFECTS: [&str; 3] = ["ETA_CL", "ETA_V", "ETA_KA"];
+
 fn local_point() -> Value {
     let mut c: Vec<Value> = THETA
         .iter()
-        .map(|(id, v)| json!({"label": format!("log_{id}"), "natural_value": v}))
+        .map(|(id, v)| json!({"target": {"kind": "parameter", "id": id}, "natural_value": v}))
         .collect();
     for (a, row) in OMEGA.iter().enumerate() {
         for (b, v) in row.iter().enumerate().take(a + 1) {
-            c.push(json!({"label": format!("omega_log_cholesky_{a}_{b}"), "natural_value": v}));
+            let effects = [EFFECTS[a], EFFECTS[b]];
+            c.push(
+                json!({"target": {"kind": "covariance", "effects": effects}, "natural_value": v}),
+            );
         }
     }
     json!({"coordinates": c})
@@ -179,8 +184,7 @@ fn a_nuisance_is_eliminated_after_the_prior_is_added_never_before() {
     // prior's (log CL) entry to the data's Schur complement answers a different question and
     // gives a different number.
     let mut r = request(first_order(), Some(chart_prior()));
-    r["parameters"] =
-        json!({"treatment": {"treatment": "schur_complement", "interest": ["log_CL"]}});
+    r["parameters"] = json!({"treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": "CL"}]}});
     let report = run(r).unwrap();
     let world = &report.baseline.worlds[0];
     let q = dm(world.approximate_posterior_precision.as_ref().unwrap());
@@ -230,7 +234,7 @@ fn the_eta_zero_fim_refuses_an_analysis_prior() {
     // The eta-zero FIM's coordinates are the fixed effects.
     let fixed: Vec<Value> = THETA[..3]
         .iter()
-        .map(|(id, v)| json!({"label": format!("log_{id}"), "natural_value": v}))
+        .map(|(id, v)| json!({"target": {"kind": "parameter", "id": id}, "natural_value": v}))
         .collect();
     r["information"]["local_point"] = json!({ "coordinates": fixed });
     let error = run(r).unwrap_err();
@@ -399,7 +403,10 @@ fn two_coefficients_the_data_identify_only_as_a_product_are_refused_unless_the_p
         r["information"]["local_point"]["coordinates"]
             .as_array_mut()
             .unwrap()
-            .insert(3, json!({"label": "log_CL2", "natural_value": 1.0}));
+            .insert(
+                3,
+                json!({"target": {"kind": "parameter", "id": "CL2"}, "natural_value": 1.0}),
+            );
         r
     };
     let evaluate = |r: &Value| {
@@ -467,7 +474,7 @@ fn proper_everywhere(mut prior: Value) -> Value {
 }
 
 fn coordinate_decision(margin: f64) -> Value {
-    json!({"id": "cl", "target": {"kind": "coordinate", "label": "log_CL"},
+    json!({"id": "cl", "target": {"kind": "coordinate", "target": {"kind": "parameter", "id": "CL"}},
            "null_value": math::ln(4.0), "margin": margin, "probability": 0.5, "draws": 2000})
 }
 
@@ -552,10 +559,10 @@ fn a_posterior_decision_reads_the_local_gaussian_at_each_map_and_names_its_rate_
         assert!(error.contains(needle), "{field}: {error}");
     }
     let mut bad = r;
-    bad["simulation_estimation"]["decision"]["target"]["label"] = json!("log_SIGMA_ADD");
-    assert!(run(bad)
-        .unwrap_err()
-        .contains("estimated fixed-effect coordinates"));
+    bad["simulation_estimation"]["decision"]["target"]["target"] =
+        json!({"kind": "parameter", "id": "SIGMA_ADD"});
+    let error = run(bad).unwrap_err();
+    assert!(error.contains("SIGMA_ADD"), "{error}");
 }
 
 #[test]
@@ -596,7 +603,10 @@ fn a_covariate_contrast_the_data_do_not_inform_is_decided_by_the_prior_and_repor
     r["information"]["local_point"]["coordinates"]
         .as_array_mut()
         .unwrap()
-        .insert(3, json!({"label": "BETA_WT", "natural_value": 0.75}));
+        .insert(
+            3,
+            json!({"target": {"kind": "parameter", "id": "BETA_WT"}, "natural_value": 0.75}),
+        );
     r["simulation_estimation"]["decision"] = json!({"id": "weight",
         "target": {"kind": "parameter_contrast", "parameter": "CL_i",
                    "profile": {"WT": 50.0}, "reference": {"WT": 70.0}},

@@ -19,12 +19,12 @@ fn seed(label: &str, x: f64, y: f64) -> SeedPoint {
         },
         values: vec![
             SeedValue {
-                label: "x0".into(),
-                value: x,
+                target: CoordinateTarget::parameter("x0"),
+                value: ScaledValue::Chart(x),
             },
             SeedValue {
-                label: "x1".into(),
-                value: y,
+                target: CoordinateTarget::parameter("x1"),
+                value: ScaledValue::Chart(y),
             },
         ],
     }
@@ -41,8 +41,8 @@ fn request(
         coordinates: ["x0", "x1"]
             .into_iter()
             .map(|label| CoordinateBox {
-                label: label.into(),
-                range: CoordinateRange::Absolute([-5.0, 5.0]),
+                target: CoordinateTarget::parameter(label),
+                range: CoordinateRange::chart(-5.0, 5.0),
                 scale: None,
             })
             .collect(),

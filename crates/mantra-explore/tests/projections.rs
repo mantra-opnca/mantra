@@ -21,11 +21,8 @@ fn request(bins: usize, design: DesignSpec) -> ExplorationRequest {
         anchor: AnchorSpec::Model,
         axes: (0..2)
             .map(|i| AxisSpec {
-                coordinate: format!("x{i}"),
-                range: Some(AxisRange::ChartAbsolute {
-                    min: -1.0,
-                    max: 1.0,
-                }),
+                target: CoordinateTarget::parameter(format!("x{i}")),
+                range: Some(CoordinateRange::chart(-1.0, 1.0)),
             })
             .collect(),
         nuisance_treatment: NuisanceTreatment::HeldAtAnchor,
@@ -56,10 +53,10 @@ fn run(request: &ExplorationRequest) -> Exploration {
     let labels = vec!["x0".to_string(), "x1".to_string()];
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: labels.clone(),
+        coordinates: labels.iter().map(ChartCoordinate::unmodelled).collect(),
         natural_parameter_names: labels,
         anchor: vec![0.0; 2],
-        charts: vec!["identity".into(); 2],
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: None,

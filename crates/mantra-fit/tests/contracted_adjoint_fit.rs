@@ -139,11 +139,12 @@ fn every_reader_takes_the_forward_fits_steps_from_declared_starts() {
         max_iterations: 3,
         ..FitConfig::default()
     };
-    let bounds = mantra_fit::estimated_coordinate_names(&plan)
+    let bounds = plan
+        .chart_coordinates(&plan.theta_blocks())
         .into_iter()
-        .map(|label| CoordinateBox {
-            label,
-            range: CoordinateRange::Offset([-3.0, 3.0]),
+        .map(|coordinate| CoordinateBox {
+            target: coordinate.target,
+            range: CoordinateRange::chart_offset(-3.0, 3.0),
             scale: None,
         })
         .collect();

@@ -164,14 +164,18 @@ mantra fit model.json events.json --optimizer metropolis-gibbs \
   --population-objective bayesian-joint-continuous \
   --population-prior prior.json --sampling-request sampling.json --output gibbs.json
 for sampler in nuts gibbs; do
-  mantra plot posterior-trace $sampler.json --coordinate log_CL --transform exp \
+  mantra plot posterior-trace $sampler.json --coordinate CL --transform natural \
     --label "Clearance (L/h)" --y-min 3.5 --y-max 7 --output $sampler.trace.json
   mantra plot render $sampler.trace.json --format svg --output $sampler.trace.svg
 done
 ```
 
-- `--coordinate` is a name the result lists (`parameters`, or a hierarchical prior's `auxiliary`).
-- `--transform exp` maps each draw. It is declared, never read from a name beginning with `log_`.
+- `--coordinate` names what the model declares: a parameter by its id (`CL`), or `variance(EFFECT)`,
+  `factor(EFFECT, EFFECT)` or `weight(CLASS)`. A hierarchical prior's hyperparameter is
+  `--hyperparameter`, by the name the result lists under `auxiliary`.
+- `--transform natural` draws the model's own number by the coordinate's declared inverse: a
+  clearance from its logarithm, a fraction from its logit. `exp` is an exponential whatever the
+  coordinate is, and nothing is read from how a name is spelled.
 - The split R-hat and the bulk and tail ESS on the figure are the result's own, of the coordinate
   the sampler stepped in, and are named by it when the draws are drawn on another scale.
 - Warm-up is not retained, so it is not drawn. An unqualified run is drawn, marked NOT QUALIFIED

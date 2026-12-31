@@ -698,10 +698,10 @@ fn a_sensitivity_of_an_output_is_the_same_bytes() {
         // `KON` overflows at the far end of its range: a failed point keeps its place.
         let axis = |coordinate: &str, max: f64| {
             json!({"coordinate": coordinate,
-                   "range": {"kind": "chart_offset_from_anchor", "min": -1.0, "max": max}})
+                   "range": {"chart_offset": [-1.0, max]}})
         };
         let request = serde_json::from_value(json!({
-            "schema_version": "mantra.surface-exploration-request/v1alpha1",
+            "schema_version": "mantra.surface-exploration-request/v1alpha2",
             "anchor": {"kind": "model"},
             "axes": [axis("log_KON", far), axis("log_KOFF", 1.0)],
             "nuisance_treatment": {"kind": "held_at_anchor"},
@@ -774,12 +774,12 @@ fn a_cost_search_is_the_same_bytes() {
     };
     let search = |algorithm: Value, evaluations: usize| {
         let mut search = json!({
-            "schema_version": "mantra.global-search-request/v1alpha1",
+            "schema_version": "mantra.global-search-request/v1alpha2",
             "algorithm": algorithm,
             "coordinates": [
-                {"label": "log_KON", "range": {"offset": [-1.0, 1.0]}},
-                {"label": "log_KDEG", "range": {"offset": [-1.0, 1.0]}},
-                {"label": "log_KSYN", "range": {"absolute": [-2.5, 60.0]}}
+                {"target": {"kind": "parameter", "id": "KON"}, "range": {"chart_offset": [-1.0, 1.0]}},
+                {"target": {"kind": "parameter", "id": "KDEG"}, "range": {"chart_offset": [-1.0, 1.0]}},
+                {"target": {"kind": "parameter", "id": "KSYN"}, "range": {"chart": [-2.5, 60.0]}}
             ],
             "held": "package_values", "box_policy": {"kind": "reflect"},
             "budget": {"evaluations": evaluations}, "seed": 480,
@@ -1592,8 +1592,8 @@ fn hold_search(name: &'static str, kind: OptimizerKind, algorithm: Value, evalua
     let mut request = json!({
         "schema_version": mantra_fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA,
         "algorithm": algorithm,
-        "coordinates": [{"label": "log_KIN", "range": {"offset": [-1.0, 1.0]}},
-                        {"label": "log_IC50", "range": {"offset": [-3.0, 3.0]}}],
+        "coordinates": [{"target": {"kind": "parameter", "id": "KIN"}, "range": {"chart_offset": [-1.0, 1.0]}},
+                        {"target": {"kind": "parameter", "id": "IC50"}, "range": {"chart_offset": [-3.0, 3.0]}}],
         "held": "package_values",
         "box_policy": {"kind": "reflect"},
         "budget": {"evaluations": evaluations},

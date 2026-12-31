@@ -241,10 +241,10 @@ fn a_rule_and_an_intervention_calibrate_alike() {
         arm.write(
             "exploration.json",
             &json!({
-                "schema_version": "mantra.surface-exploration-request/v1alpha1",
+                "schema_version": "mantra.surface-exploration-request/v1alpha2",
                 "anchor": {"kind": "model"},
-                "axes": [{"coordinate": "log_KON", "range":
-                    {"kind": "chart_offset_from_anchor", "min": -0.2, "max": 0.2}}],
+                "axes": [{"target": {"kind": "parameter", "id": "KON"}, "range":
+                    {"chart_offset": [-0.2, 0.2]}}],
                 "nuisance_treatment": {"kind": "held_at_anchor"},
                 "evaluands": [{"id": "objective", "kind": "supplied_objective"}],
                 "design": {"kind": "tensor_grid", "points_per_axis": 3},

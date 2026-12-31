@@ -14,10 +14,11 @@ use std::sync::{Arc, Mutex};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure_cached;
+use mantra_model::chart_coordinate::ChartCoordinate;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
-use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+use crate::geometric_uncertainty::{apply_coordinates_of, chart_coordinates_of, coordinates_of};
 
 /// Each subject's term at one point, in sorted subject order; the derivatives are empty unless
 /// they were asked for.
@@ -42,6 +43,7 @@ pub struct ProductionObjective {
     policy: RuntimePolicy,
     seeds: SubjectModeCache,
     labels: Vec<String>,
+    coordinates: Vec<ChartCoordinate>,
     base: Vec<f64>,
     subjects: Vec<String>,
     last: Mutex<Option<Arc<SubjectTerms>>>,
@@ -64,7 +66,8 @@ impl ProductionObjective {
             Some(&seeds),
         )?;
         let labels = gradient.gradient.parameters;
-        if labels.len() != base.len() {
+        let coordinates = chart_coordinates_of(&plan);
+        if labels.len() != base.len() || coordinates.len() != base.len() {
             return Err(MantraError::Validation(format!(
                 "the production objective's {} derivative coordinates are not the plan's {} free \
                  ones",
@@ -84,13 +87,19 @@ impl ProductionObjective {
             policy: policy.clone(),
             seeds,
             labels,
+            coordinates,
             base,
             subjects,
             last: Mutex::new(None),
         })
     }
 
-    /// The coordinates' labels (a real-domain parameter's is its id).
+    /// What each coordinate moves, and how.
+    pub fn coordinates(&self) -> &[ChartCoordinate] {
+        &self.coordinates
+    }
+
+    /// The coordinates' labels, for a report.
     pub fn labels(&self) -> &[String] {
         &self.labels
     }

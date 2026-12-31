@@ -6,6 +6,7 @@
 //! not read (as `mantra-postre`'s own tests build it). It and each bank are made once per test
 //! binary; every test writes its requests and reports under its own directory.
 
+use mantra_api::types::math::exp;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -770,6 +771,116 @@ fn exact_stepwise_and_lasso_run_on_the_production_objective() {
         let value = first["value"].as_f64().unwrap();
         assert!((value - base_objective).abs() < 1e-4, "{value}");
     }
+}
+
+/// The simple model with its absorption rate called `id` on `domain`.
+fn with_absorption_rate(id: &str, domain: &Value) -> Value {
+    let mut model = read(root().join(MODEL).to_str().unwrap());
+    let science = &mut model["scientific_model"];
+    science["parameters"][2]["id"] = json!(id);
+    science["parameters"][2]["domain"] = domain.clone();
+    science["individual_parameters"][2]["expression"]["args"][0]["id"] = json!(id);
+    model
+}
+
+/// Issue #511: a shared value is read through its parameter's declared domain, whatever the
+/// parameter is called: the base value is the input fit's, the final one the inverse of the
+/// declared chart, in stepwise and at every point of the LASSO path. A variance is a variance, and
+/// no value is made up for a coordinate that gives none alone.
+#[test]
+fn exact_shared_values_are_natural_under_every_domain_and_name() {
+    type Inverse = fn(f64) -> f64;
+    let cases: [(&str, Value, Inverse); 8] = [
+        ("Ka", json!("real"), |c| c),
+        ("log_Ka", json!("real"), |c| c),
+        ("omega_log_cholesky_0_0", json!("real"), |c| c),
+        ("Ka", json!("positive"), exp),
+        (
+            "Ka",
+            json!({"bounded": {"lower": 0.0, "upper": 3.0}}),
+            |c| 3.0 / (1.0 + exp(-c)),
+        ),
+        ("Ka", json!({"greater_than": {"lower": 0.2}}), |c| {
+            0.2 + exp(c)
+        }),
+        ("Ka", json!({"less_than": {"upper": 3.0}}), |c| 3.0 - exp(c)),
+        ("Ka", json!("nonnegative"), |c| c * c),
+    ];
+    let one = |k: usize| {
+        let (id, domain, inverse) = &cases[k];
+        let directory = directory(&format!("domain-{k}"));
+        let model = write(&directory, "model.json", &with_absorption_rate(id, domain));
+        let request = request(
+            &directory,
+            "request.json",
+            surface_design(true),
+            json!({"candidates": {"groups": groups()}, "stepwise": {},
+                   "lasso": {"fold_seed": 3, "lambdas": 2, "folds": 2}}),
+        );
+        let output = |name: &str| directory.join(name).to_str().unwrap().to_owned();
+        let (fit, bank) = (output("fit.json"), output("bank.json"));
+        let events = &base().events;
+        let ran = |args: &[&str]| {
+            let output = run(args);
+            assert!(output.status.success(), "{domain}: {}", stderr(&output));
+        };
+        ran(&["fit", &model, events, "--output", &fit]);
+        let on_fit = [
+            &model[..],
+            events,
+            "--fit-result",
+            &fit,
+            "--request",
+            &request,
+        ];
+        ran(&[&["postre", "bank"], &on_fit[..], &["--output", &bank]].concat());
+        let estimate = read(&fit)["model"]["parameters"][2]["value"]
+            .as_f64()
+            .unwrap();
+        let check = |shared: &Value| {
+            let shared = shared.as_array().unwrap();
+            let close = |a: &Value, b: f64| {
+                let a = a.as_f64().unwrap();
+                assert!((a - b).abs() < 1e-9, "{id} on {domain}: {a} against {b}");
+            };
+            let of = |target: Value| {
+                let mut found = shared.iter().filter(|s| s["target"] == target);
+                let one = found.next().unwrap_or_else(|| panic!("no {target}"));
+                assert!(found.next().is_none(), "two of {target}");
+                one
+            };
+            let rate = of(json!({"kind": "parameter", "id": id}));
+            close(&rate["natural_base"], estimate);
+            close(&rate["natural"], inverse(rate["value"].as_f64().unwrap()));
+            let variance = of(json!({"kind": "variance", "effect": "ETA_CL"}));
+            for (natural, chart) in [("natural", "value"), ("natural_base", "base")] {
+                close(
+                    &variance[natural],
+                    exp(2.0 * variance[chart].as_f64().unwrap()),
+                );
+            }
+            for value in shared {
+                let has = |field: &str| value.get(field).is_some();
+                assert_eq!(has("natural"), has("natural_base"), "{value}");
+                assert_ne!(has("natural"), has("natural_unavailable"), "{value}");
+            }
+        };
+        let exact = ["--bank", &bank, "--exact"];
+        let report =
+            |leaf: &str| json_of(&run(&[&["postre", leaf], &on_fit[..], &exact[..]].concat()));
+        check(&report("stepwise")["fit"]["shared"]);
+        for point in report("lasso")["path"].as_array().unwrap() {
+            check(&point["point"]["shared"]);
+        }
+    };
+    // Each case is its own fit, bank and searches.
+    base();
+    std::thread::scope(|scope| {
+        for k in 0..cases.len() {
+            let one = &one;
+            scope.spawn(move || one(k));
+        }
+    });
 }
 
 #[test]

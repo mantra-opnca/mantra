@@ -9,9 +9,7 @@
 //! first-order fit mask the effect in the engine (`mantra_engine`'s `held_zero_eta`) and do not
 //! come here.
 
-use mantra_engine::diagnostics::{
-    extract_parameter_variabilities, EtaShrinkage, PopulationDiagnostics, SubjectTransformedEta,
-};
+use mantra_engine::diagnostics::{EtaShrinkage, PopulationDiagnostics, SubjectTransformedEta};
 use mantra_engine::{PopulationEvaluation, SubjectEvaluation};
 use mantra_model::held_zero_form::HeldZeroForm;
 use mantra_model::{ExecutableModelPlan, RandomEffectTransformLevel, ScientificModel};
@@ -200,7 +198,9 @@ impl HeldAtZero {
                 })
                 .collect::<Result<Vec<_>>>()?;
         }
-        report.variability = extract_parameter_variabilities(fitted);
+        let spread = mantra_engine::effect_variability::extract_parameter_variabilities(fitted);
+        report.variability = spread.reported;
+        report.unavailable_variability = spread.unavailable;
         Ok(())
     }
 

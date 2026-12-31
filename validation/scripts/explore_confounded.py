@@ -84,9 +84,9 @@ assert ridge_worst < 1e-9, f"confounded ridge is not exact: {ridge_worst}"
 # ---- 2. held slice vs profile over log CL_A ----------------------------------------------------
 def request(nuisance, name):
     r = {
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
-        "axes": [{"coordinate": "log_CL_A", "range": {"kind": "chart_offset_from_anchor", "min": -0.6, "max": 0.6}}],
+        "axes": [{"target": {"kind": "parameter", "id": "CL_A"}, "range": {"chart_offset": [-0.6, 0.6]}}],
         "nuisance_treatment": nuisance,
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
         "design": {"kind": "tensor_grid", "points_per_axis": 13},
@@ -110,7 +110,7 @@ held_rep, held = run(FIX / "confounded.model.json", request({"kind": "held_at_an
 prof_rep, prof = run(FIX / "confounded.model.json", request({"kind": "profiled"}, "confounded_profile.request.json"))
 # Unconfounded contrast: the same scan on log_CL of the simple model.
 sreq = json.loads(request({"kind": "profiled"}, "confounded_profile.request.json").read_text())
-sreq["axes"][0] = {"coordinate": "log_CL", "range": {"kind": "chart_offset_from_anchor", "min": -0.6, "max": 0.6}}
+sreq["axes"][0] = {"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-0.6, 0.6]}}
 (FIX / "unconfounded_profile.request.json").write_bytes((json.dumps(sreq, indent=2) + "\n").encode())
 simple_rep, simple_prof = run(FIX / "simple.model.json", FIX / "unconfounded_profile.request.json")
 

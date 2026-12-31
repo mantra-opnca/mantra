@@ -11,6 +11,18 @@ likelihood evaluation, information analysis, fitting, and language bindings
 without being rebuilt per task, and without numerical policy or dataset
 bindings leaking into the model itself.
 
+A request names a coordinate by what the model declares (issues #507 to #511, `mantra-model`'s
+`chart_coordinate.rs`): `{"kind": "parameter", "id": "CL"}`, `{"kind": "variance", "effect":
+"ETA_CL"}`, `covariance`, `covariance_factor`, `mixture_weight`, with every number on a stated scale
+(`natural`, `natural_offset`, `chart`, `chart_offset`). Trust-region boxes, population searches, QSP
+calibrations, explorations, designs, identifiability, PostRe and the `mantra plot` coordinate flags
+all read it, and none reads a label such as `log_CL`: an old document opens, and its label is refused
+where it is resolved, with the target to write instead. A `natural` range on a covariance is taken
+only where it is exactly one coordinate's. `mantra model coordinates` lists a model's coordinates and
+previews a request's limits by the fitter's own resolver. A report keeps its label as display text
+beside the typed target. Never add a reader of a label, or a test of an id's prefix or suffix: the
+census in `just check` fails on one.
+
 Roadmap G0 is complete at the baseline recorded in `AGENTS.md`; G1 population
 geometry and commutability is the active release tier. This is still not a claim
 of broad compatibility with NONMEM, FOCEI, or other established modeling

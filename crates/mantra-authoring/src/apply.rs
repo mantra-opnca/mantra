@@ -267,9 +267,11 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
         TransformOperation::SetCovariance { row, column, value } => {
             set_covariance(document, row, column, *value)
         }
-        TransformOperation::AddPeripheral { clearance, volume } => {
-            add_peripheral(document, clearance, volume)
-        }
+        TransformOperation::AddPeripheral {
+            clearance,
+            volume,
+            individuals,
+        } => add_peripheral(document, clearance, volume, individuals.as_ref()),
         TransformOperation::SetResidualError {
             endpoint,
             likelihood,
@@ -433,6 +435,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             rule,
             max_groups,
             variance,
+            effects,
         } => add_iov_lumped(
             document,
             id,
@@ -441,6 +444,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             rule,
             *max_groups,
             *variance,
+            effects.as_deref(),
         ),
         TransformOperation::AddOccasionEffect {
             effect,
@@ -496,6 +500,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             form,
             parameters,
             random_effects,
+            block,
             measurement,
             output,
             endpoint,
@@ -515,6 +520,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
                 form,
                 parameters,
                 random_effects,
+                block: block.as_deref(),
                 measurement,
                 output,
                 endpoint,
@@ -616,15 +622,25 @@ fn add_iov_lumped(
     rule: &mantra_model::OccasionRule,
     max_groups: usize,
     variance: f64,
+    effects: Option<&[String]>,
 ) -> Step<()> {
     if max_groups < 2 {
         return Err(format!(
             "lumped inter-occasion variability needs at least two occasion groups, not {max_groups}"
         ));
     }
-    let etas: Vec<String> = (1..=max_groups)
-        .map(|k| format!("{declaration}_OCC{k}"))
-        .collect();
+    let etas: Vec<String> = match effects {
+        Some(named) if named.len() != max_groups => {
+            return Err(format!(
+                "{} effects are named for {max_groups} occasion groups; name one for each",
+                named.len()
+            ))
+        }
+        Some(named) => named.to_vec(),
+        None => (1..=max_groups)
+            .map(|k| format!("{declaration}_OCC{k}"))
+            .collect(),
+    };
     for eta in &etas {
         typed::add_random_effect(document, eta, block, variance)?;
     }
@@ -775,8 +791,14 @@ pub(crate) fn add_parameter(
     Ok(())
 }
 
-fn add_plain_individual(document: &mut Value, parameter: &NewParameter) -> Step<String> {
-    let id = format!("{}_i", parameter.id);
+fn add_plain_individual(
+    document: &mut Value,
+    parameter: &NewParameter,
+    named: Option<&String>,
+) -> Step<String> {
+    let id = named
+        .cloned()
+        .unwrap_or_else(|| format!("{}_i", parameter.id));
     if declared_ids(document).contains(&id) {
         return Err(format!("`{id}` is already declared in the model"));
     }
@@ -861,11 +883,12 @@ fn add_peripheral(
     document: &mut Value,
     clearance: &NewParameter,
     volume: &NewParameter,
+    individuals: Option<&[String; 2]>,
 ) -> Step<()> {
     add_parameter(document, clearance, "structural")?;
     add_parameter(document, volume, "structural")?;
-    let q = add_plain_individual(document, clearance)?;
-    let vp = add_plain_individual(document, volume)?;
+    let q = add_plain_individual(document, clearance, individuals.map(|ids| &ids[0]))?;
+    let vp = add_plain_individual(document, volume, individuals.map(|ids| &ids[1]))?;
     let peripheral = json!({"clearance": q, "volume": vp});
     let model = model_mut(document)?;
     let components = array_mut(model, "components");

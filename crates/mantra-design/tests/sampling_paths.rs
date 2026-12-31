@@ -20,9 +20,9 @@ fn load() -> (ModelPackage, CanonicalEventDocument) {
 
 fn eta_zero_point() -> Value {
     json!({"coordinates": [
-        {"label": "log_CL", "natural_value": 4.0},
-        {"label": "log_V", "natural_value": 20.0},
-        {"label": "log_Ka", "natural_value": 1.2}]})
+        {"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0},
+        {"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0},
+        {"target": {"kind": "parameter", "id": "Ka"}, "natural_value": 1.2}]})
 }
 
 /// One template subject at 2, 6 and 12 h standing for 24, eta-zero FIM, D-criterion, optimize.
@@ -63,11 +63,11 @@ fn matrix(rows: &[Vec<f64>]) -> nalgebra::DMatrix<f64> {
 
 fn fo_point(sigma: f64) -> Value {
     json!({"coordinates": [
-        {"label": "log_CL", "natural_value": 4.0},
-        {"label": "log_V", "natural_value": 20.0},
-        {"label": "log_Ka", "natural_value": 1.2},
-        {"label": "log_SIGMA_ADD", "natural_value": sigma},
-        {"label": "omega_log_cholesky_0_0", "natural_value": 0.04}]})
+        {"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0},
+        {"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0},
+        {"target": {"kind": "parameter", "id": "Ka"}, "natural_value": 1.2},
+        {"target": {"kind": "parameter", "id": "SIGMA_ADD"}, "natural_value": sigma},
+        {"target": {"kind": "variance", "effect": "ETA_CL"}, "natural_value": 0.04}]})
 }
 
 /// The base request on the first-order Fisher-Rao information (fixed effects, residual, Omega).
@@ -162,8 +162,7 @@ fn an_a_criterion_is_minus_the_weighted_trace_of_the_inverse_information() {
         vec![0.0, 0.5, 0.5],
     ];
     let mut r = evaluate_only(base());
-    r["criterion"] =
-        json!({"kind": "a", "weight": {"labels": ["log_CL", "log_V", "log_Ka"], "values": weight}});
+    r["criterion"] = json!({"kind": "a", "weight": {"targets": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}, {"kind": "parameter", "id": "Ka"}], "values": weight}});
     let report = run(r).unwrap();
     assert_eq!(
         report.criterion.terms[0].weight_matrix.as_ref().unwrap(),
@@ -235,14 +234,14 @@ fn a_central_difference_time_derivative_is_named_and_agrees_with_the_exact_one()
 }
 
 /// The first-order operator's local point names the residual and Omega coordinates too, and a
-/// residual declared at another value is refused by its label.
+/// residual declared at another value is refused by its id.
 #[test]
 fn the_first_order_local_point_covers_the_residual_and_omega_coordinates() {
     let mut wrong = evaluate_only(first_order(base()));
     wrong["information"]["local_point"] = fo_point(0.3);
     refused(
         wrong,
-        "log_SIGMA_ADD is declared as 0.3 but the model package compiles to 0.25",
+        "SIGMA_ADD is declared as 0.3 but the model package compiles to 0.25",
     );
     let report = run(evaluate_only(first_order(base()))).unwrap();
     assert_eq!(
@@ -295,11 +294,11 @@ fn with_criterion(criterion: Value) -> Value {
 fn a_parameter_estimand_is_the_unit_contrast_of_its_parameter() {
     let explicit = run(with_criterion(
         json!({"kind": "c", "contrast": {"source": "explicit",
-        "labels": ["log_CL"], "values": [1.0]}}),
+        "targets": [{"kind": "parameter", "id": "CL"}], "values": [1.0]}}),
     ))
     .unwrap();
     let estimand = run(with_criterion(c_estimand(
-        json!({"kind": "parameter", "label": "log_CL"}),
+        json!({"kind": "parameter", "target": {"kind": "parameter", "id": "CL"}}),
     )))
     .unwrap();
     assert_eq!(estimand.baseline.value, explicit.baseline.value);
@@ -309,14 +308,12 @@ fn a_parameter_estimand_is_the_unit_contrast_of_its_parameter() {
         .contrast_provenance
         .as_ref()
         .unwrap()
-        .contains("the unit contrast of log_CL in the Operator chart"));
-    let mut r = with_criterion(c_estimand(json!({"kind": "parameter", "label": "log_CL"})));
-    r["parameters"] =
-        json!({"treatment": {"treatment": "principal_block", "interest": ["log_V", "log_Ka"]}});
-    refused(
-        r,
-        "estimand parameter log_CL is not a parameter of interest",
-    );
+        .contains("the unit contrast of CL in the Operator chart"));
+    let mut r = with_criterion(c_estimand(
+        json!({"kind": "parameter", "target": {"kind": "parameter", "id": "CL"}}),
+    ));
+    r["parameters"] = json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "V"}, {"kind": "parameter", "id": "Ka"}]}});
+    refused(r, "the estimand: CL is not a parameter of interest");
 }
 
 /// `AUC(0, 24)` of the oral one-compartment model, by its closed form.
@@ -531,8 +528,7 @@ fn the_euclidean_comparator_reaches_the_selected_interior_optimum() {
 #[test]
 fn past_max_branches_optional_samples_are_dropped_greedily() {
     let mut r = base();
-    r["parameters"] =
-        json!({"treatment": {"treatment": "principal_block", "interest": ["log_CL", "log_V"]}});
+    r["parameters"] = json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]}});
     for s in [1, 2] {
         r["design"]["groups"][0]["samples"][s]["role"] = json!("optional");
         r["design"]["groups"][0]["samples"][s]["cost"] = json!(1.0);
@@ -684,7 +680,7 @@ fn a_first_order_criterion_hessian_drives_the_search_and_the_computed_references
 fn comparator_operators_are_evaluated_in_their_own_chart_or_named_not_comparable() {
     let mut r = evaluate_only(first_order(base()));
     r["parameters"] = json!({"chart": "natural",
-        "treatment": {"treatment": "schur_complement", "interest": ["CL", "V", "Ka"]}});
+        "treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}, {"kind": "parameter", "id": "Ka"}]}});
     r["information"]["comparators"] =
         json!([{"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6}]);
     let report = run(r).unwrap();
@@ -698,14 +694,17 @@ fn comparator_operators_are_evaluated_in_their_own_chart_or_named_not_comparable
 
     let mut r = evaluate_only(first_order(base()));
     r["criterion"] = json!({"kind": "c", "contrast": {"source": "explicit",
-        "labels": ["log_SIGMA_ADD"], "values": [1.0]}});
+        "targets": [{"kind": "parameter", "id": "SIGMA_ADD"}], "values": [1.0]}});
     r["information"]["comparators"] =
         json!([{"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6}]);
     let report = run(r).unwrap();
     let at = &report.operator_comparisons[0].at;
     assert_eq!(at.len(), 1);
     assert!(at[0].0.starts_with("not comparable: "), "{at:?}");
-    assert!(at[0].0.contains("log_SIGMA_ADD"), "{at:?}");
+    assert!(
+        at[0].0.contains("SIGMA_ADD is not a parameter of interest"),
+        "{at:?}"
+    );
     assert!(at[0].1.is_none());
 }
 
@@ -971,8 +970,7 @@ fn a_fixed_design_has_nothing_to_search() {
 #[test]
 fn a_greedy_start_branch_with_no_room_for_its_samples_is_a_named_failure() {
     let mut r = base();
-    r["parameters"] =
-        json!({"treatment": {"treatment": "principal_block", "interest": ["log_CL", "log_V"]}});
+    r["parameters"] = json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]}});
     r["design"]["min_spacing"] = json!(12.0);
     r["design"]["groups"][0]["samples"][1]["role"] = json!("optional");
     r["design"]["groups"][0]["samples"][2]["role"] = json!("optional");
@@ -1041,8 +1039,7 @@ fn a_derived_metric_estimand_under_a_principal_block_reads_only_its_interest() {
     let estimand = auc_estimand(json!({"kind": "typical"}), "subject-1", "auc", 1e-4);
     let full = run(with_criterion(c_estimand(estimand.clone()))).unwrap();
     let mut r = with_criterion(c_estimand(estimand));
-    r["parameters"] =
-        json!({"treatment": {"treatment": "principal_block", "interest": ["log_CL", "log_V"]}});
+    r["parameters"] = json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]}});
     let block = run(r).unwrap();
     let full_c = full.criterion.terms[0].contrast.as_ref().unwrap();
     let block_c = block.criterion.terms[0].contrast.as_ref().unwrap();

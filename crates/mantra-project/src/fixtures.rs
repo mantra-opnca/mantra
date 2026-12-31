@@ -750,6 +750,7 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
         &store,
         &revision.revision_id,
         vec![TransformOperation::AddPeripheral {
+            individuals: None,
             clearance: NewParameter {
                 id: "Q".into(),
                 value: 2.0,

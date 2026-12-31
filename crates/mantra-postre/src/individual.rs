@@ -36,6 +36,7 @@ use mantra_engine::importance_sampling::{
     ProposalSampler,
 };
 use mantra_exec::reduce::Accumulator;
+use mantra_model::{labels_of, ChartBlock, ChartCoordinate, ChartLaw, CoordinateTarget};
 use mantra_types::{math, MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -131,9 +132,42 @@ pub struct OmegaLayout {
     pub entries: Vec<(usize, usize)>,
     /// The base fit's coordinates.
     pub base: Vec<f64>,
+    /// What each coordinate is, by the random effects' ids; empty in a bank written before issue
+    /// #507.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<CoordinateTarget>,
+    /// How each stands to a natural value: a log standard deviation where the effect's row holds
+    /// its diagonal alone, an entry of a factor elsewhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub laws: Vec<ChartLaw>,
 }
 
 impl OmegaLayout {
+    /// The coordinates as shared axes of the methods on the bank.
+    pub fn axes(&self) -> impl Iterator<Item = BankAxis> + '_ {
+        self.labels.iter().enumerate().map(|(k, label)| {
+            let (a, b) = self.entries[k];
+            let coordinate = ChartCoordinate {
+                target: self
+                    .targets
+                    .get(k)
+                    .cloned()
+                    .unwrap_or_else(|| CoordinateTarget::Label(label.clone())),
+                law: self.laws.get(k).copied().unwrap_or(if a == b {
+                    ChartLaw::LogFactorDiagonal
+                } else {
+                    ChartLaw::FactorEntry
+                }),
+                label: label.clone(),
+            };
+            let mut axis = BankAxis::shared(&coordinate, self.base[k]);
+            if self.targets.len() != self.labels.len() {
+                (axis.target, axis.law) = (None, None);
+            }
+            axis
+        })
+    }
+
     /// The factor `L` at `coordinates`.
     pub fn lower(&self, q: usize, coordinates: &[f64]) -> Vec<Vec<f64>> {
         let mut lower = vec![vec![0.0; q]; q];
@@ -336,7 +370,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
         ));
     }
     // One location axis per effect, in the plan's effect order.
-    let free_labels = plan.free_fixed_coordinate_labels();
+    let free_chart = plan.chart_coordinates(&[ChartBlock::Fixed]);
     let free_ids: Vec<String> = plan
         .free_fixed_parameter_ids()
         .into_iter()
@@ -367,7 +401,9 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
             individual_parameter,
             effect: Some(effect),
             moves_with: Vec::new(),
-            coordinate: free_labels[position].clone(),
+            target: Some(free_chart[position].target.clone()),
+            law: Some(free_chart[position].law),
+            coordinate: free_chart[position].label.clone(),
             chart,
             base: free_values[position],
         });
@@ -384,27 +420,24 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
         axes.push(axis);
     }
     // Omega's chart.
-    let chart_labels = mantra_fit::geometric_uncertainty::coordinate_labels_of(&plan)?;
-    let chart_values = mantra_fit::geometric_uncertainty::coordinates_of(&plan)?;
-    let entries = plan.omega_free_coordinate_entries();
-    let omega_labels: Vec<String> = entries
+    let omega_chart = plan.chart_coordinates(&[ChartBlock::Omega]);
+    let chart = mantra_fit::geometric_uncertainty::chart_coordinates_of(&plan);
+    let values = mantra_fit::geometric_uncertainty::coordinates_of(&plan)?;
+    let base = omega_chart
         .iter()
-        .map(|(a, b)| format!("omega_log_cholesky_{a}_{b}"))
-        .collect();
-    let omega_base: Vec<f64> = omega_labels
-        .iter()
-        .map(|label| {
-            chart_labels
-                .iter()
-                .position(|l| l == label)
-                .map(|k| chart_values[k])
-                .ok_or_else(|| MantraError::Validation(format!("no chart coordinate `{label}`")))
+        .map(|coordinate| {
+            let k = chart.iter().position(|c| c.target == coordinate.target);
+            k.and_then(|k| values.get(k).copied()).ok_or_else(|| {
+                MantraError::Validation(format!("no chart value for {}", coordinate.target))
+            })
         })
-        .collect::<Result<_>>()?;
+        .collect::<Result<Vec<f64>>>()?;
     let omega = OmegaLayout {
-        labels: omega_labels,
-        entries,
-        base: omega_base,
+        labels: labels_of(&omega_chart),
+        entries: plan.omega_free_coordinate_entries(),
+        base,
+        targets: omega_chart.iter().map(|c| c.target.clone()).collect(),
+        laws: omega_chart.iter().map(|c| c.law).collect(),
     };
 
     let mut subjects: Vec<SubjectId> = inputs
@@ -1669,11 +1702,23 @@ pub fn exact_at(
     x: &[f64],
 ) -> Result<(Option<f64>, Vec<Option<f64>>)> {
     let p = objective.coefficients();
-    let coordinates: Vec<(String, f64)> = objective
-        .nuisance_labels()
-        .into_iter()
+    let coordinates = objective
+        .bank
+        .axes
+        .iter()
+        .cloned()
+        .chain(objective.bank.omega.axes())
         .zip(x[p..].iter().copied())
-        .collect();
+        .map(|(axis, value)| {
+            axis.target.map(|target| (target, value)).ok_or_else(|| {
+                MantraError::Validation(
+                    "the draw bank was written before its coordinates said what they move; \
+                     build it again"
+                        .into(),
+                )
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
     crate::objective::frozen_nuisance_at(
         base,
         fit,

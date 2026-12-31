@@ -108,6 +108,8 @@ pub(crate) enum ResolvedFactor {
         /// ascending (the plan order `density` is in).
         level: BlockKey,
         positions: Vec<usize>,
+        /// The unit's effects in that order, by id.
+        effects: Vec<String>,
         density: InverseWishartDensity,
     },
     Flat {
@@ -820,6 +822,11 @@ impl ResolvedPopulationPrior {
                         addresses: unit.addresses,
                         level: unit.level,
                         positions: unit.positions,
+                        effects: unit
+                            .declared_order
+                            .iter()
+                            .map(|&i| effects[i].clone())
+                            .collect(),
                         density,
                     },
                     format!(

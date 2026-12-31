@@ -200,7 +200,7 @@ def described(events):
 
 def screened(model, events, tag):
     request = SCRATCH / "eta_zero.request.json"
-    request.write_bytes(json.dumps({"schema_version": "mantra.identifiability-request/v1alpha1",
+    request.write_bytes(json.dumps({"schema_version": "mantra.identifiability-request/v1alpha2",
                                    "mode": "pre_fit_design",
                                    "operator": {"kind": "eta_zero_expected_fim"}}).encode())
     out = SCRATCH / f"{tag}.identifiability.json"

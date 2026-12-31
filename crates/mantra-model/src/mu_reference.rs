@@ -347,6 +347,66 @@ fn prove(expression: &Expression, effect: &SemanticId) -> Option<ProvedForm> {
     None
 }
 
+/// The population parameter whose value `expression` spreads by `effect` on the parameter's own
+/// chart, everything else on that chart being a covariate's term or another random effect (issue
+/// #508): `theta exp(eta)` or `theta + eta`, with `theta`'s domain the matching one. What a report
+/// of one effect's spread may then call the spread of `theta`. A constant factor or an estimated
+/// one makes the law another one than `theta`'s, and gives `None`. Unlike a mu-reference, `theta`
+/// and `effect` may be read elsewhere: nothing is moved here.
+pub fn spread_population(
+    model: &ScientificModel,
+    expression: &Expression,
+    effect: &SemanticId,
+) -> Option<SemanticId> {
+    let form = prove(expression, effect)?;
+    let domain = model
+        .parameters
+        .iter()
+        .find(|p| p.id == form.population)?
+        .domain;
+    if !matches!(
+        (form.chart_kind, domain),
+        (ProvedChart::Identity, ParameterDomain::Real)
+            | (ProvedChart::Log, ParameterDomain::Positive)
+    ) {
+        return None;
+    }
+    let is_population =
+        |e: &Expression| matches!(e, Expression::Fixed { id } if *id == form.population);
+    let by_covariate = |e: &Expression| {
+        [
+            "covariate",
+            "categorical_covariate_equals",
+            "has_covariate_occurred",
+        ]
+        .iter()
+        .any(|op| !leaf_ids(e, op).is_empty())
+    };
+    // Another effect is zero at its mode unless a transform moves its zero.
+    let transformed = |id: &SemanticId| {
+        id != effect
+            && model
+                .random_effect_transforms
+                .iter()
+                .any(|t| t.effect == *id)
+    };
+    let zero_on_chart = |e: &Expression| {
+        matches!(e, Expression::RandomEffect { id } if !transformed(id))
+            || by_covariate(e)
+            || matches!(e, Expression::Log { arg } if is_population(arg))
+    };
+    let clean = match expression {
+        Expression::Add { args } => args.iter().all(|a| is_population(a) || zero_on_chart(a)),
+        Expression::Multiply { args } => args.iter().all(|a| match a {
+            Expression::Exp { arg } => summands(arg).into_iter().all(zero_on_chart),
+            other => is_population(other) || by_covariate(other),
+        }),
+        Expression::Exp { arg } => summands(arg).into_iter().all(zero_on_chart),
+        _ => false,
+    };
+    clean.then_some(form.population)
+}
+
 /// An individual parameter that reads no random effect and is its population parameter on a chart:
 /// `theta` itself, `theta * F` (log chart) or `theta + F` (identity chart) with `F` data-only. A
 /// PostRe bank axis on such a parameter (issue #318) moves every subject's value of it, so a

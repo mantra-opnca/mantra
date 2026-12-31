@@ -9,8 +9,8 @@ fn boxes() -> Vec<CoordinateBox> {
     ["x", "y"]
         .into_iter()
         .map(|label| CoordinateBox {
-            label: label.into(),
-            range: CoordinateRange::Absolute([-5.0, 5.0]),
+            target: CoordinateTarget::parameter(label),
+            range: CoordinateRange::chart(-5.0, 5.0),
             scale: None,
         })
         .collect()
@@ -61,12 +61,12 @@ fn seed(label: &str, x: f64, y: f64) -> SeedPoint {
         },
         values: vec![
             SeedValue {
-                label: "x".into(),
-                value: x,
+                target: CoordinateTarget::parameter("x"),
+                value: ScaledValue::Chart(x),
             },
             SeedValue {
-                label: "y".into(),
-                value: y,
+                target: CoordinateTarget::parameter("y"),
+                value: ScaledValue::Chart(y),
             },
         ],
     }
@@ -195,7 +195,7 @@ fn the_request_level_refusals_name_their_field() {
         (
             "schema",
             |r| r.schema_version = "mantra.global-search-request/v0".into(),
-            "schema_version must be mantra.global-search-request/v1alpha1, got \
+            "schema_version must be mantra.global-search-request/v1alpha2, got \
              mantra.global-search-request/v0",
         ),
         (
@@ -205,23 +205,23 @@ fn the_request_level_refusals_name_their_field() {
         ),
         (
             "duplicate",
-            |r| r.coordinates[1].label = "x".into(),
+            |r| r.coordinates[1].target = CoordinateTarget::parameter("x"),
             "coordinate x is named twice",
         ),
         (
             "reversed box",
-            |r| r.coordinates[1].range = CoordinateRange::Offset([1.0, -1.0]),
-            "the box of y must be finite with low < high, got [1, -1]",
+            |r| r.coordinates[1].range = CoordinateRange::chart_offset(1.0, -1.0),
+            "the box of y: the range [1, -1] is empty",
         ),
         (
             "empty box",
-            |r| r.coordinates[0].range = CoordinateRange::Absolute([2.0, 2.0]),
-            "the box of x must be finite with low < high",
+            |r| r.coordinates[0].range = CoordinateRange::chart(2.0, 2.0),
+            "the box of x: the range [2, 2] is empty",
         ),
         (
             "infinite box",
-            |r| r.coordinates[0].range = CoordinateRange::Absolute([f64::NEG_INFINITY, 2.0]),
-            "the box of x must be finite",
+            |r| r.coordinates[0].range = CoordinateRange::chart(f64::NEG_INFINITY, 2.0),
+            "the box of x: a side of a range is a finite number",
         ),
         (
             "zero scale",
@@ -335,7 +335,7 @@ fn the_request_level_refusals_name_their_field() {
     let mut accepted = gage_request();
     accepted.box_policy = BoxPolicy::Resample { max_redraws: 1 };
     accepted.coordinates[0].scale = Some(0.25);
-    accepted.coordinates[1].range = CoordinateRange::Offset([-1.0, 1.0]);
+    accepted.coordinates[1].range = CoordinateRange::chart_offset(-1.0, 1.0);
     accepted.inventory.as_mut().unwrap().value_quantile = 1.0;
     accepted.stops.as_mut().unwrap().flat_resolution = 0.0;
     accepted.polish = Some(PolishSpec {

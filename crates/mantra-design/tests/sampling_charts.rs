@@ -29,16 +29,24 @@ const THETA: [(&str, f64); 5] = [
     ("SIGMA_ADD", 0.1),
     ("SIGMA_PROP", 0.15),
 ];
-const FIXED: [&str; 3] = ["log_CL", "log_V", "log_Ka"];
+/// The three structural parameters, as a request names them.
+fn fixed() -> Value {
+    json!([{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}, {"kind": "parameter", "id": "Ka"}])
+}
+
+const EFFECTS: [&str; 3] = ["ETA_CL", "ETA_V", "ETA_KA"];
 
 fn local_point() -> Value {
     let mut c: Vec<Value> = THETA
         .iter()
-        .map(|(id, v)| json!({"label": format!("log_{id}"), "natural_value": v}))
+        .map(|(id, v)| json!({"target": {"kind": "parameter", "id": id}, "natural_value": v}))
         .collect();
     for (a, row) in OMEGA.iter().enumerate() {
         for (b, v) in row.iter().enumerate().take(a + 1) {
-            c.push(json!({"label": format!("omega_log_cholesky_{a}_{b}"), "natural_value": v}));
+            let effects = [EFFECTS[a], EFFECTS[b]];
+            c.push(
+                json!({"target": {"kind": "covariance", "effects": effects}, "natural_value": v}),
+            );
         }
     }
     json!({"coordinates": c})
@@ -196,8 +204,8 @@ fn the_natural_chart_spans_the_residual_and_omega_coordinates() {
 #[test]
 fn a_natural_chart_contrast_reads_the_scaled_schur_complement() {
     let report = run(with(
-        json!({"chart": "natural", "treatment": {"treatment": "schur_complement", "interest": ["CL", "V", "Ka"]}}),
-        json!({"kind": "c", "contrast": {"source": "explicit", "labels": ["CL"], "values": [1.0]}}),
+        json!({"chart": "natural", "treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}, {"kind": "parameter", "id": "Ka"}]}}),
+        json!({"kind": "c", "contrast": {"source": "explicit", "targets": [{"kind": "parameter", "id": "CL"}], "values": [1.0]}}),
     ))
     .unwrap();
     let g = operator_information();
@@ -228,7 +236,7 @@ fn a_natural_chart_contrast_reads_the_scaled_schur_complement() {
 #[test]
 fn the_schur_complement_ridge_and_estimand_contrast_match_closed_forms() {
     let g = operator_information();
-    let interest = json!({"treatment": "schur_complement", "interest": FIXED});
+    let interest = json!({"treatment": "schur_complement", "interest": fixed()});
     let schur = run(with(json!({"treatment": interest}), json!({"kind": "d"})))
         .unwrap()
         .baseline
@@ -237,11 +245,18 @@ fn the_schur_complement_ridge_and_estimand_contrast_match_closed_forms() {
     let n: Vec<usize> = (3..11).collect();
     let want = log_abs_det(&g) - log_abs_det(&block(&g, &n, &n));
     assert!(close(schur, want, 1e-8), "{schur} vs {want}");
-    let all: Vec<String> = request()["information"]["local_point"]["coordinates"]
+    let all: Vec<Value> = request()["information"]["local_point"]["coordinates"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|c| c["label"].as_str().unwrap().to_string())
+        .map(|c| {
+            // A covariance cell is the natural chart's; the operator's own is its factor entry.
+            let mut target = c["target"].clone();
+            if target["kind"] == "covariance" {
+                target["kind"] = json!("covariance_factor");
+            }
+            target
+        })
         .collect();
     let everything = run(with(
         json!({"treatment": {"treatment": "schur_complement", "interest": all}}),
@@ -263,12 +278,12 @@ fn the_schur_complement_ridge_and_estimand_contrast_match_closed_forms() {
     // A parameter estimand is the unit contrast, with its provenance.
     let explicit = run(with(
         json!({"treatment": interest}),
-        json!({"kind": "c", "contrast": {"source": "explicit", "labels": ["log_Ka"], "values": [1.0]}}),
+        json!({"kind": "c", "contrast": {"source": "explicit", "targets": [{"kind": "parameter", "id": "Ka"}], "values": [1.0]}}),
     ))
     .unwrap();
     let estimand = run(with(
         json!({"treatment": interest}),
-        json!({"kind": "c", "contrast": {"source": "estimand", "estimand": {"kind": "parameter", "label": "log_Ka"}}}),
+        json!({"kind": "c", "contrast": {"source": "estimand", "estimand": {"kind": "parameter", "target": {"kind": "parameter", "id": "Ka"}}}}),
     ))
     .unwrap();
     assert_eq!(estimand.baseline.value, explicit.baseline.value);
@@ -278,15 +293,15 @@ fn the_schur_complement_ridge_and_estimand_contrast_match_closed_forms() {
         .contrast_provenance
         .as_ref()
         .unwrap()
-        .contains("the unit contrast of log_Ka"));
+        .contains("the unit contrast of Ka"));
 }
 
 /// A compound of D and c against declared references: `Phi = sum_k lambda_k ln Eff_k`, with
 /// `ln Eff = (Phi_D - ref) / k` for D and `ln(-ref) - ln(-Phi_c)` for c.
 #[test]
 fn a_compound_criterion_sums_weighted_log_efficiencies_against_declared_references() {
-    let c = json!({"kind": "c", "contrast": {"source": "explicit", "labels": ["log_CL"], "values": [1.0]}});
-    let schur = json!({"treatment": "schur_complement", "interest": FIXED});
+    let c = json!({"kind": "c", "contrast": {"source": "explicit", "targets": [{"kind": "parameter", "id": "CL"}], "values": [1.0]}});
+    let schur = json!({"treatment": "schur_complement", "interest": fixed()});
     let d_alone = run(with(json!({"treatment": schur}), json!({"kind": "d"})))
         .unwrap()
         .baseline
@@ -327,10 +342,10 @@ fn malformed_treatments_weights_and_contrasts_are_refused_by_name() {
     let d = json!({"kind": "d"});
     refused(
         with(
-            json!({"treatment": {"treatment": "principal_block", "interest": ["log_CL", "log_CL"]}}),
+            json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "CL"}]}}),
             d.clone(),
         ),
-        "parameter log_CL is repeated",
+        "parameters.treatment: CL is repeated",
     );
     refused(
         with(
@@ -339,49 +354,66 @@ fn malformed_treatments_weights_and_contrasts_are_refused_by_name() {
         ),
         "a reduced treatment needs at least one parameter of interest",
     );
-    let block =
-        json!({"treatment": {"treatment": "principal_block", "interest": ["log_CL", "log_V"]}});
-    let weight = |labels: Value, values: Value| json!({"kind": "a", "weight": {"labels": labels, "values": values}});
+    let block = json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]}});
+    let weight = |targets: Value, values: Value| json!({"kind": "a", "weight": {"targets": targets, "values": values}});
     refused(
         with(
             block.clone(),
-            weight(json!(["log_CL", "log_V"]), json!([[1.0], [0.0]])),
+            weight(
+                json!([{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]),
+                json!([[1.0], [0.0]]),
+            ),
         ),
-        "the weight matrix is not square in its labels",
+        "the weight matrix is not square in its targets",
     );
     refused(
         with(
             block.clone(),
-            weight(json!(["log_CL", "log_V"]), json!([[1.0, 0.5], [0.0, 1.0]])),
+            weight(
+                json!([{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]),
+                json!([[1.0, 0.5], [0.0, 1.0]]),
+            ),
         ),
         "the weight matrix must be finite and symmetric",
     );
     refused(
-        with(block.clone(), weight(json!(["log_CL"]), json!([[0.0]]))),
+        with(
+            block.clone(),
+            weight(json!([{"kind": "parameter", "id": "CL"}]), json!([[0.0]])),
+        ),
         "the weight matrix is zero",
     );
-    let contrast = |labels: Value, values: Value| json!({"kind": "c", "contrast": {"source": "explicit", "labels": labels, "values": values}});
+    let contrast = |targets: Value, values: Value| json!({"kind": "c", "contrast": {"source": "explicit", "targets": targets, "values": values}});
     refused(
         with(
             block.clone(),
-            contrast(json!(["log_CL", "log_V"]), json!([1.0])),
+            contrast(
+                json!([{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]),
+                json!([1.0]),
+            ),
         ),
-        "the contrast's labels and values differ in length",
+        "the contrast's targets and values differ in length",
     );
     refused(
-        with(block.clone(), contrast(json!(["log_Ka"]), json!([1.0]))),
-        "contrast label log_Ka is not a parameter of interest",
+        with(
+            block.clone(),
+            contrast(json!([{"kind": "parameter", "id": "Ka"}]), json!([1.0])),
+        ),
+        "the contrast: Ka is not a parameter of interest",
     );
     refused(
-        with(block.clone(), contrast(json!(["log_CL"]), json!([0.0]))),
+        with(
+            block.clone(),
+            contrast(json!([{"kind": "parameter", "id": "CL"}]), json!([0.0])),
+        ),
         "the contrast must be finite and nonzero",
     );
     refused(
         with(
             block,
-            json!({"kind": "c", "contrast": {"source": "estimand", "estimand": {"kind": "parameter", "label": "log_Ka"}}}),
+            json!({"kind": "c", "contrast": {"source": "estimand", "estimand": {"kind": "parameter", "target": {"kind": "parameter", "id": "Ka"}}}}),
         ),
-        "estimand parameter log_Ka is not a parameter of interest",
+        "the estimand: Ka is not a parameter of interest",
     );
 }
 
@@ -390,7 +422,7 @@ fn malformed_treatments_weights_and_contrasts_are_refused_by_name() {
 #[test]
 fn a_singular_nuisance_block_leaves_the_schur_complement_undefined() {
     let mut r = with(
-        json!({"treatment": {"treatment": "schur_complement", "interest": ["log_CL"]}}),
+        json!({"treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": "CL"}]}}),
         json!({"kind": "d"}),
     );
     r["design"]["groups"][0]["samples"] =

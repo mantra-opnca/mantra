@@ -19,7 +19,10 @@ use mantra_engine::{
 };
 use mantra_exec::reduce::Accumulator;
 use mantra_fit::fitted_modes::FittedModes;
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::chart_coordinate::{
+    find_coordinate, labels_of, ChartBlock, ChartCoordinate, ChartLaw, CoordinateTarget,
+};
+use mantra_model::{ExecutableModelPlan, ModelPackage, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -77,6 +80,14 @@ pub struct BankAxis {
     pub kind: AxisKind,
     /// The parameter (a shared Omega entry: its coordinate label).
     pub population: String,
+    /// What the axis moves, by the id the model declares; none in a bank written before issue
+    /// #507.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<CoordinateTarget>,
+    /// How the coordinate stands to a natural value: its parameter's domain, with its limits, or
+    /// its part of a covariance factor. None in a bank written before issue #511.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub law: Option<ChartLaw>,
     /// The individual parameter whose population location it is; none for a shared axis.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub individual_parameter: String,
@@ -97,6 +108,48 @@ pub struct BankAxis {
     pub chart: String,
     /// The base fit's value of the coordinate.
     pub base: f64,
+}
+
+impl BankAxis {
+    /// The shared axis of a fixed effect, a residual parameter or an Omega entry.
+    pub fn shared(coordinate: &ChartCoordinate, base: f64) -> Self {
+        let chart = match coordinate.law {
+            ChartLaw::Domain(ParameterDomain::Real) => "identity",
+            ChartLaw::Domain(ParameterDomain::Positive) => "log",
+            ChartLaw::Domain(ParameterDomain::Nonnegative) => "sqrt",
+            ChartLaw::Domain(ParameterDomain::Bounded { .. }) => "logit",
+            ChartLaw::Domain(ParameterDomain::GreaterThan { .. }) => "log_shifted",
+            ChartLaw::Domain(ParameterDomain::LessThan { .. }) => "log_reflected",
+            ChartLaw::LogStandardDeviation | ChartLaw::LogFactorDiagonal => "log_cholesky_diagonal",
+            ChartLaw::FactorEntry => "log_cholesky_lower",
+            ChartLaw::LogGap | ChartLaw::LogWeightRatio => coordinate.chart_name(),
+        };
+        Self {
+            kind: AxisKind::Shared,
+            population: match &coordinate.target {
+                CoordinateTarget::Parameter { id } => id.0.clone(),
+                _ => coordinate.label.clone(),
+            },
+            target: Some(coordinate.target.clone()),
+            law: Some(coordinate.law),
+            individual_parameter: String::new(),
+            effect: None,
+            moves_with: Vec::new(),
+            coordinate: coordinate.label.clone(),
+            chart: chart.into(),
+            base,
+        }
+    }
+
+    /// The axis as a coordinate of the base fit's chart; none in a bank whose axes do not say
+    /// what they move.
+    pub fn chart_coordinate(&self) -> Option<ChartCoordinate> {
+        Some(ChartCoordinate {
+            target: self.target.clone()?,
+            law: self.law?,
+            label: self.coordinate.clone(),
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -580,7 +633,8 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         .into_iter()
         .map(|id| id.0)
         .collect();
-    let free_labels = plan.free_fixed_coordinate_labels();
+    let free_chart = plan.chart_coordinates(&[ChartBlock::Fixed]);
+    let free_labels = labels_of(&free_chart);
     let free_coordinates = plan.free_fixed_coordinates();
     let mut axis_positions = Vec::new();
     let mut axes = Vec::new();
@@ -618,6 +672,8 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
             individual_parameter,
             effect,
             moves_with,
+            target: Some(free_chart[position].target.clone()),
+            law: Some(free_chart[position].law),
             coordinate: free_labels[position].clone(),
             chart,
             base: free_coordinates[position],
@@ -649,121 +705,110 @@ fn shared_axes(
     shared: &crate::request::SharedAxes,
     axes: &mut Vec<BankAxis>,
 ) -> Result<(Vec<f64>, Vec<usize>)> {
-    let labels = mantra_fit::geometric_uncertainty::coordinate_labels_of(plan)?;
+    let chart = mantra_fit::geometric_uncertainty::chart_coordinates_of(plan);
     let values = mantra_fit::geometric_uncertainty::coordinates_of(plan)?;
-    if labels.len() != values.len() {
+    if chart.len() != values.len() {
         return refuse(format!(
-            "the plan's chart has {} coordinates and {} labels",
-            values.len(),
-            labels.len()
+            "the plan's chart has {} coordinates and {} values",
+            chart.len(),
+            values.len()
         ));
     }
+    let find = |target: &CoordinateTarget| find_coordinate(SHARED, &chart, Some(plan), target);
     let mut positions = Vec::new();
     for axis in axes.iter() {
-        let Some(k) = labels.iter().position(|l| *l == axis.coordinate) else {
-            return refuse(format!(
-                "the axis coordinate `{}` is not in the plan's chart {labels:?}",
-                axis.coordinate
-            ));
-        };
-        positions.push(k);
+        let target = axis.target.as_ref().expect("an axis this build placed");
+        positions.push(find(target)?);
     }
     let chosen: Vec<usize> = match &shared.coordinates {
-        crate::request::SharedSelection::All => (0..labels.len())
+        crate::request::SharedSelection::All => (0..chart.len())
             .filter(|k| !positions.contains(k))
             .collect(),
-        crate::request::SharedSelection::Named { labels: named } => {
+        crate::request::SharedSelection::Named { targets } => {
             let mut chosen = Vec::new();
-            for label in named {
-                let Some(k) = labels.iter().position(|l| l == label) else {
-                    return refuse(format!(
-                        "shared_axis_not_in_chart: `{label}` is not a free coordinate of the base \
-                         fit's chart {labels:?}"
-                    ));
-                };
+            for target in targets {
+                let k = find(target)?;
                 if positions.contains(&k) {
                     return refuse(format!(
-                        "shared_axis_is_location: `{label}` is already a location axis"
+                        "shared_axis_is_location: {} is already a location axis",
+                        chart[k].target
                     ));
+                }
+                if chosen.contains(&k) {
+                    return refuse(format!("shared axis {} is named twice", chart[k].target));
                 }
                 chosen.push(k);
             }
             chosen
         }
     };
-    for label in shared.limits.keys() {
-        if !chosen.iter().any(|&k| labels[k] == *label) {
+    for limit in &shared.limits {
+        let k = find(&limit.target)?;
+        if !chosen.contains(&k) {
             return refuse(format!(
-                "the shared axes declare limits for `{label}`, which is not a shared axis"
+                "the shared axes declare limits for {}, which is not a shared axis",
+                chart[k].target
             ));
         }
     }
-    let fixed = plan.free_fixed_parameter_ids();
-    let residual = plan.free_residual_parameter_ids();
-    let omega = plan.omega_free_coordinate_entries();
+    let supported = plan.free_fixed_parameter_ids().len()
+        + plan.free_residual_parameter_ids().len()
+        + plan.omega_free_coordinate_entries().len();
     for k in chosen {
-        let label = &labels[k];
-        let (population, chart) = if k < fixed.len() {
-            let id = &fixed[k].0;
-            (id.clone(), chart_of_label(label, id))
-        } else if k < fixed.len() + residual.len() {
-            let id = &residual[k - fixed.len()].0;
-            (id.clone(), chart_of_label(label, id))
-        } else if k < fixed.len() + residual.len() + omega.len() {
-            let (a, b) = omega[k - fixed.len() - residual.len()];
-            let chart = if a == b {
-                "log_cholesky_diagonal"
-            } else {
-                "log_cholesky_lower"
-            };
-            (label.clone(), chart.to_string())
-        } else {
+        if k >= supported {
             return refuse(format!(
-                "shared_axis_unsupported: `{label}` is neither a fixed effect, a residual \
-                 parameter nor an Omega entry"
+                "shared_axis_unsupported: {} is neither a fixed effect, a residual parameter nor \
+                 an Omega entry",
+                chart[k].target
             ));
-        };
-        axes.push(BankAxis {
-            kind: AxisKind::Shared,
-            population,
-            individual_parameter: String::new(),
-            effect: None,
-            moves_with: Vec::new(),
-            coordinate: label.clone(),
-            chart,
-            base: values[k],
-        });
+        }
+        axes.push(BankAxis::shared(&chart[k], values[k]));
         positions.push(k);
     }
     Ok((values, positions))
 }
 
-/// The chart a domain's coordinate label names (`log_CL` -> `log`, `CL` -> `identity`).
-fn chart_of_label(label: &str, id: &str) -> String {
-    match label.strip_suffix(id).and_then(|p| p.strip_suffix('_')) {
-        Some(prefix) if !prefix.is_empty() => prefix.to_string(),
-        _ => "identity".into(),
-    }
-}
+/// The reader a refusal of a shared axis names.
+const SHARED: &str = "bank.shared";
 
-/// `plan` with the population chart coordinates named in `coordinates` (label, value) moved and
-/// every other coordinate where it is: how a shared axis is written into any plan of the base
-/// fit's chart, a candidate's included (its extra coefficients are further fixed effects).
+/// `plan` with the population chart coordinates in `coordinates` moved and every other one where
+/// it is: how a shared axis is written into any plan of the base fit's chart, a candidate's
+/// included (its extra coefficients are further fixed effects).
 pub fn with_chart_coordinates(
     plan: &ExecutableModelPlan,
-    coordinates: &[(String, f64)],
+    coordinates: &[(CoordinateTarget, f64)],
 ) -> Result<ExecutableModelPlan> {
-    let labels = mantra_fit::geometric_uncertainty::coordinate_labels_of(plan)?;
+    let chart = mantra_fit::geometric_uncertainty::chart_coordinates_of(plan);
     let mut values = mantra_fit::geometric_uncertainty::coordinates_of(plan)?;
-    for (label, value) in coordinates {
-        let Some(k) = labels.iter().position(|l| l == label) else {
+    for (target, value) in coordinates {
+        let Some(k) = chart.iter().position(|c| c.is_same_place(target)) else {
             return refuse(format!(
-                "`{label}` is not a coordinate of the plan's chart {labels:?}"
+                "{target} is not a coordinate of the plan's chart ({})",
+                labels_of(&chart).join(", ")
             ));
         };
         values[k] = *value;
     }
     mantra_fit::geometric_uncertainty::apply_coordinates_of(plan, &values)
+}
+
+/// Where `axis` stands in the base fit's coordinate summary, whose entries are the plan's chart
+/// in order.
+fn summary_index(base: &Base, reported: &[String], axis: &BankAxis) -> Result<usize> {
+    let chart = mantra_fit::geometric_uncertainty::chart_coordinates_of(&base.plan);
+    if labels_of(&chart) != reported {
+        return refuse(format!(
+            "the base fit's coordinate covariance is of other coordinates than the plan's chart: \
+             {reported:?}"
+        ));
+    }
+    let target = axis.target.as_ref().expect("an axis this build placed");
+    find_coordinate(
+        "the base fit's covariance",
+        &chart,
+        Some(&base.plan),
+        target,
+    )
 }
 
 /// The covariance design's scaling: the Cholesky factor of the base fit's coordinate covariance
@@ -777,17 +822,7 @@ fn covariance_scaling(fit: BaseFit<'_>, base: &Base) -> Result<Vec<Vec<f64>>> {
     };
     let mut indices = Vec::new();
     for axis in &base.axes {
-        let Some(index) = summary
-            .parameters
-            .iter()
-            .position(|label| *label == axis.coordinate)
-        else {
-            return refuse(format!(
-                "the base fit's coordinate covariance has no entry `{}` (its entries: {:?})",
-                axis.coordinate, summary.parameters
-            ));
-        };
-        indices.push(index);
+        indices.push(summary_index(base, &summary.parameters, axis)?);
     }
     let restricted: Vec<Vec<f64>> = indices
         .iter()
@@ -873,29 +908,26 @@ fn shared_limits(
     let mut lower = Vec::new();
     let mut upper = Vec::new();
     for axis in base.axes.iter().filter(|axis| !axis.kind.is_location()) {
-        if let Some([lo, hi]) = shared.limits.get(&axis.coordinate) {
-            if !(*lo < axis.base && axis.base < *hi) {
+        let coordinate = axis.chart_coordinate().expect("an axis this build placed");
+        let declared = shared
+            .limits
+            .iter()
+            .find(|limit| coordinate.is_named_by(&limit.target));
+        if let Some(limit) = declared {
+            let [lo, hi] = limit.range.both_sides(&coordinate, axis.base)?;
+            if !(lo < axis.base && axis.base < hi) {
                 return refuse(format!(
-                    "the shared axis `{}`'s declared limits [{lo}, {hi}] do not contain its base \
+                    "the shared axis {}'s declared limits [{lo}, {hi}] do not contain its base \
                      value {}",
-                    axis.coordinate, axis.base
+                    coordinate.describe(),
+                    axis.base
                 ));
             }
-            lower.push(*lo);
-            upper.push(*hi);
+            lower.push(lo);
+            upper.push(hi);
             continue;
         }
-        let Some(k) = summary
-            .parameters
-            .iter()
-            .position(|label| *label == axis.coordinate)
-        else {
-            return refuse(format!(
-                "the base fit's coordinate covariance has no entry `{}`, so the shared axis needs \
-                 declared limits",
-                axis.coordinate
-            ));
-        };
+        let k = summary_index(base, &summary.parameters, axis)?;
         let se = summary
             .covariance
             .as_ref()
@@ -903,14 +935,17 @@ fn shared_limits(
             .filter(|se| se.is_finite() && *se > 0.0);
         let Some(se) = se else {
             return refuse(format!(
-                "the base fit has no positive standard error for `{}`, so the shared axis needs \
+                "the base fit has no positive standard error for {}, so the shared axis needs \
                  declared limits",
-                axis.coordinate
+                coordinate.describe()
             ));
         };
         let half = shared.standard_errors * se;
         let mut lo = axis.base - half;
-        if axis.chart == "log_cholesky_diagonal" {
+        if matches!(
+            coordinate.law,
+            ChartLaw::LogStandardDeviation | ChartLaw::LogFactorDiagonal
+        ) {
             lo = lo.min(axis.base + 0.5 * mantra_types::math::ln(1.0 - shared.explained_variance));
         }
         lower.push(lo);

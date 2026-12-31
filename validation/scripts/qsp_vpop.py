@@ -433,9 +433,9 @@ def check_vpop(name, request, vpop, accepted, reference_outputs):
 
 def explore_request(design, summary, axes):
     return {
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
-        "axes": [{"coordinate": c, "range": {"kind": "chart_offset_from_anchor", "min": lo, "max": hi}}
+        "axes": [{"target": {"kind": "parameter", "id": c}, "range": {"chart_offset": [lo, hi]}}
                  for c, lo, hi in axes],
         "nuisance_treatment": {"kind": "held_at_anchor"},
         "evaluands": [{"id": "q", "kind": "supplied_quantity",
@@ -445,7 +445,7 @@ def explore_request(design, summary, axes):
     }
 
 
-AXES = [("log_KON", -1.0, 1.0), ("log_KOFF", -1.0, 1.0), ("log_V", -0.5, 0.5)]
+AXES = [("KON", -1.0, 1.0), ("KOFF", -1.0, 1.0), ("V", -0.5, 0.5)]
 DESIGNS = {
     "morris_trajectory": ({"kind": "morris", "scheme": {"kind": "trajectory", "levels": 4, "jump": 2},
                            "trajectories": 24, "seed": 11},

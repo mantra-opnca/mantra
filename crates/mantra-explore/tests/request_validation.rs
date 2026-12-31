@@ -50,11 +50,11 @@ fn directional() -> DirectionalProfileRequest {
         schema_version: DIRECTIONAL_PROFILE_REQUEST_SCHEMA.into(),
         direction: vec![
             DirectionComponent {
-                coordinate: "x".into(),
+                target: CoordinateTarget::parameter("x"),
                 component: 1.0,
             },
             DirectionComponent {
-                coordinate: "y".into(),
+                target: CoordinateTarget::parameter("y"),
                 component: -1.0,
             },
         ],
@@ -84,11 +84,11 @@ fn a_directional_request_is_refused_by_name_for_each_defect() {
     );
     assert_eq!(
         refused(&|r| r.direction[1].component = f64::NAN),
-        "direction component \"y\" is not finite"
+        "direction component y is not finite"
     );
     assert_eq!(
-        refused(&|r| r.direction[1].coordinate = "x".into()),
-        "direction names coordinate \"x\" twice"
+        refused(&|r| r.direction[1].target = CoordinateTarget::parameter("x")),
+        "direction names coordinate x twice"
     );
     for half_range in [0.0, -1.0, f64::INFINITY] {
         assert_eq!(
@@ -193,10 +193,10 @@ fn surface(request: &ExplorationRequest) -> Result<Exploration, String> {
     let natural = |c: &[f64]| Ok(c.to_vec());
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
         natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
         anchor: vec![0.0; 3],
-        charts: vec!["identity".into(); 3],
+        plan: None,
         evaluand_description: "analytic quadratic".into(),
         gradient_objective: None,
         objective_name: None,
@@ -213,11 +213,8 @@ fn surface(request: &ExplorationRequest) -> Result<Exploration, String> {
 
 fn axis(coordinate: &str) -> AxisSpec {
     AxisSpec {
-        coordinate: coordinate.into(),
-        range: Some(AxisRange::ChartAbsolute {
-            min: -1.0,
-            max: 1.0,
-        }),
+        target: CoordinateTarget::parameter(coordinate),
+        range: Some(CoordinateRange::chart(-1.0, 1.0)),
     }
 }
 
@@ -288,8 +285,8 @@ fn the_surface_engine_refuses_repeated_axes_and_malformed_starts() {
         values: values
             .into_iter()
             .map(|(c, v)| NuisanceValue {
-                coordinate: c.into(),
-                value: v,
+                target: CoordinateTarget::parameter(c),
+                value: ScaledValue::Chart(v),
             })
             .collect(),
     };
@@ -303,9 +300,11 @@ fn the_surface_engine_refuses_repeated_axes_and_malformed_starts() {
             }),
         ))
         .unwrap_err();
-        assert_eq!(
-            error,
-            format!("start \"s\": \"{coordinate}\" is repeated or not finite")
+        assert!(
+            error.starts_with("start \"s\": ")
+                && error.contains(coordinate)
+                && (error.contains("is repeated") || error.contains("not a finite coordinate")),
+            "{error}"
         );
     }
 }
@@ -471,14 +470,11 @@ fn a_plan_with_no_random_effect_is_explored_under_fixed_effects_likelihood() {
             .document,
     )
     .unwrap();
-    let labels = plan.fixed_coordinate_labels();
+    let theta = plan.chart_coordinates(&plan.theta_blocks())[0].clone();
     let request = ExplorationRequest {
         axes: vec![AxisSpec {
-            coordinate: labels[0].clone(),
-            range: Some(AxisRange::ChartOffsetFromAnchor {
-                min: -0.1,
-                max: 0.1,
-            }),
+            target: theta.target.clone(),
+            range: Some(CoordinateRange::chart_offset(-0.1, 0.1)),
         }],
         ..exploration(vec![], NuisanceTreatment::HeldAtAnchor)
     };

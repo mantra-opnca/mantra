@@ -77,8 +77,8 @@ fn boxes() -> Vec<CoordinateBox> {
     ["x", "y"]
         .into_iter()
         .map(|label| CoordinateBox {
-            label: label.into(),
-            range: CoordinateRange::Absolute([-5.0, 5.0]),
+            target: CoordinateTarget::parameter(label),
+            range: CoordinateRange::chart(-5.0, 5.0),
             scale: None,
         })
         .collect()
@@ -129,12 +129,12 @@ fn seed(label: &str, x: f64, y: f64) -> SeedPoint {
         },
         values: vec![
             SeedValue {
-                label: "x".into(),
-                value: x,
+                target: CoordinateTarget::parameter("x"),
+                value: ScaledValue::Chart(x),
             },
             SeedValue {
-                label: "y".into(),
-                value: y,
+                target: CoordinateTarget::parameter("y"),
+                value: ScaledValue::Chart(y),
             },
         ],
     }

@@ -16,8 +16,8 @@ fn request() -> Value {
                        {"id": "fast", "experiments": ["fast"]}],
         "dependence": "independent_records",
         "failure_policy": "refuse_trial",
-        "box": [{"label": "log_A0", "range": {"absolute": [0.0, 3.0]}},
-                {"label": "log_K", "range": {"absolute": [-3.0, 1.0]}}],
+        "box": [{"target": {"kind": "parameter", "id": "A0"}, "range": {"chart": [0.0, 3.0]}},
+                {"target": {"kind": "parameter", "id": "K"}, "range": {"chart": [-3.0, 1.0]}}],
         "search": {"primary_objective": "slow", "caps_per_objective": 6},
         "archive": {"dominance": 1e-6, "duplicate": 1e-4}
     })
@@ -184,7 +184,7 @@ fn a_request_that_does_not_partition_the_records_is_refused() {
         &|r| {
             r["box"].as_array_mut().unwrap().pop();
         },
-        "log_K has no range",
+        "K has no range",
     );
     refused(
         &|r| r["box"][0]["range"] = json!({"absolute": [2.0, 3.0]}),

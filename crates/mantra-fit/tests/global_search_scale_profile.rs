@@ -92,8 +92,8 @@ fn request_with(profile: Option<&str>, rule: ScaleProfileRule) -> GlobalSearchRe
                 per_gene_probability: 0.2,
             },
             engineering: Engineering {
-                scale_profile: profile.map(|coordinate| ScaleProfileSpec {
-                    coordinate: coordinate.into(),
+                scale_profile: profile.map(|id| ScaleProfileSpec {
+                    target: CoordinateTarget::parameter(id),
                     rule,
                 }),
                 ..Engineering::default()
@@ -101,13 +101,13 @@ fn request_with(profile: Option<&str>, rule: ScaleProfileRule) -> GlobalSearchRe
         }),
         coordinates: vec![
             CoordinateBox {
-                label: "log_K".into(),
-                range: CoordinateRange::Absolute([math::ln(0.02), math::ln(2.0)]),
+                target: CoordinateTarget::parameter("K"),
+                range: CoordinateRange::chart(math::ln(0.02), math::ln(2.0)),
                 scale: None,
             },
             CoordinateBox {
-                label: "log_V".into(),
-                range: CoordinateRange::Absolute([math::ln(1.0), math::ln(200.0)]),
+                target: CoordinateTarget::parameter("V"),
+                range: CoordinateRange::chart(math::ln(1.0), math::ln(200.0)),
                 scale: None,
             },
         ],
@@ -167,7 +167,7 @@ fn pooled_optimum_v(k: f64, population: &SegmentedPopulation) -> f64 {
 
 #[test]
 fn every_sampled_candidate_is_scored_at_its_profiled_scale() {
-    let fitted = fit(request(Some("log_V"))).unwrap();
+    let fitted = fit(request(Some("V"))).unwrap();
     let report = fitted.global_search.as_deref().unwrap();
     let profiled: f64 = report
         .generations
@@ -202,16 +202,19 @@ fn every_sampled_candidate_is_scored_at_its_profiled_scale() {
 
 #[test]
 fn profiling_a_coordinate_that_is_not_a_proven_scale_is_refused_by_name() {
-    let error = fit(request(Some("log_K"))).unwrap_err();
+    let error = fit(request(Some("K"))).unwrap_err();
     assert!(error.contains("scale_profile_not_proven"), "{error}");
-    let error = fit(request(Some("log_PROP"))).unwrap_err();
-    assert!(error.contains("not a searched coordinate"), "{error}");
+    let error = fit(request(Some("PROP"))).unwrap_err();
+    assert!(
+        error.contains("scale_profile, among the searched coordinates: PROP"),
+        "{error}"
+    );
 }
 
 /// The prototype's `vadj`: the median ratio of observation to prediction at `eta = 0`.
 #[test]
 fn the_median_ratio_rule_rescales_by_the_median_observed_to_predicted_ratio() {
-    let fitted = fit(request_with(Some("log_V"), ScaleProfileRule::MedianRatio)).unwrap();
+    let fitted = fit(request_with(Some("V"), ScaleProfileRule::MedianRatio)).unwrap();
     let report = fitted.global_search.as_deref().unwrap();
     let population = population();
     for candidate in report

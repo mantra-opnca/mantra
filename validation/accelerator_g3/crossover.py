@@ -144,8 +144,8 @@ def population_search(workload, model, draws):
                 {"inventory": {"cluster_radius": 0.05, "value_quantile": 0.05}, "polish": polish}),
     }[workload]
     source = json.loads(Path(model).read_text())["scientific_model"]
-    return {"schema_version": "mantra.global-search-request/v1alpha1", "algorithm": algorithm,
-            "coordinates": [{"label": f"log_{p['id']}", "range": {"offset": [-0.7, 0.7]}}
+    return {"schema_version": "mantra.global-search-request/v1alpha2", "algorithm": algorithm,
+            "coordinates": [{"target": {"kind": "parameter", "id": p["id"]}, "range": {"chart_offset": [-0.7, 0.7]}}
                             for p in source["parameters"] if p.get("role") == "structural"],
             "held": "package_values", "box_policy": {"kind": "reflect"},
             "budget": {"evaluations": evaluations}, "seed": 485, **rest}
@@ -335,11 +335,10 @@ def qsp(workload, model, draws, rules, work):
         # Saltelli's design over six coordinates: 8 times 2^`draws` points.
         experiment, output = base["rules"][0]["experiment"], base["rules"][0]
         time_ = output["read"]["time"]
-        request = {"schema_version": "mantra.surface-exploration-request/v1alpha1",
+        request = {"schema_version": "mantra.surface-exploration-request/v1alpha2",
                    "anchor": {"kind": "model"},
-                   "axes": [{"coordinate": f"log_{a['parameter']}",
-                             "range": {"kind": "chart_offset_from_anchor", "min": -1.6,
-                                       "max": 1.6}} for a in base["axes"]],
+                   "axes": [{"target": {"kind": "parameter", "id": a["parameter"]},
+                             "range": {"chart_offset": [-1.6, 1.6]}} for a in base["axes"]],
                    "nuisance_treatment": {"kind": "held_at_anchor"},
                    "evaluands": [{"id": "q", "kind": "supplied_quantity", "supplied": {
                        "name": f"protocol_output:{experiment}/{output['endpoint']}@{time_}",
@@ -354,10 +353,11 @@ def qsp(workload, model, draws, rules, work):
         request = json.loads((directory / "request-wrc.json").read_text())
         request["optimizer"] = "multistart"
         request["global_search"] = {
-            "schema_version": "mantra.global-search-request/v1alpha1",
+            "schema_version": "mantra.global-search-request/v1alpha2",
             "algorithm": {"kind": "multistart", "starts": draws, "include_package_start": True,
                           "same_optimum_radius": 0.001},
-            "coordinates": [{"label": f"log_{a['parameter']}", "range": {"offset": [-1.6, 1.6]}}
+            "coordinates": [{"target": {"kind": "parameter", "id": a["parameter"]},
+                             "range": {"chart_offset": [-1.6, 1.6]}}
                             for a in base["axes"] if a["parameter"] != "V"],
             "held": "package_values", "box_policy": {"kind": "reflect"},
             "budget": {"evaluations": draws + 1}, "seed": 480,

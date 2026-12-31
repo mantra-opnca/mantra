@@ -358,7 +358,7 @@ fn the_conventional_trust_region_fits_the_likelihood() {
     )
     .unwrap();
     // A box on every structural coordinate; the residual SDs are unbounded.
-    let labels = mantra_qsp::compile(
+    let chart = mantra_qsp::compile(
         &package(),
         &protocol(),
         Some(&measurements()),
@@ -366,13 +366,13 @@ fn the_conventional_trust_region_fits_the_likelihood() {
     )
     .unwrap()
     .plan
-    .fixed_coordinate_labels();
+    .chart_coordinates(&[mantra_model::ChartBlock::Fixed]);
     let mut document: serde_json::Value = serde_json::from_slice(&read("request.json")).unwrap();
     document["trust_region_step"] = serde_json::json!({
         "kind": "conventional",
-        "bounds": labels
+        "bounds": chart
             .iter()
-            .map(|label| serde_json::json!({ "label": label, "range": { "offset": [-10.0, 10.0] } }))
+            .map(|c| serde_json::json!({ "target": c.target, "range": { "chart_offset": [-10.0, 10.0] } }))
             .collect::<Vec<_>>(),
     });
     let request: QspCalibrationRequest = serde_json::from_value(document).unwrap();

@@ -59,7 +59,11 @@ impl From<SimulatedValues> for plot::simulation::SampledValue {
 /// What `plot posterior-trace` draws of each draw (issue #487).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum DrawTransformArg {
+    /// The number the sampler stepped in.
     Identity,
+    /// The model's own number, by the coordinate's declared inverse.
+    Natural,
+    /// The exponential, whatever the coordinate is.
     Exp,
 }
 
@@ -852,12 +856,20 @@ pub enum PlotCommand {
         /// A posterior stage result (its draws inline, or in the artifact beside it), or a fit's
         /// run bundle. Draws that do not match their recorded digest are refused.
         source: PathBuf,
-        /// The population coordinate, by the name the sampler reports it under, or a
-        /// hyperparameter of a hierarchical prior factor. A name the sample lacks lists its names.
-        #[arg(long)]
-        coordinate: String,
-        /// Draw each draw as it is, or its exponential (a clearance from its logarithm). The
-        /// diagnostics stay the coordinate's own.
+        /// What is drawn: a parameter by its declared id (`CL`), or `variance(EFFECT)`,
+        /// `factor(EFFECT, EFFECT)`, `weight(CLASS)`. One the sample lacks lists what it has.
+        #[arg(
+            long,
+            value_name = "TARGET",
+            required_unless_present = "hyperparameter"
+        )]
+        coordinate: Option<String>,
+        /// A hyperparameter of a hierarchical prior factor, by the name the result lists, in place
+        /// of a coordinate.
+        #[arg(long, value_name = "NAME", conflicts_with = "coordinate")]
+        hyperparameter: Option<String>,
+        /// Draw each draw as the sampler stepped in it, on the model's own scale (a clearance
+        /// from its logarithm), or as its exponential. The diagnostics stay the coordinate's own.
         #[arg(long, value_enum, default_value_t = DrawTransformArg::Identity)]
         transform: DrawTransformArg,
         /// The value axis's title, unit included; the coordinate's name without it.
@@ -3021,6 +3033,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
         PlotCommand::PosteriorTrace {
             source,
             coordinate,
+            hyperparameter,
             transform,
             label,
             y_min,
@@ -3029,9 +3042,19 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             output,
         } => {
             let read = crate::posterior_cli::read_posterior_draws(&source)?;
+            let traced = match (coordinate, hyperparameter) {
+                (Some(target), _) => plot::posterior::Traced::Coordinate(
+                    target
+                        .parse()
+                        .map_err(|m: String| anyhow!("--coordinate: {m}"))?,
+                ),
+                (None, Some(name)) => plot::posterior::Traced::Hyperparameter(name),
+                (None, None) => bail!("name what to draw with --coordinate or --hyperparameter"),
+            };
             let options = plot::posterior::TraceOptions {
                 transform: match transform {
                     DrawTransformArg::Identity => plot::posterior::DrawTransform::Identity,
+                    DrawTransformArg::Natural => plot::posterior::DrawTransform::Natural,
                     DrawTransformArg::Exp => plot::posterior::DrawTransform::Exp,
                 },
                 label,
@@ -3040,7 +3063,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let mut figure = plot::posterior::posterior_trace(
                 &read.sample,
                 &read.draws,
-                &coordinate,
+                &traced,
                 &options,
                 layout.into(),
             )

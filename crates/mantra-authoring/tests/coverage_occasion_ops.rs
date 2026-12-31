@@ -52,6 +52,7 @@ fn occasion_effect(effect: &str, block: &str, individual: &str) -> TransformOper
 
 fn iov_lumped(id: &str, individual: &str, block: &str) -> TransformOperation {
     TransformOperation::AddIovLumped {
+        effects: None,
         id: id.into(),
         individual_parameter: individual.into(),
         block: block.into(),
@@ -233,6 +234,7 @@ fn a_peripheral_whose_individual_parameter_name_is_taken_is_refused() {
                 expression: expression(json!({"op": "constant", "value": 1.0})),
             },
             TransformOperation::AddPeripheral {
+                individuals: None,
                 clearance: param("Q", 2.0, "L/h"),
                 volume: param("VP", 40.0, "L"),
             },
@@ -250,6 +252,7 @@ fn a_peripheral_whose_individual_parameter_name_is_taken_is_refused() {
 #[test]
 fn a_peripheral_is_refused_on_a_component_without_a_single_known_administration() {
     let add = || TransformOperation::AddPeripheral {
+        individuals: None,
         clearance: param("Q", 2.0, "L/h"),
         volume: param("VP", 40.0, "L"),
     };

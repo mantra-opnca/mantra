@@ -160,20 +160,21 @@ fn shared_axes_are_checked_field_by_field() {
     .validate()
     .is_ok());
     let why = refusal(shared(
-        json!({"coordinates": all, "limits": {"log_Q": [1.0, 1.0]}}),
+        json!({"coordinates": all, "limits": [{"target": {"kind": "parameter", "id": "Q"}, "range": {"chart": [1.0, 1.0]}}]}),
     ));
     assert!(
-        why.contains("the shared axis `log_Q`'s limits must be finite with lower < upper"),
+        why.contains("the shared axis Q's limits must be finite with lower < upper"),
         "{why}"
     );
-    let named = |labels: Value| json!({"coordinates": {"kind": "named", "labels": labels}});
-    let why = refusal(shared(named(json!([]))));
+    let named = |ids: &[&str]| {
+        let targets = ids.iter().map(|id| json!({"kind": "parameter", "id": id}));
+        json!({"coordinates": {"kind": "named", "targets": targets.collect::<Vec<_>>()}})
+    };
+    let why = refusal(shared(named(&[])));
     assert!(why.contains("name at least one coordinate"), "{why}");
-    let why = refusal(shared(named(json!(["log_Q", "log_Ka", "log_Q"]))));
-    assert!(why.contains("shared axis `log_Q` is named twice"), "{why}");
-    assert!(parse(shared(named(json!(["log_Q", "log_Ka"]))))
-        .validate()
-        .is_ok());
+    let why = refusal(shared(named(&["Q", "Ka", "Q"])));
+    assert!(why.contains("shared axis Q is named twice"), "{why}");
+    assert!(parse(shared(named(&["Q", "Ka"]))).validate().is_ok());
 }
 
 #[test]

@@ -114,8 +114,8 @@ def scenario(tmp, s, ic50):
     straight_e = weakest(exp_report["weak_direction_probes"], "fixed_chart_radius")
 
     # Outcome: the profile along log IC50 from `mantra explore`.
-    req = {"schema_version": "mantra.surface-exploration-request/v1alpha1", "anchor": {"kind": "model"},
-           "axes": [{"coordinate": "log_IC50", "range": {"kind": "chart_offset_from_anchor", "min": -DELTA, "max": DELTA}}],
+    req = {"schema_version": "mantra.surface-exploration-request/v1alpha2", "anchor": {"kind": "model"},
+           "axes": [{"target": {"kind": "parameter", "id": "IC50"}, "range": {"chart_offset": [-DELTA, DELTA]}}],
            "nuisance_treatment": {"kind": "profiled", "profile": {"gradient_tolerance": PROFILE_GRADIENT_TOLERANCE}},
            "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
            "design": {"kind": "tensor_grid", "points_per_axis": 7},

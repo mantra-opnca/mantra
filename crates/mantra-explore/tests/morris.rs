@@ -31,8 +31,8 @@ fn request(d: usize, design: DesignSpec, bootstrap: Option<BootstrapSpec>) -> Ex
         anchor: AnchorSpec::Model,
         axes: (0..d)
             .map(|i| AxisSpec {
-                coordinate: format!("x{i}"),
-                range: Some(AxisRange::ChartAbsolute { min: MIN, max: MAX }),
+                target: CoordinateTarget::parameter(format!("x{i}")),
+                range: Some(CoordinateRange::chart(MIN, MAX)),
             })
             .collect(),
         nuisance_treatment: NuisanceTreatment::HeldAtAnchor,
@@ -64,10 +64,10 @@ fn run(
     let labels: Vec<String> = (0..d).map(|i| format!("x{i}")).collect();
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: labels.clone(),
+        coordinates: labels.iter().map(ChartCoordinate::unmodelled).collect(),
         natural_parameter_names: labels,
         anchor: vec![0.0; d],
-        charts: vec!["identity".into(); d],
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: Some("q".into()),
@@ -197,15 +197,18 @@ fn a_group_reports_a_size_and_no_sign() {
         groups: vec![
             MorrisGroup {
                 id: "pair".into(),
-                axes: vec!["x0".into(), "x1".into()],
+                axes: vec![
+                    CoordinateTarget::parameter("x0"),
+                    CoordinateTarget::parameter("x1"),
+                ],
             },
             MorrisGroup {
                 id: "single".into(),
-                axes: vec!["x2".into()],
+                axes: vec![CoordinateTarget::parameter("x2")],
             },
             MorrisGroup {
                 id: "inert".into(),
-                axes: vec!["x3".into()],
+                axes: vec![CoordinateTarget::parameter("x3")],
             },
         ],
         max_candidates: 1000,
@@ -283,7 +286,10 @@ fn a_morris_request_that_is_not_well_posed_is_refused_by_name() {
     if let DesignSpec::Morris { groups, .. } = &mut grouped_radial.design {
         groups.push(MorrisGroup {
             id: "g".into(),
-            axes: vec!["x0".into(), "x1".into()],
+            axes: vec![
+                CoordinateTarget::parameter("x0"),
+                CoordinateTarget::parameter("x1"),
+            ],
         });
     }
     refused(grouped_radial, "trajectory scheme");
@@ -291,7 +297,10 @@ fn a_morris_request_that_is_not_well_posed_is_refused_by_name() {
     if let DesignSpec::Morris { groups, .. } = &mut partial.design {
         groups.push(MorrisGroup {
             id: "g".into(),
-            axes: vec!["x0".into(), "x1".into()],
+            axes: vec![
+                CoordinateTarget::parameter("x0"),
+                CoordinateTarget::parameter("x1"),
+            ],
         });
     }
     refused(partial, "partition of the axes");
@@ -332,7 +341,7 @@ fn grouped(d: usize, groups: Vec<(&str, Vec<&str>)>) -> ExplorationRequest {
                 .into_iter()
                 .map(|(id, axes)| MorrisGroup {
                     id: id.into(),
-                    axes: axes.into_iter().map(String::from).collect(),
+                    axes: axes.into_iter().map(CoordinateTarget::parameter).collect(),
                 })
                 .collect(),
             max_candidates: 1000,
@@ -354,11 +363,11 @@ fn morris_groups_that_are_not_a_partition_and_an_ill_posed_bootstrap_are_refused
     );
     assert_eq!(
         refused(grouped(2, vec![("g", vec!["x0", "y"])])),
-        "morris group \"g\" names \"y\", which is not an axis"
+        "morris group \"g\" names y, which is not an axis"
     );
     assert_eq!(
         refused(grouped(2, vec![("g", vec!["x0", "x1"]), ("h", vec!["x1"])])),
-        "axis \"x1\" is in two morris groups"
+        "axis x1 is in two morris groups"
     );
     grouped(2, vec![("g", vec!["x0"]), ("h", vec!["x1"])])
         .validate()
@@ -458,11 +467,14 @@ fn a_group_has_an_interval_on_its_size_only_and_a_failed_end_fails_its_effect() 
         groups: vec![
             MorrisGroup {
                 id: "pair".into(),
-                axes: vec!["x0".into(), "x1".into()],
+                axes: vec![
+                    CoordinateTarget::parameter("x0"),
+                    CoordinateTarget::parameter("x1"),
+                ],
             },
             MorrisGroup {
                 id: "single".into(),
-                axes: vec!["x2".into()],
+                axes: vec![CoordinateTarget::parameter("x2")],
             },
         ],
         max_candidates: 1000,

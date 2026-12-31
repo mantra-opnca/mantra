@@ -46,9 +46,9 @@ BINS = 4
 COORD = "omega_log_cholesky_0_0"
 
 req = {
-    "schema_version": "mantra.surface-exploration-request/v1alpha1",
+    "schema_version": "mantra.surface-exploration-request/v1alpha2",
     "anchor": {"kind": "model"},
-    "axes": [{"coordinate": COORD, "range": {"kind": "chart_offset_from_anchor", "min": -540, "max": 540 / 11}}],
+    "axes": [{"target": {"kind": "variance", "effect": "ETA_CL"}, "range": {"chart_offset": [-540, 540 / 11]}}],
     "nuisance_treatment": {"kind": "held_at_anchor"},
     "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
     "design": {"kind": "tensor_grid", "points_per_axis": 13},

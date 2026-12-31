@@ -49,10 +49,16 @@ pub fn label() -> &'static str { "LaplaceContinuous" }
 #[serde(rename = "LaplaceContinuous")]
 pub struct Tagged;
 
+pub fn is_log(label: &str) -> bool { label.starts_with("log_") }
+pub fn effect(id: &str) -> Option<&str> { id.strip_prefix("ETA_").or(id.strip_suffix("_i")) }
+pub fn cell(id: &str) -> bool { id.starts_with("omega[") || id == "ETA_CL" || id.starts_with("login") }
+pub fn written() -> String { format!("log_{}", "ETA_CL") }
+
 #[cfg(test)]
 mod tests {
     fn hidden(kind: OptimizerKind) -> u8 { match kind { OptimizerKind::Rtr => 1, _ => 2 } }
     const ALSO: &str = "LaplaceContinuous";
+    fn said(text: &str) -> bool { text.starts_with("log_") }
 }
 '''
 
@@ -96,6 +102,10 @@ class Census(unittest.TestCase):
         self.assertEqual([(s["function"], s["value"]) for s in literals], [("label", "LaplaceContinuous")])
         self.assertEqual(constants, {"LaplaceContinuous": ["crates/mantra-demo/src/lib.rs::NAME"]})
 
+    def test_a_name_convention_tested_in_production_is_found(self):
+        sites = [(s["function"], s["value"]) for s in census.name_tests([self.source])]
+        self.assertEqual(sites, [("is_log", "log_"), ("effect", "ETA_"), ("effect", "_i"), ("cell", "omega[")])
+
     def test_a_script_optimizer_list_is_held_to_the_catalog(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -122,9 +132,9 @@ class Census(unittest.TestCase):
         report = {
             "match_sites": sites, "objective_literals": [], "objective_constants": {},
             "schema_constants_held_twice": {}, "crates_missing_from_repo_map": [],
-            "crates_unmapped_by_reason": [],
+            "crates_unmapped_by_reason": [], "name_tests": [],
         }
-        base = {"objective_literal_allowlist": {}, "schema_constant_allowlist": {}, "not_in_repo_map": {}}
+        base = {"objective_literal_allowlist": {}, "name_test_allowlist": {}, "schema_constant_allowlist": {}, "not_in_repo_map": {}}
         route = "crates/mantra-demo/src/lib.rs::route::OptimizerKind"
         bound = "crates/mantra-demo/src/lib.rs::bound::OptimizerKind"
         unlisted = census.problems(report, {**base, "wildcard_allowlist": {}})

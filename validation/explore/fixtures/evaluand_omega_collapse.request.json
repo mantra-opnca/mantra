@@ -1,15 +1,19 @@
 {
-  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "schema_version": "mantra.surface-exploration-request/v1alpha2",
   "anchor": {
     "kind": "fit_report"
   },
   "axes": [
     {
-      "coordinate": "omega_log_cholesky_0_0",
+      "target": {
+        "kind": "variance",
+        "effect": "ETA_CL"
+      },
       "range": {
-        "kind": "chart_offset_from_anchor",
-        "min": -30,
-        "max": 30
+        "chart_offset": [
+          -30,
+          30
+        ]
       }
     }
   ],

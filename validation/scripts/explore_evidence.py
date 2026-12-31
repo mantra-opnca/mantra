@@ -22,6 +22,7 @@ import matplotlib.pyplot as plt
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+from request_targets import covariance_factor, parameter
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DIR = ROOT / "validation/explore"
@@ -106,8 +107,13 @@ for k in (0, 4, 8, 12):
 # value at that grid point must equal the profile value there (the profile optimum *is* that held point).
 labels = prof["coordinate_labels"]
 mat_k = 3
-mat_values = [{"coordinate": l, "value": v} for l, v in zip(labels, profile_pts[mat_k]["coordinates"])
-              if l != "log_CL"]
+block = model["scientific_model"]["random_effects"][0]["effects"]
+targets = [parameter(p["id"]) for role in ("structural", "residual")
+           for p in model["scientific_model"]["parameters"] if p["role"] == role]
+targets += [covariance_factor(block, a, b) for a in range(len(block)) for b in range(a + 1)]
+assert len(targets) == len(labels), (targets, labels)
+mat_values = [{"target": t, "value": {"chart": v}} for t, v in zip(targets, profile_pts[mat_k]["coordinates"])
+              if t != parameter("CL")]
 mat_request = json.loads((FIX / "cl_held.request.json").read_text())
 mat_request["nuisance_treatment"] = {"kind": "materialized_point", "values": mat_values}
 mat_path = FIX / "cl_materialized.request.json"

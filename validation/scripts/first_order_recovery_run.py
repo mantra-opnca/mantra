@@ -136,19 +136,21 @@ def multistart_request(protocol, labels, model):
     A real-domain fixed effect on the identity chart has no unit of its own; it is searched in
     units of its own magnitude at the truth (at least one)."""
     m = protocol["multistart"]
-    values = {p["id"]: p["value"] for p in model["scientific_model"]["parameters"]}
+    fixed = [p for p in model["scientific_model"]["parameters"] if p["role"] != "residual"]
+    assert len(fixed) == len(labels), (labels, [p["id"] for p in fixed])
 
-    def box(label):
-        entry = {"label": label, "range": {"offset": [-m["offset"], m["offset"]]}}
-        if not label.startswith("log_") and label in values:
-            entry["scale"] = max(1.0, abs(values[label]))
+    def box(p):
+        entry = {"target": {"kind": "parameter", "id": p["id"]},
+                 "range": {"chart_offset": [-m["offset"], m["offset"]]}}
+        if p["domain"] == "real":
+            entry["scale"] = max(1.0, abs(p["value"]))
         return entry
 
     return {
-        "schema_version": "mantra.global-search-request/v1alpha1",
+        "schema_version": "mantra.global-search-request/v1alpha2",
         "algorithm": {"kind": "multistart", "starts": m["starts"], "include_package_start": True,
                       "same_optimum_radius": 0.01},
-        "coordinates": [box(label) for label in labels],
+        "coordinates": [box(p) for p in fixed],
         "held": "package_values",
         "box_policy": {"kind": "reflect"},
         "budget": {"evaluations": m["starts"] + 1},

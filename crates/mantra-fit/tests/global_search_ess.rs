@@ -110,8 +110,8 @@ fn request(spec: EssSpec, evaluations: usize) -> GlobalSearchRequest {
         coordinates: ["x", "y"]
             .into_iter()
             .map(|label| CoordinateBox {
-                label: label.into(),
-                range: CoordinateRange::Absolute([-5.0, 5.0]),
+                target: CoordinateTarget::parameter(label),
+                range: CoordinateRange::chart(-5.0, 5.0),
                 scale: None,
             })
             .collect(),
@@ -430,8 +430,8 @@ fn population() -> SegmentedPopulation {
 #[test]
 fn ess_as_a_fit_reaches_the_direct_fit_with_local_fits_inside() {
     let offset = |label: &str| CoordinateBox {
-        label: label.into(),
-        range: CoordinateRange::Offset([-0.5, 0.5]),
+        target: CoordinateTarget::parameter(label),
+        range: CoordinateRange::chart_offset(-0.5, 0.5),
         scale: None,
     };
     let mut req = request(
@@ -454,7 +454,7 @@ fn ess_as_a_fit_reaches_the_direct_fit_with_local_fits_inside() {
         },
         40,
     );
-    req.coordinates = vec![offset("log_CL"), offset("log_V")];
+    req.coordinates = vec![offset("CL"), offset("V")];
     let config = FitConfig {
         global_search: Some(Box::new(req)),
         ..FitConfig::default()
@@ -781,8 +781,8 @@ fn cooperative_requests_are_refused_by_name() {
 #[test]
 fn a_cooperative_search_as_a_fit_reaches_the_direct_fit() {
     let offset = |label: &str| CoordinateBox {
-        label: label.into(),
-        range: CoordinateRange::Offset([-0.5, 0.5]),
+        target: CoordinateTarget::parameter(label),
+        range: CoordinateRange::chart_offset(-0.5, 0.5),
         scale: None,
     };
     let mut search = cooperative(true, vec![worker(4, true)], 1);
@@ -792,7 +792,7 @@ fn a_cooperative_search_as_a_fit_reaches_the_direct_fit() {
     (local.first_after, local.max_fits, local.max_iterations) = (0, 1, 30);
     search.cooperation.as_mut().unwrap().other_workers[0].diverse_points = 4;
     let mut req = request(search, 60);
-    req.coordinates = vec![offset("log_CL"), offset("log_V")];
+    req.coordinates = vec![offset("CL"), offset("V")];
     let (plan, population) = (plan(), population());
     let fit = |threads| {
         let config = FitConfig {

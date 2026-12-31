@@ -32,6 +32,7 @@ use mantra_engine::telemetry;
 use mantra_fit::geometric_uncertainty::{ExperimentalMetricKind, PopulationMetricField};
 use mantra_fit::global_search::*;
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind, SaddleAuditRequest};
+use mantra_model::chart_coordinate::{labels_of, ChartBlock, ChartCoordinate, ChartLaw};
 use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::math;
 use serde_json::{json, Value};
@@ -72,12 +73,12 @@ fn args() -> Args {
     }
 }
 
-/// A comparison fixture: its plan at the truth, population, chart labels and the box centre.
+/// A comparison fixture: its plan at the truth, population, chart coordinates and the box centre.
 struct Fixture {
     name: String,
     package: ModelPackage,
     population: SegmentedPopulation,
-    labels: Vec<String>,
+    chart: Vec<ChartCoordinate>,
     /// The truth's full chart coordinates: the box centre.
     centre: Vec<f64>,
     /// The reference minimum over the reference set's fits, and each fit's record.
@@ -157,9 +158,9 @@ fn coordinates_of(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     runtime: &RuntimePolicy,
-) -> (Vec<String>, Vec<f64>) {
+) -> (Vec<ChartCoordinate>, Vec<f64>) {
     let f = field(plan, population, runtime);
-    (f.parameter_names().unwrap(), f.coordinates().unwrap())
+    (f.chart_coordinates(), f.coordinates().unwrap())
 }
 
 fn rtr(
@@ -329,18 +330,18 @@ fn load_fixtures(
             references
                 .push(json!({"basin": basin, "objective": objective, "converged": converged}));
         }
-        let (labels, centre) =
+        let (chart, centre) =
             coordinates_of(&centre_package.compile().unwrap(), &population, runtime);
         eprintln!(
             "{name}: reference {reference} over {} basins, {} coordinates",
             basins.len(),
-            labels.len()
+            chart.len()
         );
         fixtures.push(Fixture {
             name,
             package: centre_package,
             population,
-            labels,
+            chart,
             centre,
             reference,
             references,
@@ -374,12 +375,12 @@ fn start_point(fixture: &Fixture, kind: &str, seed: u64, index: usize) -> Vec<f6
 
 fn boxes(fixture: &Fixture, radius: f64) -> Vec<CoordinateBox> {
     fixture
-        .labels
+        .chart
         .iter()
         .zip(&fixture.centre)
-        .map(|(label, c)| CoordinateBox {
-            label: label.clone(),
-            range: CoordinateRange::Absolute([c - radius, c + radius]),
+        .map(|(coordinate, c)| CoordinateBox {
+            target: coordinate.target.clone(),
+            range: CoordinateRange::chart(c - radius, c + radius),
             scale: None,
         })
         .collect()
@@ -734,26 +735,22 @@ impl SearchBox {
     fn wide_keyed(fixture: &Fixture, key: &str, k: usize) -> Self {
         let decade = math::ln(10.0);
         let plan = fixture.package.compile().unwrap();
-        let residual = plan.free_residual_coordinate_labels();
+        let residual = plan.chart_coordinates(&[ChartBlock::Residual]);
         let (mut centre, mut half) = (Vec::new(), Vec::new());
-        for (j, (label, truth)) in fixture.labels.iter().zip(&fixture.centre).enumerate() {
+        for (j, (coordinate, truth)) in fixture.chart.iter().zip(&fixture.centre).enumerate() {
             let mut rng = KeyedRng::new(306, Some(key), k, &j.to_string(), "wide");
             let sign = if rng.sample_uniform() < 0.5 {
                 -1.0
             } else {
                 1.0
             };
-            let (offset, width) = if let Some(cell) = label.strip_prefix("omega_log_cholesky_") {
-                let mut ab = cell.split('_');
-                if ab.next() == ab.next() {
+            let (offset, width) = match coordinate.law {
+                ChartLaw::FactorEntry => (0.5, 1.0),
+                ChartLaw::LogStandardDeviation | ChartLaw::LogFactorDiagonal => {
                     (0.5 * decade, decade)
-                } else {
-                    (0.5, 1.0)
                 }
-            } else if residual.contains(label) {
-                (0.5 * decade, decade)
-            } else {
-                (1.5 * decade, 3.0 * decade)
+                _ if residual.contains(coordinate) => (0.5 * decade, decade),
+                _ => (1.5 * decade, 3.0 * decade),
             };
             centre.push(truth + sign * offset);
             half.push(width);
@@ -768,12 +765,12 @@ impl SearchBox {
 
     fn boxes(&self, fixture: &Fixture) -> Vec<CoordinateBox> {
         fixture
-            .labels
+            .chart
             .iter()
             .zip(self.centre.iter().zip(&self.half))
-            .map(|(label, (c, h))| CoordinateBox {
-                label: label.clone(),
-                range: CoordinateRange::Absolute([c - h, c + h]),
+            .map(|(coordinate, (c, h))| CoordinateBox {
+                target: coordinate.target.clone(),
+                range: CoordinateRange::chart(c - h, c + h),
                 scale: None,
             })
             .collect()
@@ -1639,12 +1636,12 @@ fn main() {
                                         label: quality.into(),
                                     },
                                     values: fixture
-                                        .labels
+                                        .chart
                                         .iter()
                                         .zip(&point)
-                                        .map(|(l, v)| SeedValue {
-                                            label: l.clone(),
-                                            value: *v,
+                                        .map(|(c, v)| SeedValue {
+                                            target: c.target.clone(),
+                                            value: ScaledValue::Chart(*v),
                                         })
                                         .collect(),
                                 },
@@ -1732,7 +1729,7 @@ fn main() {
                 }
                 report.insert(
                     fixture.name.clone(),
-                    json!({"reference": fixture.reference, "truth": fixture.centre, "labels": fixture.labels, "observed": points, "time_bins": edges, "scenarios": scenarios}),
+                    json!({"reference": fixture.reference, "truth": fixture.centre, "labels": labels_of(&fixture.chart), "observed": points, "time_bins": edges, "scenarios": scenarios}),
                 );
             }
             let mut report = json!({"development_start": 0, "fixtures": report});
@@ -1893,7 +1890,7 @@ fn main() {
                                 (&mut request.algorithm, rule)
                             {
                                 spec.engineering.scale_profile = Some(ScaleProfileSpec {
-                                    coordinate: "log_V".into(),
+                                    target: CoordinateTarget::parameter("V"),
                                     rule,
                                 });
                             }

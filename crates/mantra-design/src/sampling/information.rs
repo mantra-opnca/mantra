@@ -16,7 +16,7 @@ use mantra_information::{
     laplace_expected::expected_information_by_quadrature, FirstOrderInformationVariant,
     FlaggedDraws, InformationKind, LaplaceDraws, LaplaceInformationForm,
 };
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{labels_of, ChartBlock, ChartCoordinate, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use super::request::{LaplaceFormSpec, OperatorSpec, TimeDerivativeSpec};
@@ -224,19 +224,17 @@ impl Operator {
         }
     }
 
-    /// The operator's coordinate labels on `plan`.
+    /// The operator's coordinates on `plan`, in its order.
+    pub fn coordinates(&self, plan: &ExecutableModelPlan) -> Vec<ChartCoordinate> {
+        plan.chart_coordinates(match self {
+            Self::EtaZero { .. } => &[ChartBlock::Fixed],
+            _ => &[ChartBlock::Fixed, ChartBlock::Residual, ChartBlock::Omega],
+        })
+    }
+
+    /// Their labels, for a report.
     pub fn labels(&self, plan: &ExecutableModelPlan) -> Vec<String> {
-        match self {
-            Self::EtaZero { .. } => plan.free_fixed_coordinate_labels(),
-            _ => {
-                let mut names = plan.free_fixed_coordinate_labels();
-                names.extend(plan.free_residual_coordinate_labels());
-                for (a, b) in plan.omega_free_coordinate_entries() {
-                    names.push(format!("omega_log_cholesky_{a}_{b}"));
-                }
-                names
-            }
-        }
+        labels_of(&self.coordinates(plan))
     }
 
     /// The quadrature nodes for each random effect, where the operator integrates by them.

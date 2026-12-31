@@ -117,6 +117,11 @@ pub struct GroupChainMetricField<'a> {
 }
 
 impl<'a> GroupChainMetricField<'a> {
+    /// The plan the field is read at.
+    pub fn model(&self) -> &ExecutableModelPlan {
+        self.model
+    }
+
     pub fn new(
         model: &'a ExecutableModelPlan,
         population: &'a SegmentedPopulation,

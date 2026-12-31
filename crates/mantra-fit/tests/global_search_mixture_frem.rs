@@ -15,10 +15,10 @@ use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use serde_json::json;
 use support::{balanced_truth_population, two_class_mixture_model, CL_FAST, CL_SLOW};
 
-fn offset(label: &str, low: f64, high: f64) -> CoordinateBox {
+fn offset(target: CoordinateTarget, low: f64, high: f64) -> CoordinateBox {
     CoordinateBox {
-        label: label.into(),
-        range: CoordinateRange::Offset([low, high]),
+        target,
+        range: CoordinateRange::chart_offset(low, high),
         scale: None,
     }
 }
@@ -80,7 +80,7 @@ fn candidates_are_the_objective(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     result: &FitResult,
-    labels: &[&str],
+    targets: &[CoordinateTarget],
 ) {
     let runtime = policy(2);
     let field = PopulationMetricField::new(
@@ -92,7 +92,7 @@ fn candidates_are_the_objective(
         0.0,
     )
     .unwrap();
-    let names = field.parameter_names().unwrap();
+    let chart = field.chart_coordinates();
     let start = field.coordinates().unwrap();
     let mut scored = 0;
     for row in &result.global_search.as_ref().unwrap().archive_rows {
@@ -100,8 +100,8 @@ fn candidates_are_the_objective(
             continue;
         };
         let mut full = start.clone();
-        for (label, x) in labels.iter().zip(&row.point) {
-            full[names.iter().position(|n| n == label).unwrap()] = *x;
+        for (target, x) in targets.iter().zip(&row.point) {
+            full[chart.iter().position(|c| c.is_named_by(target)).unwrap()] = *x;
         }
         let at = field.apply_coordinates(&full).unwrap();
         let direct = mantra_engine::evaluate_population(&at, population, &runtime).unwrap();
@@ -119,16 +119,24 @@ fn a_mixture_is_searched_over_its_class_weights_from_its_symmetric_saddle() {
     let weights = json!({"kind": "fit", "initial": [0.5, 0.5]});
     let plan = two_class_mixture_model(midpoint, midpoint, weights);
     let population = balanced_truth_population();
-    let labels = ["log_CL_SLOW", "log_CL_FAST", "mixture_weight_phi_0"];
+    let weight = plan
+        .chart_coordinates(&[mantra_model::chart_coordinate::ChartBlock::MixtureWeights])[0]
+        .target
+        .clone();
+    let targets = [
+        CoordinateTarget::parameter("CL_SLOW"),
+        CoordinateTarget::parameter("CL_FAST"),
+        weight,
+    ];
     let boxes = || {
         vec![
-            offset(labels[0], -1.5, 1.0),
-            offset(labels[1], -1.5, 1.0),
-            offset(labels[2], -1.0, 1.0),
+            offset(targets[0].clone(), -1.5, 1.0),
+            offset(targets[1].clone(), -1.5, 1.0),
+            offset(targets[2].clone(), -1.0, 1.0),
         ]
     };
     let result = search(&plan, &population, request(boxes(), 12), 2);
-    candidates_are_the_objective(&plan, &population, &result, &labels);
+    candidates_are_the_objective(&plan, &population, &result, &targets);
     let local = fit_with_optimizer(
         OptimizerKind::Lbfgs,
         &plan,
@@ -173,7 +181,7 @@ fn a_scale_profile_on_a_mixture_is_refused_by_its_reason() {
             },
             engineering: Engineering {
                 scale_profile: Some(ScaleProfileSpec {
-                    coordinate: "log_V".into(),
+                    target: CoordinateTarget::parameter("V"),
                     rule: ScaleProfileRule::MedianRatio,
                 }),
                 ..Engineering::default()
@@ -186,7 +194,10 @@ fn a_scale_profile_on_a_mixture_is_refused_by_its_reason() {
             max_consecutive_refusals: 50,
         }),
         polish: None,
-        ..request(vec![offset("log_V", -1.0, 1.0)], 16)
+        ..request(
+            vec![offset(CoordinateTarget::parameter("V"), -1.0, 1.0)],
+            16,
+        )
     };
     let error = fit_with_optimizer(
         OptimizerKind::Gage,
@@ -243,20 +254,20 @@ fn a_frem_model_is_searched_over_its_joint_block() {
             0.0,
         )
         .unwrap();
-        let names = field.parameter_names().unwrap();
+        let names = field.chart_coordinates();
         // The first population coordinate and the last two: the joint block's own.
         let labels = [&names[0], &names[names.len() - 2], &names[names.len() - 1]];
-        let labels = labels.map(String::as_str);
-        let boxes = labels
+        let targets = labels.map(|c| c.target.clone());
+        let boxes = targets
             .iter()
-            .map(|label| CoordinateBox {
+            .map(|target| CoordinateBox {
                 // A real-domain effect has no chart unit of its own: its scale is declared.
-                scale: (*label == "R1").then_some(1.0),
-                ..offset(label, -0.3, 0.3)
+                scale: (*target == CoordinateTarget::parameter("R1")).then_some(1.0),
+                ..offset(target.clone(), -0.3, 0.3)
             })
             .collect();
         let result = search(&plan, &population, request(boxes, 8), 2);
-        candidates_are_the_objective(&plan, &population, &result, &labels);
+        candidates_are_the_objective(&plan, &population, &result, &targets);
         let local = fit_with_optimizer(
             OptimizerKind::Lbfgs,
             &plan,
@@ -266,7 +277,7 @@ fn a_frem_model_is_searched_over_its_joint_block() {
         )
         .unwrap();
         println!(
-            "{name} {labels:?}: {} {}",
+            "{name} {targets:?}: {} {}",
             result.objective, local.objective
         );
         assert!(

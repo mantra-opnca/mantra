@@ -475,7 +475,7 @@ pub fn frozen_nuisance<'a>(
     )
 }
 
-/// The same with the chart coordinates `shared` (label, value: the bank's shared axes) moved
+/// The same with the chart coordinates `shared` (what each is, value: the bank's shared axes) moved
 /// from the base fit: the exact counterpart of the recycled objective with shared axes free,
 /// every other parameter at the base fit.
 #[allow(clippy::too_many_arguments)]
@@ -487,7 +487,7 @@ pub fn frozen_nuisance_at<'a>(
     dictionary: &Dictionary,
     structure: &[usize],
     beta: &[f64],
-    shared: &[(String, f64)],
+    shared: &[(mantra_model::chart_coordinate::CoordinateTarget, f64)],
 ) -> Result<(Option<f64>, Vec<Option<f64>>)> {
     let fit = fit.into();
     let package = structure_package(base, fit.model(), dictionary, structure, beta)?;

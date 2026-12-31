@@ -29,6 +29,22 @@ fn reg<T: JsonSchema + DeserializeOwned + 'static>(
     Ok(entry)
 }
 
+/// `entry` read under its earlier `versions` too. Those named coordinates by label, and a label is
+/// refused where it is resolved, with the typed form to write (issue #507).
+fn also_reads(mut entry: Entry, versions: &[&str]) -> Entry {
+    let current = entry.schema["properties"]["schema_version"]["const"].take();
+    let mut accepted: Vec<serde_json::Value> = versions.iter().map(|v| json!(v)).collect();
+    accepted.push(current);
+    entry.schema["properties"]["schema_version"] = json!({
+        "description": "The last listed version is the one to write; an earlier one is read.",
+        "enum": accepted
+    });
+    entry
+        .legacy_versions
+        .extend(versions.iter().map(|v| v.to_string()));
+    entry
+}
+
 /// A registration whose type no command reads back, so it has no typed reader.
 fn reg_unread<T: JsonSchema + 'static>(
     role: Role,
@@ -116,7 +132,8 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             "identifiability-request",
             identifiability::IDENTIFIABILITY_REQUEST_SCHEMA,
             "MANTRA identifiability request",
-        ),
+        )
+        .map(|entry| also_reads(entry, &[identifiability::IDENTIFIABILITY_REQUEST_SCHEMA_V1ALPHA1])),
         reg::<identifiability::IdentifiabilityReport>(
             Role::Output,
             "identifiability-report",
@@ -845,7 +862,8 @@ certificates",
             "surface-exploration-request",
             explore::SURFACE_EXPLORATION_REQUEST_SCHEMA,
             "MANTRA surface-exploration request: slices and profiles (issue #65)",
-        ),
+        )
+        .map(|entry| also_reads(entry, &[explore::SURFACE_EXPLORATION_REQUEST_SCHEMA_V1ALPHA1])),
         reg::<explore::ExplorationReport>(
             Role::Output,
             "surface-exploration-report",
@@ -910,7 +928,8 @@ posterior sample (issue #304)",
             fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA,
             "MANTRA global search request: gage, cma-es or multistart over a declared box of \
 chart coordinates (issue #306)",
-        ),
+        )
+        .map(|entry| also_reads(entry, &[fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA_V1ALPHA1])),
         reg::<fit::global_search::Candidate>(
             Role::StreamRow,
             "global-search-candidate",
@@ -946,7 +965,8 @@ chart coordinates (issue #306)",
             "experimental-design-request",
             design::sampling::EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
             "MANTRA experimental-design request: D-optimal observation times (issue #45)",
-        ),
+        )
+        .map(|entry| also_reads(entry, &[design::sampling::EXPERIMENTAL_DESIGN_REQUEST_SCHEMA_V1ALPHA2])),
         reg::<design::sampling::ExperimentalDesignReport>(
             Role::Output,
             "experimental-design-report",
@@ -1735,6 +1755,12 @@ PFIM; issue #49)",
             "model-review",
             mantra_api::authoring::review::MODEL_REVIEW_SCHEMA,
             "MANTRA model intent review",
+        ),
+        reg::<mantra_api::fit::coordinate_listing::ModelCoordinates>(
+            Role::Output,
+            "model-coordinates",
+            mantra_api::fit::coordinate_listing::MODEL_COORDINATES_SCHEMA,
+            "MANTRA model fit coordinates",
         ),
         reg::<mantra_api::authoring::review::v1alpha1::ModelReview>(
             Role::Legacy,

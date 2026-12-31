@@ -332,14 +332,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     1e-4,
                     0.0,
                 )?
-                .parameter_names()?
+                .chart_coordinates()
                 .into_iter()
-                .map(|label| CoordinateBox {
-                    label,
-                    range: CoordinateRange::Offset([
+                .map(|coordinate| CoordinateBox {
+                    target: coordinate.target,
+                    range: CoordinateRange::chart_offset(
                         -CONVENTIONAL_HALF_WIDTH,
                         CONVENTIONAL_HALF_WIDTH,
-                    ]),
+                    ),
                     scale: None,
                 })
                 .collect(),

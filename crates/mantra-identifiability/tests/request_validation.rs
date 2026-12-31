@@ -6,6 +6,7 @@
 mod support;
 
 use mantra_identifiability::*;
+use mantra_model::chart_coordinate::{CoordinateTarget, ScaledValue};
 use support::request;
 
 fn valid() -> IdentifiabilityRequest {
@@ -64,8 +65,8 @@ fn the_valid_request_passes_so_each_refusal_is_the_edit_alone() {
         EvaluationPointSpec::Explicit {
             label: "low".into(),
             coordinates: vec![CoordinateValue {
-                coordinate: "log_CL".into(),
-                value: -1.0,
+                target: CoordinateTarget::parameter("CL"),
+                value: ScaledValue::Chart(-1.0),
             }],
         },
     ];
@@ -79,7 +80,7 @@ fn the_valid_request_passes_so_each_refusal_is_the_edit_alone() {
 #[test]
 fn the_schema_version_and_the_threshold_terms_are_checked() {
     assert_refused(
-        "identifiability request schema_version must be mantra.identifiability-request/v1alpha1, got v0",
+        "identifiability request schema_version must be mantra.identifiability-request/v1alpha2, got v0",
         |r| r.schema_version = "v0".into(),
     );
     for (name, edit) in [
@@ -243,29 +244,28 @@ fn evaluation_points_are_checked_for_size_labels_and_coordinates() {
         coordinates: coordinates
             .into_iter()
             .map(|(coordinate, value)| CoordinateValue {
-                coordinate: coordinate.into(),
-                value,
+                target: CoordinateTarget::parameter(coordinate),
+                value: ScaledValue::Chart(value),
             })
             .collect(),
     };
     assert_refused("evaluation point label low is repeated", |r| {
         r.evaluation_points = vec![
-            explicit("low", vec![("log_CL", -1.0)]),
-            explicit("low", vec![("log_V", 1.0)]),
+            explicit("low", vec![("CL", -1.0)]),
+            explicit("low", vec![("V", 1.0)]),
         ]
     });
-    assert_refused(
-        "evaluation point low coordinate log_CL is not finite",
-        |r| r.evaluation_points = vec![explicit("low", vec![("log_CL", f64::NAN)])],
-    );
-    assert_refused("evaluation point low overrides log_CL twice", |r| {
-        r.evaluation_points = vec![explicit("low", vec![("log_CL", -1.0), ("log_CL", 1.0)])]
+    assert_refused("evaluation point low: the value of CL is not finite", |r| {
+        r.evaluation_points = vec![explicit("low", vec![("CL", f64::NAN)])]
+    });
+    assert_refused("evaluation point low overrides CL twice", |r| {
+        r.evaluation_points = vec![explicit("low", vec![("CL", -1.0), ("CL", 1.0)])]
     });
     // The same coordinate in two different points is fine.
     let mut request = valid();
     request.evaluation_points = vec![
-        explicit("low", vec![("log_CL", -1.0)]),
-        explicit("high", vec![("log_CL", 1.0)]),
+        explicit("low", vec![("CL", -1.0)]),
+        explicit("high", vec![("CL", 1.0)]),
     ];
     request.validate().unwrap();
 }

@@ -447,45 +447,36 @@ impl Prepared {
     }
 }
 
-/// The values `values` of the shared axes `shared` (axis indices) of `axes`.
+/// The values `values` of the shared axes `shared` (axis indices) of `axes`, each natural value
+/// read through its axis's own domain or variance (issue #511), never through what its label
+/// looks like.
 pub fn shared_values(
     axes: &[crate::bank::BankAxis],
     shared: &[usize],
     values: &[f64],
 ) -> Vec<SharedValue> {
-    // An Omega row with a free off-diagonal entry: its variance is not `exp(2 c)`.
-    let row_of = |label: &str| -> Option<(usize, usize)> {
-        let rest = label.strip_prefix("omega_log_cholesky_")?;
-        let (a, b) = rest.split_once('_')?;
-        Some((a.parse().ok()?, b.parse().ok()?))
-    };
-    let rows_with_lower: Vec<usize> = axes
-        .iter()
-        .filter_map(|axis| row_of(&axis.coordinate))
-        .filter(|(a, b)| a != b)
-        .map(|(a, _)| a)
-        .collect();
-    let natural = |axis: &crate::bank::BankAxis, c: f64| -> Option<f64> {
-        match axis.chart.as_str() {
-            "identity" => Some(c),
-            "log" => Some(mantra_types::math::exp(c)),
-            "log_cholesky_diagonal" => row_of(&axis.coordinate)
-                .filter(|(a, _)| !rows_with_lower.contains(a))
-                .map(|_| mantra_types::math::exp(2.0 * c)),
-            _ => None,
-        }
-    };
     shared
         .iter()
         .zip(values)
         .map(|(&k, &value)| {
             let axis = &axes[k];
+            let coordinate = axis.chart_coordinate();
+            let natural = |chart: f64| coordinate.as_ref().and_then(|c| c.natural(chart));
+            let natural_unavailable = match &coordinate {
+                None => Some(
+                    "the bank was written before its axes carried their parameters' domains; \
+                     build it again",
+                ),
+                Some(coordinate) => coordinate.no_natural_value(),
+            };
             SharedValue {
                 coordinate: axis.coordinate.clone(),
+                target: axis.target.clone(),
                 value,
                 base: axis.base,
-                natural: natural(axis, value),
-                natural_base: natural(axis, axis.base),
+                natural: natural(value),
+                natural_base: natural(axis.base),
+                natural_unavailable: natural_unavailable.map(str::to_owned),
             }
         })
         .collect()
@@ -603,28 +594,7 @@ pub fn prepare_individual_over(
     order: mantra_types::ReductionOrder,
 ) -> Result<Prepared> {
     let mut axes: Vec<crate::bank::BankAxis> = bank.axes.clone();
-    for ((label, &(a, b)), &base) in bank
-        .omega
-        .labels
-        .iter()
-        .zip(&bank.omega.entries)
-        .zip(&bank.omega.base)
-    {
-        axes.push(crate::bank::BankAxis {
-            kind: crate::bank::AxisKind::Shared,
-            population: label.clone(),
-            individual_parameter: String::new(),
-            effect: None,
-            moves_with: Vec::new(),
-            coordinate: label.clone(),
-            chart: if a == b {
-                "log_cholesky_diagonal".into()
-            } else {
-                "log_cholesky_lower".into()
-            },
-            base,
-        });
-    }
+    axes.extend(bank.omega.axes());
     let surface_request: SurfaceRequest = serde_json::from_value(serde_json::json!({}))
         .map_err(|e| MantraError::Serialization(e.to_string()))?;
     Ok(Prepared {

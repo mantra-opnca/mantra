@@ -8,20 +8,24 @@
 //! for a `real`-domain fixed effect), so the search does not depend on how a coefficient is
 //! written (issue #278).
 
-use mantra_model::ExecutableModelPlan;
+use mantra_model::chart_coordinate::{
+    find_coordinate, labels_of, ChartCoordinate, ChartLaw, CoordinateTarget,
+};
+use mantra_model::{ExecutableModelPlan, ParameterDomain};
 use mantra_types::{MantraError, Result};
 
 use crate::chart_units::ChartUnit;
 use crate::geometric_uncertainty::PopulationMetricField;
 
-/// The chart a search's coordinates are read in (issue #314): every coordinate's label and the
-/// package's value of it, in one order, the plan at a point of that order, and each coordinate's
+/// The chart a search's coordinates are read in (issue #314): every coordinate and the package's
+/// value of it, in one order, the plan at a point of that order, and each coordinate's
 /// chart unit. A single-level plan's is its population metric field's; an occasion- or
 /// group-level plan's is its closure's theta order (`structured::StructuredChart`).
 /// The chart a search's coordinates are resolved against: a population model's (the marginal
 /// field) or another objective's own (a QSP residual cost, issue #329).
 pub trait SearchChart {
-    fn parameter_names(&self) -> Result<Vec<String>>;
+    /// Every coordinate by what it moves, in the chart's order.
+    fn chart_coordinates(&self) -> Result<Vec<ChartCoordinate>>;
     fn coordinates(&self) -> Result<Vec<f64>>;
     fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
     /// The chart unit of every coordinate at `plan`, in this chart's order.
@@ -29,8 +33,8 @@ pub trait SearchChart {
 }
 
 impl SearchChart for PopulationMetricField<'_> {
-    fn parameter_names(&self) -> Result<Vec<String>> {
-        PopulationMetricField::parameter_names(self)
+    fn chart_coordinates(&self) -> Result<Vec<ChartCoordinate>> {
+        Ok(PopulationMetricField::chart_coordinates(self))
     }
     fn coordinates(&self) -> Result<Vec<f64>> {
         PopulationMetricField::coordinates(self)
@@ -48,7 +52,9 @@ use super::request::{GlobalSearchRequest, SeedPoint};
 /// The resolved search space.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchSpace {
-    /// Searched labels, in the request's order.
+    /// The searched coordinates, in the request's order.
+    pub coordinates: Vec<ChartCoordinate>,
+    /// Their labels, for reports.
     pub labels: Vec<String>,
     /// Where each searched coordinate sits in the model's full coordinate vector.
     pub plan_index: Vec<usize>,
@@ -76,6 +82,14 @@ impl SearchSpace {
             full_start: start.clone(),
             held: Vec::new(),
             full_labels: labels.clone(),
+            coordinates: labels
+                .iter()
+                .map(|label| ChartCoordinate {
+                    target: CoordinateTarget::parameter(label.clone()),
+                    law: ChartLaw::Domain(ParameterDomain::Real),
+                    label: label.clone(),
+                })
+                .collect(),
             labels,
             low,
             high,
@@ -123,39 +137,38 @@ impl SearchSpace {
         let name = seed.provenance.label();
         let mut point = vec![f64::NAN; self.dimension()];
         for value in &seed.values {
-            let Some(j) = self.labels.iter().position(|label| *label == value.label) else {
-                return Err(MantraError::Validation(format!(
-                    "global search: the seed {name} names {}, which is not a searched \
-                     coordinate (searched: {})",
-                    value.label,
-                    self.labels.join(", ")
-                )));
-            };
+            let j = find_coordinate(
+                &format!("global search: the seed {name}, among the searched coordinates"),
+                &self.coordinates,
+                None,
+                &value.target,
+            )?;
+            let at = value.value.resolve(&self.coordinates[j]).map_err(|error| {
+                MantraError::Validation(format!("global search: the seed {name}: {error}"))
+            })?;
             if !point[j].is_nan() {
                 return Err(MantraError::Validation(format!(
                     "global search: the seed {name} names {} twice",
-                    value.label
+                    value.target
                 )));
             }
-            if !value.value.is_finite() {
-                return Err(MantraError::Validation(format!(
-                    "global search: the seed {name} has a value of {} that is not finite",
-                    value.label
-                )));
-            }
-            if value.value < self.low[j] || value.value > self.high[j] {
+            if at < self.low[j] || at > self.high[j] {
                 return Err(MantraError::Validation(format!(
                     "global search: seed_outside_box: the seed {name} puts {} at {}, outside its \
-                     box [{}, {}]; a seed is never clipped",
-                    value.label, value.value, self.low[j], self.high[j]
+                     box [{}, {}] ({}); a seed is never clipped",
+                    value.target,
+                    at,
+                    self.low[j],
+                    self.high[j],
+                    self.coordinates[j].scale_name()
                 )));
             }
-            point[j] = value.value;
+            point[j] = at;
         }
         if let Some(j) = point.iter().position(|x| x.is_nan()) {
             return Err(MantraError::Validation(format!(
                 "global search: the seed {name} gives no value of {}",
-                self.labels[j]
+                self.coordinates[j].target
             )));
         }
         Ok(point)
@@ -169,7 +182,8 @@ impl SearchSpace {
         request: &GlobalSearchRequest,
         covariance_pivot_floor: f64,
     ) -> Result<Self> {
-        let full_labels = field.parameter_names()?;
+        let full = field.chart_coordinates()?;
+        let full_labels = labels_of(&full);
         let full_start = field.coordinates()?;
         let units = field.chart_units(plan)?;
         if units.len() != full_labels.len() || full_start.len() != full_labels.len() {
@@ -182,6 +196,7 @@ impl SearchSpace {
             )));
         }
         let mut space = Self {
+            coordinates: Vec::new(),
             labels: Vec::new(),
             plan_index: Vec::new(),
             low: Vec::new(),
@@ -198,7 +213,7 @@ impl SearchSpace {
         };
         let chart = crate::chart_box::ChartCoordinates {
             plan,
-            labels: &full_labels,
+            coordinates: &full,
             start: &full_start,
             units: &units,
         };
@@ -210,7 +225,15 @@ impl SearchSpace {
                 unit,
                 start,
             } = crate::chart_box::resolve_coordinate(context, &chart, coordinate)?;
-            space.labels.push(coordinate.label.clone());
+            // The request checks this of its own sides; two names of one coordinate it cannot.
+            if space.plan_index.contains(&index) {
+                return Err(MantraError::Validation(format!(
+                    "global search: coordinate {} is named twice",
+                    full[index].target
+                )));
+            }
+            space.labels.push(full_labels[index].clone());
+            space.coordinates.push(full[index].clone());
             space.plan_index.push(index);
             space.low.push(low);
             space.high.push(high);
@@ -236,20 +259,15 @@ impl SearchSpace {
     fn require_admissible_covariance(&self, field: &dyn SearchChart, floor: f64) -> Result<()> {
         let mut best = self.start.clone();
         let mut touches_covariance = false;
-        for (j, label) in self.labels.iter().enumerate() {
+        for (j, coordinate) in self.coordinates.iter().enumerate() {
             // Every covariance factor's log-Cholesky coordinates: Omega's, and on a structured
             // plan Pi's, Rho's and each group tier's (issue #314).
-            let Some(cell) = covariance_cell(label) else {
-                continue;
+            best[j] = match coordinate.law {
+                ChartLaw::LogStandardDeviation | ChartLaw::LogFactorDiagonal => self.high[j],
+                ChartLaw::FactorEntry => 0.0_f64.clamp(self.low[j], self.high[j]),
+                ChartLaw::Domain(_) | ChartLaw::LogGap | ChartLaw::LogWeightRatio => continue,
             };
             touches_covariance = true;
-            let mut parts = cell.split('_');
-            let (a, b) = (parts.next(), parts.next());
-            best[j] = if a.is_some() && a == b {
-                self.high[j]
-            } else {
-                0.0_f64.clamp(self.low[j], self.high[j])
-            };
         }
         if !touches_covariance {
             return Ok(());
@@ -263,23 +281,4 @@ impl SearchSpace {
         }
         Ok(())
     }
-}
-
-/// The `a_b` cell of a log-Cholesky covariance coordinate's label, or `None` for any other
-/// coordinate.
-fn covariance_cell(label: &str) -> Option<&str> {
-    for prefix in [
-        "omega_log_cholesky_",
-        "pi_log_cholesky_",
-        "rho_log_cholesky_",
-        "sigma_group_log_cholesky_",
-    ] {
-        if let Some(cell) = label.strip_prefix(prefix) {
-            return Some(cell);
-        }
-    }
-    // A group chain's tiers: `sigma_tier{k}_log_cholesky_a_b`.
-    let rest = label.strip_prefix("sigma_tier")?;
-    let (tier, cell) = rest.split_once("_log_cholesky_")?;
-    tier.parse::<usize>().ok().map(|_| cell)
 }

@@ -233,7 +233,7 @@ H = 1e-4
 for p in pts1:
     x = p["axis_values"][0]
     stencil = json.loads(json.dumps(one_axis))
-    stencil["axes"][0]["range"] = {"kind": "chart_absolute", "min": x - H, "max": x + H}
+    stencil["axes"][0]["range"] = {"chart": [x - H, x + H]}
     stencil["design"] = {"kind": "tensor_grid", "points_per_axis": 3}
     stencil["summaries"] = []
     rq = TMP / "stencil.request.json"

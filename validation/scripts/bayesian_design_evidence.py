@@ -105,7 +105,7 @@ def section_ranking(cells):
                 mx.scalar("AGE_CL", 0.0, target_sd), mx.scalar("EXP_CL", 0.75, exponent_sd)]
             req = mx.request(c["model"], c["groups"], mx.prior(factors), c["truth"], None, 1, SEED)
             req.pop("simulation_estimation")
-            req["parameters"] = {"treatment": {"treatment": "schur_complement", "interest": ["AGE_CL"]}}
+            req["parameters"] = {"treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": "AGE_CL"}]}}
             paths = {k: WORK / f"ranking_{strength}_{c['id']}.{k}.json" for k in ("model", "events", "request")}
             mx.write(paths["model"], c["model"])
             mx.write(paths["events"], c["events"])
