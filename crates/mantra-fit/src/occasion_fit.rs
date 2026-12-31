@@ -446,6 +446,11 @@ pub struct OccasionFitResult {
     /// `multistart` on a structured plan); omitted for every other fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
+    /// A penalized fit's record (issues #368 and #494): the objective it minimized,
+    /// `lasso(<objective>)`, with the likelihood and the penalty apart; `objective` is then their
+    /// total. Omitted for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_lasso: Option<Box<crate::group_lasso::GroupLassoRecord>>,
     /// The objective decomposed at the start, at every accepted point and at the final point
     /// (issue #225). Absent on a result written before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1341,6 +1346,13 @@ impl crate::structured_line_search::StructuredLineSearchProblem for OccasionProb
             index,
         )
     }
+    fn chart_coordinates(&self) -> Result<Vec<mantra_model::chart_coordinate::ChartCoordinate>> {
+        crate::trust_region::plan_chart_coordinates(
+            mantra_engine::LatentStructure::Occasion,
+            &self.model,
+            &self.point,
+        )
+    }
 }
 
 /// Fits a model with an occasion-level random-effect block (see the module doc).
@@ -1454,7 +1466,7 @@ fn fit_occasion_in_region(
     } = problem;
     let objective_decomposition = Some(Box::new(decompositions.finish(
         mantra_model::LAPLACE_CONTINUOUS_NAME,
-        crate::objective_trace::TraceKind::OptimizerIterations,
+        driver.trace_kind(),
         final_point,
     )));
     // A maximum a posteriori fit (issue #202): the objective's parts, and the prior's record.
@@ -1624,6 +1636,11 @@ default; omega/pi fallback step {fallback_step:e})"
             config.inner.label()
         )
     });
+    let (objective, group_lasso) = crate::group_lasso::structured::report(
+        closing.penalized,
+        current_obj,
+        &mut boundary_diagnostics,
+    );
     let mut result = OccasionFitResult {
         objective_decomposition,
         optimizer: format!(
@@ -1658,7 +1675,7 @@ default; omega/pi fallback step {fallback_step:e})"
         }),
         held: model.held_parameter_request(),
         model: model.model.clone(),
-        objective: current_obj,
+        objective,
         converged,
         iterations: trace,
         boundary_diagnostics,
@@ -1677,6 +1694,7 @@ default; omega/pi fallback step {fallback_step:e})"
         block_evaluations,
         population_prior,
         global_search: None,
+        group_lasso,
     };
     if result.population_prior.is_some() {
         result.metric.push_str(crate::population_prior::METRIC_NOTE);

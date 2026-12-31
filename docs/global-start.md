@@ -339,8 +339,7 @@ zero to take a percentage of. The paper offers "too many evaluations since the l
 a process that "is not improving while it is receiving"; here both must hold. The evaluations limit
 is declared, where the paper uses 5000 per parameter. A result of this search is never called saCeSS.
 
-It keeps `ess`'s contract: no stop test, no convergence claim of its own, always polished, refused
-on a structured plan. Every draw is keyed by the worker, the archived generation and the slot,
+It keeps `ess`'s contract: no stop test, no convergence claim of its own, always polished. Every draw is keyed by the worker, the archived generation and the slot,
 so a worker's search up to the first exchange does not depend on which workers run beside it.
 Results are bitwise thread-invariant. In the archive and in `local_searches` each entry names its
 `worker`, every failure stays in the denominator, and `exchanges` lists every exchange: the offers

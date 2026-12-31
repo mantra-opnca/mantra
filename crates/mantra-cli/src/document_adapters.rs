@@ -212,11 +212,20 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         &[("uncertainty", "request"), ("fit", "uncertainty_request")],
     ),
     ("sir-request", &[("sir", "request")]),
-    ("global-search-request", &[("fit", "search_request")]),
+    (
+        "global-search-request",
+        &[
+            ("fit", "search_request"),
+            ("model coordinates", "search_request"),
+        ],
+    ),
     ("group-lasso-request", &[("fit", "group_lasso_request")]),
     (
         "conventional-trust-region",
-        &[("fit", "trust_region_bounds")],
+        &[
+            ("fit", "trust_region_bounds"),
+            ("model coordinates", "trust_region_bounds"),
+        ],
     ),
     ("fit-stage-request", &[("fit", "stage_request")]),
     ("fit-pipeline-request", &[("fit-pipeline", "request")]),

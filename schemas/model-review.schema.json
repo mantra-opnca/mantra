@@ -975,7 +975,21 @@
     "ParameterReview": {
       "additionalProperties": false,
       "properties": {
+        "determined_by": {
+          "description": "The parameter relation that determines it, so that no fit estimates it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "domain": true,
+        "estimated_on": {
+          "description": "The scale a fit steps it on, read from its domain (`log scale`), and its start there;\nabsent for a parameter a relation determines, and in reviews written before issue #507.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -985,6 +999,13 @@
         },
         "role": {
           "type": "string"
+        },
+        "start_on_that_scale": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "unit": {
           "type": "string"

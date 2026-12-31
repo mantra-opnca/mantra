@@ -529,7 +529,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::GaussianVariationalBound,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::Nuts,
@@ -593,7 +593,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Ess,
@@ -609,7 +609,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
 ];
 

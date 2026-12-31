@@ -43,6 +43,8 @@ fn stepping_optimizers() -> Vec<OptimizerKind> {
         .filter(|kind| {
             kind.fits_marginal_objective()
                 && !kind.is_population_search()
+                // The group LASSO fits another objective (`tests/group_lasso_structured.rs`).
+                && !kind.is_penalized()
                 && *kind != OptimizerKind::Rtr
         })
         .collect()
@@ -107,7 +109,7 @@ fn assert_reaches_rtrs_optimum(case: &Case) {
     assert!(reference.converged(), "{}: rtr did not converge", case.name);
     let reference_estimates = chart_estimates(reference.model());
     for optimizer in stepping_optimizers() {
-        if optimizer == OptimizerKind::JointSimultaneous || optimizer == OptimizerKind::GroupLasso {
+        if optimizer == OptimizerKind::JointSimultaneous {
             let error = fit(case, optimizer).unwrap_err();
             assert!(
                 matches!(&error, MantraError::Unsupported(m)

@@ -1,5 +1,5 @@
-//! Issue #314: the population searches (`gage`, `cma-es`, `multistart`) on occasion- and
-//! group-level plans.
+//! Issues #314 and #494: the population searches (`gage`, `cma-es`, `multistart`, `ess`) on
+//! occasion- and group-level plans.
 //!
 //! On each structure's synthetic cohort (the cohorts `tests/structured_optimizers.rs` holds the
 //! line-search optimizers to), each search over a box of the fixed effects and the structure's
@@ -59,10 +59,11 @@ fn run(case: &Case, optimizer: OptimizerKind, config: &FitConfig) -> AnyFitResul
     .unwrap_or_else(|error| panic!("{} {optimizer:?}: {error}", case.name))
 }
 
-const SEARCHES: [OptimizerKind; 3] = [
+const SEARCHES: [OptimizerKind; 4] = [
     OptimizerKind::Gage,
     OptimizerKind::CmaEs,
     OptimizerKind::Multistart,
+    OptimizerKind::Ess,
 ];
 
 #[test]
@@ -253,4 +254,79 @@ fn a_structured_search_without_its_own_request_is_refused_by_name() {
         error.contains("the evaluation budget must be positive"),
         "{error}"
     );
+}
+
+/// An `ess` search's local fits run by the structure's own fitter (issue #494): each names the
+/// optimizer the request declares, returns a point whose cold score is its own objective, and the
+/// whole search is bitwise independent of the thread count. A local optimizer the structure does
+/// not list is refused before any candidate is scored.
+#[test]
+fn a_scatter_search_fits_locally_through_the_structures_own_fitter() {
+    use mantra_fit::global_search::{EssLocalSpec, SearchAlgorithm};
+    for case in cases() {
+        let mut config = with_variance(
+            polished_probe_config(OptimizerKind::Ess, &case.plan, &base()),
+            &case,
+        );
+        let local = |config: &mut FitConfig, optimizer| {
+            let request = config.global_search.as_deref_mut().unwrap();
+            let SearchAlgorithm::Ess(spec) = &mut request.algorithm else {
+                panic!("an ess request")
+            };
+            spec.local = Some(EssLocalSpec {
+                optimizer,
+                first_after: 0,
+                every: 1,
+                balance: 0.0,
+                max_fits: 1,
+                max_iterations: 2,
+            });
+            // A walk past a better child goes on while it improves, to a side of this narrow box.
+            spec.go_beyond = false;
+            // Enough for the reference set and the first iteration, whose local fit this is.
+            request.budget.evaluations = 16;
+        };
+        local(&mut config, OptimizerKind::Lbfgs);
+        let at = |threads: usize| {
+            fit_any(
+                OptimizerKind::Ess,
+                &case.plan,
+                &case.population,
+                &RuntimePolicy {
+                    num_threads: Some(threads),
+                    ..policy()
+                },
+                &config,
+                &LatentStructureSettings::default(),
+            )
+            .unwrap()
+        };
+        let result = at(1);
+        let report = result.global_search().expect("the search's report");
+        assert!(!report.local_searches.is_empty(), "{}", case.name);
+        for record in &report.local_searches {
+            assert_eq!(record.optimizer, "lbfgs", "{}", case.name);
+            assert!(record.end.is_some(), "{}: {record:?}", case.name);
+        }
+        assert_eq!(
+            serde_json::to_string(&result).unwrap(),
+            serde_json::to_string(&at(4)).unwrap(),
+            "{}",
+            case.name
+        );
+        local(&mut config, OptimizerKind::JointSimultaneous);
+        let error = fit_any(
+            OptimizerKind::Ess,
+            &case.plan,
+            &case.population,
+            &policy(),
+            &config,
+            &LatentStructureSettings::default(),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.contains("joint-simultaneous")),
+            "{error}"
+        );
+    }
 }

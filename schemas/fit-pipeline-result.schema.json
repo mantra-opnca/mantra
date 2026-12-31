@@ -23116,7 +23116,7 @@
     },
     "SubjectPosterior": {
       "additionalProperties": false,
-      "description": "A subject's Gaussian posterior on the latent vector `w` with prior `N(0, I)`.",
+      "description": "A subject's Gaussian posterior on the whitened effects `z = L^-1 eta`, `L` the lower Cholesky\nfactor of the fitted Omega (`latent_seed.covariance_factor`), with prior `N(0, I)`.",
       "properties": {
         "covariance": {
           "items": {
@@ -24201,7 +24201,7 @@
         },
         {
           "const": "penalized_proximal",
-          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\npath is the declared objective at the initial and at the final point.",
+          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\ndeclared objective may rise along the path. A single-level fit records the initial and the\nfinal point; a structured one every point it adopted.",
           "type": "string"
         }
       ]
@@ -24773,6 +24773,13 @@
         },
         "rules": {
           "$ref": "#/$defs/VariationalPolicy"
+        },
+        "single_level_form": {
+          "description": "Where the plan has occasion effects (issue #494), the single-level form the stage ran on:\n`model`, `parameters` and `coordinates` are the package's own; `posteriors` and\n`latent_seed` name an effect per occasion.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "stop": {
           "$ref": "#/$defs/VariationalStop"

@@ -203,6 +203,68 @@ fn optimum(
     }
 }
 
+fn variational(schedule: mantra_fit::VariationalSchedule) -> FitConfig {
+    FitConfig {
+        variational: Some(mantra_fit::VariationalPolicy {
+            schedule,
+            iterations: 400,
+            draws: 40,
+            gradient_tolerance: 1e-4,
+            ..mantra_fit::VariationalPolicy::default()
+        }),
+        ..config(PopulationObjective::GaussianVariationalBound)
+    }
+}
+
+/// Issue #494: with a linear-Gaussian likelihood each subject's posterior is Gaussian, so the
+/// structured bound is the marginal and its minimum the exact optimum, on an occasion plan and
+/// under either way of moving the population. A start or an Omega step that took the replicas'
+/// basis for the plan's lower factor would leave the posteriors of the later occasions wrong and
+/// the bound above the marginal.
+#[test]
+fn the_variational_bound_reaches_the_exact_optimum_with_occasion_effects() {
+    use mantra_fit::variational::PopulationOptimizer;
+    use mantra_fit::{fit_variational, VariationalSchedule};
+    let (subjects, population) = data(24);
+    let plan = plan();
+    let best = exact(&optimum(&plan, &population), &subjects);
+    for schedule in [
+        VariationalSchedule::Profiled { posterior_steps: 4 },
+        VariationalSchedule::Alternating {
+            posterior_steps: 4,
+            population_steps: 1,
+            population_optimizer: PopulationOptimizer::Lbfgs,
+            closed_form: true,
+        },
+    ] {
+        let fit = fit_variational(&plan, &population, &policy(4), &variational(schedule)).unwrap();
+        let excess = exact(&fit.model, &subjects) - best;
+        // The run's own draws have the noise's first two moments, so this one has no Monte Carlo
+        // error where the observation term is quadratic.
+        let gap = fit.training_objective.unwrap() - exact(&fit.model, &subjects);
+        let closing = fit.objective.unwrap() - exact(&fit.model, &subjects);
+        assert!(closing.abs() < 4.0 * fit.objective_standard_error.unwrap());
+        eprintln!(
+            "{:?}: {excess:.2e} above, bound gap {gap:.2e}, {:?}",
+            fit.rules.schedule, fit.stop
+        );
+        assert!((-1e-6..1e-3).contains(&excess), "{:?}: {excess}", fit.stop);
+        assert!(gap.abs() < 1e-4, "the bound is {gap} from the marginal");
+        // The package's own form, coordinates and names.
+        assert_eq!(fit.model.random_effects.len(), 2);
+        assert!(fit.single_level_form.is_some());
+        assert_eq!(
+            fit.parameters,
+            mantra_information::theta_parameter_names(&plan)
+        );
+        // A subject without a third occasion keeps the prior of the effect it does not have.
+        let last = &fit.posteriors.last().unwrap();
+        let absent = last.mean.len() - 1;
+        assert!(last.mean[absent].abs() < 1e-3, "{:?}", last.mean);
+        assert!((last.covariance[absent][absent] - 1.0).abs() < 1e-3);
+    }
+}
+
 /// The marginal optimum is a fixed point of the stage's exact M-step only where the copies of one
 /// occasion block share their covariance and a subject's absent occasion adds its prior alone.
 #[test]

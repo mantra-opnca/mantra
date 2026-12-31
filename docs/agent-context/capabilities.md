@@ -596,14 +596,16 @@ shared density (`mantra-fit`'s `population_prior/shrinkage.rs`: `ShrinkagePrior`
 
 **The group LASSO as a catalog optimizer** (issue #368, `docs/group-lasso.md`): `mantra fit
 --optimizer group-lasso --group-lasso-request FILE` (`FitConfig::group_lasso`,
-`group_lasso/catalog.rs`) is proximal Newton on `LaplaceContinuous` plus the penalty, single-level
-plans only, converged on the proximal condition. Its result is a `FitResult` with a `group_lasso`
-record (`lasso(<objective>)`, likelihood and penalty apart, each group's norm and KKT residual).
+`group_lasso/catalog.rs`) is proximal Newton on `LaplaceContinuous` plus the penalty, converged on
+the proximal condition, on every latent structure and on mixtures (#494,
+`group_lasso/structured.rs`: the structured fitters' own problems, with their reopening of a
+collapsed variance). Its result is the structure's own with a `group_lasso` record (`lasso(<objective>)`, likelihood and penalty apart, each group's norm and KKT residual).
 `FitResult::penalized()` names it and every marginal-fit reader refuses it through
 `group_lasso::refuse_penalized` (uncertainty, SIR, the score screen's null, PostRe's banks,
 information criteria; `CheckRule::GroupLasso` in a project comparison); the default uncertainty
-step records `uncertainty_unavailable`. It refuses a population prior, model events, a mixture and
-a FREM plan. A catalog loop on a model with no real-domain coefficient skips it by
+step records `uncertainty_unavailable`. It refuses a population prior, a segmented
+plan and a penalty on a FREM covariate's own distribution (its level shifts are penalized as
+coefficients). A catalog loop on a model with no real-domain coefficient skips it by
 `OptimizerKind::is_penalized`.
 
 **Document authoring** (issue #384, `docs/document-authoring.md`, `mantra-document`, `mantra

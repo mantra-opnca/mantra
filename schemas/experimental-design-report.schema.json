@@ -744,6 +744,111 @@
       ],
       "type": "object"
     },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CovarianceStatus": {
       "enum": [
         "not_attempted",
@@ -1079,19 +1184,19 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "One fixed-effect chart coordinate (`log_CL`, or a real coefficient itself).",
+          "description": "One estimated structural parameter on the scale it is estimated on: the log of a positive\nparameter, a real coefficient itself.",
           "properties": {
             "kind": {
               "const": "coordinate",
               "type": "string"
             },
-            "label": {
-              "type": "string"
+            "target": {
+              "$ref": "#/$defs/CoordinateTarget"
             }
           },
           "required": [
             "kind",
-            "label"
+            "target"
           ],
           "type": "object"
         },
@@ -3399,16 +3504,17 @@
     "LocalCoordinate": {
       "additionalProperties": false,
       "properties": {
-        "label": {
-          "type": "string"
-        },
         "natural_value": {
           "format": "double",
           "type": "number"
+        },
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "A parameter, the variance of a random effect, or the covariance of two."
         }
       },
       "required": [
-        "label",
+        "target",
         "natural_value"
       ],
       "type": "object"
@@ -3417,7 +3523,7 @@
       "additionalProperties": false,
       "properties": {
         "coordinates": {
-          "description": "The coordinates in the operator's order: their labels (`log_CL`, `log_SIGMA_ADD`,\n`omega_log_cholesky_1_0`, ...) and the natural value each stands for (the parameter value,\nor for an Omega coordinate the covariance cell `Omega[a][b]` of its row and column).",
+          "description": "Every quantity the operator's information is about, in any order: a parameter's own value,\na random effect's variance, or the covariance of two effects.",
           "items": {
             "$ref": "#/$defs/LocalCoordinate"
           },
@@ -4922,7 +5028,7 @@
       "type": "object"
     },
     "ParameterRecovery": {
-      "description": "Recovery of one parameter on its recovery scale (the log of a positive parameter, the identity\nof a real one, the covariance cell of an Omega coordinate).",
+      "description": "Recovery of one parameter on its recovery scale: the coordinate a fit moves in (the log of a\npositive parameter, a real one itself, an entry of Omega's log-Cholesky factor).",
       "properties": {
         "all_returned": {
           "$ref": "#/$defs/RecoveryStatistics",
@@ -4976,6 +5082,7 @@
           ]
         },
         "median_relative_bias": {
+          "description": "The median of the same.",
           "format": "double",
           "type": [
             "number",
@@ -4983,6 +5090,7 @@
           ]
         },
         "parameter": {
+          "description": "The coordinate's label, as display text.",
           "type": "string"
         },
         "predicted_by_operator": {
@@ -5001,6 +5109,7 @@
           ]
         },
         "relative_bias": {
+          "description": "The mean over the converged replicates of `estimate / truth - 1`, both read through the\nparameter's own declared chart. Given for a parameter on a log, shifted-log or\nreflected-log scale whose truth is not zero.",
           "format": "double",
           "type": [
             "number",
@@ -5008,6 +5117,7 @@
           ]
         },
         "scale": {
+          "description": "`log`, `log_shifted` or `log_reflected` (a log of the distance to a declared bound),\n`log_cholesky`, or `chart` for any other coordinate.",
           "type": "string"
         },
         "sd_over_mean_fit_se": {
@@ -5023,6 +5133,17 @@
             "number",
             "null"
           ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoordinateTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the coordinate moves, by its declared ids."
         }
       },
       "required": [

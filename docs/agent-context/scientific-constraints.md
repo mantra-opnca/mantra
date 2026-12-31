@@ -322,8 +322,8 @@ fits its best-scored starts, never a failed one, and its declared `same_optimum_
 one optimum or two). The experimental `ess` (issue #418, Egea et al.'s enhanced scatter search as
 pyscat implements it) recombines a reference set in biased hyper-rectangles and runs local fits
 inside the search, each end point scored cold like any candidate; it ends on its budget, is always
-polished, is never a default (catalog status `experimental`) and refuses a structured plan by
-name. Its opt-in `cooperation` (issue #453, `global_search/cooperative.rs`) runs several `ess`
+polished and is never a default (catalog status `experimental`); on an occasion- or group-level
+plan its local fits are that structure's own fitter's (#494). Its opt-in `cooperation` (issue #453, `global_search/cooperative.rs`) runs several `ess`
 workers with declared distinct settings that exchange their best solutions and may take each
 other's settings by saCeSS's rules (Penas et al. 2017), but at synchronization points fixed by
 iteration count, never by arrival order; it is never called saCeSS, and a request without it is

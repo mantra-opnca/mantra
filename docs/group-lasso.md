@@ -1,11 +1,12 @@
 # The group LASSO as a fit (issue #368)
 
-`mantra fit --optimizer group-lasso --group-lasso-request FILE` fits a single-level model under a
-group-LASSO penalty at one declared `lambda`. The estimate is a **penalized estimate**, named
+`mantra fit --optimizer group-lasso --group-lasso-request FILE` fits a model under a group-LASSO
+penalty at one declared `lambda`, whatever its latent structure (section 9). The estimate is a **penalized estimate**, named
 `lasso(<objective>)`. It is not a marginal fit, and every reader of a marginal fit refuses it by
 name.
 
-Evidence: `crates/mantra-fit/tests/group_lasso_catalog.rs` and
+Evidence: `crates/mantra-fit/tests/group_lasso_catalog.rs`,
+`crates/mantra-fit/tests/group_lasso_structured.rs` (occasions, groups and mixtures) and
 `validation/covariates_bayesian/README.md` ("Penalized fit").
 
 ## 1. What is minimized
@@ -139,9 +140,8 @@ Also refused, by name:
   on a penalized coefficient would be a second shrinkage of unstated meaning, and a prior on the
   other coordinates would make the estimate a mode of neither objective. A Bayesian reading of the
   group LASSO is the `bayesian_group_lasso` prior factor under a posterior sampler;
-- occasion-level, group-level and segmented plans (the optimizer lists the single-level structure
-  only), a population mixture and a FREM plan;
-- model-triggered events;
+- a segmented plan, whose objective is its own (`docs/segmented-iov.md`);
+- a group naming a FREM covariate's mean, threshold or cell logit (section 9);
 - `mantra benchmark-fit` (its timer observes attempted outer iterations of the catalog's
   line-search and trust-region loops) and a tuning sweep that folds the request into a stage.
 
@@ -162,3 +162,30 @@ the solver is serial: the result is bitwise the same at every thread count
 The parallel, large-scale and optimizer-scaling benchmark models have no real-domain coefficient
 to penalize, so their tables exclude this optimizer by name with that reason
 (`OptimizerKind::require_accounted_for`); its time is recorded with the covariate study.
+
+## 9. Occasions, groups and mixtures (issue #494)
+
+- **Occasion, group, nested group and group-with-occasion plans** run the same solver
+  (`group_lasso/structured.rs`). The structure's own fitter supplies the objective, its gradient and
+  the curvature its trust region steps by. A trial is one evaluation, and an accepted step adopts
+  that same evaluation. The result is the structure's own type with the `group_lasso` record, and
+  its trace holds the penalized objective, with the proximal condition's residual where another
+  fit's has its gradient norm.
+- **A mixture** is fitted with its class weights as unpenalized coordinates, fixed or estimated.
+- **A FREM plan** is fitted with its FREM section's coordinates unpenalized. What can be penalized is a
+  coefficient of an individual parameter or a category's level shift, where zero means no effect. A
+  covariate's mean, threshold or cell logit describes the covariate's distribution and is refused; a
+  continuous covariate's effect is a covariance and has no coefficient to shrink.
+- **A variance carried to zero is questioned.** The solver has no trust region, so one long step can
+  carry a log variance to where the objective is flat, and the proximal condition then holds there
+  whether or not zero is the estimate. As for the structured line searches
+  (`collapsed_variance.rs`), the variance is raised again, alone; where that lowers the objective the
+  fit goes on from there and names it in `collapsed_variance_reopened`, and after three returns it is
+  not converged. On two of the test cohorts, without this, the fit ended 0.4 and 0.9 nats too high
+  with its condition met. A single-level fit is not asked.
+- **The closing comparison** of two starts per block resumes the penalized iteration where it finds
+  lower modes, on the budget left (issue #400).
+
+The tests hold each structure to `rtr` three ways: at `lambda = 0` the two objectives agree; with a
+coefficient held at its penalized estimate, `rtr` on the rest gives the same likelihood; and at a
+penalty large enough to hold a group at zero, the fit is `rtr`'s on the model without it.

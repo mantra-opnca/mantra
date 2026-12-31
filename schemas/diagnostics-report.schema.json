@@ -1611,8 +1611,18 @@
     },
     "ParameterVariabilityDiagnostic": {
       "additionalProperties": false,
-      "description": "Comprehensive variability diagnostic for an individual random effect and its associated structural parameter.",
+      "description": "The natural-scale spread one random effect gives one parameter.",
       "properties": {
+        "basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VariabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "conventional_delta_cv_percent": {
           "format": "double",
           "type": [
@@ -1628,10 +1638,25 @@
           ]
         },
         "domain": {
-          "$ref": "#/$defs/ParameterDomain"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParameterDomain"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The population parameter's domain; an individual parameter's own expression has none."
         },
         "eta_id": {
           "type": "string"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter that reads the effect; absent from an earlier report.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "intrinsic_riemannian_dispersion": {
           "format": "double",
@@ -1666,6 +1691,7 @@
           "type": "number"
         },
         "parameter_id": {
+          "description": "The parameter whose law this is: a population parameter, or under\n`individual_parameter_expression` the individual parameter itself.",
           "type": "string"
         },
         "provenance": {
@@ -1679,7 +1705,6 @@
       "required": [
         "parameter_id",
         "eta_id",
-        "domain",
         "typical_value",
         "omega",
         "provenance"
@@ -2371,6 +2396,36 @@
       ],
       "type": "object"
     },
+    "UnavailableParameterVariability": {
+      "additionalProperties": false,
+      "description": "An effect whose spread on a parameter's natural scale is not reported, and why.",
+      "properties": {
+        "eta_id": {
+          "type": "string"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter that reads the effect, where one does.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "omega": {
+          "description": "The effect's own standard deviation, which holds whatever it acts on.",
+          "format": "double",
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "eta_id",
+        "omega",
+        "reason"
+      ],
+      "type": "object"
+    },
     "UnavailableResidual": {
       "additionalProperties": false,
       "description": "A residual that could not be produced for some records, with the reason. Never a silent `None`\nor a substituted number: the affected records carry `None` and are counted here.",
@@ -2400,6 +2455,26 @@
         "affected_records"
       ],
       "type": "object"
+    },
+    "VariabilityBasis": {
+      "description": "What a row's law is read from (issue #508).",
+      "oneOf": [
+        {
+          "const": "declared_chart",
+          "description": "A `bounded_variability` declaration: the population parameter on its declared chart.",
+          "type": "string"
+        },
+        {
+          "const": "population_parameter_chart",
+          "description": "The individual parameter was proved to be the population parameter with the effect added on\nits chart; covariate terms are at zero.",
+          "type": "string"
+        },
+        {
+          "const": "individual_parameter_expression",
+          "description": "The individual parameter's own expression, every other effect at zero.",
+          "type": "string"
+        }
+      ]
     },
     "VariabilityProvenance": {
       "additionalProperties": false,
@@ -2512,6 +2587,13 @@
       "description": "Residuals that could not be produced for some records, and why (issue #67).",
       "items": {
         "$ref": "#/$defs/UnavailableResidual"
+      },
+      "type": "array"
+    },
+    "unavailable_variability": {
+      "description": "Effects whose spread on a parameter's natural scale is not reported, and why (issue #508).",
+      "items": {
+        "$ref": "#/$defs/UnavailableParameterVariability"
       },
       "type": "array"
     },

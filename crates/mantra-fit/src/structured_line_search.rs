@@ -49,12 +49,24 @@ pub(crate) trait StructuredLineSearchProblem: TrustRegionProblem {
     fn coordinate_name(&self, index: usize) -> String {
         format!("chart coordinate {index}")
     }
+    /// What each coordinate of the point moves, in the point's order; refused by a problem that
+    /// does not step a plan's chart.
+    fn chart_coordinates(&self) -> Result<Vec<mantra_model::chart_coordinate::ChartCoordinate>> {
+        Err(no_plan_chart())
+    }
     /// Whether a stop test the problem's caller declared holds at the current point: converged,
     /// recorded as the gradient test (a caller's objective's predicted-decrease test, issue
     /// #329). No structured fitter declares one.
     fn meets_declared_stop(&self) -> Result<bool> {
         Ok(false)
     }
+}
+
+/// Why a problem has no [`StructuredLineSearchProblem::chart_coordinates`].
+pub(crate) fn no_plan_chart() -> MantraError {
+    MantraError::Unsupported(
+        "this fit steps coordinates that are not a plan's chart, so no request can name one".into(),
+    )
 }
 
 /// The optimizers the structured line search runs.
@@ -431,6 +443,8 @@ pub(crate) fn run_structured_line_search<P: StructuredLineSearchProblem>(
 pub(crate) enum StructuredDriver {
     TrustRegion,
     LineSearch(OptimizerKind),
+    /// The group LASSO's proximal Newton iteration (issue #494, `group_lasso/structured.rs`).
+    Penalized,
     /// The population search `optimizer` ranked its candidates and ended `converged` or not by
     /// its own declared stop; the fit reports at its best point and takes no step.
     AtPoint {
@@ -461,6 +475,8 @@ impl StructuredDriver {
             Ok(Self::TrustRegion)
         } else if is_structured_line_search(optimizer) {
             Ok(Self::LineSearch(optimizer))
+        } else if optimizer.is_penalized() {
+            Ok(Self::Penalized)
         } else {
             Err(MantraError::Unsupported(format!(
                 "{entry_point} steps with rtr or a line-search optimizer (euclidean, fisher, \
@@ -473,6 +489,7 @@ impl StructuredDriver {
     pub(crate) fn optimizer(self) -> OptimizerKind {
         match self {
             Self::TrustRegion => OptimizerKind::Rtr,
+            Self::Penalized => OptimizerKind::GroupLasso,
             Self::LineSearch(optimizer)
             | Self::AtPoint { optimizer, .. }
             | Self::NoCoordinate { optimizer } => optimizer,
@@ -485,7 +502,18 @@ impl StructuredDriver {
         match self {
             Self::TrustRegion => trust_region_metric,
             Self::LineSearch(optimizer) => needs_expected_metric(optimizer),
-            Self::AtPoint { .. } | Self::NoCoordinate { .. } => false,
+            Self::Penalized | Self::AtPoint { .. } | Self::NoCoordinate { .. } => false,
+        }
+    }
+
+    /// What the fit's recorded path steps.
+    pub(crate) fn trace_kind(self) -> crate::objective_trace::TraceKind {
+        match self {
+            Self::Penalized => crate::objective_trace::TraceKind::PenalizedProximal,
+            Self::TrustRegion
+            | Self::LineSearch(_)
+            | Self::AtPoint { .. }
+            | Self::NoCoordinate { .. } => crate::objective_trace::TraceKind::OptimizerIterations,
         }
     }
 
@@ -512,6 +540,15 @@ impl StructuredDriver {
                     "none: no coordinate is estimated (every parameter is held), so the result is \
                      one evaluation of the objective at the package's values, converged at \
                      iteration 0 with no step taken (issue #382)"
+                        .into(),
+                )
+            }
+            Self::Penalized => {
+                return Some(
+                    "none (proximal Newton on the exact conditional-term \
+                     implicit-function-theorem curvature plus a symmetric-rank-one secant \
+                     estimate of the Laplace log-determinant curvature, backtracking on the \
+                     penalized value); objective: lasso(LaplaceContinuous)"
                         .into(),
                 )
             }
@@ -563,6 +600,9 @@ pub(crate) fn drive<P: StructuredLineSearchProblem>(
         StructuredDriver::LineSearch(optimizer) => {
             run_structured_line_search(problem, config, optimizer)
         }
+        StructuredDriver::Penalized => {
+            unreachable!("drive_with_two_starts runs a penalized fit's own iteration")
+        }
         StructuredDriver::NoCoordinate { .. } => Ok(TrustRegionOutcome {
             converged: true,
             stopped_at_noise_floor: false,
@@ -590,10 +630,29 @@ pub(crate) fn drive_with_two_starts<
 )> {
     let steps = matches!(
         driver,
-        StructuredDriver::TrustRegion | StructuredDriver::LineSearch(_)
+        StructuredDriver::TrustRegion
+            | StructuredDriver::LineSearch(_)
+            | StructuredDriver::Penalized
     );
+    let mut penalized = match driver {
+        StructuredDriver::Penalized => Some(crate::group_lasso::structured::PenalizedRun::of(
+            problem, config,
+        )?),
+        _ => None,
+    };
+    let budget = penalized
+        .as_ref()
+        .map_or(config.max_iterations, |run| run.budget());
     let start = problem.point().to_vec();
-    let mut reopenings = crate::collapsed_variance::Reopenings::default();
+    let mut reopenings = match driver {
+        StructuredDriver::Penalized => crate::collapsed_variance::Reopenings::of_a_penalized_fit(),
+        StructuredDriver::TrustRegion
+        | StructuredDriver::LineSearch(_)
+        | StructuredDriver::AtPoint { .. }
+        | StructuredDriver::NoCoordinate { .. } => {
+            crate::collapsed_variance::Reopenings::of_a_line_search()
+        }
+    };
     let episode = |problem: &mut P, budget: usize| {
         if budget == config.max_iterations {
             drive(problem, driver, config)
@@ -605,9 +664,9 @@ pub(crate) fn drive_with_two_starts<
             drive(problem, driver, &resumed)
         }
     };
-    let (outcome, mut closing) = crate::structured_two_start::run_with_two_starts(
+    let (mut outcome, mut closing) = crate::structured_two_start::run_with_two_starts(
         problem,
-        config.max_iterations,
+        budget,
         steps,
         |problem, budget| match driver {
             // Issue #494: a line search's gradient test also passes at a variance it carried to
@@ -619,11 +678,22 @@ pub(crate) fn drive_with_two_starts<
                 &mut reopenings,
                 episode,
             ),
+            StructuredDriver::Penalized => {
+                let run = penalized.as_mut().expect("a penalized driver has its run");
+                crate::collapsed_variance::run_reopening(
+                    problem,
+                    &start,
+                    budget,
+                    &mut reopenings,
+                    |problem, budget| run.episode(problem, budget),
+                )
+            }
             StructuredDriver::TrustRegion
             | StructuredDriver::AtPoint { .. }
             | StructuredDriver::NoCoordinate { .. } => episode(problem, budget),
         },
     )?;
+    closing.penalized = penalized.map(|run| run.finish(problem, &mut outcome));
     closing.collapsed_variances = reopenings.lines();
     Ok((outcome, closing))
 }
@@ -646,13 +716,6 @@ pub(crate) fn structure_refusal(
              a structured plan would extend to every occasion's and group's: not built, since \
              the mode searches it would replace are 12% of an occasion fit's iteration at \
              K = 181 (issue #193)"
-        }
-        (OptimizerKind::GroupLasso, _) => {
-            "its penalized step follows the single-level Laplace objective's gradient over \
-             independent subjects under one covariance block (issue #368)"
-        }
-        (OptimizerKind::Ess, _) => {
-            "the local fits inside its search run on the single-level route only (issue #418)"
         }
         _ => {
             "its objective takes subjects as independent, each with one vector of effects under \

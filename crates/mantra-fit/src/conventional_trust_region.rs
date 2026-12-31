@@ -348,9 +348,9 @@ pub fn resolve_geometry(
         }
         unit[index] = coordinate_unit(context, &coordinates, index, Some(scale.scale))?;
     }
-    for index in 0..n {
-        if unit[index].is_nan() {
-            unit[index] = coordinate_unit(context, &coordinates, index, None)?;
+    for (index, unit) in unit.iter_mut().enumerate() {
+        if unit.is_nan() {
+            *unit = coordinate_unit(context, &coordinates, index, None)?;
         }
     }
     Ok(StepGeometry { unit, lower, upper })

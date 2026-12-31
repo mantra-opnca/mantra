@@ -74,7 +74,7 @@ macro_rules! structured_null {
                     conditional_hessian_audit: fit.conditional_hessian_audit.clone(),
                     approximation: MarginalApproximation::LaplaceContinuous,
                     population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
-                    penalized: None,
+                    penalized: fit.group_lasso.as_ref().map(|r| r.objective.clone()),
                     execution: None,
                 }
             }

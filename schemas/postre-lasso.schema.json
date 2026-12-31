@@ -63,6 +63,111 @@
       ],
       "type": "string"
     },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "GridCycle": {
       "additionalProperties": false,
       "description": "One cycle of an adaptive grid: the penalties it added and the best penalty after it.",
@@ -506,7 +611,7 @@
           "type": "string"
         },
         "natural": {
-          "description": "The natural value where the chart gives it alone: `exp` of a `log` coordinate, an Omega\nvariance `exp(2 c)` from a diagonal log-Cholesky coordinate whose row has no off-diagonal\nentry, and the base fit's likewise.",
+          "description": "The natural value where the coordinate gives it alone, and the base fit's likewise: a\nparameter's through its declared domain, an Omega variance `exp(2 c)` from a diagonal\nlog-Cholesky coordinate whose row has no other entry.",
           "format": "double",
           "type": [
             "number",
@@ -519,6 +624,24 @@
             "number",
             "null"
           ]
+        },
+        "natural_unavailable": {
+          "description": "Why there is no natural value, where there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoordinateTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it moves, by the id the model declares."
         },
         "value": {
           "format": "double",

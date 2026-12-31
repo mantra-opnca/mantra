@@ -220,10 +220,10 @@ wherever the optimizer's steps are built for it. Being slow there is no reason t
 (issue #494): the fit runs and says that it has not converged. Which optimizers reach `rtr`'s
 optimum on each structure's acceptance cohort is measured by `tests/structured_optimizers.rs`,
 `tests/global_search_structured.rs` and `validation/structured_optimizers/README.md`, which also
-hold every other pair to never reporting convergence at a worse point. A line search's gradient test
-passes at a variance it carried to zero, where the log chart is flat, whether or not zero is the
-estimate; `collapsed_variance.rs` puts that to the objective, goes on from a raised variance that
-lowers it, and otherwise reports the fit as not converged. `AnyFitConfig::resolve` refuses an
+hold every other pair to never reporting convergence at a worse point. A line search's gradient test,
+and the group LASSO's proximal condition, pass at a variance carried to zero, where the log chart is
+flat, whether or not zero is the estimate; `collapsed_variance.rs` puts that to the objective, goes
+on from a raised variance that lowers it, and otherwise reports the fit as not converged. `AnyFitConfig::resolve` refuses an
 unlisted pair by name (`structured_line_search::structure_refusal`), and so does the structure's own
 entry point (`fit_occasion`, `fit_group`, ...). The recovery stages are refused there too even where
 they list a structure: they run as stages. A new optimizer lists `SingleLevel` until its steps are

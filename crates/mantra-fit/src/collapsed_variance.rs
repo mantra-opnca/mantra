@@ -1,5 +1,5 @@
-//! Whether a structured fit's line search stopped at a variance it had carried to zero that the
-//! objective does not want there (issue #494).
+//! Whether a structured fit's line search, or its penalized iteration, stopped at a variance it
+//! had carried to zero that the objective does not want there (issue #494).
 //!
 //! A variance is stepped on its logarithm. As it goes to zero the objective stops depending on
 //! that coordinate, so its gradient vanishes whether or not zero is the variance's estimate, and
@@ -13,7 +13,10 @@
 //! optimum: the fit takes the lowest and its optimizer goes on from it with the budget left, at
 //! most [`REOPENINGS`] times, and is then reported as not converged. How far a coordinate moved
 //! only selects what is asked; the objective gives the answer. `rtr` is not asked: it steps in the
-//! model Hessian and keeps its own stops.
+//! model Hessian and keeps its own stops. The group LASSO is asked, although it steps in the same
+//! Hessian: it has no trust region, and one long proximal Newton step carried an occasion's log
+//! variance to -18. No penalty reads a variance, so what raising one takes off the likelihood it
+//! takes off the penalized objective too.
 
 use crate::chart_units::ChartUnit;
 use crate::structured_line_search::StructuredLineSearchProblem;
@@ -39,14 +42,34 @@ pub(crate) struct Reopening {
 }
 
 /// What a fit found of its collapsed variances.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Reopenings {
+    /// The iteration asked, as a message names it, and how the message ends.
+    iteration: &'static str,
+    remedy: &'static str,
     taken: Vec<Reopening>,
     /// Why the fit is not converged, where it could not go on from a raised variance.
     unresolved: Option<String>,
 }
 
 impl Reopenings {
+    pub(crate) fn of_a_line_search() -> Self {
+        Self {
+            iteration: "line search",
+            remedy: ". rtr fits this plan's structure in the model Hessian (issue #494)",
+            taken: Vec::new(),
+            unresolved: None,
+        }
+    }
+
+    pub(crate) fn of_a_penalized_fit() -> Self {
+        Self {
+            iteration: "proximal Newton iteration",
+            remedy: " (issue #494)",
+            ..Self::of_a_line_search()
+        }
+    }
+
     /// The fit's boundary lines.
     pub(crate) fn lines(self) -> Vec<String> {
         let mut lines: Vec<String> = self
@@ -54,11 +77,11 @@ impl Reopenings {
             .iter()
             .map(|r| {
                 format!(
-                    "collapsed_variance_reopened: the line search had carried {} to where its \
+                    "collapsed_variance_reopened: the {} had carried {} to where its \
                      log chart is flat and its gradient test passed there, but the objective is \
                      lower with it raised ({:.6} to {:.6}), so the fit went on from there (issue \
                      #494)",
-                    r.coordinate, r.from, r.to
+                    self.iteration, r.coordinate, r.from, r.to
                 )
             })
             .collect();
@@ -101,15 +124,15 @@ pub(crate) fn run_reopening<P: StructuredLineSearchProblem + StructuredTwoStart>
             found.unresolved = Some(format!(
                 "collapsed_variance: the gradient test passed with {coordinate} carried to where \
                  its log chart is flat, but the objective is lower with it raised ({from:.6} to \
-                 {to:.6}), so that point is no optimum; {}, and the fit is not converged. rtr \
-                 fits this plan's structure in the model Hessian (issue #494)",
+                 {to:.6}), so that point is no optimum; {}, and the fit is not converged{}",
                 if !adopted {
                     "the derivatives could not be computed at the raised point"
                 } else if left == 0 {
                     "no iteration was left to go on from the raised point"
                 } else {
                     "the optimizer carried it back each time it went on from the raised point"
-                }
+                },
+                found.remedy
             ));
             return Ok(outcome);
         }

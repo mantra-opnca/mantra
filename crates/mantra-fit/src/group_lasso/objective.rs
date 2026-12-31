@@ -8,12 +8,21 @@
 //! contributions. The coordinates are `geometric_uncertainty`'s (`coordinates_of`: fixed effects,
 //! residual parameters, Omega). The last point evaluated is kept, so a value asked for after its
 //! derivatives costs nothing. A point at which any subject has no term has no value.
+//!
+//! Under a population mixture a subject's term is the class-marginalized one, its derivatives the
+//! class-marginalized closure's with the fitted class weights' coordinates last (issue #494). Each
+//! class's mode search then starts at the prior mean: the seeds hold one mode per subject, which
+//! is another class's mode for every class but one.
 
 use std::sync::{Arc, Mutex};
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
-use mantra_information::population_laplace_nll_implicit_function_theorem_closure_cached;
+use mantra_information::{
+    mixture_hessian_with_weight_coordinates, mixture_weight_coordinate_names,
+    population_laplace_nll_implicit_function_theorem_closure_cached,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
+};
 use mantra_model::chart_coordinate::ChartCoordinate;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -34,6 +43,72 @@ impl SubjectTerms {
     pub fn has_derivatives(&self) -> bool {
         !self.gradients.is_empty()
     }
+}
+
+/// The derivatives' coordinate labels, and each subject's gradient and Hessian contributions.
+struct Derivatives {
+    labels: Vec<String>,
+    gradients: Vec<(String, Vec<f64>)>,
+    hessians: Vec<(String, Vec<Vec<f64>>)>,
+}
+
+fn derivatives(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    seeds: Option<&SubjectModeCache>,
+) -> Result<Derivatives> {
+    if plan.population_mixture.is_none() {
+        let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure_cached(
+            plan, population, policy, seeds,
+        )?;
+        return Ok(Derivatives {
+            labels: gradient.gradient.parameters,
+            gradients: gradient
+                .subjects
+                .into_iter()
+                .map(|share| (share.subject.0, share.values))
+                .collect(),
+            hessians: hessian
+                .subjects
+                .into_iter()
+                .map(|share| (share.subject.0, share.values))
+                .collect(),
+        });
+    }
+    let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+        plan, population, policy, None,
+    )?;
+    let hessian = mixture_hessian_with_weight_coordinates(plan, population, &closure)?;
+    let mut labels = closure.gradient.gradient.parameters;
+    let mut gradients: Vec<(String, Vec<f64>)> = closure
+        .gradient
+        .subjects
+        .into_iter()
+        .map(|share| (share.subject.0, share.values))
+        .collect();
+    if let Some(weight) = closure.weight {
+        labels.extend(mixture_weight_coordinate_names(plan));
+        let scores: std::collections::BTreeMap<String, Vec<f64>> = weight
+            .subject_scores
+            .into_iter()
+            .map(|share| (share.subject.0, share.values))
+            .collect();
+        for (subject, values) in &mut gradients {
+            values.extend(scores.get(subject).ok_or_else(|| {
+                MantraError::Numerical(format!("subject {subject} has no class-weight score"))
+            })?);
+        }
+    }
+    Ok(Derivatives {
+        labels,
+        gradients,
+        hessians: hessian
+            .subjects
+            .into_iter()
+            .map(|share| (share.subject.0, share.values))
+            .collect(),
+    })
 }
 
 /// The production objective of one plan on one population.
@@ -59,13 +134,7 @@ impl ProductionObjective {
     ) -> Result<Self> {
         let base = coordinates_of(&plan)?;
         // The closure names its coordinates, in the order `coordinates_of` writes them.
-        let (gradient, _) = population_laplace_nll_implicit_function_theorem_closure_cached(
-            &plan,
-            population,
-            policy,
-            Some(&seeds),
-        )?;
-        let labels = gradient.gradient.parameters;
+        let labels = derivatives(&plan, population, policy, Some(&seeds))?.labels;
         let coordinates = chart_coordinates_of(&plan);
         if labels.len() != base.len() || coordinates.len() != base.len() {
             return Err(MantraError::Validation(format!(
@@ -146,10 +215,11 @@ impl ProductionObjective {
         seeds: &SubjectModeCache,
     ) -> std::result::Result<(SubjectTerms, SubjectModeCache), String> {
         let plan = apply_coordinates_of(&self.plan, theta).map_err(|e| e.to_string())?;
+        let seeds = plan.population_mixture.is_none().then_some(seeds);
         let from_seeds =
-            evaluate_population_with_cache(&plan, &self.population, &self.policy, Some(seeds));
+            evaluate_population_with_cache(&plan, &self.population, &self.policy, seeds);
         let (evaluation, seeds) = match from_seeds {
-            Ok(evaluation) => (evaluation, Some(seeds)),
+            Ok(evaluation) => (evaluation, seeds),
             Err(seeded) => (
                 evaluate_population_with_cache(&plan, &self.population, &self.policy, None)
                     .map_err(|_| seeded.to_string())?,
@@ -173,24 +243,18 @@ impl ProductionObjective {
         }
         let (mut gradients, mut hessians) = (Vec::new(), Vec::new());
         if derivatives {
-            let (gradient, hessian) =
-                population_laplace_nll_implicit_function_theorem_closure_cached(
-                    &plan,
-                    &self.population,
-                    &self.policy,
-                    seeds,
-                )
+            let shares = self::derivatives(&plan, &self.population, &self.policy, seeds)
                 .map_err(|e| e.to_string())?;
             gradients = vec![Vec::new(); n];
             hessians = vec![Vec::new(); n];
-            for contribution in gradient.subjects {
-                if let Some(i) = position(&contribution.subject.0) {
-                    gradients[i] = contribution.values;
+            for (subject, values) in shares.gradients {
+                if let Some(i) = position(&subject) {
+                    gradients[i] = values;
                 }
             }
-            for contribution in hessian.subjects {
-                if let Some(i) = position(&contribution.subject.0) {
-                    hessians[i] = contribution.values;
+            for (subject, values) in shares.hessians {
+                if let Some(i) = position(&subject) {
+                    hessians[i] = values;
                 }
             }
             if gradients.iter().any(Vec::is_empty) || hessians.iter().any(Vec::is_empty) {

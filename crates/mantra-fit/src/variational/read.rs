@@ -458,17 +458,22 @@ pub(super) fn frozen_read(
         )?),
         None => None,
     };
+    let basis = super::basis::LatentBasis::of(&plan)?;
     let subject_posteriors: Vec<SubjectPosterior> = population
         .subjects
         .iter()
         .zip(&posteriors)
         .filter_map(|(subject, p)| {
-            p.as_ref().map(|p| SubjectPosterior {
-                subject: subject.subject.clone(),
-                mean: p[..k].to_vec(),
-                covariance: family.covariance(k, p),
-                objective: None,
-                objective_standard_error: None,
+            p.as_ref().map(|p| {
+                let (mean, covariance) =
+                    basis.whitened_of_moving(&p[..k], &family.covariance(k, p));
+                SubjectPosterior {
+                    subject: subject.subject.clone(),
+                    mean,
+                    covariance,
+                    objective: None,
+                    objective_standard_error: None,
+                }
             })
         })
         .collect();
@@ -529,6 +534,7 @@ pub(super) fn frozen_read(
         model: plan.model.clone(),
         rules: rules.clone(),
         held_zero_form: None,
+        single_level_form: None,
         frozen_read: Some(FrozenRead {
             binding: encoder.binding.clone(),
             conditioning: "every observation-class record of each subject".into(),
@@ -827,7 +833,7 @@ fn forecast(
     k: usize,
 ) -> Result<ForecastReport> {
     let solver = policy.generic_ode_solver;
-    let factor = plan.omega_lower()?.to_vec();
+    let basis = super::basis::LatentBasis::of(plan)?;
     let custom_law = plan
         .endpoints
         .iter()
@@ -847,6 +853,7 @@ fn forecast(
             let mean = p[..k].to_vec();
             let covariance = family.covariance(k, &p);
             let posterior_factor = factor_of(&covariance, &subject.subject, "conditioned")?;
+            let reported = basis.whitened_of_moving(&mean, &covariance);
             let mut rng = KeyedRng::new(
                 rules.seed,
                 Some(FORECAST_RUN),
@@ -864,8 +871,10 @@ fn forecast(
                 let e = rng.sample_standard_normal_vector(k);
                 let w = affine(&mean, &posterior_factor, &e);
                 // Mapped through the fitted factor exactly once.
-                let eta: Vec<f64> = (0..k)
-                    .map(|i| (0..=i).map(|j| factor[i][j] * w[j]).sum())
+                let eta: Vec<f64> = basis
+                    .factor
+                    .iter()
+                    .map(|row| row.iter().zip(&w).map(|(b, w)| b * w).sum())
                     .collect();
                 let noise = rng.sample_standard_normal_vector(held_out_rows.len());
                 let rows = match simulate_subject_predictions(plan, subject, &eta, solver) {
@@ -926,8 +935,8 @@ fn forecast(
                 subject: subject.subject.clone(),
                 conditioning_rows,
                 held_out_rows,
-                conditioned_mean: mean,
-                conditioned_covariance: covariance,
+                conditioned_mean: reported.0,
+                conditioned_covariance: reported.1,
                 records,
                 failed_draws: failed,
             })

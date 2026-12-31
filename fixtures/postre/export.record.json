@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.postre-export/v1alpha1",
   "maturity": "research",
-  "bank_digest": "fed4943064df6c6935bf8848725e842ce1c2de9cf7bba20d0e74aee11bffb8ee",
+  "bank_digest": "26f00068762665874b6f000b2cb3e76e1418bade204ecc7c21050306795a2d17",
   "no_bank": "structure only: no draw was taken, so no bank was read.",
   "population_fingerprint": "edbb5d394216c3f713e5c99e303cf51f05f8df134adc562414444901677a1b4e",
   "base_fit_digest": "583b6c4bde204880bbffab41d9e2a14a570494fa36a439902b8f23cd66ab821e",

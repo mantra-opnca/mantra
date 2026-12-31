@@ -15,7 +15,9 @@
 //! - a polish is a fit of the structure's own fitter with the polish optimizer, which the
 //!   structure must list (`OptimizerSpec::latent_structures`), and an unpolished search reports
 //!   at its best candidate through the structure's fitter with no step
-//!   (`StructuredDriver::AtPoint`).
+//!   (`StructuredDriver::AtPoint`);
+//! - an `ess` search's local fits (issue #494) are fits of the structure's own fitter too, by an
+//!   optimizer the structure lists.
 //!
 //! Scale profiling (a gage engineering option) is refused by name: its closed-form profile and its
 //! proof are an `eta = 0` construction of a single-level plan.
@@ -32,13 +34,14 @@ use super::candidate::{FailureReason, Outcome, Work};
 use super::objective::{Evaluation, SearchObjective};
 use super::space::{SearchChart, SearchSpace};
 use super::{
-    polish_representatives, search, select_polished, GlobalSearchReport, PolishReport,
-    PolishSelection, PolishSummary, PolishedFit, SearchAlgorithm, SearchOptions,
+    polish_representatives, search_with_local, select_polished, EssSpec, GlobalSearchReport,
+    LocalSolve, LocalSolver, PolishReport, PolishSelection, PolishSummary, PolishedFit,
+    SearchAlgorithm, SearchOptions,
 };
 use crate::any_fit::{AnyFitConfig, AnyFitResult};
 use crate::chart_units::ChartUnit;
 use crate::structured_line_search::StructuredDriver;
-use crate::FitConfig;
+use crate::{FitConfig, OptimizerKind};
 
 /// A structured plan's chart in its closure's theta order.
 pub(crate) struct StructuredChart<'a> {
@@ -339,12 +342,19 @@ pub(crate) fn validate_structured_request(
     let Some(request) = config.global_search.as_deref() else {
         return Ok(());
     };
-    if matches!(request.algorithm, SearchAlgorithm::Ess(_)) {
-        return Err(MantraError::Unsupported(format!(
-            "global search: ess (experimental, issue #418) runs its local fits inside the search \
-             on the single-level route, and this plan is {}; gage, cma-es and multistart search it",
-            structure.name()
-        )));
+    let lists = |optimizer: OptimizerKind| {
+        if optimizer.spec().latent_structures.contains(&structure) {
+            Ok(())
+        } else {
+            Err(crate::structured_line_search::structure_refusal(
+                optimizer, structure,
+            ))
+        }
+    };
+    if let SearchAlgorithm::Ess(spec) = &request.algorithm {
+        if let Some(local) = &spec.local {
+            lists(local.optimizer)?;
+        }
     }
     if let SearchAlgorithm::Gage(spec) = &request.algorithm {
         if spec.engineering.scale_profile.is_some() {
@@ -356,17 +366,7 @@ pub(crate) fn validate_structured_request(
         }
     }
     if let Some(polish) = &request.polish {
-        if !polish
-            .optimizer
-            .spec()
-            .latent_structures
-            .contains(&structure)
-        {
-            return Err(crate::structured_line_search::structure_refusal(
-                polish.optimizer,
-                structure,
-            ));
-        }
+        lists(polish.optimizer)?;
         if polish.optimizer.is_population_search() || !polish.optimizer.fits_marginal_objective() {
             return Err(MantraError::Validation(format!(
                 "global search: the polish optimizer {} does not fit a marginal objective by \
@@ -430,7 +430,36 @@ pub(crate) fn run_structured(
         covariance_pivot_floor: floor,
         population_prior,
     };
-    let outcome = search(
+    // A fit from a point of the search: nothing of the search is carried as optimizer state.
+    let local_config = FitConfig {
+        global_search: None,
+        trust_region_step: crate::conventional_trust_region::anchored_at(
+            &config.trust_region_step,
+            &chart,
+        )?,
+        ..config.clone()
+    };
+    // eSS's local fits (issue #418), by the structure's own fitter (issue #494).
+    let local_solver = match &request.algorithm {
+        SearchAlgorithm::Ess(EssSpec {
+            local: Some(local), ..
+        }) => Some(StructuredLocalSolver {
+            optimizer: local.optimizer,
+            resolved: resolved.with_optimizer(
+                local.optimizer,
+                FitConfig {
+                    max_iterations: local.max_iterations,
+                    ..local_config.clone()
+                },
+            ),
+            chart: &chart,
+            space: &space,
+            population,
+            policy,
+        }),
+        _ => None,
+    };
+    let outcome = search_with_local(
         &objective,
         &space,
         request,
@@ -438,6 +467,9 @@ pub(crate) fn run_structured(
             threads: policy.num_threads,
             record_steps: false,
         },
+        local_solver
+            .as_ref()
+            .map(|solver| solver as &dyn LocalSolver),
     )?;
     let mut report = outcome.report;
     let mut collector = crate::block_evaluations::BlockEvaluations::default();
@@ -502,17 +534,7 @@ pub(crate) fn run_structured(
     };
     // Polish: fresh structured fits from the best basins' representatives, each with nothing of
     // the search carried as optimizer state.
-    let polish_resolved = resolved.with_optimizer(
-        polish.optimizer,
-        FitConfig {
-            global_search: None,
-            trust_region_step: crate::conventional_trust_region::anchored_at(
-                &config.trust_region_step,
-                &chart,
-            )?,
-            ..config.clone()
-        },
-    );
+    let polish_resolved = resolved.with_optimizer(polish.optimizer, local_config);
     let mut fits = Vec::new();
     let representatives = polish_representatives(request, &report, &polish);
     let of = representatives.len();
@@ -630,6 +652,48 @@ pub(crate) fn run_structured(
     report.polish = Some(polish_report(fits, selected.is_some().then_some(reported)));
     result.attach_search(name, text, report);
     Ok(result)
+}
+
+/// A local fit of an `ess` search from one of its points, by the structure's own fitter
+/// (issue #494), its end point read back in the search's coordinates.
+struct StructuredLocalSolver<'a> {
+    optimizer: OptimizerKind,
+    resolved: AnyFitConfig,
+    chart: &'a StructuredChart<'a>,
+    space: &'a SearchSpace,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+}
+
+impl LocalSolver for StructuredLocalSolver<'_> {
+    fn name(&self) -> String {
+        self.optimizer.spec().name.into()
+    }
+
+    fn solve(&self, start: &[f64]) -> LocalSolve {
+        let fitted = self
+            .chart
+            .apply_coordinates(&self.space.full(start))
+            .and_then(|plan| {
+                crate::any_fit::fit_resolved(&plan, self.population, self.policy, &self.resolved)
+            });
+        let fit = match fitted {
+            Ok(fit) => fit,
+            Err(error) => return LocalSolve::failed(error.to_string()),
+        };
+        match polished_point(self.chart.structure, &fit, self.space) {
+            Some(point) => LocalSolve {
+                point: Some(point),
+                objective: Some(fit.objective()),
+                converged: fit.converged(),
+                iterations: fit.iterations().len(),
+                failure: None,
+            },
+            None => LocalSolve::failed(
+                "the fitted model's coordinates could not be read back".to_string(),
+            ),
+        }
+    }
 }
 
 /// A polished fit's point in the searched coordinates, where its model can be read back.

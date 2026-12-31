@@ -60,16 +60,24 @@ fn the_verbose_version_is_the_catalogs_build() {
     let build = &spec["build"];
     let version = spec["version"].as_str().unwrap();
     assert_eq!(stdout(&["--version"]), format!("mantra {version}\n"));
+    let on: Vec<&str> = [
+        ("device-cuda", cfg!(feature = "device-cuda")),
+        ("kernel-jit", cfg!(feature = "kernel-jit")),
+        ("model-text", cfg!(feature = "model-text")),
+    ]
+    .iter()
+    .filter_map(|(name, on)| on.then_some(*name))
+    .collect();
+    let features = if on.is_empty() {
+        "none".to_string()
+    } else {
+        on.join(", ")
+    };
     let expected = format!(
         "mantra {version}\ncommit: {}\ntree: {}\nfeatures: {}\nsurface: {}\n",
         build["commit"].as_str().unwrap(),
         build["tree"].as_str().unwrap(),
-        match (cfg!(feature = "device-cuda"), cfg!(feature = "kernel-jit")) {
-            (true, true) => "device-cuda, kernel-jit",
-            (true, false) => "device-cuda",
-            (false, true) => "kernel-jit",
-            (false, false) => "none",
-        },
+        features,
         spec["surface"].as_str().unwrap()
     );
     for args in [["--version", "--verbose"], ["-v", "-V"]] {

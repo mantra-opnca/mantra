@@ -200,10 +200,21 @@ standard deviation, as in EM. On the linear-Gaussian test model (12 subjects) `p
 stationary in under 30 iterations and `alternating` with the closed form in 57, while `joint` with
 L-BFGS took 903 and `alternating` by gradient alone 1380. All reach the same point.
 
+## Occasion effects
+
+A plan with occasion effects, or with lumped ones (`iov_lumped`), is taken since issue #494. An
+occasion plan runs in its single-level form, an effect per occasion with one shared covariance, as
+the EM stages run it (`docs/saem.md`), and `single_level_form` in the result says so. The model, the
+population coordinates and their names, and a population prior on the occasion covariance are the
+package's own; the posteriors name an effect per occasion, and one a subject does not have keeps its
+prior. Where effects share a covariance by `same`, `B(c)` is not the plan's lower factor `L`. The
+result still gives every posterior on `z = L^-1 eta`. On a linear-Gaussian model with occasion slopes
+the structured bound is the exact marginal and both schedules tested reach its maximum
+(`crates/mantra-fit/tests/occasion_em_stages.rs`).
+
 ## Refused
 
-Population mixtures, occasion, group and period effects, covariance blocks shared by `same` (an
-`iov_lumped` plan without them is taken), FREM, a plan
+Population mixtures, group and period effects, FREM, a plan
 with no random effect, and uncertainty options. Each is refused by name. So are model-triggered
 events: the step follows the derivative of the likelihood at the draws, which leaves out what the
 bound gains or loses where an event decision changes between draws.

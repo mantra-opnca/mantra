@@ -365,7 +365,11 @@ fn prior(plan: &ExecutableModelPlan) -> Value {
         })
         .collect();
     for block in &plan.model.random_effects {
-        if block.level != RandomEffectLevel::Subject {
+        // A sampler reads a prior on an occasion block's covariance too; no group-level one.
+        if !matches!(
+            block.level,
+            RandomEffectLevel::Subject | RandomEffectLevel::Occasion(_)
+        ) {
             continue;
         }
         let units = match &block.structure {

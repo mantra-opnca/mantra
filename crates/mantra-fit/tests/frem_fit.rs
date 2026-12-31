@@ -281,6 +281,19 @@ fn oracle_objective(fitted: &mantra_model::ScientificModel, subjects: &[Subject]
         .sum()
 }
 
+/// `parameters` as one group under the penalty `lambda` (issue #494).
+fn penalized(parameters: &[&str], lambda: f64) -> FitConfig {
+    FitConfig {
+        group_lasso: Some(Box::new(
+            serde_json::from_value(json!({
+                "groups": [{"id": "coefficients", "parameters": parameters}], "lambda": lambda
+            }))
+            .unwrap(),
+        )),
+        ..config()
+    }
+}
+
 #[test]
 fn the_default_fit_converges_to_the_exact_joint_likelihood() {
     let subjects = subjects(120);
@@ -592,4 +605,37 @@ mod em_stages {
         assert_eq!(one, run(2));
         assert_eq!(one, run(8));
     }
+}
+
+/// Issue #494: a coefficient outside the FREM section is penalized as on any plan.
+#[test]
+fn a_coefficient_beside_the_frem_section_is_shrunk() {
+    let subjects = subjects(120);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let lasso = |id: &str, lambda: f64| {
+        fit_with_optimizer(
+            OptimizerKind::GroupLasso,
+            &plan,
+            &population,
+            &policy(),
+            &penalized(&[id], lambda),
+        )
+    };
+    let reference =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    let free = lasso("R2", 0.0).unwrap();
+    assert!(free.converged, "{:?}", free.boundary_diagnostics);
+    assert!((free.objective - reference.objective).abs() < 1e-5);
+    let shrunk = lasso("R2", 2.0).unwrap();
+    assert!(shrunk.converged, "{:?}", shrunk.boundary_diagnostics);
+    let norm = |fit: &mantra_fit::FitResult| fit.group_lasso.as_deref().unwrap().groups[0].norm;
+    assert!(norm(&shrunk) > 0.0 && norm(&shrunk) < norm(&free));
+    let exact = oracle_objective(&shrunk.model, &subjects);
+    let likelihood = shrunk.group_lasso.as_deref().unwrap().components.likelihood;
+    assert!((likelihood - exact).abs() < 1e-8 * exact.abs());
+    let error = lasso("MU_WT", 1.0).unwrap_err().to_string();
+    assert!(
+        error.contains("distribution of a FREM covariate"),
+        "{error}"
+    );
 }

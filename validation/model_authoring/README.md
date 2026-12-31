@@ -131,6 +131,8 @@ apply`, byte for byte: a macro is its expansion.
 | batch and preview | a commit under another digest is refused and writes nothing | holds |
 | batch and preview | the commit under the preview's digest writes exactly the previewed package | holds |
 | batch and preview | a list whose second operation fails names it and leaves the file byte for byte | holds |
+| intent review | each parameter says the scale a fit steps it on and its start there | holds |
+| intent review | a box in the model's units is shown on both scales, an open side as open | holds |
 | intent review | every variance is reported as a variance with its standard deviation, every covariance with its correlation | holds |
 | intent review | each effect's entry is recognized by structure | holds |
 | intent review | each residual parameter carries the scale its likelihood reads it on | holds |

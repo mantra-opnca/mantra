@@ -1,0 +1,263 @@
+{
+  "$defs": {
+    "CoordinateLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "description": "`[low, high]` on the chart; `null` where open.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "natural": {
+          "description": "The same limits in the model's own units, low first; absent where the coordinate has no\nnatural value of its own.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "start_inside": {
+          "description": "Whether the start is strictly between them.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chart",
+        "start_inside"
+      ],
+      "type": "object"
+    },
+    "CoordinateRow": {
+      "additionalProperties": false,
+      "properties": {
+        "chart_start": {
+          "format": "double",
+          "type": "number"
+        },
+        "limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoordinateLimits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The sides the request declares. A coordinate it does not name has none."
+        },
+        "natural_start": {
+          "description": "The start in the model's own units (a variance for a variance); absent where no natural\nnumber is a function of this coordinate alone, with why.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "no_natural_value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scale": {
+          "description": "The scale the fit steps it on, in words.",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "The coordinate as a request names it."
+        },
+        "unit": {
+          "description": "The length of one unit of the coordinate; absent where it has none of its own and a request\nmust declare a `scale`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "scale",
+        "chart_start"
+      ],
+      "type": "object"
+    },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NotEstimated": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-coordinates/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The coordinates a fit of a model steps.",
+  "properties": {
+    "coordinates": {
+      "items": {
+        "$ref": "#/$defs/CoordinateRow"
+      },
+      "type": "array"
+    },
+    "latent_structure": {
+      "description": "The model's latent structure, which decides the coordinates' order.",
+      "type": "string"
+    },
+    "limits_of": {
+      "description": "Whose limits the rows carry: `none`, `conventional_trust_region` or `global_search`.",
+      "type": "string"
+    },
+    "not_estimated": {
+      "description": "The population parameters no coordinate moves, each with why.",
+      "items": {
+        "$ref": "#/$defs/NotEstimated"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-coordinates/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "latent_structure",
+    "limits_of",
+    "coordinates",
+    "not_estimated"
+  ],
+  "title": "MANTRA model fit coordinates",
+  "type": "object"
+}

@@ -127,6 +127,11 @@ pub struct GroupChainFitResult {
     /// `multistart` on a structured plan); omitted for every other fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
+    /// A penalized fit's record (issues #368 and #494): the objective it minimized,
+    /// `lasso(<objective>)`, with the likelihood and the penalty apart; `objective` is then their
+    /// total. Omitted for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_lasso: Option<Box<crate::group_lasso::GroupLassoRecord>>,
     /// The objective decomposed over the units at the start, at every accepted point and at the
     /// final point (issue #225). Absent on a result written before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -379,7 +384,7 @@ fn fit_group_chain_in_region(
     let objective_decomposition = Some(Box::new(
         std::mem::take(&mut problem.decompositions).finish(
             mantra_model::LAPLACE_CONTINUOUS_NAME,
-            crate::objective_trace::TraceKind::OptimizerIterations,
+            driver.trace_kind(),
             final_point,
         ),
     ));
@@ -483,6 +488,13 @@ fn fit_group_chain_in_region(
         &mut boundary_diagnostics,
     );
     boundary_diagnostics.extend(closing.boundary_lines());
+    let (objective, group_lasso) = crate::group_lasso::structured::report(
+        closing.penalized,
+        population_prior
+            .as_ref()
+            .map_or(current_obj, |record| record.components.total),
+        &mut boundary_diagnostics,
+    );
 
     Ok(GroupChainFitResult {
         objective_decomposition,
@@ -500,9 +512,7 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
             }),
         model: model.model.clone(),
         held: model.held_parameter_request(),
-        objective: population_prior
-            .as_ref()
-            .map_or(current_obj, |record| record.components.total),
+        objective,
         converged,
         iterations: trace,
         boundary_diagnostics,
@@ -518,5 +528,6 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
         closure_evaluations,
         stopped_at_noise_floor: outcome.stopped_at_noise_floor,
         global_search: None,
+        group_lasso,
     })
 }

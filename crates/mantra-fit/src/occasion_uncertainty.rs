@@ -242,6 +242,10 @@ fn estimate_occasion_parameter_uncertainty_in_region(
     request: &OccasionParameterUncertaintyRequest,
 ) -> Result<OccasionParameterUncertaintyReport> {
     request.validate()?;
+    crate::group_lasso::refuse_penalized_record(
+        fit.group_lasso.as_deref(),
+        "estimate_occasion_parameter_uncertainty",
+    )?;
     crate::population_prior::posterior::refuse_frequentist_calibration(
         fit.population_prior.is_some(),
         request.draws.is_some(),

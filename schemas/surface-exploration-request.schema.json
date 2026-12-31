@@ -51,78 +51,27 @@
         }
       ]
     },
-    "AxisRange": {
-      "description": "Ranges are declared in the axis's *chart* coordinates: the chart is the model's own declared\ndomain chart (log for positive, identity for real, ...), never an implicit natural-scale grid.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "properties": {
-            "kind": {
-              "const": "chart_offset_from_anchor",
-              "type": "string"
-            },
-            "max": {
-              "format": "double",
-              "type": "number"
-            },
-            "min": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "kind",
-            "min",
-            "max"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "kind": {
-              "const": "chart_absolute",
-              "type": "string"
-            },
-            "max": {
-              "format": "double",
-              "type": "number"
-            },
-            "min": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "kind",
-            "min",
-            "max"
-          ],
-          "type": "object"
-        }
-      ]
-    },
     "AxisSpec": {
       "additionalProperties": false,
       "properties": {
-        "coordinate": {
-          "description": "A coordinate label from the model's own chart-coordinate order\n(e.g. `log_CL`, `omega_log_cholesky_0_0`); the report echoes the full list.",
-          "type": "string"
-        },
         "range": {
           "anyOf": [
             {
-              "$ref": "#/$defs/AxisRange"
+              "$ref": "#/$defs/CoordinateRange"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The scanned box. Required by every design except `fisher_radial`, whose extent is a set of\nFisher-norm radii rather than a box (and which rejects a range)."
+          "description": "The scanned box, on the scale it states, both sides given. Required by every design except `fisher_radial`, whose extent is a set of\nFisher-norm radii rather than a box (and which rejects a range)."
+        },
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "The declared parameter or random effect the scanned coordinate moves."
         }
       },
       "required": [
-        "coordinate"
+        "target"
       ],
       "type": "object"
     },
@@ -269,29 +218,18 @@
     "ChartBound": {
       "additionalProperties": false,
       "properties": {
-        "coordinate": {
-          "description": "A model chart coordinate label that is not a scanned axis.",
-          "type": "string"
+        "range": {
+          "$ref": "#/$defs/CoordinateRange",
+          "description": "Its sides, on the scale it states; a `null` side is open."
         },
-        "max": {
-          "default": null,
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "min": {
-          "default": null,
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "A coordinate of the model that is not a scanned axis."
         }
       },
       "required": [
-        "coordinate"
+        "target",
+        "range"
       ],
       "type": "object"
     },
@@ -371,6 +309,204 @@
         "threshold"
       ],
       "type": "object"
+    },
+    "CoordinateRange": {
+      "description": "[`CoordinateRange`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]`, the parameter's own values, or variances. A `null` side is open.",
+          "properties": {
+            "natural": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "natural"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]`, natural values less the start's. A `null` side is open.",
+          "properties": {
+            "natural_offset": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "natural_offset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` on the coordinate's chart (a log, a logit, a factor entry). A `null` side is\nopen.",
+          "properties": {
+            "chart": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "chart"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]`, chart values less the start's. A `null` side is open.",
+          "properties": {
+            "chart_offset": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "chart_offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "CrossingDirection": {
       "enum": [
@@ -939,22 +1075,18 @@
     },
     "FrameSpec": {
       "additionalProperties": false,
-      "description": "A tensor grid's frame coordinate (issue #361): a model chart coordinate that is not an axis,\nheld at each declared chart value in turn.",
+      "description": "A tensor grid's frame coordinate (issue #361): a model chart coordinate that is not an axis,\nheld at each declared value in turn.",
       "properties": {
-        "coordinate": {
-          "type": "string"
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget"
         },
         "values": {
-          "description": "Distinct finite chart values, in the order the frames are drawn.",
-          "items": {
-            "format": "double",
-            "type": "number"
-          },
-          "type": "array"
+          "$ref": "#/$defs/ScaledValues",
+          "description": "Distinct finite values on one stated scale, in the order the frames are drawn."
         }
       },
       "required": [
-        "coordinate",
+        "target",
         "values"
       ],
       "type": "object"
@@ -2257,8 +2389,9 @@
       "description": "A declared group of axes a Morris trajectory moves together.",
       "properties": {
         "axes": {
+          "description": "The axes in it, each by its axis's `target`.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/CoordinateTarget"
           },
           "type": "array"
         },
@@ -2383,18 +2516,17 @@
     "NuisanceValue": {
       "additionalProperties": false,
       "properties": {
-        "coordinate": {
-          "description": "A model chart coordinate label that is not a scanned axis.",
-          "type": "string"
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "A coordinate of the model that is not a scanned axis."
         },
         "value": {
-          "description": "Value in that chart coordinate (not the natural scale).",
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/ScaledValue",
+          "description": "Its value, on the scale it states."
         }
       },
       "required": [
-        "coordinate",
+        "target",
         "value"
       ],
       "type": "object"
@@ -3027,6 +3159,78 @@
         "output_unit"
       ],
       "type": "object"
+    },
+    "ScaledValue": {
+      "description": "[`ScaledValue`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The parameter's own value, or a variance.",
+          "properties": {
+            "natural": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "natural"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The coordinate's value on its chart: a log, a logit, a factor entry.",
+          "properties": {
+            "chart": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "chart"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScaledValues": {
+      "description": "[`ScaledValues`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The parameter's own values, or variances.",
+          "properties": {
+            "natural": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "natural"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The coordinate's values on its chart: logs, logits, factor entries.",
+          "properties": {
+            "chart": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "chart"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ScoreCondition": {
       "additionalProperties": false,
@@ -3922,7 +4126,7 @@
       "type": "string"
     }
   },
-  "$id": "mantra.surface-exploration-request/v1alpha1",
+  "$id": "mantra.surface-exploration-request/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -3955,7 +4159,11 @@
       "$ref": "#/$defs/NuisanceTreatment"
     },
     "schema_version": {
-      "const": "mantra.surface-exploration-request/v1alpha1"
+      "description": "The last listed version is the one to write; an earlier one is read.",
+      "enum": [
+        "mantra.surface-exploration-request/v1alpha1",
+        "mantra.surface-exploration-request/v1alpha2"
+      ]
     },
     "summaries": {
       "default": [],

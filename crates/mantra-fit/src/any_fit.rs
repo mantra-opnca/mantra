@@ -619,9 +619,10 @@ pub fn fit_resolved(
 ) -> Result<AnyFitResult> {
     // Issue #382: a structured plan with no estimated coordinate is one evaluation, reported by its
     // structure's own fitter at its start with no step (a single-level plan is decided in
-    // `fit_with_optimizer`); a population search refuses it by its own name.
+    // `fit_with_optimizer`); a population search and the group LASSO refuse it by their own names.
     if !matches!(resolved, AnyFitConfig::SingleLevel { .. })
         && !resolved.optimizer().is_population_search()
+        && !resolved.optimizer().is_penalized()
         && crate::no_estimated_coordinate::estimates_no_coordinate(plan)
     {
         if matches!(resolved, AnyFitConfig::SegmentedOccasion { .. }) {
@@ -919,16 +920,16 @@ impl AnyFitResult {
         each!(self, r => r.population_prior.as_deref())
     }
 
-    /// A penalized fit's record (issue #368): a single-level fit by the `group-lasso`
-    /// optimizer; no structured fitter runs it.
+    /// A penalized fit's record (issues #368 and #494): a fit by the `group-lasso` optimizer.
     pub fn group_lasso(&self) -> Option<&crate::group_lasso::GroupLassoRecord> {
         match self {
             Self::SingleLevel(r) => r.group_lasso.as_deref(),
-            Self::Occasion(_)
-            | Self::Group(_)
-            | Self::GroupChain(_)
-            | Self::GroupOccasion(_)
-            | Self::SegmentedOccasion(_) => None,
+            Self::Occasion(r) => r.group_lasso.as_deref(),
+            Self::Group(r) => r.group_lasso.as_deref(),
+            Self::GroupChain(r) => r.group_lasso.as_deref(),
+            Self::GroupOccasion(r) => r.group_lasso.as_deref(),
+            // Fitted by `rtr` alone (issue #293).
+            Self::SegmentedOccasion(_) => None,
         }
     }
 

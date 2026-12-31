@@ -569,6 +569,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `model status` |  | typed model-editing operations on a package |
 | `model explain` |  | typed model-editing operations on a package |
 | `model review` |  | typed model-editing operations on a package |
+| `model coordinates` |  | lists a model's fit coordinates; runs no method |
 | `model kinds` |  | typed model-editing operations on a package |
 | `model templates` |  | typed model-editing operations on a package |
 | `dsl check` |  | reads a model document |
