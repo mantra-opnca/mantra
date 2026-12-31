@@ -5159,6 +5159,11 @@
           "type": "string"
         },
         {
+          "const": "frem",
+          "description": "A FREM plan's covariate means and the joint factor's covariate rows (issue #494).",
+          "type": "string"
+        },
+        {
           "const": "pi",
           "description": "The occasion block's Pi (issue #315).",
           "type": "string"

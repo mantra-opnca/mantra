@@ -40,7 +40,7 @@ use crate::chart::{
     apply_coordinates, canonicalize_fixed_coordinates, covariance_pivot_refusal, read_coordinates,
     PIVOT_FLOOR_REFUSAL,
 };
-use crate::chart_units::{fixed_chart_units, omega_chart_units, ChartUnit};
+use crate::chart_units::{fixed_chart_units, frem_chart_units, omega_chart_units, ChartUnit};
 use crate::coordinates::{JointCoordinates, ParameterBlockKind};
 use crate::metric_assembly::RidgeSchedule;
 use crate::{FitConfig, OptimizerKind};
@@ -63,7 +63,6 @@ impl FirstOrderChartMap {
     ) -> Result<Self> {
         let template = read_coordinates(plan)?;
         for (kind, name) in [
-            (ParameterBlockKind::Frem, "FREM"),
             (ParameterBlockKind::GroupSigma { tier: 0 }, "Sigma_group"),
             (ParameterBlockKind::MixtureWeights, "mixture weight"),
         ] {
@@ -94,8 +93,16 @@ impl FirstOrderChartMap {
                     .map(|(a, b)| format!("omega_log_cholesky_{a}_{b}"))
                     .collect(),
             ),
+            (
+                FirstOrderBlock::Frem,
+                ParameterBlockKind::Frem,
+                plan.frem_coordinate_labels(),
+            ),
         ] {
             let span = layout.span(block);
+            if span.is_empty() && theta.theta_range(kind).is_empty() && labels.is_empty() {
+                continue;
+            }
             if theta.theta_range(kind) != span || layout.parameters[span.clone()] != labels[..] {
                 return Err(MantraError::Validation(format!(
                     "{ENTRY_POINT}: the first-order layout's {block:?} block {:?} ({:?}) is not \
@@ -162,6 +169,7 @@ fn theta_units(plan: &ExecutableModelPlan, layout: &FirstOrderParameterLayout) -
         layout.span(FirstOrderBlock::Residual).len()
     ]);
     units.extend(omega_chart_units(plan));
+    units.extend(frem_chart_units(plan));
     // An occasion-level plan's Pi and Rho (issue #315), in units of their own variances.
     if !layout.span(FirstOrderBlock::Pi).is_empty() {
         units.extend(crate::chart_units::tier_chart_units(
@@ -455,13 +463,18 @@ pub fn fit_first_order_gaussian(
     config: &FitConfig,
 ) -> Result<FirstOrderFitResult> {
     validate_population_objective(OptimizerKind::FullFisherRaoTrustRegion, config)?;
-    // Issue #22: the first-order laws linearize records that are independent given eta.
-    mantra_engine::sde_kalman::refuse(initial, &config.population_objective.name(config))?;
-    // Before the coordinates are labelled: a joint block's covariate rows are no part of the law.
-    mantra_engine::reject_frem_covariate_density(
-        initial,
-        &config.population_objective.name(config),
-    )?;
+    // The law at `eta = 0` has the records' joint covariance under process noise and a FREM plan's
+    // covariates (issue #494); the others linearize records that are independent given eta, and a
+    // joint block's covariate rows are no part of them.
+    let at_zero = config
+        .population_objective
+        .first_order_law()
+        .is_some_and(|(law, _)| law == GaussianLaw::Linearized(LinearizationPoint::Zero));
+    if !at_zero {
+        let name = config.population_objective.name(config);
+        mantra_engine::sde_kalman::refuse(initial, &name)?;
+        mantra_engine::reject_frem_covariate_density(initial, &name)?;
+    }
     crate::population_prior::require_read_by(config, ENTRY_POINT)?;
     crate::model_events_support::check_model_events_fit_on(
         OptimizerKind::FullFisherRaoTrustRegion,

@@ -68,7 +68,12 @@ variance `Var(y | mu)`, its exact score and full same-law Fisher from one assemb
 whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`); on an occasion-level plan
 (issue #315) every kappa is linearized at zero with `eta`, `V = J blockdiag(Omega, Pi x K, Rho x M) J^T
 + R` read block by block (`linearization::linearized_covariance_blocks`), Pi's and Rho's log-Cholesky
-coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused. Issue #222 (`docs/lower-laplace.md`)
+coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused.
+Issue #494 (`mantra-information`'s `first_order_extensions.rs`) gave the law at zero lumped occasion
+effects, free `omega`/`sigma` reads (a read is its own coordinate, folded `T' F T`), continuous FREM
+covariates (records of the joint law, a `frem` layout block after Omega's) and process noise with an
+exact Kalman law (a dense `R`); the conditional and prior-moment laws and the designs refuse all four.
+Issue #222 (`docs/lower-laplace.md`)
 added `FirstOrderConditionalGaussianContinuous`, the same law linearized at each subject's exact
 conditional mode and differentiated through it (residual variance at the population prediction),
 through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller

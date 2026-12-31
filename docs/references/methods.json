@@ -269,7 +269,7 @@
         }
       ],
       "doc": "docs/first-order-recovery.md",
-      "variant": "Each subject's records as y_i ~ N(f_i(theta,0), J_i Omega J_i^T + R_i), linearized in the random effects at eta = 0, with R_i the observation variance Var(y|mu) at the population prediction (never the working variance a Laplace metric uses); exact score and the full same-law Fisher information, optimized only by full-fisher-rao-trust-region. A fit is a final estimate of this named law with its own covariance, never an estimate of a marginal objective; MANTRA states it is not LaplaceContinuous, not a lower-order Laplace term and not FOCE/FOCEI, and makes no compatibility claim. On occasion-level plans every kappa is linearized at zero too.",
+      "variant": "Each subject's records as y_i ~ N(f_i(theta,0), J_i Omega J_i^T + R_i), linearized in the random effects at eta = 0, with R_i the observation variance Var(y|mu) at the population prediction (never the working variance a Laplace metric uses); exact score and the full same-law Fisher information, optimized only by full-fisher-rao-trust-region. A fit is a final estimate of this named law with its own covariance, never an estimate of a marginal objective; MANTRA states it is not LaplaceContinuous, not a lower-order Laplace term and not FOCE/FOCEI, and makes no compatibility claim. On occasion-level plans every kappa is linearized at zero too, lumped occasion effects act in their own occasions' records, a free omega or sigma read is differentiated with the law, continuous FREM covariates are records of the joint law, and process noise with an exact Kalman law gives R its joint covariance.",
       "credits": [
         {
           "key": "sheiner1977",

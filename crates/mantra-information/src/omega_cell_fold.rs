@@ -258,6 +258,11 @@ impl OmegaCellFold {
         self.cells
     }
 
+    /// `dc_k / d(omega chart)`, a row per cell.
+    pub(crate) fn cell_jacobian(&self) -> &[Vec<f64>] {
+        &self.jacobian
+    }
+
     /// Folds a `q x theta'` row-block (e.g. `d(eta_hat)/d(theta')`) onto `theta`: every row is a
     /// derivative vector over `theta'`, so each folds like a gradient.
     pub(crate) fn fold_rows(&self, rows: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {

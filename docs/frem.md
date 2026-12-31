@@ -271,6 +271,10 @@ predictive.
   recorded ordinal level by its interval's truncated moments (`docs/iterative-two-stage.md`,
   "Categorical FREM covariates" and "Ordinal FREM covariates"). The EM stages refuse a `same`
   replica and a held covariance;
+- the `full-fisher-rao-trust-region` stage under `FirstOrderGaussianContinuous` (issue #494,
+  `docs/first-order-recovery.md`), for continuous baseline covariates: the records and the observed
+  covariates as one Gaussian law linearized at zero effects. Categorical and ordinal covariates are
+  refused by name, and so is every covariate under the conditional and prior-moment laws;
 - `frem construct`, `report`, `simulate` and `predict`;
 - `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a `frem simulate` report only: uncorrected,
   under either experiment; under `joint` the drawn covariates are checked as their own variables, and a
