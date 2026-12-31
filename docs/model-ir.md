@@ -2161,6 +2161,29 @@ arbitrary user-supplied callbacks, or user-defined likelihood code. Lua modules 
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
 
+## Schema versions and leaving alpha (issue #12)
+
+Every versioned contract names its version in the document itself, `mantra.<contract>/v1alphaN`.
+The rules that hold while a contract is in alpha are these.
+
+- The schemas under `schemas/` are generated from the Rust types, and `just schemas-check` fails
+  when the two differ.
+- Hashes are SHA-256 over canonical JSON (RFC 8785). `fixtures/canonical-json.golden.json` is the
+  vector the Rust and PharmPy tests share.
+- The scientific hash covers the scientific model alone. Rebinding data, changing the runtime
+  policy and editing `extensions` leave it unchanged.
+- A change that alters the meaning or the accepted form of a document raises `N`. An older
+  version is then read by a named migration that preserves every declaration and record, and
+  only the newest version is written. A field that is absent from documents which do not use it,
+  and so leaves their bytes and hashes alone, needs no new version.
+
+A contract becomes `v1` by a decision, never by age. That decision requires that every feature
+planned for its first stable version is present or recorded as out of scope, that each older
+version has a migration with fixtures, and that the schema, R, PharmPy and agent readers accept
+the new name. `v1` then accepts only additions that keep the bytes and hashes of existing
+documents. MANTRA's releases before that decision make no compatibility promise across minor
+versions beyond the migrations listed in this document.
+
 ## Models with no random effect (issue #389)
 
 A package may declare no random-effect block at all (`"random_effects": []`): a fixed-effects
