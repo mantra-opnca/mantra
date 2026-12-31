@@ -174,12 +174,30 @@ pub struct SubjectClass {
     /// A FREM subject's observed covariates given the effects, under the class: a cell of a
     /// categorical covariate shifts their means (issue #494).
     covariates: Option<FremSubjectTerm>,
+    /// The effects' law under a class with a covariance of its own (issue #494).
+    own_prior: Option<OwnPrior>,
+}
+
+/// A class's `N(0, Omega_k)` beside the `N(0, Omega)` a chain's state is whitened by.
+struct OwnPrior {
+    whitening: PriorWhitening,
+    /// `1/2 (ln|Omega_k| - ln|Omega|)`.
+    half_log_ratio: f64,
+}
+
+impl OwnPrior {
+    /// `ln N(eta; 0, Omega_k) - ln N(eta; 0, Omega)` at `eta = L z`.
+    fn log_ratio(&self, z: &[f64], eta: &[f64]) -> Result<f64> {
+        let square = |v: &[f64]| v.iter().map(|x| x * x).sum::<f64>();
+        let own = self.whitening.coordinates(eta)?;
+        Ok(0.5 * (square(z) - square(&own)) - self.half_log_ratio)
+    }
 }
 
 /// `model`, the plan bound to `subject`'s covariates, bound to each class of its population mixture
 /// the subject can be of ([`crate::frem::admissible_classes`]), in the classes' order (issue #308);
-/// empty for a plan with no mixture or already of one class. A class with a covariance of its own
-/// is refused: a chain's state is whitened by one Omega.
+/// empty for a plan with no mixture or already of one class. A chain's state is whitened by the
+/// plan's one Omega; a class with a covariance of its own carries the ratio of its law to that one's.
 pub fn class_plans(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -194,18 +212,22 @@ pub fn class_plans(
         .into_iter()
         .map(|index| {
             let (class, weight) = (&mixture.classes[index], mixture.weights.values()[index]);
-            if !class.random_effect_covariance_overrides.is_empty() {
-                return Err(MantraError::Unsupported(format!(
-                    "conditional sampler: mixture class {} has a covariance of its own, and a \
-                     chain's state is whitened by one",
-                    class.id.0
-                )));
-            }
             let plan = crate::bind_mixture_class(model, class)?;
+            let own_prior = if class.random_effect_covariance_overrides.is_empty() {
+                None
+            } else {
+                let whitening = subject_whitening(&plan)?;
+                let shared = subject_whitening(model)?.prior_log_determinant();
+                Some(OwnPrior {
+                    half_log_ratio: 0.5 * (whitening.prior_log_determinant() - shared),
+                    whitening,
+                })
+            };
             Ok(SubjectClass {
                 class: index,
                 log_weight: math::ln(weight),
                 covariates: plan.frem_subject_term()?,
+                own_prior,
                 plan,
             })
         })
@@ -224,19 +246,24 @@ fn shared_covariate_term(model: &ExecutableModelPlan) -> Result<Option<FremSubje
 
 /// `ln w_k + ln p(y | eta, k)` of every class of [`class_plans`], each class's observation term
 /// taken from `term` by its place in the list; on a FREM plan with a cell table the observed
-/// covariates' density at the whitened state `z` is part of it. Their exponentials' shares are the
+/// covariates' density at the whitened state `z` is part of it, and so is the ratio of a class's
+/// own law of the effects to the shared one. Their exponentials' shares are the
 /// class's posterior probabilities given the subject's data and `eta`, and minus their log-sum is
 /// the target's observation term.
 fn class_log_terms_through(
     classes: &[SubjectClass],
     z: &[f64],
+    eta: &[f64],
     mut term: impl FnMut(usize) -> Result<f64>,
 ) -> Result<Vec<f64>> {
     classes
         .iter()
         .enumerate()
         .map(|(k, class)| {
-            let records = class.log_weight - term(k)?;
+            let mut records = class.log_weight - term(k)?;
+            if let Some(own) = &class.own_prior {
+                records += own.log_ratio(z, eta)?;
+            }
             Ok(match &class.covariates {
                 Some(covariates) => records - covariates.value(z),
                 None => records,
@@ -253,7 +280,7 @@ pub fn class_log_terms(
     eta: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
-    class_log_terms_through(classes, z, |k| {
+    class_log_terms_through(classes, z, eta, |k| {
         crate::observation_nll_at_eta(&classes[k].plan, subject, eta, solver)
     })
 }
@@ -507,7 +534,7 @@ impl ConditionalChain {
                 if classes.is_empty() {
                     return of_plan(0, eta);
                 }
-                let terms = class_log_terms_through(classes, z, |k| of_plan(k, eta))?;
+                let terms = class_log_terms_through(classes, z, eta, |k| of_plan(k, eta))?;
                 Ok(-math::log_sum_exp(&terms))
             })
         };
@@ -550,6 +577,25 @@ fn target_term(
         }
         other => other,
     }
+}
+
+/// A chain's whole data term at `z` under `model`, the plan bound to the subject: its records'
+/// over the classes it can be of, and a FREM subject's observed covariates'. A state of zero
+/// density is infinite, as in a posterior sampler's sweep.
+pub fn data_term(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    whitening: &PriorWhitening,
+    z: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<f64> {
+    let settings = SweepSettings {
+        zero_variance_is_zero_density: true,
+        ..SweepSettings::default()
+    };
+    target_term(model, subject, whitening, z, &settings, solver, |eta| {
+        subject_observation_nll(model, subject, z, eta, solver)
+    })
 }
 
 /// One proposal of a sweep.

@@ -211,13 +211,6 @@ fn sample(
         warmup: rules.warmup,
         draws: rules.draws,
     };
-    if kernel != OptimizerKind::Nuts && target.has_layers() {
-        return Err(MantraError::Unsupported(format!(
-            "{name}: its Gibbs steps draw Omega and the mu-referenced effects given each subject's \
-             effects alone, and this plan's FREM covariates, mixture classes or Omega reads depend \
-             on them too; `nuts` samples it"
-        )));
-    }
     let threads = policy.num_threads;
     let n = population.subjects.len() as u64;
     let p = target.population_dimension();
