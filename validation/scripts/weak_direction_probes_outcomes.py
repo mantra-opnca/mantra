@@ -186,8 +186,8 @@ def covers(truth, lo, hi):
 
 
 def profile_request(est, half):
-    return {"schema_version": "mantra.surface-exploration-request/v1alpha1", "anchor": {"kind": "model"},
-            "axes": [{"coordinate": "log_IC50", "range": {"kind": "chart_absolute", "min": est - half, "max": est + half}}],
+    return {"schema_version": "mantra.surface-exploration-request/v1alpha2", "anchor": {"kind": "model"},
+            "axes": [{"target": {"kind": "parameter", "id": "IC50"}, "range": {"chart": [est - half, est + half]}}],
             "nuisance_treatment": {"kind": "profiled", "profile": {"gradient_tolerance": PROFILE_GRADIENT_TOLERANCE}},
             "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
             "design": {"kind": "tensor_grid", "points_per_axis": PROFILE_POINTS},

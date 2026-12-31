@@ -7,7 +7,7 @@ information algorithm, and it never emits an unqualified "identifiable".
 
 | artifact | schema |
 |---|---|
-| request | `mantra.identifiability-request/v1alpha1` |
+| request | `mantra.identifiability-request/v1alpha2` |
 | report | `mantra.identifiability-report/v1alpha1` |
 
 The library entry points are `mantra_identifiability::assess` (pre-fit, or a fitted plan without a

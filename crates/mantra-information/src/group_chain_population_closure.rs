@@ -73,18 +73,31 @@ pub fn group_chain_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<
 /// `theta_parameter_names`'s (single-block) `sigma_group_log_cholesky_*` section, one
 /// `sigma_tier{tier_index}_log_cholesky_*` block per declared tier instead.
 pub fn group_chain_theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
-    let mut names = model.free_fixed_coordinate_labels();
-    names.extend(model.free_residual_coordinate_labels());
-    for (a, b) in model.omega_free_coordinate_entries() {
-        names.push(format!("omega_log_cholesky_{a}_{b}"));
-    }
-    // Each tier's free sub-block (issue #325): a held group or cell is no coordinate.
+    mantra_model::chart_coordinate::labels_of(&group_chain_theta_coordinate_targets(model))
+}
+
+/// The chart's coordinates in [`group_chain_theta_coordinates`]'s own order, each tier's block
+/// labelled by its tier even where the chain has one.
+pub fn group_chain_theta_coordinate_targets(
+    model: &ExecutableModelPlan,
+) -> Vec<mantra_model::chart_coordinate::ChartCoordinate> {
+    use mantra_model::chart_coordinate::ChartBlock;
+    let mut coordinates =
+        model.chart_coordinates(&[ChartBlock::Fixed, ChartBlock::Residual, ChartBlock::Omega]);
     for tier_index in 0..model.group_chain.len() {
-        for (a, b) in model.group_free_coordinate_entries(tier_index) {
-            names.push(format!("sigma_tier{tier_index}_log_cholesky_{a}_{b}"));
-        }
+        // Each tier's free sub-block (issue #325): a held group or cell is no coordinate.
+        let entries = model.group_free_coordinate_entries(tier_index);
+        let tier = model.chart_coordinates(&[ChartBlock::GroupSigma { tier: tier_index }]);
+        coordinates.extend(
+            tier.into_iter()
+                .zip(entries)
+                .map(|(mut coordinate, (a, b))| {
+                    coordinate.label = format!("sigma_tier{tier_index}_log_cholesky_{a}_{b}");
+                    coordinate
+                }),
+        );
     }
-    names
+    coordinates
 }
 
 /// The theta-offset (within [`group_chain_theta_coordinates`]'s own layout) of tier `tier_index`'s

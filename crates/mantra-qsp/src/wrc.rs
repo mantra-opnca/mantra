@@ -33,6 +33,7 @@ use mantra_fit::rtr_core::{
 };
 use mantra_fit::OptimizerKind;
 use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
+use mantra_model::chart_coordinate::ChartCoordinate;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -752,8 +753,10 @@ struct CostChart<'a> {
 }
 
 impl SearchChart for CostChart<'_> {
-    fn parameter_names(&self) -> Result<Vec<String>> {
-        Ok(self.plan.fixed_coordinate_labels())
+    fn chart_coordinates(&self) -> Result<Vec<ChartCoordinate>> {
+        Ok(self
+            .plan
+            .chart_coordinates(&[mantra_model::chart_coordinate::ChartBlock::Fixed]))
     }
     fn coordinates(&self) -> Result<Vec<f64>> {
         Ok(self.plan.fixed_coordinates())

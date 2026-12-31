@@ -26,6 +26,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+from request_targets import omega_point, parameter
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DIR = ROOT / "validation/design_allocation"
@@ -40,8 +41,8 @@ model = json.loads((ROOT / "validation/design_information/fixtures/oral_combined
 sm = model["scientific_model"]
 values = {p["id"]: p["value"] for p in sm["parameters"]}
 omega = sm["random_effects"][0]["covariance"]
-coordinates = [{"label": f"log_{k}", "natural_value": values[k]} for k in ("CL", "V", "Ka", "SIGMA_ADD", "SIGMA_PROP")]
-coordinates += [{"label": f"omega_log_cholesky_{a}_{b}", "natural_value": omega[a][b]} for a in range(3) for b in range(a + 1)]
+coordinates = [{"target": parameter(k), "natural_value": values[k]} for k in ("CL", "V", "Ka", "SIGMA_ADD", "SIGMA_PROP")]
+coordinates += omega_point(sm["random_effects"][0])
 
 
 def events(schedules):
@@ -58,7 +59,7 @@ def events(schedules):
 
 def request(groups, role, floors, sizes):
     return {
-        "schema_version": "mantra.experimental-design-request/v1alpha2",
+        "schema_version": "mantra.experimental-design-request/v1alpha3",
         "information": {"operator": {"kind": "first_order_fisher_rao", "variant": "full"},
                         "local_point": {"coordinates": coordinates}},
         "design": {"horizon": {"start": 0.0, "end": 24.0},

@@ -8,7 +8,7 @@ mod support;
 use std::sync::OnceLock;
 
 use mantra_fit::FitResult;
-use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_model::{load_model_package, CoordinateTarget, ModelPackage, RuntimePolicy};
 use mantra_postre::request::PointSequence;
 use mantra_postre::{
     bank_digest, build_bank, check_bank, unit_points, with_chart_coordinates, AxisKind, BankDesign,
@@ -194,33 +194,39 @@ fn a_shared_axis_that_is_not_one_is_refused_by_name() {
     let fit = &base().fit;
     let error = refusal(
         fit,
-        &shared(json!({"kind": "named", "labels": ["log_Q"]}), json!({})),
+        &shared(
+            json!({"kind": "named", "targets": [{"kind": "parameter", "id": "Q"}]}),
+            json!({}),
+        ),
     );
-    assert!(
-        error.contains("shared_axis_not_in_chart: `log_Q` is not a free coordinate"),
-        "{error}"
-    );
+    assert!(error.contains("bank.shared: "), "{error}");
     let error = refusal(
         fit,
-        &shared(json!({"kind": "named", "labels": ["log_CL"]}), json!({})),
+        &shared(
+            json!({"kind": "named", "targets": [{"kind": "parameter", "id": "CL"}]}),
+            json!({}),
+        ),
     );
     assert!(
-        error.contains("shared_axis_is_location: `log_CL` is already a location axis"),
+        error.contains("shared_axis_is_location: CL is already a location axis"),
         "{error}"
     );
     let error = refusal(
         fit,
         &shared(
-            json!({"kind": "named", "labels": ["log_Ka"]}),
-            json!({"limits": {"log_V": [0.0, 5.0]}}),
+            json!({"kind": "named", "targets": [{"kind": "parameter", "id": "Ka"}]}),
+            json!({"limits": [{"target": {"kind": "parameter", "id": "V"}, "range": {"chart": [0.0, 5.0]}}]}),
         ),
     );
     assert!(
-        error.contains("declare limits for `log_V`, which is not a shared axis"),
+        error.contains("declare limits for V, which is not a shared axis"),
         "{error}"
     );
     // With shared axes an augmentation point's length is checked where the plan resolves them.
-    let mut short = shared(json!({"kind": "named", "labels": ["log_Ka"]}), json!({}));
+    let mut short = shared(
+        json!({"kind": "named", "targets": [{"kind": "parameter", "id": "Ka"}]}),
+        json!({}),
+    );
     short.bank.augmentation = Some(mantra_postre::Augmentation {
         scrambles: 0,
         points: vec![vec![1.0]],
@@ -282,16 +288,17 @@ fn every_free_coordinate_is_a_shared_axis_under_all() {
     );
     assert!(bank.checks.passed, "{:?}", bank.checks.problems);
     assert!(bank.limitations[0].contains("the shared axes (log_Ka, "));
-    // A shared coordinate written into a plan by label is that plan's coordinate.
-    let moved = with_chart_coordinates(&plan, &[("log_Ka".into(), 0.25)]).unwrap();
+    // A shared coordinate written into a plan by what it is, is that plan's coordinate.
+    let moved =
+        with_chart_coordinates(&plan, &[(CoordinateTarget::parameter("Ka"), 0.25)]).unwrap();
     let values = mantra_fit::geometric_uncertainty::coordinates_of(&moved).unwrap();
     let k = labels.iter().position(|l| l == "log_Ka").unwrap();
     assert!((values[k] - 0.25).abs() < 1e-12);
-    let error = with_chart_coordinates(&plan, &[("log_Q".into(), 0.0)])
+    let error = with_chart_coordinates(&plan, &[(CoordinateTarget::parameter("Q"), 0.0)])
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("`log_Q` is not a coordinate of the plan's chart"),
+        error.contains("Q is not a coordinate of the plan's chart"),
         "{error}"
     );
 }
@@ -316,11 +323,14 @@ fn a_box_designs_shared_axes_take_their_declared_or_standard_error_limits() {
         summary.covariance.as_ref().unwrap()[k][k].sqrt()
     };
     let labels = json!({"kind": "named",
-                        "labels": ["log_Ka", "omega_log_cholesky_0_0", "log_V"]});
+                        "targets": [{"kind": "parameter", "id": "Ka"},
+                                    {"kind": "variance", "effect": "ETA_CL"},
+                                    {"kind": "parameter", "id": "V"}]});
     let v = mantra_types::math::ln(fit.model.parameters[1].value);
     let request = boxed(json!({
         "coordinates": labels, "standard_errors": 0.5, "explained_variance": 0.5,
-        "limits": {"log_V": [v - 0.125, v + 0.25]}
+        "limits": [{"target": {"kind": "parameter", "id": "V"},
+                    "range": {"chart": [v - 0.125, v + 0.25]}}]
     }));
     let bank = build(&request, None, None);
     let resolved = bank.design_box.clone().unwrap();
@@ -358,12 +368,15 @@ fn a_box_designs_shared_axes_take_their_declared_or_standard_error_limits() {
 
     // Declared limits that leave the base value out.
     let outside = boxed(json!({
-        "coordinates": labels, "limits": {"log_V": [v + 0.125, v + 0.25]}
+        "coordinates": labels, "limits": [{"target": {"kind": "parameter", "id": "V"},
+                                         "range": {"chart": [v + 0.125, v + 0.25]}}]
     }));
     let error = refusal(fit, &outside);
     assert!(error.contains("do not contain its base value"), "{error}");
     // No standard error to place a shared axis by.
-    let plain = boxed(json!({"coordinates": {"kind": "named", "labels": ["log_Ka"]}}));
+    let plain = boxed(
+        json!({"coordinates": {"kind": "named", "targets": [{"kind": "parameter", "id": "Ka"}]}}),
+    );
     let mut renamed = fit.clone();
     let summary = &mut renamed
         .uncertainty
@@ -378,7 +391,7 @@ fn a_box_designs_shared_axes_take_their_declared_or_standard_error_limits() {
     summary.parameters[k] = "log_KA".into();
     let error = refusal(&renamed, &plain);
     assert!(
-        error.contains("has no entry `log_Ka`, so the shared axis needs declared limits"),
+        error.contains("is of other coordinates than the plan's chart"),
         "{error}"
     );
     let mut bare = fit.clone();
@@ -389,7 +402,7 @@ fn a_box_designs_shared_axes_take_their_declared_or_standard_error_limits() {
         .covariance = None;
     let error = refusal(&bare, &plain);
     assert!(
-        error.contains("no positive standard error for `log_Ka`"),
+        error.contains("no positive standard error for Ka (log scale)"),
         "{error}"
     );
 }
@@ -420,7 +433,7 @@ fn a_covariance_design_needs_the_fits_covariance_over_its_axes() {
     summary.parameters[k] = "log_Vc".into();
     let error = refusal(&renamed, &request);
     assert!(
-        error.contains("coordinate covariance has no entry `log_V` (its entries: "),
+        error.contains("coordinate covariance is of other coordinates than the plan's chart"),
         "{error}"
     );
     let mut indefinite = fit.clone();
@@ -505,8 +518,9 @@ fn a_mode_box_needs_modes_that_spread() {
 fn a_point_no_plan_exists_at_fails_whole_and_stays_in_the_bank() {
     // An Omega coordinate of 800 is a standard deviation of e^800.
     let request = boxed(json!({
-        "coordinates": {"kind": "named", "labels": ["omega_log_cholesky_0_0"]},
-        "limits": {"omega_log_cholesky_0_0": [-3.0, 1600.0]}
+        "coordinates": {"kind": "named", "targets": [{"kind": "variance", "effect": "ETA_CL"}]},
+        "limits": [{"target": {"kind": "variance", "effect": "ETA_CL"},
+                    "range": {"chart": [-3.0, 1600.0]}}]
     }));
     let mut request = request;
     request.bank.cold_start_control_points = 99;

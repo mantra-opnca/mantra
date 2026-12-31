@@ -25,11 +25,11 @@ fn lineage() -> Lineage {
     }
 }
 
-fn request(axis: &str, nuisance: Value) -> ExplorationRequest {
+fn request(nuisance: Value) -> ExplorationRequest {
     serde_json::from_value(json!({
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
-        "axes": [{"coordinate": axis, "range": {"kind": "chart_offset_from_anchor",
+        "axes": [{"target": {"kind": "parameter", "id": "CL"}, "range": {"kind": "chart_offset_from_anchor",
                                                   "min": -0.2, "max": 0.2}}],
         "nuisance_treatment": nuisance,
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
@@ -65,14 +65,8 @@ fn single_level() -> (ExecutableModelPlan, SegmentedPopulation) {
 }
 
 /// Every surface the issue covers: the four structured layouts and the single level, with how
-/// many blocks each evaluation has and the chart coordinate of clearance.
-fn surfaces() -> Vec<(
-    String,
-    ExecutableModelPlan,
-    SegmentedPopulation,
-    usize,
-    &'static str,
-)> {
+/// many blocks each evaluation has.
+fn surfaces() -> Vec<(String, ExecutableModelPlan, SegmentedPopulation, usize)> {
     let mut surfaces: Vec<_> = LAYOUTS
         .iter()
         .map(|&layout| {
@@ -81,25 +75,24 @@ fn surfaces() -> Vec<(
                 indefinite_start::plan(layout),
                 indefinite_start::ordinary_population(layout),
                 layout.blocks() - 1,
-                "CL",
             )
         })
         .collect();
     let (plan, population) = single_level();
     let subjects = population.subjects.len();
-    surfaces.push(("single level".into(), plan, population, subjects, "log_CL"));
+    surfaces.push(("single level".into(), plan, population, subjects));
     surfaces
 }
 
 #[test]
 fn a_point_read_at_a_search_that_stopped_short_is_marked_and_counted() {
-    for (name, plan, population, blocks, axis) in surfaces() {
+    for (name, plan, population, blocks) in surfaces() {
         for (nuisance, treatment) in treatments() {
             let at = format!("{name}, {treatment}");
             let exploration = run_exploration(
                 &plan,
                 &population,
-                &request(axis, nuisance),
+                &request(nuisance),
                 &capped(1),
                 lineage(),
             )
@@ -156,7 +149,7 @@ fn a_point_read_at_a_search_that_stopped_short_is_marked_and_counted() {
 
 #[test]
 fn a_run_whose_searches_converge_says_nothing_new() {
-    for (name, plan, population, _, axis) in surfaces() {
+    for (name, plan, population, _) in surfaces() {
         for (nuisance, treatment) in treatments() {
             let at = format!("{name}, {treatment}");
             let policy = if name == "single level" {
@@ -164,14 +157,9 @@ fn a_run_whose_searches_converge_says_nothing_new() {
             } else {
                 capped(400)
             };
-            let exploration = run_exploration(
-                &plan,
-                &population,
-                &request(axis, nuisance),
-                &policy,
-                lineage(),
-            )
-            .unwrap_or_else(|error| panic!("{at}: {error}"));
+            let exploration =
+                run_exploration(&plan, &population, &request(nuisance), &policy, lineage())
+                    .unwrap_or_else(|error| panic!("{at}: {error}"));
             let report = serde_json::to_string(&exploration.report).unwrap();
             let table = point_table_ndjson(&exploration.header, &exploration.points).unwrap();
             for field in [
@@ -195,7 +183,7 @@ fn a_directional_profile_marks_its_points_through_its_frame() {
     let request = DirectionalProfileRequest {
         schema_version: DIRECTIONAL_PROFILE_REQUEST_SCHEMA.into(),
         direction: vec![DirectionComponent {
-            coordinate: "CL".into(),
+            target: CoordinateTarget::parameter("CL"),
             component: 1.0,
         }],
         half_range: 0.2,

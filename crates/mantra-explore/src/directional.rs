@@ -15,6 +15,9 @@
 //! declared metric would profile a different (oblique) slice, and none is substituted.
 
 use mantra_data::SegmentedPopulation;
+use mantra_model::chart_coordinate::{
+    labels_of, ChartCoordinate, CoordinateRange, CoordinateTarget,
+};
 use mantra_model::{ApproximationKind, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -23,14 +26,21 @@ use crate::report::{Lineage, PointStatus};
 use crate::request::*;
 use crate::run::{explore_surface_with, with_surface_context, ExploreOptions, SurfaceContext};
 
-pub const DIRECTIONAL_PROFILE_REQUEST_SCHEMA: &str = "mantra.directional-profile-request/v1alpha1";
+pub const DIRECTIONAL_PROFILE_REQUEST_SCHEMA: &str = "mantra.directional-profile-request/v1alpha2";
+/// The version that named coordinates by label: read, and its labels refused where they are
+/// resolved, with the typed form to write.
+pub const DIRECTIONAL_PROFILE_REQUEST_SCHEMA_V1ALPHA1: &str =
+    "mantra.directional-profile-request/v1alpha1";
 pub const DIRECTIONAL_PROFILE_SCHEMA: &str = "mantra.directional-profile/v1alpha1";
 
-/// One component of a chart direction, by the model's chart-coordinate label.
+/// One component of a chart direction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DirectionComponent {
-    pub coordinate: String,
+    /// The declared parameter or random effect the coordinate moves.
+    #[serde(alias = "coordinate")]
+    pub target: CoordinateTarget,
+    /// The direction's length along it, per unit of its chart.
     pub component: f64,
 }
 
@@ -56,7 +66,12 @@ pub struct DirectionalProfileRequest {
 
 impl DirectionalProfileRequest {
     pub fn validate(&self) -> Result<(), String> {
-        if self.schema_version != DIRECTIONAL_PROFILE_REQUEST_SCHEMA {
+        if ![
+            DIRECTIONAL_PROFILE_REQUEST_SCHEMA,
+            DIRECTIONAL_PROFILE_REQUEST_SCHEMA_V1ALPHA1,
+        ]
+        .contains(&self.schema_version.as_str())
+        {
             return Err(format!(
                 "unsupported schema_version {:?}; expected {DIRECTIONAL_PROFILE_REQUEST_SCHEMA}",
                 self.schema_version
@@ -67,19 +82,10 @@ impl DirectionalProfileRequest {
         }
         for (i, c) in self.direction.iter().enumerate() {
             if !c.component.is_finite() {
-                return Err(format!(
-                    "direction component {:?} is not finite",
-                    c.coordinate
-                ));
+                return Err(format!("direction component {} is not finite", c.target));
             }
-            if self.direction[..i]
-                .iter()
-                .any(|d| d.coordinate == c.coordinate)
-            {
-                return Err(format!(
-                    "direction names coordinate {:?} twice",
-                    c.coordinate
-                ));
+            if self.direction[..i].iter().any(|d| d.target == c.target) {
+                return Err(format!("direction names coordinate {} twice", c.target));
             }
         }
         if self.direction.iter().all(|c| c.component == 0.0) {
@@ -195,27 +201,19 @@ pub fn directional_profile_on(
     lineage: Lineage,
 ) -> Result<DirectionalProfile, String> {
     request.validate()?;
-    let n = ctx.coordinate_labels.len();
+    let n = ctx.coordinates.len();
     let mut direction = vec![0.0; n];
     for c in &request.direction {
-        let index = ctx
-            .coordinate_labels
-            .iter()
-            .position(|l| l == &c.coordinate)
-            .ok_or_else(|| {
-                format!(
-                    "direction coordinate {:?} is not a model chart coordinate; available: {:?}",
-                    c.coordinate, ctx.coordinate_labels
-                )
-            })?;
+        let index = crate::run::coordinate_index(ctx, "the direction", &c.target)?;
         direction[index] = c.component;
     }
     let norm = direction.iter().map(|x| x * x).sum::<f64>().sqrt();
     let unit: Vec<f64> = direction.iter().map(|x| x / norm).collect();
     let q = frame_with_first_column(&unit);
 
-    let labels: Vec<String> = std::iter::once("direction".to_string())
+    let frame: Vec<ChartCoordinate> = std::iter::once("direction".to_string())
         .chain((1..n).map(|k| format!("complement_{k}")))
+        .map(ChartCoordinate::unmodelled)
         .collect();
     let anchor = ctx.anchor.clone();
     let objective = |z: &[f64]| (ctx.objective)(&apply_frame(&anchor, &q, z));
@@ -223,10 +221,10 @@ pub fn directional_profile_on(
     let to_model = |z: &[f64]| apply_frame(&anchor, &q, z);
     let rotated = SurfaceContext {
         anchor_kind: ctx.anchor_kind.clone(),
-        coordinate_labels: labels,
+        coordinates: frame,
+        plan: None,
         natural_parameter_names: ctx.natural_parameter_names.clone(),
         anchor: vec![0.0; n],
-        charts: vec!["orthonormal_frame_of_chart_coordinates".into(); n],
         evaluand_description: ctx.evaluand_description.clone(),
         gradient_objective: ctx.gradient_objective.clone(),
         objective_name: ctx.objective_name.clone(),
@@ -266,11 +264,11 @@ pub fn directional_profile_on(
         schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
         anchor: AnchorSpec::Model,
         axes: vec![AxisSpec {
-            coordinate: "direction".into(),
-            range: Some(AxisRange::ChartAbsolute {
-                min: -request.half_range,
-                max: request.half_range,
-            }),
+            target: CoordinateTarget::parameter("direction"),
+            range: Some(CoordinateRange::chart(
+                -request.half_range,
+                request.half_range,
+            )),
         }],
         nuisance_treatment: NuisanceTreatment::Profiled {
             profile: request.profile.clone(),
@@ -339,7 +337,7 @@ pub fn directional_profile_on(
     Ok(DirectionalProfile {
         schema_version: DIRECTIONAL_PROFILE_SCHEMA.into(),
         lineage,
-        coordinate_labels: ctx.coordinate_labels.clone(),
+        coordinate_labels: labels_of(&ctx.coordinates),
         anchor_coordinates: anchor.clone(),
         unit_direction: unit,
         objective: ctx.evaluand_description.clone(),
@@ -375,11 +373,8 @@ pub fn run_directional_profile(
         schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
         anchor: AnchorSpec::Model,
         axes: vec![AxisSpec {
-            coordinate: request.direction[0].coordinate.clone(),
-            range: Some(AxisRange::ChartAbsolute {
-                min: -1.0,
-                max: 1.0,
-            }),
+            target: request.direction[0].target.clone(),
+            range: Some(CoordinateRange::chart(-1.0, 1.0)),
         }],
         nuisance_treatment: NuisanceTreatment::HeldAtAnchor,
         evaluands: vec![if adaptive {

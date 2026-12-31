@@ -247,6 +247,26 @@ pub enum ModelCommand {
         #[arg(long, default_value = "json", value_parser = ["json", "text"])]
         format: String,
     },
+    /// Lists what a fit of the model would step: each coordinate by the parameter or random effect
+    /// it moves, its scale, its start on both scales and its unit, and the parameters it would
+    /// not estimate with why. With a trust region's box or a search request, also the limits that
+    /// request resolves to, in the model's units and on the coordinate's scale, and whether the
+    /// start is inside them. Evaluates nothing; a request a fit would refuse is refused here in
+    /// the same words.
+    Coordinates {
+        model: PathBuf,
+        /// The held-parameter request the fit would take.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        /// The box `mantra fit --trust-region-bounds` would take.
+        #[arg(long, conflicts_with = "search_request")]
+        trust_region_bounds: Option<PathBuf>,
+        /// The population search `mantra fit --search-request` would run.
+        #[arg(long)]
+        search_request: Option<PathBuf>,
+        #[arg(long, default_value = "json", value_parser = ["json", "text"])]
+        format: String,
+    },
     /// Lists the structural component kinds with the fields each requires and may take.
     Kinds,
     /// Lists the templates `new --template` starts from.
@@ -358,7 +378,13 @@ pub enum ModelCommand {
         /// The weights are fixed, not fitted.
         #[arg(long)]
         fixed_weights: bool,
-        #[arg(long = "split", required = true, value_name = "PARAM=V1,V2,...")]
+        /// A parameter and its value in each class, in class order. `CL=CL_SLOW:2,CL_FAST:6` also
+        /// names the class parameters, which are `<PARAM>_<CLASS>` otherwise.
+        #[arg(
+            long = "split",
+            required = true,
+            value_name = "PARAM=[ID:]V1,[ID:]V2,..."
+        )]
         split: Vec<String>,
     },
     /// Declares a feed-forward network (issue #56, `docs/neural-networks.md`): its `--input`s in
@@ -586,8 +612,8 @@ pub enum ModelCommand {
     /// Sets the model's single structural component of KIND (see `kinds`): its fields by
     /// `--set KEY=VALUE` (a word, a number, or JSON), a `generic_ode`'s states by `--state` and
     /// their derivatives by `--derivative STATE=TEXT`, its dosing by `--dosing`, or the whole
-    /// component by `--json`. `--scaffold` declares a slot's population parameter and its
-    /// `ID_i = ID` individual parameter in the same edit.
+    /// component by `--json`. `--scaffold` declares a slot's population parameter and, in the same
+    /// edit, the individual parameter equal to it: `INDIVIDUAL`, or `ID_i` where none is named.
     AddComponent {
         #[command(flatten)]
         target: Target,
@@ -606,7 +632,7 @@ pub enum ModelCommand {
         /// The component as JSON or `@FILE`; `--set` and the others apply on top of it.
         #[arg(long)]
         json: Option<String>,
-        #[arg(long = "scaffold", value_name = "ID=VALUE:UNIT[:DOMAIN]")]
+        #[arg(long = "scaffold", value_name = "ID[,INDIVIDUAL]=VALUE:UNIT[:DOMAIN]")]
         scaffold: Vec<String>,
     },
     /// Adds an endpoint: its component, prediction (`central_concentration`, `compartment=ID`
@@ -838,7 +864,7 @@ pub enum ModelCommand {
         rule: RuleFlags,
     },
     /// Adds lumped inter-occasion variability (issue #183) to the individual parameter INDIVIDUAL:
-    /// one subject-level effect per occasion, `ID_OCC1` to `ID_OCC<N>` for `--max-groups N`, in the
+    /// one subject-level effect per occasion, named by `--effects`, in the
     /// subject-level `--block`, all with the one `--variance` and none covarying with any other
     /// effect. Each record reads its own occasion's effect alone. Use it where the occasions are few
     /// and known; `add-occasion-effect` has no such limit.
@@ -854,6 +880,10 @@ pub enum ModelCommand {
         /// The most occasions any subject has; a subject with more is refused when data are bound.
         #[arg(long)]
         max_groups: usize,
+        /// The effects' ids, one per occasion in order, comma separated; `ID_OCC1` to `ID_OCC<N>`
+        /// where left out.
+        #[arg(long, value_delimiter = ',')]
+        effects: Option<Vec<String>>,
         #[command(flatten)]
         rule: RuleFlags,
     },
@@ -932,6 +962,10 @@ pub enum ModelCommand {
         /// Response effects associated with the trajectory's effects, `ETA_A,ETA_B`.
         #[arg(long)]
         associated: Option<String>,
+        /// The block the effects start in a model with no subject-level one; `CURVE_IIV` where
+        /// left out.
+        #[arg(long)]
+        block: Option<String>,
         /// The response's coefficients on the curve, `BWCL,BWV`: makes the trajectory structural.
         #[arg(long)]
         structural: Option<String>,
@@ -958,6 +992,7 @@ impl ModelCommand {
             Self::Status { .. } => "model-status",
             Self::Explain { .. } => "model-explain",
             Self::Review { .. } => "model-review",
+            Self::Coordinates { .. } => "model-coordinates",
             Self::Kinds => "model-kinds",
             Self::Templates => "model-templates",
             Self::Expand { .. } => "model-expand",
@@ -1021,8 +1056,8 @@ impl ModelCommand {
 pub fn result_kind(command: &str) -> &'static str {
     match command {
         "model show" => "text",
-        "model check" | "model status" | "model explain" | "model review" | "model kinds"
-        | "model templates" => "report",
+        "model check" | "model status" | "model explain" | "model review" | "model coordinates"
+        | "model kinds" | "model templates" => "report",
         // Writes the package `--output` names and prints the expansion report (issue #19).
         "model expand" => "file",
         // `plot render` writes the image it is given with `--output` and prints its rendering
@@ -1350,6 +1385,15 @@ fn network_operation(
         seed,
         output_gain,
     })
+}
+
+/// The population parameter a scaffold declares and the individual parameter equal to it.
+fn scaffold_names(text: &str) -> (String, String) {
+    let ids = text.split_once('=').map_or(text, |(ids, _)| ids);
+    match ids.split_once(',') {
+        Some((parameter, individual)) => (parameter.to_string(), individual.to_string()),
+        None => (ids.to_string(), format!("{ids}_i")),
+    }
 }
 
 /// `ID=VALUE:UNIT[:DOMAIN]`: the population parameter a scaffold declares.
@@ -2120,6 +2164,42 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                 Exit::Failure
             })
         }
+        ModelCommand::Coordinates {
+            model,
+            held_request,
+            trust_region_bounds,
+            search_request,
+            format,
+        } => {
+            use mantra_api::fit::coordinate_listing::{model_coordinates, LimitsOf};
+            let package = load_package(&model)?;
+            let plan = super::compile_checked(&package)?;
+            let (plan, _) = super::apply_held_request(plan, &package, held_request.as_deref())?;
+            let bounds: Option<mantra_api::fit::ConventionalTrustRegion> = trust_region_bounds
+                .as_deref()
+                .map(super::read_json)
+                .transpose()?;
+            let search: Option<mantra_api::fit::global_search::GlobalSearchRequest> =
+                search_request
+                    .as_deref()
+                    .map(super::read_json)
+                    .transpose()?;
+            if let Some(search) = &search {
+                search.validate().map_err(anyhow::Error::msg)?;
+            }
+            let limits = match (&bounds, &search) {
+                (Some(bounds), _) => LimitsOf::TrustRegion(bounds),
+                (None, Some(search)) => LimitsOf::Search(search),
+                (None, None) => LimitsOf::Nothing,
+            };
+            let listing = model_coordinates(&plan, limits)?;
+            if format == "text" {
+                ctx.frontend.stdout(listing.text().trim_end());
+            } else {
+                print(ctx, &listing)?;
+            }
+            Ok(Exit::Success)
+        }
         ModelCommand::Kinds => {
             let kinds: Vec<Value> = kind_fields()
                 .into_iter()
@@ -2233,14 +2313,28 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     let (parameter, values) = entry
                         .split_once('=')
                         .ok_or_else(|| anyhow!("--split {entry}: write PARAM=V1,V2,..."))?;
+                    let mut ids = Vec::new();
                     let values = values
                         .split(',')
-                        .map(|v| v.trim().parse::<f64>())
+                        .map(|value| {
+                            let value = match value.split_once(':') {
+                                Some((id, value)) => {
+                                    ids.push(id.trim().to_string());
+                                    value
+                                }
+                                None => value,
+                            };
+                            value.trim().parse::<f64>()
+                        })
                         .collect::<std::result::Result<Vec<_>, _>>()
                         .map_err(|e| anyhow!("--split {entry}: {e}"))?;
+                    if !ids.is_empty() && ids.len() != values.len() {
+                        bail!("--split {entry}: name the parameter of every class or of none");
+                    }
                     Ok(authoring::MixtureSplit {
                         parameter: parameter.to_string(),
                         values,
+                        ids: (!ids.is_empty()).then_some(ids),
                     })
                 })
                 .collect::<Result<Vec<_>>>()?;
@@ -2574,7 +2668,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             let bytes = target.source()?;
             let mut operations = Vec::new();
             for entry in &scaffold {
-                let (parameter, value, unit, domain) = parse_scaffold(entry)?;
+                let (parameter, individual) = scaffold_names(entry);
+                let (_, value, unit, domain) = parse_scaffold(entry)?;
                 operations.push(TransformOperation::AddParameter {
                     id: parameter.clone(),
                     value,
@@ -2583,7 +2678,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     role: ParameterRole::Structural,
                 });
                 operations.push(TransformOperation::AddIndividual {
-                    id: format!("{parameter}_i"),
+                    id: individual,
                     unit,
                     expression: serde_json::from_value(json!({"op": "fixed", "id": parameter}))?,
                 });
@@ -2620,9 +2715,9 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                 d.states = names.iter().cloned().collect();
                 // The scaffold's individual parameters are declared by the same edit.
                 for entry in &scaffold {
-                    let (parameter, ..) = parse_scaffold(entry)?;
-                    d.parameters.insert(parameter.clone());
-                    d.individuals.insert(format!("{parameter}_i"));
+                    let (parameter, individual) = scaffold_names(entry);
+                    d.parameters.insert(parameter);
+                    d.individuals.insert(individual);
                 }
                 let mut by_state = std::collections::BTreeMap::new();
                 for entry in &derivatives {
@@ -2761,6 +2856,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             window,
             time_origin,
             associated,
+            block,
             structural,
             replace_covariate_reads,
         } => {
@@ -2788,6 +2884,9 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             };
             let new_parameter = |text: &str| -> Result<Value> {
                 let (id, value, unit, domain) = parse_scaffold(text)?;
+                if id.contains(',') {
+                    bail!("`{id}` is not one parameter id: a curve reads its parameters itself");
+                }
                 Ok(json!({"id": id, "value": value, "unit": unit, "domain": domain}))
             };
             let parameters = parameters
@@ -2837,6 +2936,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                 "form": form,
                 "parameters": parameters,
                 "random_effects": random_effects,
+                "block": block,
                 "measurement": {"scale": scale, "error": new_parameter(&error)?},
                 "output": output_port.unwrap_or_else(|| format!("{curve}_OUT")),
                 "endpoint": endpoint.unwrap_or_else(|| format!("{covariate}_OBS")),
@@ -3056,6 +3156,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             block,
             variance,
             max_groups,
+            effects,
             rule,
         } => {
             let rule = rule.parse()?;
@@ -3069,6 +3170,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     rule,
                     max_groups,
                     variance,
+                    effects,
                 }],
             )
         }

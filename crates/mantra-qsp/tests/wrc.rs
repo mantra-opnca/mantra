@@ -2,7 +2,7 @@
 //! matrix, its fit and what each declared meaning of the weights reports.
 
 use mantra_fit::deterministic_calibration::WEIGHTED_RESIDUAL_COST_NAME;
-use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_model::{load_model_package, ChartBlock, CoordinateTarget, ModelPackage, RuntimePolicy};
 use mantra_qsp::fit::{fit, fit_reporting, ObjectiveScale, Outcome, RowStatus};
 use mantra_qsp::protocol::Split;
 use mantra_qsp::request::{ResidualTransform, VarianceMeaning};
@@ -678,6 +678,14 @@ fn estimated_coordinates() -> Vec<String> {
     .estimated_coordinates
 }
 
+/// The parameter a report's coordinate label stands for, read from the package's own chart.
+fn target(label: &str) -> CoordinateTarget {
+    let plan = package().compile().unwrap();
+    let chart = plan.chart_coordinates(&[ChartBlock::Fixed]);
+    let coordinate = chart.iter().find(|c| c.label == label).unwrap();
+    coordinate.target.clone()
+}
+
 /// A request whose `rtr` takes the conventional trust region over `bounds`.
 fn conventional(bounds: Value) -> QspCalibrationRequest {
     let mut request: Value = serde_json::from_slice(&read("request-wrc.json")).unwrap();
@@ -695,7 +703,7 @@ fn conventional(bounds: Value) -> QspCalibrationRequest {
 fn the_conventional_trust_region_fits_the_cost() {
     let bounds: Vec<Value> = estimated_coordinates()
         .iter()
-        .map(|label| json!({ "label": label, "range": { "offset": [-10.0, 10.0] } }))
+        .map(|label| json!({ "target": target(label), "range": { "chart_offset": [-10.0, 10.0] } }))
         .collect();
     let request = conventional(Value::Array(bounds));
     let run = |n: usize| {
@@ -779,11 +787,11 @@ fn a_side_that_binds_holds_the_fit_inside_the_box() {
         .unwrap();
     let side = 0.5 * (start[index] + fitted[index]);
     let range = if fitted[index] > start[index] {
-        json!({ "absolute": [start[index] - 10.0, side] })
+        json!({ "chart": [start[index] - 10.0, side] })
     } else {
-        json!({ "absolute": [side, start[index] + 10.0] })
+        json!({ "chart": [side, start[index] + 10.0] })
     };
-    let request = conventional(json!([{ "label": labels[index], "range": range }]));
+    let request = conventional(json!([{ "target": target(&labels[index]), "range": range }]));
     let result = fit(
         &package(),
         &protocol(),
@@ -811,8 +819,8 @@ fn a_side_that_binds_holds_the_fit_inside_the_box() {
     // no covariance is given (issue #413).
     assert_eq!(wrc.declared_bounds.len(), 1, "{:?}", wrc.declared_bounds);
     assert!(
-        wrc.declared_bounds[0]
-            .starts_with(&format!("estimate_at_declared_bound: {} = ", labels[index])),
+        wrc.declared_bounds[0].starts_with("estimate_at_declared_bound: ")
+            && wrc.declared_bounds[0].contains(" (log scale) = "),
         "{}",
         wrc.declared_bounds[0]
     );
@@ -849,7 +857,9 @@ fn the_conventional_step_is_refused_where_it_cannot_be_taken() {
         error.contains("trust_region_step = conventional") && error.contains("lbfgs"),
         "{error}"
     );
-    let outside = conventional(json!([{ "label": labels[0], "range": { "offset": [1.0, 2.0] } }]));
+    let outside = conventional(
+        json!([{ "target": target(&labels[0]), "range": { "chart_offset": [1.0, 2.0] } }]),
+    );
     let error = fit(
         &package(),
         &protocol(),

@@ -803,12 +803,12 @@ fn a_population_search_over_a_held_occasion_plan_searches_the_free_coordinates()
         r#"{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[{"kind":"covariance_cell","block":"IIV","effects":["ETA_CL","ETA_V"]}]}"#,
     )
     .unwrap();
-    let search = |label: &str, offset: &str| {
+    let search = |label: &str, target: &str, offset: &str| {
         let request = dir.join(format!("search-{label}.json"));
         fs::write(
             &request,
             format!(
-                r#"{{"schema_version":"mantra.global-search-request/v1alpha1","algorithm":{{"kind":"multistart","starts":2,"include_package_start":true,"same_optimum_radius":0.01}},"coordinates":[{{"label":"{label}","range":{{"offset":[-{offset},{offset}]}}}},{{"label":"log_CL","range":{{"offset":[-0.05,0.05]}}}}],"held":"package_values","box_policy":{{"kind":"reflect"}},"budget":{{"evaluations":3}},"seed":306,"polish":{{"optimizer":"rtr","representatives":2,"alternative_optimum_tolerance":1e-3}}}}"#
+                r#"{{"schema_version":"mantra.global-search-request/v1alpha2","algorithm":{{"kind":"multistart","starts":2,"include_package_start":true,"same_optimum_radius":0.01}},"coordinates":[{{"target":{target},"range":{{"chart_offset":[-{offset},{offset}]}}}},{{"target":{{"kind":"parameter","id":"CL"}},"range":{{"chart_offset":[-0.05,0.05]}}}}],"held":"package_values","box_policy":{{"kind":"reflect"}},"budget":{{"evaluations":3}},"seed":306,"polish":{{"optimizer":"rtr","representatives":2,"alternative_optimum_tolerance":1e-3}}}}"#
             ),
         )
         .unwrap();
@@ -833,19 +833,26 @@ fn a_population_search_over_a_held_occasion_plan_searches_the_free_coordinates()
     };
 
     // The held cell is IIV's (ETA_V, ETA_CL), the strict-lower coordinate (1, 0): not a coordinate here.
-    let (refused, _) = search("omega_log_cholesky_1_0", "0.2");
+    let (refused, _) = search(
+        "held",
+        r#"{"kind":"covariance_factor","effects":["ETA_V","ETA_CL"]}"#,
+        "0.2",
+    );
     assert!(
         !refused.status.success(),
         "the held cell's coordinate was searched"
     );
     let message = String::from_utf8_lossy(&refused.stderr);
     assert!(
-        message.contains("the model has no coordinate omega_log_cholesky_1_0")
-            && !message.contains("omega_log_cholesky_1_0,"),
+        message.contains("ETA_V") && message.contains("ETA_CL") && message.contains("held"),
         "{message}"
     );
 
-    let (accepted, out) = search("omega_log_cholesky_1_1", "0.2");
+    let (accepted, out) = search(
+        "free",
+        r#"{"kind":"covariance_factor","effects":["ETA_V","ETA_V"]}"#,
+        "0.2",
+    );
     assert!(
         accepted.status.success(),
         "{}",

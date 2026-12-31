@@ -4,12 +4,16 @@
 //! no scientific choice here is read from a runtime policy, and nothing is defaulted silently
 //! except the documented threshold terms.
 
+use mantra_model::chart_coordinate::{CoordinateTarget, ScaledValue};
 use mantra_model::{ApproximationKind, MarginalApproximation};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const IDENTIFIABILITY_REQUEST_SCHEMA: &str = "mantra.identifiability-request/v1alpha1";
+pub const IDENTIFIABILITY_REQUEST_SCHEMA: &str = "mantra.identifiability-request/v1alpha2";
+/// The version whose coordinates were labels. Its requests that name none are read as they are,
+/// and one that does is refused with the typed form to write.
+pub const IDENTIFIABILITY_REQUEST_SCHEMA_V1ALPHA1: &str = "mantra.identifiability-request/v1alpha1";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -193,8 +197,8 @@ impl Default for ThresholdSpec {
 pub enum EvaluationPointSpec {
     /// The package's own values (the fitted values in `post_fit` mode).
     Anchor,
-    /// The anchor with the listed chart coordinates replaced. Every override names a coordinate of
-    /// the model's own free fixed-effect chart; nothing else is changed.
+    /// The anchor with the listed parameters replaced. Every override names an estimated fixed
+    /// effect by its id and states the scale of its value; nothing else is changed.
     Explicit {
         label: String,
         coordinates: Vec<CoordinateValue>,
@@ -220,10 +224,11 @@ pub struct EnsembleSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CoordinateValue {
-    /// A chart-coordinate label such as `log_CL`, in the report's `coordinate_labels` order.
-    pub coordinate: String,
-    /// The value in that chart coordinate, not the natural scale.
-    pub value: f64,
+    /// The estimated parameter.
+    #[serde(alias = "coordinate")]
+    pub target: CoordinateTarget,
+    /// Its value, on the scale it states.
+    pub value: ScaledValue,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -406,7 +411,12 @@ impl IdentifiabilityRequest {
     }
 
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version != IDENTIFIABILITY_REQUEST_SCHEMA {
+        if ![
+            IDENTIFIABILITY_REQUEST_SCHEMA,
+            IDENTIFIABILITY_REQUEST_SCHEMA_V1ALPHA1,
+        ]
+        .contains(&self.schema_version.as_str())
+        {
             return Err(MantraError::Validation(format!(
                 "identifiability request schema_version must be {IDENTIFIABILITY_REQUEST_SCHEMA}, got {}",
                 self.schema_version
@@ -564,16 +574,16 @@ impl IdentifiabilityRequest {
                 }
                 let mut seen = std::collections::BTreeSet::new();
                 for coordinate in coordinates {
-                    if !coordinate.value.is_finite() {
+                    if !coordinate.value.number().is_finite() {
                         return Err(MantraError::Validation(format!(
-                            "evaluation point {label} coordinate {} is not finite",
-                            coordinate.coordinate
+                            "evaluation point {label}: the value of {} is not finite",
+                            coordinate.target
                         )));
                     }
-                    if !seen.insert(coordinate.coordinate.clone()) {
+                    if !seen.insert(&coordinate.target) {
                         return Err(MantraError::Validation(format!(
                             "evaluation point {label} overrides {} twice",
-                            coordinate.coordinate
+                            coordinate.target
                         )));
                     }
                 }

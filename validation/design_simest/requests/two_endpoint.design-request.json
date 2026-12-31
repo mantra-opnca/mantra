@@ -1,5 +1,5 @@
 {
- "schema_version": "mantra.experimental-design-request/v1alpha2",
+ "schema_version": "mantra.experimental-design-request/v1alpha3",
  "information": {
   "operator": {
    "kind": "first_order_fisher_rao",
@@ -8,35 +8,59 @@
   "local_point": {
    "coordinates": [
     {
-     "label": "log_KEL",
+     "target": {
+      "kind": "parameter",
+      "id": "KEL"
+     },
      "natural_value": 0.2
     },
     {
-     "label": "log_KIN",
+     "target": {
+      "kind": "parameter",
+      "id": "KIN"
+     },
      "natural_value": 10.0
     },
     {
-     "label": "log_KOUT",
+     "target": {
+      "kind": "parameter",
+      "id": "KOUT"
+     },
      "natural_value": 0.5
     },
     {
-     "label": "log_IMAX",
+     "target": {
+      "kind": "parameter",
+      "id": "IMAX"
+     },
      "natural_value": 0.9
     },
     {
-     "label": "log_IC50",
+     "target": {
+      "kind": "parameter",
+      "id": "IC50"
+     },
      "natural_value": 30.0
     },
     {
-     "label": "log_SIGMA_CONC",
+     "target": {
+      "kind": "parameter",
+      "id": "SIGMA_CONC"
+     },
      "natural_value": 1.0
     },
     {
-     "label": "log_SIGMA_RESP",
+     "target": {
+      "kind": "parameter",
+      "id": "SIGMA_RESP"
+     },
      "natural_value": 0.5
     },
     {
-     "label": "omega_log_cholesky_0_0",
+     "target": {
+      "kind": "variance",
+      "effect": "ETA_KEL"
+     },
      "natural_value": 0.09
     }
    ]

@@ -32,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
 import evidence_provenance  # noqa: E402
+from request_targets import covariance, parameter
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DIR = ROOT / "validation/design_comparison"
@@ -165,6 +166,15 @@ def mantra_coordinates(model):
     return coords, cells, np.array(omega, dtype=float)
 
 
+def mantra_targets(model):
+    """What each of `mantra_coordinates` is, in the same order."""
+    sm = model["scientific_model"]
+    block = sm["random_effects"][0]
+    _, cells, _ = mantra_coordinates(model)
+    ids = [i for i in ("CL", "V", "Ka", "SIGMA_ADD", "SIGMA_PROP") if any(p["id"] == i for p in sm["parameters"])]
+    return [parameter(i) for i in ids] + [covariance(block["effects"], a, b) for a, b in cells]
+
+
 def omega_derivatives(omega, cells):
     """dOmega / d(log-Cholesky coordinate): L L^T with L_aa = exp(c_aa), L_ab = c_ab (a > b)."""
     L = np.linalg.cholesky(omega)
@@ -250,10 +260,12 @@ def run_tool(tool, case, translation, tasks):
 
 
 def run_mantra(name, model_path, events_path, coords, variant, references):
+    targets = mantra_targets(json.loads(Path(model_path).read_text()))
+    assert len(targets) == len(coords)
     req = {
-        "schema_version": "mantra.experimental-design-request/v1alpha2",
+        "schema_version": "mantra.experimental-design-request/v1alpha3",
         "information": {"operator": {"kind": "first_order_fisher_rao", "variant": variant},
-                        "local_point": {"coordinates": [{"label": l, "natural_value": v} for l, v in coords]}},
+                        "local_point": {"coordinates": [{"target": t, "natural_value": v} for t, (_, v) in zip(targets, coords)]}},
         "design": {"horizon": {"start": HORIZON[0], "end": HORIZON[1]},
                    "groups": [{"id": "g", "subjects": ["subject-1"], "size": N,
                                "samples": [{"id": f"s{i + 1}", "time": t} for i, t in enumerate(BASELINE)]}]},

@@ -32,8 +32,8 @@ fn request(
         anchor: AnchorSpec::Model,
         axes: (0..d)
             .map(|i| AxisSpec {
-                coordinate: format!("x{i}"),
-                range: Some(AxisRange::ChartAbsolute { min, max }),
+                target: CoordinateTarget::parameter(format!("x{i}")),
+                range: Some(CoordinateRange::chart(min, max)),
             })
             .collect(),
         nuisance_treatment: NuisanceTreatment::HeldAtAnchor,
@@ -60,10 +60,10 @@ fn run(
     let labels: Vec<String> = (0..d).map(|i| format!("x{i}")).collect();
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: labels.clone(),
+        coordinates: labels.iter().map(ChartCoordinate::unmodelled).collect(),
         natural_parameter_names: labels,
         anchor: vec![0.0; d],
-        charts: vec!["identity".into(); d],
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: None,

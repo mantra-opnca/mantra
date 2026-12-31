@@ -185,7 +185,11 @@ pub struct AnchorRecord {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ResolvedAxis {
+    /// The coordinate's label, for display.
     pub coordinate: String,
+    /// The declared thing it moves (issue #507). Absent from a report written before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<mantra_model::chart_coordinate::CoordinateTarget>,
     pub coordinate_index: usize,
     pub chart: String,
     pub anchor_value: f64,

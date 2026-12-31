@@ -544,7 +544,12 @@ fn fit_residual_cost(
     // curvature there describes.
     let declared_bounds = match &geometry {
         Some(geometry) => mantra_fit::declared_bound_diagnostics(
-            &compiled.plan.fixed_coordinate_labels(),
+            &compiled
+                .plan
+                .chart_coordinates(&[mantra_model::ChartBlock::Fixed])
+                .iter()
+                .map(|coordinate| coordinate.describe())
+                .collect::<Vec<_>>(),
             &optimum.coordinates,
             geometry,
         )?,

@@ -16,7 +16,7 @@ hash never changes, but their contracts are separate:
 
 | artifact | schema |
 |---|---|
-| request | `mantra.experimental-design-request/v1alpha2` |
+| request | `mantra.experimental-design-request/v1alpha3` |
 | report | `mantra.experimental-design-report/v1alpha2` |
 | comparison certificate | `mantra.design-comparison-certificate/v1alpha1` |
 

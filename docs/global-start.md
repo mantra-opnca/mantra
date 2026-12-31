@@ -4,7 +4,7 @@ Issue #306. Three optimizers in `mantra-fit`'s catalog, `gage`, `cma-es` and `mu
 Each searches a declared box of a population model's chart coordinates. `gage` and `cma-es` search it
 with a population of candidates, ranked by the fit's own declared objective. `multistart` fits a local
 optimizer from points spread through it. Each returns an ordinary `FitResult`. A request
-(`mantra.global-search-request/v1alpha1`) declares everything scientific: the searched coordinates
+(`mantra.global-search-request/v1alpha2`) declares everything scientific: the searched coordinates
 and their boxes, the algorithm and its operators, the budget, the seed, the stop tests, and
 optionally a basin inventory and a local polish. The request is an analysis request, carried in
 `FitConfig::global_search` and passed to `mantra fit` with `--search-request`. It is never model
@@ -76,10 +76,12 @@ centroid.
 
 ## The search space
 
-The searched coordinates are named by the model's own chart labels (`log_CL`,
-`omega_log_cholesky_1_0`, ...), the vocabulary `mantra explore` uses. Every one needs a box in chart
-coordinates: `absolute: [low, high]`, or `offset: [low, high]` from the package's value. There is no
-default box. Every coordinate not named is held at the package's value and listed as held.
+A searched coordinate is named by its `target`: `{"kind": "parameter", "id": "CL"}`,
+`{"kind": "variance", "effect": "ETA_CL"}`, or a `covariance_factor` entry by its two effects, each by
+the id the model declares (`docs/surface-exploration.md` lists the kinds, which every request shares).
+Every one needs a `range` that states its scale: `natural` or `natural_offset` in the model's own
+units, `chart` or `chart_offset` in the coordinate the fit steps; an offset is from the package's
+value. There is no default box, and a one-sided range is refused: a search draws from the box. Every coordinate not named is held at the package's value and listed as held.
 
 Distances and steps are in chart units (#278). A logged, logit or log-Cholesky diagonal coordinate
 has unit one. A strict-lower log-Cholesky entry has its row effect's prior standard deviation at the
@@ -219,10 +221,10 @@ A `multistart` request declares no `stops` (it ends when every start is scored) 
 the local fits are bounded by their own iteration limit.
 
 ```json
-{"schema_version": "mantra.global-search-request/v1alpha1",
+{"schema_version": "mantra.global-search-request/v1alpha2",
  "algorithm": {"kind": "multistart", "starts": 8, "include_package_start": true,
                "same_optimum_radius": 0.05},
- "coordinates": [{"label": "log_CL", "range": {"offset": [-2.3, 2.3]}}],
+ "coordinates": [{"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-2.3, 2.3]}}],
  "held": "package_values", "box_policy": {"kind": "reflect"},
  "budget": {"evaluations": 9}, "seed": 306,
  "polish": {"optimizer": "rtr", "representatives": 9, "alternative_optimum_tolerance": 0.01}}
@@ -265,13 +267,13 @@ report lists every local fit (`local_searches`) with its start, end, the fit's o
 the archive id of the cold score. Results are bitwise thread-invariant.
 
 ```json
-{"schema_version": "mantra.global-search-request/v1alpha1",
+{"schema_version": "mantra.global-search-request/v1alpha2",
  "algorithm": {"kind": "ess", "refset_size": 10, "diverse_points": 100,
                "include_package_start": true, "go_beyond": true, "stagnation": 20,
                "proximity": 0.001,
                "local": {"optimizer": "rtr", "first_after": 1, "every": 10, "balance": 0.5,
                          "max_fits": 20, "max_iterations": 200}},
- "coordinates": [{"label": "log_CL", "range": {"offset": [-2.3, 2.3]}}],
+ "coordinates": [{"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-2.3, 2.3]}}],
  "held": "package_values", "box_policy": {"kind": "reflect"},
  "budget": {"evaluations": 5000}, "seed": 418,
  "inventory": {"cluster_radius": 0.05, "value_quantile": 0.05},

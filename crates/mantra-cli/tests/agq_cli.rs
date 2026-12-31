@@ -213,7 +213,7 @@ fn identifiability_rejects_an_undeclared_objective_at_an_agq_fit_by_name() {
     fs::write(
         &request,
         serde_json::json!({
-            "schema_version": "mantra.identifiability-request/v1alpha1",
+            "schema_version": "mantra.identifiability-request/v1alpha2",
             "mode": "post_fit",
             "operator": {"kind": "eta_zero_expected_fim"}
         })
@@ -550,14 +550,14 @@ fn explore_request(dir: &Path, name: &str, nodes: usize, evaluand: &str) -> Path
     fs::write(
         &path,
         serde_json::json!({
-            "schema_version": "mantra.surface-exploration-request/v1alpha1",
+            "schema_version": "mantra.surface-exploration-request/v1alpha2",
             "anchor": {"kind": "fit_report"},
             "marginal_approximation": {
                 "kind": "adaptive_gauss_hermite_continuous",
                 "nodes_per_dimension": nodes
             },
-            "axes": [{"coordinate": "log_CL",
-                      "range": {"kind": "chart_offset_from_anchor", "min": -0.1, "max": 0.1}}],
+            "axes": [{"target": {"kind": "parameter", "id": "CL"},
+                      "range": {"chart_offset": [-0.1, 0.1]}}],
             "nuisance_treatment": {"kind": "held_at_anchor"},
             "evaluands": [{"id": "nll", "kind": evaluand}],
             "design": {"kind": "tensor_grid", "points_per_axis": 3},
@@ -654,11 +654,11 @@ fn explore_resume_refuses_a_stream_from_another_objective_or_request() {
         fs::write(
             &path,
             serde_json::json!({
-                "schema_version": "mantra.surface-exploration-request/v1alpha1",
+                "schema_version": "mantra.surface-exploration-request/v1alpha2",
                 "anchor": {"kind": "model"},
                 "marginal_approximation": approximation,
-                "axes": [{"coordinate": "log_CL",
-                          "range": {"kind": "chart_offset_from_anchor", "min": -0.1, "max": 0.1}}],
+                "axes": [{"target": {"kind": "parameter", "id": "CL"},
+                          "range": {"chart_offset": [-0.1, 0.1]}}],
                 "nuisance_treatment": {"kind": "held_at_anchor"},
                 "evaluands": [{"id": "nll", "kind": "adaptive_gauss_hermite_observed_nll"}],
                 "design": {"kind": "tensor_grid", "points_per_axis": 3},
@@ -757,7 +757,7 @@ fn identifiability_assesses_the_declared_adaptive_objective_at_an_agq_fit() {
         fs::write(
             &request,
             serde_json::json!({
-                "schema_version": "mantra.identifiability-request/v1alpha1",
+                "schema_version": "mantra.identifiability-request/v1alpha2",
                 "mode": "post_fit",
                 "operator": {"kind": "adaptive_gauss_hermite_observed_hessian", "block": "full_theta"},
                 "marginal_approximation": {
@@ -927,11 +927,11 @@ fn explore_requires_the_fitted_grid_factor_as_well_as_the_node_count() {
         fs::write(
             &path,
             serde_json::json!({
-                "schema_version": "mantra.surface-exploration-request/v1alpha1",
+                "schema_version": "mantra.surface-exploration-request/v1alpha2",
                 "anchor": {"kind": "fit_report"},
                 "marginal_approximation": approximation,
-                "axes": [{"coordinate": "log_CL",
-                          "range": {"kind": "chart_offset_from_anchor", "min": -0.1, "max": 0.1}}],
+                "axes": [{"target": {"kind": "parameter", "id": "CL"},
+                          "range": {"chart_offset": [-0.1, 0.1]}}],
                 "nuisance_treatment": {"kind": "held_at_anchor"},
                 "evaluands": [{"id": "nll", "kind": "adaptive_gauss_hermite_observed_nll"}],
                 "design": {"kind": "tensor_grid", "points_per_axis": 3},

@@ -151,8 +151,8 @@ fn main() {
                     .unwrap()
                     .coordinates
                     .push(CoordinateBox {
-                        label: case.variance.into(),
-                        range: CoordinateRange::Offset([-0.5, 0.5]),
+                        target: case.variance_target(),
+                        range: CoordinateRange::chart_offset(-0.5, 0.5),
                         scale: None,
                     });
                 fit_any(

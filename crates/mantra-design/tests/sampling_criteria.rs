@@ -30,9 +30,9 @@ fn request(
         "schema_version": EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
         "information": {"operator": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
                         "local_point": {"coordinates": [
-                            {"label": "log_CL", "natural_value": 4.0},
-                            {"label": "log_V", "natural_value": 20.0},
-                            {"label": "log_Ka", "natural_value": 1.2}]}},
+                            {"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0},
+                            {"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0},
+                            {"target": {"kind": "parameter", "id": "Ka"}, "natural_value": 1.2}]}},
         "parameters": parameters,
         "criterion": criterion,
         "design": {"horizon": {"start": 0.0, "end": 24.0},
@@ -59,7 +59,7 @@ fn value(req: &ExperimentalDesignRequest) -> f64 {
 
 #[test]
 fn the_schur_complement_and_the_principal_block_are_different_questions() {
-    let interest = json!(["log_CL", "log_V"]);
+    let interest = json!([{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]);
     let schur = value(&request(
         json!({"kind": "d"}),
         json!({"treatment": {"treatment": "schur_complement", "interest": interest}}),
@@ -75,7 +75,7 @@ fn the_schur_complement_and_the_principal_block_are_different_questions() {
     assert!(block > schur + 1e-3, "principal {block} vs Schur {schur}");
     let nuisance = value(&request(
         json!({"kind": "d"}),
-        json!({"treatment": {"treatment": "principal_block", "interest": ["log_Ka"]}}),
+        json!({"treatment": {"treatment": "principal_block", "interest": [{"kind": "parameter", "id": "Ka"}]}}),
         None,
     ));
     assert!(
@@ -86,24 +86,25 @@ fn the_schur_complement_and_the_principal_block_are_different_questions() {
 
 #[test]
 fn an_a_weight_must_be_positive_semidefinite_and_in_the_criterion_chart() {
-    let parameters =
-        json!({"treatment": {"treatment": "schur_complement", "interest": ["log_CL", "log_V"]}});
-    let indefinite = json!({"kind": "a", "weight": {"labels": ["log_CL", "log_V"], "values": [[1.0, 2.0], [2.0, 1.0]]}});
+    let parameters = json!({"treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}]}});
+    let indefinite = json!({"kind": "a", "weight": {"targets": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"}], "values": [[1.0, 2.0], [2.0, 1.0]]}});
     let error = run(&request(indefinite, parameters.clone(), None)).unwrap_err();
     assert!(error.contains("positive semidefinite"), "{error}");
-    let foreign = json!({"kind": "a", "weight": {"labels": ["CL"], "values": [[1.0]]}});
+    // Ka is of the criterion chart but is a nuisance here.
+    let foreign = json!({"kind": "a", "weight": {"targets": [{"kind": "parameter", "id": "Ka"}], "values": [[1.0]]}});
     let error = run(&request(foreign, parameters.clone(), None)).unwrap_err();
     assert!(error.contains("not a parameter of interest"), "{error}");
-    // A weight on log_Ka alone weights nothing of interest here.
     let unknown = json!({"kind": "d"});
     let error = run(&request(
         unknown,
-        json!({"treatment": {"treatment": "schur_complement", "interest": ["log_K"]}}),
+        json!({"treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": "K"}]}}),
         None,
     ))
     .unwrap_err();
     assert!(
-        error.contains("not a coordinate of the criterion chart"),
+        error.contains(
+            "parameters.treatment: the model has no coordinate for K; it has CL (log scale)"
+        ),
         "{error}"
     );
 }
@@ -117,7 +118,7 @@ fn a_contrast_outside_the_range_of_a_singular_information_is_not_estimable() {
     one.records
         .retain(|r| !r.event.is_observation() || seen.insert(r.subject.0.clone()));
     let mut req = request(
-        json!({"kind": "c", "contrast": {"source": "explicit", "labels": ["log_CL"], "values": [1.0]}}),
+        json!({"kind": "c", "contrast": {"source": "explicit", "targets": [{"kind": "parameter", "id": "CL"}], "values": [1.0]}}),
         json!({}),
         Some(json!({"policy": "pseudo_inverse", "rank_tolerance": 1e-10})),
     );
@@ -163,7 +164,7 @@ fn a_ridge_is_named_on_every_value_it_touches() {
 fn a_compound_criterion_keeps_every_component() {
     let compound = json!({"kind": "compound", "components": [
         {"id": "precision", "criterion": {"kind": "d"}, "weight": 0.7, "reference": {"kind": "baseline"}},
-        {"id": "clearance", "criterion": {"kind": "c", "contrast": {"source": "explicit", "labels": ["log_CL"], "values": [1.0]}},
+        {"id": "clearance", "criterion": {"kind": "c", "contrast": {"source": "explicit", "targets": [{"kind": "parameter", "id": "CL"}], "values": [1.0]}},
          "weight": 0.3, "reference": {"kind": "declared", "value": -0.002, "source": "a declared clearance variance"}}]});
     let report = run(&request(compound, json!({}), None)).unwrap();
     let terms = &report.baseline.worlds[0].terms;

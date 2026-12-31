@@ -23,8 +23,9 @@ use mantra_geometry::{
     analyze_geometry, objective_approximation, GeometryReport, GeometryRequest, NamedValue,
     WeakDirectionProbe,
 };
+use mantra_model::chart_coordinate::labels_of;
 use mantra_model::{ModelPackage, RuntimePolicy};
-use mantra_types::{Diagnostic, Result, Status};
+use mantra_types::{Diagnostic, MantraError, Result, Status};
 
 /// `analyze_geometry`, plus `request.profile_probes` when it is set. Without it this is exactly
 /// `analyze_geometry`.
@@ -59,6 +60,15 @@ pub fn analyze_geometry_with_profile_probes(
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
     };
     let labels: Vec<String> = report.information.parameters.clone();
+    // The report's coordinates by what each moves: one list, built from the plan.
+    let coordinates = plan.chart_coordinates(&plan.theta_blocks());
+    if labels_of(&coordinates) != labels {
+        return Err(MantraError::Validation(
+            "profile probes: the information operator's coordinates are not the plan's own chart, \
+             so its eigendirections cannot be profiled"
+                .into(),
+        ));
+    }
     let objective = report.provenance.objective.clone().unwrap_or_default();
     let mut probes = Vec::with_capacity(report.weak_direction_probes.len());
     for straight in &report.weak_direction_probes {
@@ -68,11 +78,11 @@ pub fn analyze_geometry_with_profile_probes(
                 population,
                 &DirectionalProfileRequest {
                     schema_version: DIRECTIONAL_PROFILE_REQUEST_SCHEMA.into(),
-                    direction: labels
+                    direction: coordinates
                         .iter()
                         .zip(&direction)
                         .map(|(coordinate, component)| DirectionComponent {
-                            coordinate: coordinate.clone(),
+                            target: coordinate.target.clone(),
                             component: *component,
                         })
                         .collect(),

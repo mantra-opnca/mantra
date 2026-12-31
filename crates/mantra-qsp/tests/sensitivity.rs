@@ -51,12 +51,12 @@ fn protocol() -> QspProtocol {
 
 fn exploration(name: &str) -> mantra_explore::ExplorationRequest {
     serde_json::from_value(json!({
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
         "axes": [
-            {"coordinate": "log_KON", "range": {"kind": "chart_offset_from_anchor", "min": -1.0, "max": 1.0}},
-            {"coordinate": "log_KOFF", "range": {"kind": "chart_offset_from_anchor", "min": -1.0, "max": 1.0}},
-            {"coordinate": "log_V", "range": {"kind": "chart_offset_from_anchor", "min": -0.5, "max": 0.5}}
+            {"target": {"kind": "parameter", "id": "KON"}, "range": {"chart_offset": [-1.0, 1.0]}},
+            {"target": {"kind": "parameter", "id": "KOFF"}, "range": {"chart_offset": [-1.0, 1.0]}},
+            {"target": {"kind": "parameter", "id": "V"}, "range": {"chart_offset": [-0.5, 0.5]}}
         ],
         "nuisance_treatment": {"kind": "held_at_anchor"},
         "evaluands": [{"id": "q", "kind": "supplied_quantity",

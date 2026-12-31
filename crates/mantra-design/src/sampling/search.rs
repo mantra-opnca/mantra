@@ -320,7 +320,7 @@ pub(crate) fn search_branch(
                 .collect(),
         );
         chart.maps = keep.iter().map(|&i| chart.maps[i].clone()).collect();
-        chart.labels.retain(|l| !l.ends_with(":weight"));
+        chart.weight_labels.clear();
     }
     if let Some(template) = template {
         for (g, t) in chart.template.groups.iter_mut().zip(&template.groups) {
@@ -430,7 +430,7 @@ pub(crate) fn search_branch(
             })
             .count()
     });
-    let coordinates = chart.labels.clone();
+    let coordinates = [&chart.labels[..], &chart.weight_labels[..]].concat();
     (
         BranchResult {
             branch: branch.clone(),
@@ -851,12 +851,7 @@ pub(crate) fn euclidean_comparator(
     });
     Some(BranchResult {
         branch: branch.clone(),
-        coordinates: chart
-            .labels
-            .iter()
-            .filter(|l| !l.ends_with(":weight"))
-            .cloned()
-            .collect(),
+        coordinates: chart.labels.clone(),
         starts: results,
         best_start: best.map(|b| b.0),
         best_value: best.map(|b| b.1),

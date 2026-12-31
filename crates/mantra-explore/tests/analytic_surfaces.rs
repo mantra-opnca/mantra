@@ -36,10 +36,10 @@ fn run(
     let natural = |c: &[f64]| Ok(c.to_vec());
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
         natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
         anchor,
-        charts: vec!["identity".into(); 3],
+        plan: None,
         evaluand_description: "analytic quadratic".into(),
         gradient_objective: None,
         objective_name: None,
@@ -64,11 +64,8 @@ fn request(
         marginal_approximation: Default::default(),
         anchor: AnchorSpec::Model,
         axes: vec![AxisSpec {
-            coordinate: "x".into(),
-            range: Some(AxisRange::ChartAbsolute {
-                min: -3.0,
-                max: 3.0,
-            }),
+            target: CoordinateTarget::parameter("x"),
+            range: Some(CoordinateRange::chart(-3.0, 3.0)),
         }],
         nuisance_treatment: nuisance,
         evaluands: vec![EvaluandSpec {
@@ -137,10 +134,7 @@ fn profile_crossings_match_closed_form_and_count_range_end() {
         401,
         summaries.clone(),
     );
-    wide.axes[0].range = Some(AxisRange::ChartAbsolute {
-        min: -5.0,
-        max: 5.0,
-    });
+    wide.axes[0].range = Some(CoordinateRange::chart(-5.0, 5.0));
     let out = run(&wide, &quad, vec![0.0; 3]).unwrap();
     let SummaryResult::ProfileConfidenceSet {
         lower_crossing,
@@ -163,10 +157,7 @@ fn profile_crossings_match_closed_form_and_count_range_end() {
         41,
         summaries,
     );
-    short.axes[0].range = Some(AxisRange::ChartAbsolute {
-        min: -0.5,
-        max: 0.5,
-    });
+    short.axes[0].range = Some(CoordinateRange::chart(-0.5, 0.5));
     let out = run(&short, &quad, vec![0.0; 3]).unwrap();
     let SummaryResult::ProfileConfidenceSet {
         lower_crossing,
@@ -299,11 +290,8 @@ fn sobol_request(
     r.axes = ["x", "y", "z"][..axes]
         .iter()
         .map(|c| AxisSpec {
-            coordinate: (*c).into(),
-            range: Some(AxisRange::ChartAbsolute {
-                min: -1.0,
-                max: 1.0,
-            }),
+            target: CoordinateTarget::parameter(*c),
+            range: Some(CoordinateRange::chart(-1.0, 1.0)),
         })
         .collect();
     r.design = DesignSpec::ScrambledSobol {
@@ -323,10 +311,10 @@ fn run_with(
     let natural = |c: &[f64]| Ok(c.to_vec());
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
         natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
         anchor: vec![0.0; 3],
-        charts: vec!["identity".into(); 3],
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: None,
@@ -662,9 +650,8 @@ fn bounded_request(bounds: Vec<ChartBound>) -> ExplorationRequest {
 fn profile_at_a_declared_bound_is_flagged_and_reports_the_bounded_minimum() {
     let out = run(
         &bounded_request(vec![ChartBound {
-            coordinate: "z".into(),
-            min: Some(0.5),
-            max: None,
+            target: CoordinateTarget::parameter("z"),
+            range: CoordinateRange::Chart([Some(0.5), None]),
         }]),
         &quad,
         vec![0.0, 0.0, 1.0],
@@ -683,9 +670,8 @@ fn profile_at_a_declared_bound_is_flagged_and_reports_the_bounded_minimum() {
     // A bound that is not active leaves the profile an ordinary converged one.
     let loose = run(
         &bounded_request(vec![ChartBound {
-            coordinate: "z".into(),
-            min: Some(-5.0),
-            max: Some(5.0),
+            target: CoordinateTarget::parameter("z"),
+            range: CoordinateRange::Chart([Some(-5.0), Some(5.0)]),
         }]),
         &quad,
         vec![0.0, 0.0, 1.0],
@@ -702,19 +688,16 @@ fn profile_at_a_declared_bound_is_flagged_and_reports_the_bounded_minimum() {
 fn bounds_on_axes_unknown_coordinates_and_empty_boxes_are_rejected() {
     for bound in [
         ChartBound {
-            coordinate: "x".into(),
-            min: Some(0.0),
-            max: None,
+            target: CoordinateTarget::parameter("x"),
+            range: CoordinateRange::Chart([Some(0.0), None]),
         },
         ChartBound {
-            coordinate: "nope".into(),
-            min: Some(0.0),
-            max: None,
+            target: CoordinateTarget::parameter("nope"),
+            range: CoordinateRange::Chart([Some(0.0), None]),
         },
         ChartBound {
-            coordinate: "z".into(),
-            min: Some(1.0),
-            max: Some(1.0),
+            target: CoordinateTarget::parameter("z"),
+            range: CoordinateRange::Chart([Some(1.0), Some(1.0)]),
         },
     ] {
         assert!(run(&bounded_request(vec![bound]), &quad, vec![0.0; 3]).is_err());
@@ -723,8 +706,8 @@ fn bounds_on_axes_unknown_coordinates_and_empty_boxes_are_rejected() {
 
 fn nv(c: &str, v: f64) -> NuisanceValue {
     NuisanceValue {
-        coordinate: c.into(),
-        value: v,
+        target: CoordinateTarget::parameter(c),
+        value: ScaledValue::Chart(v),
     }
 }
 
@@ -773,7 +756,7 @@ fn materialized_point_must_state_every_nuisance_coordinate_exactly_once() {
     assert!(go(vec![nv("y", 1.0)]).contains("missing"));
     assert!(go(vec![nv("y", 1.0), nv("y", 2.0), nv("z", 0.0)]).contains("more than once"));
     assert!(go(vec![nv("x", 1.0), nv("y", 1.0), nv("z", 0.0)]).contains("scanned axis"));
-    assert!(go(vec![nv("w", 1.0), nv("y", 1.0), nv("z", 0.0)]).contains("not a model chart"));
+    assert!(go(vec![nv("w", 1.0), nv("y", 1.0), nv("z", 0.0)]).contains("no coordinate for w"));
     assert!(go(vec![nv("y", f64::NAN), nv("z", 0.0)]).contains("finite"));
 }
 
@@ -947,7 +930,7 @@ fn extra_start_validation_is_explicit() {
         label: "a".into(),
         values: vec![nv("w", 1.0)]
     }])
-    .contains("not a model chart"));
+    .contains("no coordinate for w"));
 }
 
 fn metric_evaluand(kind: EvaluandKind, metric: Option<RadialMetric>) -> EvaluandSpec {
@@ -1043,10 +1026,10 @@ fn gradient_activity_of_a_profile_is_the_envelope_gradient_not_the_held_one() {
         }];
         let ctx = SurfaceContext {
             anchor_kind: "model".into(),
-            coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+            coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
             natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
             anchor: vec![0.0; 3],
-            charts: vec!["identity".into(); 3],
+            plan: None,
             evaluand_description: "analytic".into(),
             gradient_objective: None,
             objective_name: None,
@@ -1134,18 +1117,15 @@ fn confidence_set_on_a_sobol_design_is_the_fraction_of_the_box_inside_the_region
 fn framed(values: Vec<f64>) -> ExplorationRequest {
     let mut req = request(NuisanceTreatment::HeldAtAnchor, 3, vec![]);
     req.axes.push(AxisSpec {
-        coordinate: "y".into(),
-        range: Some(AxisRange::ChartAbsolute {
-            min: -1.0,
-            max: 1.0,
-        }),
+        target: CoordinateTarget::parameter("y"),
+        range: Some(CoordinateRange::chart(-1.0, 1.0)),
     });
     req.design = DesignSpec::TensorGrid {
         points_per_axis: 3,
         max_candidates: 1000,
         frame: Some(FrameSpec {
-            coordinate: "z".into(),
-            values,
+            target: CoordinateTarget::parameter("z"),
+            values: ScaledValues::Chart(values),
         }),
     };
     req
@@ -1229,11 +1209,11 @@ fn a_frame_coordinate_is_refused_where_it_is_ambiguous_or_scanned() {
     );
     let mut scanned = framed(vec![1.0]);
     if let DesignSpec::TensorGrid { frame: Some(f), .. } = &mut scanned.design {
-        f.coordinate = "x".into();
+        f.target = CoordinateTarget::parameter("x");
     }
     assert_eq!(
         refused(scanned),
-        "the frame coordinate \"x\" is a scanned axis; a frame steps another coordinate"
+        "the frame coordinate x is a scanned axis; a frame steps another coordinate"
     );
     let mut summarized = framed(vec![1.0]);
     summarized.summaries = vec![SummarySpec::Projections {
@@ -1251,11 +1231,11 @@ fn a_frame_coordinate_is_refused_where_it_is_ambiguous_or_scanned() {
     );
     let mut unknown = framed(vec![1.0]);
     if let DesignSpec::TensorGrid { frame: Some(f), .. } = &mut unknown.design {
-        f.coordinate = "w".into();
+        f.target = CoordinateTarget::parameter("w");
     }
     assert!(run_with(&unknown, &quad, &ExploreOptions::default())
         .unwrap_err()
-        .starts_with("frame coordinate \"w\" is not a model chart coordinate"));
+        .contains("no coordinate for w"));
 }
 
 // The correlated quadratic plus an x-z coupling, so a gradient read at the wrong frame value of z
@@ -1284,10 +1264,10 @@ fn run_with_gradient(
     let natural = |c: &[f64]| Ok(c.to_vec());
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
         natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
         anchor: vec![0.0, 0.0, 0.25],
-        charts: vec!["identity".into(); 3],
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: None,
@@ -1421,10 +1401,10 @@ fn a_framed_grid_differential_is_read_at_each_frame_and_keeps_the_scanned_axes_o
     let natural = |c: &[f64]| Ok(c.to_vec());
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
         natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
         anchor: vec![0.0, 0.0, 0.25],
-        charts: vec!["identity".into(); 3],
+        plan: None,
         evaluand_description: "analytic".into(),
         gradient_objective: None,
         objective_name: None,
@@ -1539,11 +1519,11 @@ fn a_stream_header_names_a_schema_or_objective_mismatch_and_a_malformed_header_i
 #[test]
 fn an_unknown_axis_and_a_resume_point_outside_the_design_are_refused_by_name() {
     let mut unknown = request(NuisanceTreatment::HeldAtAnchor, 3, vec![]);
-    unknown.axes[0].coordinate = "w".into();
+    unknown.axes[0].target = CoordinateTarget::parameter("w");
     let err = run(&unknown, &quad, vec![0.0; 3]).unwrap_err();
-    assert_eq!(
-        err,
-        "axis coordinate \"w\" is not a model chart coordinate; available: [\"x\", \"y\", \"z\"]"
+    assert!(
+        err.contains("no coordinate for w; it has x (natural scale), y (natural scale), z"),
+        "{err}"
     );
     let req = request(NuisanceTreatment::HeldAtAnchor, 3, vec![]);
     let full = run(&req, &quad, vec![0.0; 3]).unwrap();
@@ -1553,10 +1533,10 @@ fn an_unknown_axis_and_a_resume_point_outside_the_design_are_refused_by_name() {
         &req,
         &SurfaceContext {
             anchor_kind: "model".into(),
-            coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+            coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
             natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
             anchor: vec![0.0; 3],
-            charts: vec!["identity".into(); 3],
+            plan: None,
             evaluand_description: "analytic quadratic".into(),
             gradient_objective: None,
             objective_name: None,
@@ -1642,10 +1622,10 @@ fn gradient_activity_needs_one_gradient_and_names_a_declared_objective() {
         }];
         let ctx = SurfaceContext {
             anchor_kind: "model".into(),
-            coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+            coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
             natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
             anchor: vec![0.0; 3],
-            charts: vec!["identity".into(); 3],
+            plan: None,
             evaluand_description: "analytic".into(),
             gradient_objective: objective_name,
             objective_name: None,
@@ -1704,9 +1684,8 @@ fn every_start_keeps_its_own_status_at_a_bound_short_of_convergence_or_failed() 
         &profiled(
             ProfilePolicy {
                 bounds: vec![ChartBound {
-                    coordinate: "z".into(),
-                    min: Some(0.5),
-                    max: None,
+                    target: CoordinateTarget::parameter("z"),
+                    range: CoordinateRange::Chart([Some(0.5), None]),
                 }],
                 extra_starts: vec![high_z.clone()],
                 ..ProfilePolicy::default()

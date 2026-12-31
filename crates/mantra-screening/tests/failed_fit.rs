@@ -24,6 +24,7 @@ fn a_failed_fit_is_recorded_and_everything_after_it_is_not_run() {
         "a start no conditional-mode search survives",
         vec![
             TransformOperation::AddPeripheral {
+                individuals: None,
                 clearance: param("Q", 2.0, "L/h"),
                 volume: param("VP", 40.0, "L"),
             },
@@ -119,6 +120,7 @@ fn an_indeterminate_assessment_makes_an_indeterminate_stage_that_keeps_its_outpu
         "a clearance no evaluation survives",
         vec![
             TransformOperation::AddPeripheral {
+                individuals: None,
                 clearance: param("Q", 2.0, "L/h"),
                 volume: param("VP", 40.0, "L"),
             },

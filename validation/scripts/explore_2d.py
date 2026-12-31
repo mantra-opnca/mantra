@@ -43,10 +43,10 @@ def mantra(*args):
 
 def request(nuisance, name):
     r = {
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
-        "axes": [{"coordinate": c, "range": {"kind": "chart_offset_from_anchor", "min": -0.3, "max": 0.3}}
-                 for c in ("log_CL", "log_V")],
+        "axes": [{"target": {"kind": "parameter", "id": c}, "range": {"chart_offset": [-0.3, 0.3]}}
+                 for c in ("CL", "V")],
         "nuisance_treatment": {"kind": nuisance},
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
         "design": {"kind": "tensor_grid", "points_per_axis": N},

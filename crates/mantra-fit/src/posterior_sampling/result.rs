@@ -3,7 +3,7 @@
 use mantra_engine::chain_diagnostics::{
     ess_bulk, ess_tail, mcse_mean, mcse_quantile, mcse_sd, rank_normalized_r_hat,
 };
-use mantra_model::ScientificModel;
+use mantra_model::{labels_of, ChartCoordinate, ScientificModel};
 use mantra_types::quantile::{quantile_sorted, QuantileType};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
@@ -342,6 +342,28 @@ pub struct PosteriorSampleResult {
 }
 
 impl PosteriorSampleResult {
+    /// What each of `parameters` is, in their order: the coordinates of the sample's own model,
+    /// without those the run held.
+    pub fn chart_coordinates(&self) -> Result<Vec<ChartCoordinate>> {
+        let plan = self.model.compile()?;
+        let all = plan.chart_coordinates(&plan.theta_blocks());
+        if labels_of(&all) == self.parameters {
+            return Ok(all);
+        }
+        let mut rest = all.into_iter();
+        let kept: Vec<ChartCoordinate> = self
+            .parameters
+            .iter()
+            .filter_map(|name| rest.find(|coordinate| coordinate.label == *name))
+            .collect();
+        if labels_of(&kept) == self.parameters {
+            return Ok(kept);
+        }
+        Err(MantraError::Validation(
+            "the sample's coordinates are not those of the model it carries".into(),
+        ))
+    }
+
     /// Takes the draws out and returns the artifact's bytes, checked against the recorded digest;
     /// `None` where the draws were already taken.
     pub fn take_draws_ndjson(&mut self) -> Result<Option<String>> {

@@ -12,6 +12,7 @@ use mantra_information::{
     InformationDecomposition, InformationKind, InformationMatrix, LaplaceDraws,
     MonteCarloInformationConfig, RecordInformationContribution,
 };
+use mantra_model::chart_coordinate::{find_coordinate, ChartBlock, CoordinateTarget};
 use mantra_model::{
     ExecutableModelPlan, ExpectedInformationSupport, MarginalApproximation, RuntimePolicy,
 };
@@ -299,21 +300,12 @@ fn point_plans(
         EvaluationPointSpec::Explicit {
             label, coordinates, ..
         } => {
-            let labels = plan.free_fixed_coordinate_labels();
+            let chart = plan.chart_coordinates(&[ChartBlock::Fixed]);
             let mut values = plan.free_fixed_coordinates();
+            let reader = format!("evaluation point {label}");
             for item in coordinates {
-                let position = labels
-                    .iter()
-                    .position(|candidate| *candidate == item.coordinate)
-                    .ok_or_else(|| {
-                        MantraError::Validation(format!(
-                            "evaluation point {label}: unknown chart coordinate {} (the model's \
-                             coordinates are {})",
-                            item.coordinate,
-                            labels.join(", ")
-                        ))
-                    })?;
-                values[position] = item.value;
+                let position = find_coordinate(&reader, &chart, Some(plan), &item.target)?;
+                values[position] = item.value.resolve(&chart[position])?;
             }
             Ok(vec![(
                 format!("explicit:{label}"),
@@ -1365,7 +1357,8 @@ fn random_effect_flags(
     };
     let targets = crate::structure::random_effect_targets(plan);
     let mut flags = Vec::new();
-    for (eta_index, eta) in plan.eta_ids.iter().enumerate() {
+    let omega = plan.chart_coordinates(&[ChartBlock::Omega]);
+    for eta in &plan.eta_ids {
         let Some(fixed_ids) = targets.get(&eta.0) else {
             continue;
         };
@@ -1386,16 +1379,16 @@ fn random_effect_flags(
         {
             continue;
         }
-        let variance_label = format!("omega_log_cholesky_{eta_index}_{eta_index}");
-        let variance_mass = declaration
-            .parameters
-            .contains(&variance_label)
-            .then(|| deficient(&variance_label))
-            .flatten();
+        let own_variance = CoordinateTarget::variance(eta.0.as_str());
+        let variance_label = omega
+            .iter()
+            .find(|c| c.target == own_variance && declaration.parameters.contains(&c.label))
+            .map(|c| c.label.clone());
+        let variance_mass = variance_label.as_deref().and_then(deficient);
         flags.push(RandomEffectFlag {
             random_effect: eta.0.clone(),
             fixed_effects,
-            variance_coordinate: variance_mass.map(|_| variance_label),
+            variance_coordinate: variance_mass.and(variance_label),
             variance_deficient_membership: variance_mass,
             message: format!(
                 "random effect {} acts on a fixed effect that is null or weakly informed under \

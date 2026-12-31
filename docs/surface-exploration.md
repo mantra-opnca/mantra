@@ -5,7 +5,7 @@ declared region of parameter space. It is not an optimizer, a posterior sampler 
 structural-identifiability proof. Model, events, request and runtime policy are separate artifacts;
 the request changes neither the model hash nor the fitted-data objective.
 
-Artifacts: `mantra.surface-exploration-request/v1alpha1`, `mantra.surface-exploration-report/v1alpha1`
+Artifacts: `mantra.surface-exploration-request/v1alpha2`, `mantra.surface-exploration-report/v1alpha1`
 and an NDJSON point table that is a separately hashed bundle artifact; the report carries only its row
 count and SHA-256. The table's first line is a stream header (`mantra.surface-exploration-stream/v1alpha1`:
 the canonical request hash, the resolved `marginal_approximation` declaration with its node count and grid
@@ -55,10 +55,18 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   materialized point over any box design; profiling, Wilks sets, `gradient_activity` and the radial audit are defined
   for the negative log likelihood and are explicit errors for the others. #66 decision criteria are not evaluands:
   `mantra decision` consumes this substrate (shared Sobol' generator) and keeps decisions out of the model.
-* **Coordinates and charts.** An axis names a label from the model's own chart-coordinate order
-  (`log_CL`, `omega_log_cholesky_1_0`, ...; the report echoes the full list). Ranges are declared in
-  chart coordinates, either absolute or as an offset from the anchor. Covariance axes are entries of
-  the model's log-Cholesky chart and are reported as such, never as covariance/correlation values.
+* **Coordinates and charts.** An axis names what it scans by a typed `target` (issues #507, #510), never
+  by a label: `{"kind": "parameter", "id": "CL"}`; `{"kind": "variance", "effect": "ETA_CL"}`;
+  `{"kind": "covariance_factor", "effects": ["ETA_V", "ETA_CL"]}`, the same effect twice for a
+  diagonal entry; `{"kind": "mixture_weight", "class": "SLOW"}`. A command-line flag takes `CL`,
+  `variance(ETA_CL)`, `factor(ETA_V, ETA_CL)` or `weight(SLOW)`. Every id is the one the model
+  declares, and what a coordinate is comes from that declaration: a parameter called `log_CL` and the
+  logarithm of a parameter called `CL` are two different targets. A range is `natural`,
+  `natural_offset`, `chart` or `chart_offset`, so the scale is always stated; `natural` on a covariance
+  entry is accepted only where it maps exactly to one coordinate. An old label is refused with the
+  typed form to write instead. Off-diagonal covariance axes are entries of the model's log-Cholesky
+  chart and are reported as such, never as covariance/correlation values. The report's labels are
+  display text beside the typed coordinates.
 * **Anchor.** `model` (the package's declared values) or `fit_report` (`FitResult.model`, passed with
   `--fit-report`; the CLI refuses a mismatch so provenance cannot be mislabeled).
 * **Nuisance treatment.** `held_at_anchor`; `profiled` (axis coordinates fixed, all other chart

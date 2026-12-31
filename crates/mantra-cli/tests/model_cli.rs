@@ -363,13 +363,13 @@ fn a_generic_ode_is_written_as_derivative_text_with_scaffolded_slots() {
         "--state",
         "Central",
         "--derivative",
-        "Central=-(VMAX_i * Central) / (KM_i + Central)",
+        "Central=-(VMAX_i * Central) / (half_saturation + Central)",
         "--dosing",
         "direct:Central",
         "--scaffold",
         "VMAX=10:mg/h",
         "--scaffold",
-        "KM=5:mg",
+        "KM,half_saturation=5:mg",
     ]);
     let kinds: Vec<&str> = report["operations"]
         .as_array()
@@ -389,10 +389,12 @@ fn a_generic_ode_is_written_as_derivative_text_with_scaffolded_slots() {
     );
     let shown = text(&["model", "show", m]);
     assert!(
-        shown.contains("d(Central)/dt = -(VMAX_i * Central) / (KM_i + Central)"),
+        shown.contains("d(Central)/dt = -(VMAX_i * Central) / (half_saturation + Central)"),
         "{shown}"
     );
     assert!(shown.contains("VMAX_i = VMAX  [mg/h]"), "{shown}");
+    // The individual parameter takes the name given for it.
+    assert!(shown.contains("half_saturation = KM  [mg]"), "{shown}");
     // A missing slot is refused naming every field of the kind.
     let refused = failure(&[
         "model",

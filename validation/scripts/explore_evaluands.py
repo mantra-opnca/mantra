@@ -50,7 +50,7 @@ def mantra(*args, check=True):
 
 def explore(name, evaluand, axes, design, summaries=(), nuisance=None, at_fit=False):
     req = {
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "fit_report" if at_fit else "model"},
         "axes": axes,
         "nuisance_treatment": nuisance or {"kind": "held_at_anchor"},
@@ -68,7 +68,7 @@ def explore(name, evaluand, axes, design, summaries=(), nuisance=None, at_fit=Fa
     return json.loads(out.read_text()), pts
 
 
-CL_AXIS = [{"coordinate": "log_CL", "range": {"kind": "chart_offset_from_anchor", "min": -0.4, "max": 0.4}}]
+CL_AXIS = [{"target": {"kind": "parameter", "id": "CL"}, "range": {"chart_offset": [-0.4, 0.4]}}]
 GRID = {"kind": "tensor_grid", "points_per_axis": 9}
 metric_req = json.loads((DIR / "fixtures/oral_continuous.derived-metric-request.json").read_text()) \
     if (DIR / "fixtures/oral_continuous.derived-metric-request.json").exists() else \
@@ -180,8 +180,8 @@ exp_rep, exp = explore("evaluand_exp_logdet", {"id": "logdet_exp", "kind": "metr
 assert exp_rep["denominators"]["failed"] == 0 and all(math.isfinite(p["value"]) for p in exp)
 exp_gap = max(abs(a["value"] - b["value"]) for a, b in zip(exp, ld) if b["value"] is not None)
 assert exp_gap > 0.1, "expected and observed metrics should differ"
-three = [{"coordinate": c, "range": {"kind": "chart_offset_from_anchor", "min": -0.3, "max": 0.3}}
-         for c in ("log_CL", "log_V", "log_Ka")]
+three = [{"target": {"kind": "parameter", "id": c}, "range": {"chart_offset": [-0.3, 0.3]}}
+         for c in ("CL", "V", "Ka")]
 sob_rep, sob = explore("evaluand_sobol", {"id": "logdet_exp", "kind": "metric_log_determinant", "metric": EXP}, three,
                        {"kind": "saltelli_sobol", "log2_points": 7, "replicates": 1, "seed": 20261001},
                        summaries=[{"kind": "sobol_indices", "evaluand": "logdet_exp"}])
@@ -189,8 +189,8 @@ d = sob_rep["denominators"]
 assert d["requested"] == d["attempted"] == len(sob) == 128 * 5 and d["successful"] + d["failed"] == d["attempted"]
 s1 = sob_rep["summaries"][0]
 fail_rep, fail = explore("evaluand_omega_collapse", {"id": "logdet_obs", "kind": "metric_log_determinant", "metric": OBS},
-                         [{"coordinate": "omega_log_cholesky_0_0",
-                           "range": {"kind": "chart_offset_from_anchor", "min": -30, "max": 30}}],
+                         [{"target": {"kind": "variance", "effect": "ETA_CL"},
+                           "range": {"chart_offset": [-30, 30]}}],
                          {"kind": "tensor_grid", "points_per_axis": 13}, at_fit=True)
 nf = fail_rep["denominators"]["failed"]
 assert nf > 0 and all(p["value"] is None and p["failure"] for p in fail if p["status"] == "evaluation_failed")

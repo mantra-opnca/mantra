@@ -108,7 +108,7 @@ def held(*ids):
 
 
 def identifiability_request(operator):
-    return {"schema_version": "mantra.identifiability-request/v1alpha1", "mode": "pre_fit_design",
+    return {"schema_version": "mantra.identifiability-request/v1alpha2", "mode": "pre_fit_design",
             "operator": operator,
             "thresholds": {"null": {"absolute": 0.0, "relative": 1e-10},
                            "weak": {"absolute": 0.0, "relative": 1e-4}}}

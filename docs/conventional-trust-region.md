@@ -3,8 +3,8 @@
 ```json
 "trust_region_step": {
   "kind": "conventional",
-  "bounds": [{ "label": "log_KON", "range": { "absolute": [-18.42, 18.42] } }],
-  "scales": [{ "label": "EMAX", "scale": 10.0 }]
+  "bounds": [{ "target": {"kind": "parameter", "id": "KON"}, "range": { "chart": [-18.42, 18.42] } }],
+  "scales": [{ "target": {"kind": "parameter", "id": "EMAX"}, "scale": 10.0 }]
 }
 ```
 
@@ -71,7 +71,7 @@ Where an estimate ends within `1e-3` of its unit from a declared side
 coordinate approaches its side geometrically), the fit names it:
 
 ```text
-estimate_at_declared_bound: log_CL = 1.414 is within 0.001 of its units (1) of its declared upper
+estimate_at_declared_bound: CL (log scale) = 1.414 is within 0.001 of its units (1) of its declared upper
 side 1.414...; the conventional trust region's box holds it there, not the data, and its
 uncertainty is not qualified (issue #413)
 ```
@@ -85,8 +85,8 @@ the estimate is kept, as #323 keeps a fit. On `WeightedResidualCost` it is liste
 The box is the population search's `CoordinateBox`, resolved against the fit's chart by the same
 resolver (`mantra-fit`'s `chart_box.rs`). That gives:
 
-- the same labels (`mantra explore`'s);
-- `absolute` or `offset` ranges;
+- the same typed targets (`mantra explore`'s);
+- `natural`, `natural_offset`, `chart` or `chart_offset` ranges, each side of which may be left out;
 - the same unit rules: a logged coordinate has unit one, a strict-lower log-Cholesky entry its row
   effect's prior SD, and a `real`-domain coordinate on the identity chart none of its own.
 
@@ -96,7 +96,7 @@ its unit from `scales`.
 
 Refused by name, before any evaluation:
 
-- an unknown label;
+- a target the plan has no coordinate for, listing what it has, and an old coordinate label;
 - a coordinate named twice;
 - a side that is not finite, or a box with no interior;
 - a scale on a coordinate with a unit of its own (`unitless_real_coordinate` for a `real`

@@ -1,15 +1,19 @@
 {
-  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "schema_version": "mantra.surface-exploration-request/v1alpha2",
   "anchor": {
     "kind": "model"
   },
   "axes": [
     {
-      "coordinate": "log_CL",
+      "target": {
+        "kind": "parameter",
+        "id": "CL"
+      },
       "range": {
-        "kind": "chart_offset_from_anchor",
-        "min": -0.4,
-        "max": 0.4
+        "chart_offset": [
+          -0.4,
+          0.4
+        ]
       }
     }
   ],

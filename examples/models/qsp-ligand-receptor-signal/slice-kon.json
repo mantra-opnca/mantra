@@ -1,8 +1,8 @@
 {
-  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "schema_version": "mantra.surface-exploration-request/v1alpha2",
   "anchor": { "kind": "model" },
   "axes": [
-    { "coordinate": "log_KON", "range": { "kind": "chart_offset_from_anchor", "min": -0.5, "max": 0.5 } }
+    { "target": {"kind": "parameter", "id": "KON"}, "range": {"chart_offset": [-0.5, 0.5]} }
   ],
   "nuisance_treatment": { "kind": "held_at_anchor" },
   "evaluands": [{ "id": "objective", "kind": "supplied_objective" }],

@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use mantra_data::{CanonicalEventDocument, SegmentedPopulation};
 use mantra_engine::derived_metrics::{IntervalMethod, IntervalSpec, RateInterval};
 use mantra_engine::KeyedRng;
-use mantra_model::ExecutableModelPlan;
+use mantra_model::{find_coordinate, ChartBlock, ExecutableModelPlan};
 use mantra_types::{MantraError, Result, SemanticId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -179,19 +179,13 @@ impl ResolvedDecision {
                 spec.draws
             )));
         }
-        let labels = truth.free_fixed_coordinate_labels();
         let mut extrapolated = Vec::new();
         let (target, description) = match &spec.target {
-            DecisionTargetSpec::Coordinate { label } => {
-                let i = labels.iter().position(|l| l == label).ok_or_else(|| {
-                    refuse(format!(
-                        "{label} is not one of the estimated fixed-effect coordinates {labels:?}"
-                    ))
-                })?;
-                (
-                    Target::Coordinate(i),
-                    format!("the chart coordinate {label}"),
-                )
+            DecisionTargetSpec::Coordinate { target } => {
+                let coordinates = truth.chart_coordinates(&[ChartBlock::Fixed]);
+                let reader = format!("decision {}", spec.id);
+                let i = find_coordinate(&reader, &coordinates, Some(truth), target)?;
+                (Target::Coordinate(i), coordinates[i].describe())
             }
             DecisionTargetSpec::ParameterContrast {
                 parameter,
@@ -459,20 +453,16 @@ impl ResolvedDecision {
         let Some(draws) = sample.draws.as_ref() else {
             return none("the posterior sample carries no draws".into());
         };
-        let columns: Option<Vec<usize>> = fitted
-            .free_fixed_coordinate_labels()
-            .iter()
-            .map(|label| sample.parameters.iter().position(|p| p == label))
-            .collect();
-        let Some(columns) = columns else {
+        // A sample's coordinates are the theta order's, whose first block is the fixed effects.
+        let fixed = fitted.free_fixed_coordinate_labels();
+        if !sample.parameters.starts_with(&fixed) {
             return none("the sample does not carry every fixed-effect coordinate".into());
-        };
+        }
         let chains = sample.counts.chains;
         let (mut low, mut high) = (vec![Vec::new(); chains], vec![Vec::new(); chains]);
         let mut failed = 0usize;
         for draw in draws {
-            let fixed: Vec<f64> = columns.iter().map(|&j| draw.population[j]).collect();
-            let (l, h) = match self.value(fitted, &fixed) {
+            let (l, h) = match self.value(fitted, &draw.population[..fixed.len()]) {
                 Ok(h) if self.condition(h) => (1.0, 1.0),
                 Ok(_) => (0.0, 0.0),
                 Err(_) => {
@@ -681,7 +671,8 @@ mod tests {
     #[test]
     fn a_malformed_declaration_or_unreadable_target_is_refused_by_name() {
         let (truth, template) = load();
-        let mut unnamed = spec(json!({"kind": "coordinate", "label": "log_CL"}));
+        let mut unnamed =
+            spec(json!({"kind": "coordinate", "target": {"kind": "parameter", "id": "CL"}}));
         unnamed.id.clear();
         assert!(refusal(&unnamed, &truth, &template).contains("a decision needs an id"));
 
@@ -761,7 +752,7 @@ mod tests {
     fn a_non_finite_target_and_a_non_positive_ratio_fail_by_name() {
         let (truth, template) = load();
         let resolved = ResolvedDecision::resolve(
-            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &spec(json!({"kind": "coordinate", "target": {"kind": "parameter", "id": "CL"}})),
             &truth,
             &template,
         )
@@ -781,7 +772,7 @@ mod tests {
     fn a_replicate_with_no_factorable_local_posterior_is_no_posterior_with_its_reason() {
         let (truth, template) = load();
         let resolved = ResolvedDecision::resolve(
-            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &spec(json!({"kind": "coordinate", "target": {"kind": "parameter", "id": "CL"}})),
             &truth,
             &template,
         )
@@ -836,7 +827,7 @@ mod tests {
     fn a_sample_is_read_only_when_qualified_complete_and_carrying_draws() {
         let (truth, template) = load();
         let resolved = ResolvedDecision::resolve(
-            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &spec(json!({"kind": "coordinate", "target": {"kind": "parameter", "id": "CL"}})),
             &truth,
             &template,
         )
@@ -877,7 +868,8 @@ mod tests {
     #[test]
     fn a_failed_draw_is_an_unknown_and_a_sample_inside_the_margin_does_not_act() {
         let (truth, template) = load();
-        let mut declared = spec(json!({"kind": "coordinate", "label": "log_CL"}));
+        let mut declared =
+            spec(json!({"kind": "coordinate", "target": {"kind": "parameter", "id": "CL"}}));
         declared.null_value = mantra_types::math::ln(4.0);
         declared.margin = 10.0;
         let resolved = ResolvedDecision::resolve(&declared, &truth, &template).unwrap();
@@ -954,7 +946,7 @@ mod tests {
     fn a_generating_prior_summary_names_its_three_rates_over_every_replicate() {
         let (truth, template) = load();
         let resolved = ResolvedDecision::resolve(
-            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &spec(json!({"kind": "coordinate", "target": {"kind": "parameter", "id": "CL"}})),
             &truth,
             &template,
         )

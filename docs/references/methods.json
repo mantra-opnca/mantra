@@ -6513,6 +6513,10 @@
       "reason": "typed model-editing operations on a package"
     },
     {
+      "command": "model coordinates",
+      "reason": "lists a model's fit coordinates; runs no method"
+    },
+    {
       "command": "model kinds",
       "reason": "typed model-editing operations on a package"
     },

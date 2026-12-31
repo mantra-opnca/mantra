@@ -394,7 +394,28 @@ fn a_mixture_splits_a_parameter_by_class_and_removing_it_keeps_one_branch() {
         dry["operations"][0]["weights"],
         serde_json::json!({"kind": "fixed", "values": [0.3, 0.7]})
     );
+    // Each class's parameter takes the name given before its value.
+    let named = ok(&[
+        "model",
+        "add-mixture",
+        TRUTH,
+        "MIX",
+        "--class",
+        "fast",
+        "--class",
+        "slow",
+        "--weights",
+        "0.3,0.7",
+        "--split",
+        "CL=quick:3,poor:5",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        named["operations"][0]["split"][0],
+        serde_json::json!({"parameter": "CL", "values": [3.0, 5.0], "ids": ["quick", "poor"]})
+    );
     for (split, phrase) in [
+        ("CL=quick:3,5", "--split CL=quick:3,5"),
         ("CL", "--split CL: write PARAM=V1,V2,..."),
         ("CL=1,x", "--split CL=1,x: invalid float literal"),
     ] {

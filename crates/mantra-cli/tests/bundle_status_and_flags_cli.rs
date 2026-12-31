@@ -241,7 +241,7 @@ fn an_exploration_bundle_is_partial_with_some_failed_points_and_failed_with_none
     // The committed request: the four most collapsed of thirteen points fail.
     // Moved wholly into the collapse: every point fails.
     let mut collapsed = base.clone();
-    collapsed["axes"][0]["range"]["max"] = serde_json::json!(-400.0);
+    collapsed["axes"][0]["range"]["chart_offset"][1] = serde_json::json!(-400.0);
     collapsed["design"]["points_per_axis"] = serde_json::json!(3);
     for (label, request, status) in [("some", base, "partial"), ("all", collapsed, "failed")] {
         let request_path = dir.join(format!("{label}.request.json"));

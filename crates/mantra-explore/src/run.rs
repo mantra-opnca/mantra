@@ -8,8 +8,11 @@ use mantra_engine::sobol::ScrambledSobol;
 use mantra_information::{
     population_agq_nll_gradient_cached, population_laplace_nll_implicit_adjoint_gradient_cached,
 };
+use mantra_model::chart_coordinate::{
+    find_coordinate, labels_of, ChartCoordinate, CoordinateTarget,
+};
 use mantra_model::{ApproximationKind, ExecutableModelPlan, RuntimePolicy};
-use mantra_types::math;
+use mantra_types::{math, MantraError};
 use sha2::{Digest, Sha256};
 
 /// `(x, value, gradient_max_norm, iterations, evaluations, converged, at_bound)`.
@@ -111,10 +114,13 @@ impl SurfaceBlocks<'_> {
 
 pub struct SurfaceContext<'a> {
     pub anchor_kind: String,
-    pub coordinate_labels: Vec<String>,
+    /// The chart's coordinates by what each moves, in `anchor`'s order.
+    pub coordinates: Vec<ChartCoordinate>,
+    /// The model behind the surface, which says why a declared parameter has no coordinate;
+    /// `None` for a surface with none.
+    pub plan: Option<&'a ExecutableModelPlan>,
     pub natural_parameter_names: Vec<String>,
     pub anchor: Vec<f64>,
-    pub charts: Vec<String>,
     pub evaluand_description: String,
     /// The objective the chart `gradient` differentiates, named in the `gradient_activity`
     /// summary. `None` is the plain-structure `LaplaceContinuous` implicit-adjoint gradient.
@@ -238,7 +244,7 @@ pub(crate) fn with_surface_context<R>(
         (RadialMetric::ExpectedBlockProduct, false) => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates".to_string(),
         (RadialMetric::ExpectedBlockProduct, true) => "expected block product with variance-component cross terms (the structure's own blockwise expected information, dense across Omega, the occasion/period/group covariances and the residual) in the model's chart coordinates".to_string(),
     };
-    let labels = field.parameter_names().map_err(|e| e.to_string())?;
+    let coordinates = field.chart_coordinates().map_err(|e| e.to_string())?;
     let anchor = field.coordinates().map_err(|e| e.to_string())?;
     let natural_names = field.natural_parameter_names().map_err(|e| e.to_string())?;
     let memo = BlockMemo::new(field.block_kind());
@@ -339,10 +345,6 @@ pub(crate) fn with_surface_context<R>(
     let metric = |c: &[f64]| -> Result<Vec<Vec<f64>>, String> {
         field.metric_at_values(c).map_err(|e| e.to_string())
     };
-    let charts = match field.coordinate_charts().map_err(|e| e.to_string())? {
-        Some(charts) => charts,
-        None => labels.iter().map(|l| chart_of_label(l)).collect(),
-    };
     // A structured plan states its latent levels: the conditional-mode wording below is per
     // subject for the plain structure only.
     let structure_prefix = if structured {
@@ -355,10 +357,10 @@ pub(crate) fn with_surface_context<R>(
             AnchorSpec::Model => "model".into(),
             AnchorSpec::FitReport => "fit_report".into(),
         },
-        coordinate_labels: labels,
+        coordinates,
+        plan: Some(plan),
         natural_parameter_names: natural_names,
         anchor,
-        charts,
         gradient_objective: agq_nodes.map(|_| objective_name.clone()),
         objective_name: fixed_effects.then(|| objective_name.clone()),
         evaluand_description: match evaluand.kind {
@@ -465,15 +467,45 @@ fn symmetric_spectrum(values: &[Vec<f64>]) -> Result<Vec<f64>, String> {
     mantra_engine::dense::eigenvalues(&m).map_err(|e| e.to_string())
 }
 
-fn chart_of_label(label: &str) -> String {
-    if label.starts_with("log_") {
-        "log_positive".into()
-    } else if label.starts_with("omega_log_cholesky") {
-        "spd_log_cholesky".into()
-    } else if label.starts_with("mixture_weight_phi") {
-        "simplex_alr".into()
-    } else {
-        "declared_domain_chart".into()
+/// The index of `target` among the surface's coordinates; `what` opens the refusal.
+pub(crate) fn coordinate_index(
+    ctx: &SurfaceContext<'_>,
+    what: &str,
+    target: &CoordinateTarget,
+) -> Result<usize, String> {
+    find_coordinate(what, &ctx.coordinates, ctx.plan, target).map_err(said)
+}
+
+/// Each declared Morris group with its axes by index.
+fn axis_groups(
+    ctx: &SurfaceContext<'_>,
+    axes: &[ResolvedAxis],
+    groups: &[MorrisGroup],
+) -> Result<Vec<crate::morris::AxisGroup>, String> {
+    groups
+        .iter()
+        .map(|group| {
+            let what = format!("morris group {:?}", group.id);
+            let members = group
+                .axes
+                .iter()
+                .map(|target| {
+                    let index = coordinate_index(ctx, &what, target)?;
+                    axes.iter()
+                        .position(|axis| axis.coordinate_index == index)
+                        .ok_or_else(|| format!("{what} names {target}, which is not an axis"))
+                })
+                .collect::<Result<_, String>>()?;
+            Ok((group.id.clone(), members))
+        })
+        .collect()
+}
+
+/// A refusal's own sentence.
+pub(crate) fn said(error: MantraError) -> String {
+    match error {
+        MantraError::Validation(text) => text,
+        other => other.to_string(),
     }
 }
 
@@ -549,7 +581,7 @@ pub fn explore_surface_in_batches(
                 None => format!("tensor_grid:{points_per_axis}_per_axis"),
                 Some(f) => format!(
                     "tensor_grid:{points_per_axis}_per_axis_by_{}_frames",
-                    f.values.len()
+                    f.values.numbers().len()
                 ),
             },
         ),
@@ -600,22 +632,14 @@ pub fn explore_surface_in_batches(
     };
     let mut axes = Vec::new();
     for spec in &request.axes {
-        let index = ctx
-            .coordinate_labels
-            .iter()
-            .position(|l| l == &spec.coordinate)
-            .ok_or_else(|| {
-                format!(
-                    "axis coordinate {:?} is not a model chart coordinate; available: {:?}",
-                    spec.coordinate, ctx.coordinate_labels
-                )
-            })?;
+        let index = coordinate_index(ctx, "an axis", &spec.target)?;
+        let coordinate = &ctx.coordinates[index];
         let anchor_value = ctx.anchor[index];
         let (min, max) = match spec.range {
-            Some(AxisRange::ChartOffsetFromAnchor { min, max }) => {
-                (anchor_value + min, anchor_value + max)
+            Some(range) => {
+                let [min, max] = range.both_sides(coordinate, anchor_value).map_err(said)?;
+                (min, max)
             }
-            Some(AxisRange::ChartAbsolute { min, max }) => (min, max),
             // fisher_radial: the extent is a radius, not a box.
             None => (anchor_value, anchor_value),
         };
@@ -626,9 +650,10 @@ pub fn explore_surface_in_batches(
             None => Vec::new(),
         };
         axes.push(ResolvedAxis {
-            coordinate: spec.coordinate.clone(),
+            coordinate: coordinate.label.clone(),
+            target: Some(coordinate.target.clone()),
             coordinate_index: index,
-            chart: ctx.charts[index].clone(),
+            chart: coordinate.chart_name().into(),
             anchor_value,
             min,
             max,
@@ -641,18 +666,10 @@ pub fn explore_surface_in_batches(
         DesignSpec::TensorGrid {
             frame: Some(frame), ..
         } => {
-            let index = ctx
-                .coordinate_labels
-                .iter()
-                .position(|l| l == &frame.coordinate)
-                .ok_or_else(|| {
-                    format!(
-                        "frame coordinate {:?} is not a model chart coordinate; available: {:?}",
-                        frame.coordinate, ctx.coordinate_labels
-                    )
-                })?;
-            let (lo, hi) = frame
-                .values
+            let index = coordinate_index(ctx, "the frame", &frame.target)?;
+            let coordinate = &ctx.coordinates[index];
+            let values = frame.values.resolve(coordinate).map_err(said)?;
+            let (lo, hi) = values
                 .iter()
                 .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
                     (a.min(*v), b.max(*v))
@@ -660,13 +677,14 @@ pub fn explore_surface_in_batches(
             axes.insert(
                 0,
                 ResolvedAxis {
-                    coordinate: frame.coordinate.clone(),
+                    coordinate: coordinate.label.clone(),
+                    target: Some(coordinate.target.clone()),
                     coordinate_index: index,
-                    chart: ctx.charts[index].clone(),
+                    chart: coordinate.chart_name().into(),
                     anchor_value: ctx.anchor[index],
                     min: lo,
                     max: hi,
-                    values: frame.values.clone(),
+                    values,
                 },
             );
             true
@@ -689,83 +707,57 @@ pub fn explore_surface_in_batches(
     // which every nuisance coordinate is named exactly once.
     let mut held_base = ctx.anchor.clone();
     if let NuisanceTreatment::MaterializedPoint { values } = &request.nuisance_treatment {
-        let mut seen = vec![false; ctx.coordinate_labels.len()];
+        let mut seen = vec![false; ctx.coordinates.len()];
         for v in values {
-            let index = ctx
-                .coordinate_labels
-                .iter()
-                .position(|l| l == &v.coordinate)
-                .ok_or_else(|| {
-                    format!(
-                        "materialized_point coordinate {:?} is not a model chart coordinate; available: {:?}",
-                        v.coordinate, ctx.coordinate_labels
-                    )
-                })?;
+            let index = coordinate_index(ctx, "materialized_point", &v.target)?;
             if axes.iter().any(|a| a.coordinate_index == index) {
                 return Err(format!(
-                    "materialized_point names {:?}, which is a scanned axis, not a nuisance coordinate",
-                    v.coordinate
+                    "materialized_point names {}, which is a scanned axis, not a nuisance coordinate",
+                    v.target
                 ));
             }
             if seen[index] {
                 return Err(format!(
-                    "materialized_point names {:?} more than once",
-                    v.coordinate
-                ));
-            }
-            if !v.value.is_finite() {
-                return Err(format!(
-                    "materialized_point value for {:?} must be finite",
-                    v.coordinate
+                    "materialized_point names {} more than once",
+                    v.target
                 ));
             }
             seen[index] = true;
-            held_base[index] = v.value;
+            held_base[index] = v
+                .value
+                .resolve(&ctx.coordinates[index])
+                .map_err(|error| format!("materialized_point: {}", said(error)))?;
         }
-        let missing: Vec<&str> = ctx
-            .coordinate_labels
+        let missing: Vec<String> = ctx
+            .coordinates
             .iter()
             .enumerate()
             .filter(|(i, _)| !seen[*i] && !axes.iter().any(|a| a.coordinate_index == *i))
-            .map(|(_, l)| l.as_str())
+            .map(|(_, c)| c.target.to_string())
             .collect();
         if !missing.is_empty() {
             return Err(format!(
-                "materialized_point must state every non-scanned coordinate; missing {missing:?}"
+                "materialized_point must state every non-scanned coordinate; missing {}",
+                missing.join(", ")
             ));
         }
     }
 
-    let mut chart_bounds = vec![(f64::NEG_INFINITY, f64::INFINITY); ctx.coordinate_labels.len()];
+    let mut chart_bounds = vec![(f64::NEG_INFINITY, f64::INFINITY); ctx.coordinates.len()];
     if let Some(p) = &profile {
         for b in &p.bounds {
-            let index = ctx
-                .coordinate_labels
-                .iter()
-                .position(|l| l == &b.coordinate)
-                .ok_or_else(|| {
-                    format!(
-                        "profile bound coordinate {:?} is not a model chart coordinate; available: {:?}",
-                        b.coordinate, ctx.coordinate_labels
-                    )
-                })?;
+            let index = coordinate_index(ctx, "a profile bound", &b.target)?;
             if axes.iter().any(|a| a.coordinate_index == index) {
                 return Err(format!(
-                    "profile bound on {:?}, which is a scanned axis, not a nuisance coordinate",
-                    b.coordinate
+                    "profile bound on {}, which is a scanned axis, not a nuisance coordinate",
+                    b.target
                 ));
             }
-            let (lo, hi) = (
-                b.min.unwrap_or(f64::NEG_INFINITY),
-                b.max.unwrap_or(f64::INFINITY),
-            );
-            if lo.is_nan() || hi.is_nan() || lo >= hi {
-                return Err(format!(
-                    "profile bound on {:?} needs min < max",
-                    b.coordinate
-                ));
-            }
-            chart_bounds[index] = (lo, hi);
+            let [lo, hi] = b
+                .range
+                .sides(&ctx.coordinates[index], ctx.anchor[index])
+                .map_err(|error| format!("profile bound: {}", said(error)))?;
+            chart_bounds[index] = (lo.unwrap_or(f64::NEG_INFINITY), hi.unwrap_or(f64::INFINITY));
         }
     }
 
@@ -784,29 +776,21 @@ pub fn explore_surface_in_batches(
             }
             let mut overrides = Vec::new();
             for v in &st.values {
-                let index = ctx
-                    .coordinate_labels
-                    .iter()
-                    .position(|l| l == &v.coordinate)
-                    .ok_or_else(|| {
-                        format!(
-                            "start {:?} names {:?}, which is not a model chart coordinate; available: {:?}",
-                            st.label, v.coordinate, ctx.coordinate_labels
-                        )
-                    })?;
+                let index = coordinate_index(ctx, &format!("start {:?}", st.label), &v.target)?;
                 if axes.iter().any(|a| a.coordinate_index == index) {
                     return Err(format!(
-                        "start {:?} names {:?}, which is a scanned axis, not a nuisance coordinate",
-                        st.label, v.coordinate
+                        "start {:?} names {}, which is a scanned axis, not a nuisance coordinate",
+                        st.label, v.target
                     ));
                 }
-                if overrides.iter().any(|(i, _)| *i == index) || !v.value.is_finite() {
-                    return Err(format!(
-                        "start {:?}: {:?} is repeated or not finite",
-                        st.label, v.coordinate
-                    ));
+                if overrides.iter().any(|(i, _)| *i == index) {
+                    return Err(format!("start {:?}: {} is repeated", st.label, v.target));
                 }
-                overrides.push((index, v.value));
+                let value = v
+                    .value
+                    .resolve(&ctx.coordinates[index])
+                    .map_err(|error| format!("start {:?}: {}", st.label, said(error)))?;
+                overrides.push((index, value));
             }
             extra_starts.push((st.label.clone(), overrides));
         }
@@ -854,25 +838,31 @@ pub fn explore_surface_in_batches(
             ..
         } => {
             let names: Vec<String> = axes.iter().map(|a| a.coordinate.clone()).collect();
-            crate::morris::plan(&names, groups, &scheme, trajectories, seed)?
-                .into_iter()
-                .enumerate()
-                .map(|(point_id, point)| Planned {
-                    point_id,
-                    grid_index: Vec::new(),
-                    replicate: Some(point.trajectory),
-                    sequence_index: Some(point.step),
-                    role: Some(point.role),
-                    radial: None,
-                    plan_failure: None,
-                    axis_values: point
-                        .unit
-                        .iter()
-                        .zip(&axes)
-                        .map(|(u, axis)| axis.min + (axis.max - axis.min) * u)
-                        .collect(),
-                })
-                .collect()
+            crate::morris::plan(
+                &names,
+                &axis_groups(ctx, &axes, groups)?,
+                &scheme,
+                trajectories,
+                seed,
+            )?
+            .into_iter()
+            .enumerate()
+            .map(|(point_id, point)| Planned {
+                point_id,
+                grid_index: Vec::new(),
+                replicate: Some(point.trajectory),
+                sequence_index: Some(point.step),
+                role: Some(point.role),
+                radial: None,
+                plan_failure: None,
+                axis_values: point
+                    .unit
+                    .iter()
+                    .zip(&axes)
+                    .map(|(u, axis)| axis.min + (axis.max - axis.min) * u)
+                    .collect(),
+            })
+            .collect()
         }
         DesignSpec::ScrambledSobol {
             log2_points,
@@ -971,7 +961,7 @@ pub fn explore_surface_in_batches(
                 profile.is_some(),
                 &names,
                 &idx,
-                &ctx.charts,
+                &ctx.coordinates,
                 &ctx.anchor,
                 metric,
             )?;
@@ -1558,7 +1548,7 @@ pub fn explore_surface_in_batches(
                         evaluand,
                         &names,
                         &ranges,
-                        groups,
+                        &axis_groups(ctx, &axes, groups)?,
                         &scheme,
                         trajectories,
                         &points,
@@ -1630,7 +1620,7 @@ pub fn explore_surface_in_batches(
             failure: anchor_failure,
             unconverged_blocks: anchor_unconverged,
         },
-        coordinate_labels: ctx.coordinate_labels.clone(),
+        coordinate_labels: labels_of(&ctx.coordinates),
         natural_parameter_names: ctx.natural_parameter_names.clone(),
         axes,
         nuisance_treatment: match &request.nuisance_treatment {

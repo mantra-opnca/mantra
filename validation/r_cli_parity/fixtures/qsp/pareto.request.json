@@ -44,18 +44,24 @@
   ],
   "box": [
     {
-      "label": "log_KON",
+      "target": {
+        "kind": "parameter",
+        "id": "KON"
+      },
       "range": {
-        "absolute": [
+        "chart": [
           -3.0,
           1.5
         ]
       }
     },
     {
-      "label": "log_KOFF",
+      "target": {
+        "kind": "parameter",
+        "id": "KOFF"
+      },
       "range": {
-        "absolute": [
+        "chart": [
           -4.0,
           1.5
         ]

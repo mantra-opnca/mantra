@@ -1,15 +1,19 @@
 {
-  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "schema_version": "mantra.surface-exploration-request/v1alpha2",
   "anchor": {
     "kind": "model"
   },
   "axes": [
     {
-      "coordinate": "log_CL",
+      "target": {
+        "kind": "parameter",
+        "id": "CL"
+      },
       "range": {
-        "kind": "chart_offset_from_anchor",
-        "min": -0.3,
-        "max": 0.3
+        "chart_offset": [
+          -0.3,
+          0.3
+        ]
       }
     }
   ],
@@ -17,44 +21,112 @@
     "kind": "materialized_point",
     "values": [
       {
-        "coordinate": "log_V",
-        "value": 2.8219996407582797
+        "target": {
+          "kind": "parameter",
+          "id": "V"
+        },
+        "value": {
+          "chart": 2.8219996407582797
+        }
       },
       {
-        "coordinate": "log_Ka",
-        "value": 0.027617419714609497
+        "target": {
+          "kind": "parameter",
+          "id": "Ka"
+        },
+        "value": {
+          "chart": 0.027617419714609497
+        }
       },
       {
-        "coordinate": "log_SIGMA_ADD",
-        "value": -3.661111402697544
+        "target": {
+          "kind": "parameter",
+          "id": "SIGMA_ADD"
+        },
+        "value": {
+          "chart": -3.661111402697544
+        }
       },
       {
-        "coordinate": "log_SIGMA_PROP",
-        "value": -2.9654037747702215
+        "target": {
+          "kind": "parameter",
+          "id": "SIGMA_PROP"
+        },
+        "value": {
+          "chart": -2.9654037747702215
+        }
       },
       {
-        "coordinate": "omega_log_cholesky_0_0",
-        "value": -1.8470545340085815
+        "target": {
+          "kind": "covariance_factor",
+          "effects": [
+            "ETA_CL",
+            "ETA_CL"
+          ]
+        },
+        "value": {
+          "chart": -1.8470545340085815
+        }
       },
       {
-        "coordinate": "omega_log_cholesky_1_0",
-        "value": 0.0931491577040188
+        "target": {
+          "kind": "covariance_factor",
+          "effects": [
+            "ETA_V",
+            "ETA_CL"
+          ]
+        },
+        "value": {
+          "chart": 0.0931491577040188
+        }
       },
       {
-        "coordinate": "omega_log_cholesky_1_1",
-        "value": -2.061306930800381
+        "target": {
+          "kind": "covariance_factor",
+          "effects": [
+            "ETA_V",
+            "ETA_V"
+          ]
+        },
+        "value": {
+          "chart": -2.061306930800381
+        }
       },
       {
-        "coordinate": "omega_log_cholesky_2_0",
-        "value": 0.0296426622410553
+        "target": {
+          "kind": "covariance_factor",
+          "effects": [
+            "ETA_KA",
+            "ETA_CL"
+          ]
+        },
+        "value": {
+          "chart": 0.0296426622410553
+        }
       },
       {
-        "coordinate": "omega_log_cholesky_2_1",
-        "value": -0.09171661532704481
+        "target": {
+          "kind": "covariance_factor",
+          "effects": [
+            "ETA_KA",
+            "ETA_V"
+          ]
+        },
+        "value": {
+          "chart": -0.09171661532704481
+        }
       },
       {
-        "coordinate": "omega_log_cholesky_2_2",
-        "value": -1.3416863833622819
+        "target": {
+          "kind": "covariance_factor",
+          "effects": [
+            "ETA_KA",
+            "ETA_KA"
+          ]
+        },
+        "value": {
+          "chart": -1.3416863833622819
+        }
       }
     ]
   },

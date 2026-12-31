@@ -1766,7 +1766,7 @@ enum Command {
         output: Option<PathBuf>,
     },
     /// Experimental design over observation times and subject allocation (issues #45, #49): a
-    /// versioned request (`mantra.experimental-design-request/v1alpha2`) declaring the information
+    /// versioned request (`mantra.experimental-design-request/v1alpha3`) declaring the information
     /// operator, criterion, worlds, design space and search, against the template EVENTS. It is a
     /// design artifact distinct from a `design` decision request. With `--bundle` the request,
     /// report, the event document of every exact design the report evaluates (baseline, rounded,
@@ -1820,7 +1820,7 @@ enum Command {
     },
     /// Parameter-space surface exploration (issue #65, stages 1-2): 1D/2D endpoint-inclusive slices,
     /// scrambled-Sobol' designs over up to 10 axes, and nuisance profiles of the observed-data `LaplaceContinuous` objective, from a versioned
-    /// `mantra.surface-exploration-request/v1alpha1`. A request with `anchor.kind = fit_report`
+    /// `mantra.surface-exploration-request/v1alpha2`. A request with `anchor.kind = fit_report`
     /// needs `--fit-report`. With `--bundle` the request, report and NDJSON point table are
     /// written as a hash-verified run bundle.
     Explore {
@@ -2228,7 +2228,7 @@ enum Command {
     },
     /// Local identifiability assessment of a model and event design (issue #61): classifies the
     /// directions of a *named* information operator as null, weak or informed from a versioned
-    /// `mantra.identifiability-request/v1alpha1`, and never states an unqualified "identifiable".
+    /// `mantra.identifiability-request/v1alpha2`, and never states an unqualified "identifiable".
     /// `mode = post_fit` anchors at the fitted point of `--fit-report`.
     Identifiability {
         #[command(flatten)]
@@ -2541,7 +2541,7 @@ enum Command {
         /// typical profile from one fit).
         #[arg(long, requires = "bundle")]
         output_trace_request: Vec<PathBuf>,
-        /// Issue #306: a `mantra.global-search-request/v1alpha1` document, required by the
+        /// Issue #306: a `mantra.global-search-request/v1alpha2` document, required by the
         /// global searches (`--optimizer gage`, `cma-es` or `multistart`) and refused for every
         /// other optimizer: the searched chart coordinates and their boxes, the algorithm and its
         /// operators, the budget, seed and stop tests, and an optional basin inventory and local
@@ -3509,10 +3509,10 @@ fn resolve_attempt_seeds(
     population: &data::SegmentedPopulation,
 ) -> Result<()> {
     use fit::global_search::{SearchAlgorithm, SeedProvenance};
-    let labels: Vec<String> = request
+    let targets: Vec<model::CoordinateTarget> = request
         .coordinates
         .iter()
-        .map(|coordinate| coordinate.label.clone())
+        .map(|coordinate| coordinate.target.clone())
         .collect();
     let injections = match &mut request.algorithm {
         SearchAlgorithm::Gage(spec) => &mut spec.engineering.seeded_injection,
@@ -3545,7 +3545,7 @@ fn resolve_attempt_seeds(
         );
         let seeded = fitted::with_fitted_model(package, &fitted.model);
         let plan = seeded.compile().map_err(anyhow::Error::msg)?;
-        injection.seed.values = fit::global_search::seed_values_at(&plan, population, &labels)
+        injection.seed.values = fit::global_search::seed_values_at(&plan, population, &targets)
             .map_err(anyhow::Error::msg)?;
     }
     Ok(())
@@ -4662,6 +4662,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/model_authoring/reports/review_oral.json",
                     "validation/model_authoring/reports/review_covariate_events.json",
                 ],
+            ),
+            (
+                "model-coordinates.schema.json",
+                &["validation/model_authoring/reports/coordinates_box.json"],
             ),
             (
                 "model-review-v1alpha1.schema.json",

@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+pub use mantra_model::chart_coordinate::{CoordinateRange, CoordinateTarget, ScaledValue};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -12,7 +13,10 @@ use serde::{Deserialize, Serialize};
 use crate::OptimizerKind;
 
 /// The schema version a request declares.
-pub const GLOBAL_SEARCH_REQUEST_SCHEMA: &str = "mantra.global-search-request/v1alpha1";
+pub const GLOBAL_SEARCH_REQUEST_SCHEMA: &str = "mantra.global-search-request/v1alpha2";
+/// The version that named coordinates by label. It is read, so that a recorded result opens; its
+/// labels are refused where they are resolved, with the typed form to write.
+pub const GLOBAL_SEARCH_REQUEST_SCHEMA_V1ALPHA1: &str = "mantra.global-search-request/v1alpha1";
 
 /// A population search over the chart coordinates of a population model.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -21,7 +25,7 @@ pub struct GlobalSearchRequest {
     pub schema_version: String,
     /// The search algorithm and its operators. Must agree with the optimizer the fit names.
     pub algorithm: SearchAlgorithm,
-    /// The searched coordinates, each with its box in chart coordinates. Every coordinate the
+    /// The searched coordinates, each with its box. Every coordinate the
     /// model has and this list does not name is held at the package's value.
     pub coordinates: Vec<CoordinateBox>,
     /// What a coordinate the search does not name is held at.
@@ -226,25 +230,16 @@ impl SearchAlgorithm {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CoordinateBox {
-    /// The model's own chart label (`log_CL`, `omega_log_cholesky_1_0`, ...), as `mantra explore`
-    /// names it.
-    pub label: String,
+    /// The declared parameter or random effect the coordinate moves.
+    #[serde(alias = "label")]
+    pub target: CoordinateTarget,
+    /// The box, on the scale it states. A search needs both sides.
     pub range: CoordinateRange,
     /// The unit this coordinate is searched in, for a coordinate with no unit of its own (the
     /// identity chart of a `real`-domain fixed effect), which is refused without one. Refused on
     /// a coordinate whose chart already has a unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<f64>,
-}
-
-/// A box side pair in chart coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum CoordinateRange {
-    /// `[low, high]` in chart coordinates.
-    Absolute([f64; 2]),
-    /// `[low, high]` added to the package's value of the coordinate.
-    Offset([f64; 2]),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -307,7 +302,7 @@ pub struct PolishSpec {
 #[serde(deny_unknown_fields)]
 pub struct SeedPoint {
     pub provenance: SeedProvenance,
-    /// One value per searched coordinate, in chart coordinates. A seed outside the box is
+    /// One value per searched coordinate, each with the scale it is on. A seed outside the box is
     /// refused, never clipped.
     pub values: Vec<SeedValue>,
 }
@@ -315,8 +310,9 @@ pub struct SeedPoint {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SeedValue {
-    pub label: String,
-    pub value: f64,
+    #[serde(alias = "label")]
+    pub target: CoordinateTarget,
+    pub value: ScaledValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -448,8 +444,9 @@ pub struct Engineering {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScaleProfileSpec {
-    /// A searched coordinate on the log chart of a positive fixed parameter (`log_V`).
-    pub coordinate: String,
+    /// A searched positive fixed parameter.
+    #[serde(alias = "coordinate")]
+    pub target: CoordinateTarget,
     pub rule: ScaleProfileRule,
 }
 
@@ -692,7 +689,12 @@ impl GlobalSearchRequest {
     /// The checks that need no model: the schema version, finite and ordered ranges, positive
     /// sizes, probabilities, a population that has room for its injections.
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version != GLOBAL_SEARCH_REQUEST_SCHEMA {
+        if ![
+            GLOBAL_SEARCH_REQUEST_SCHEMA,
+            GLOBAL_SEARCH_REQUEST_SCHEMA_V1ALPHA1,
+        ]
+        .contains(&self.schema_version.as_str())
+        {
             return Err(MantraError::Validation(format!(
                 "global search request schema_version must be {GLOBAL_SEARCH_REQUEST_SCHEMA}, got \
                  {}",
@@ -706,24 +708,24 @@ impl GlobalSearchRequest {
         }
         let mut seen = BTreeSet::new();
         for coordinate in &self.coordinates {
-            if !seen.insert(coordinate.label.as_str()) {
+            if !seen.insert(&coordinate.target) {
                 return Err(MantraError::Validation(format!(
                     "global search: coordinate {} is named twice",
-                    coordinate.label
+                    coordinate.target
                 )));
             }
-            let [low, high] = match coordinate.range {
-                CoordinateRange::Absolute(side) | CoordinateRange::Offset(side) => side,
-            };
-            if !(low.is_finite() && high.is_finite() && low < high) {
+            coordinate
+                .range
+                .validate(&format!("global search: the box of {}", coordinate.target))?;
+            if coordinate.range.declared().iter().any(Option::is_none) {
                 return Err(MantraError::Validation(format!(
-                    "global search: the box of {} must be finite with low < high, got [{low}, \
-                     {high}]",
-                    coordinate.label
+                    "global search: the box of {} has an open side; a search samples inside its \
+                     box, so it needs both",
+                    coordinate.target
                 )));
             }
             if let Some(scale) = coordinate.scale {
-                finite_positive(scale, &format!("the scale of {}", coordinate.label))?;
+                finite_positive(scale, &format!("the scale of {}", coordinate.target))?;
             }
         }
         if self.budget.evaluations == 0 {

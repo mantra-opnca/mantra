@@ -67,7 +67,7 @@ fn request(direction: [f64; 3]) -> DirectionalProfileRequest {
             .iter()
             .zip(direction)
             .map(|(coordinate, component)| DirectionComponent {
-                coordinate: (*coordinate).into(),
+                target: CoordinateTarget::parameter(*coordinate),
                 component,
             })
             .collect(),
@@ -89,10 +89,10 @@ fn run(
     let natural = |c: &[f64]| Ok(c.to_vec());
     let ctx = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        coordinates: ["x", "y", "z"].map(ChartCoordinate::unmodelled).to_vec(),
         natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
         anchor,
-        charts: vec!["identity".into(); 3],
+        plan: None,
         evaluand_description: "analytic quadratic plus a cubic in t".into(),
         gradient_objective: None,
         objective_name: None,
@@ -190,18 +190,17 @@ fn bounds_extra_starts_and_unknown_or_zero_directions_are_rejected() {
     let objective = surface(u);
     let mut with_bounds = request([1.0, 0.0, 0.0]);
     with_bounds.profile.bounds = vec![ChartBound {
-        coordinate: "y".into(),
-        min: Some(-1.0),
-        max: None,
+        target: CoordinateTarget::parameter("y"),
+        range: CoordinateRange::Chart([Some(-1.0), None]),
     }];
     assert!(run(&with_bounds, &objective, vec![0.0; 3])
         .unwrap_err()
         .contains("bounds"));
     let mut unknown = request([1.0, 0.0, 0.0]);
-    unknown.direction[0].coordinate = "w".into();
+    unknown.direction[0].target = CoordinateTarget::parameter("w");
     assert!(run(&unknown, &objective, vec![0.0; 3])
         .unwrap_err()
-        .contains("not a model chart coordinate"));
+        .contains("no coordinate for w"));
     assert!(run(&request([0.0, 0.0, 0.0]), &objective, vec![0.0; 3])
         .unwrap_err()
         .contains("zero vector"));

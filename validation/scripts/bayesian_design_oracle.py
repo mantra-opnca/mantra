@@ -122,10 +122,11 @@ def proper_variance_factors():
 
 
 def request(groups, prior_doc, theta, interest=None, start=0.0):
-    coords = [{"label": "THETA", "natural_value": theta}, {"label": "BETA", "natural_value": TRUTH["BETA"]},
-              {"label": "log_SIGMA_ADD", "natural_value": TRUTH["SIGMA_ADD"]},
-              {"label": "omega_log_cholesky_0_0", "natural_value": TRUTH["OMEGA"]}]
-    r = {"schema_version": "mantra.experimental-design-request/v1alpha2",
+    coords = [{"target": {"kind": "parameter", "id": "THETA"}, "natural_value": theta},
+              {"target": {"kind": "parameter", "id": "BETA"}, "natural_value": TRUTH["BETA"]},
+              {"target": {"kind": "parameter", "id": "SIGMA_ADD"}, "natural_value": TRUTH["SIGMA_ADD"]},
+              {"target": {"kind": "variance", "effect": "ETA"}, "natural_value": TRUTH["OMEGA"]}]
+    r = {"schema_version": "mantra.experimental-design-request/v1alpha3",
          "information": {"operator": {"kind": "first_order_fisher_rao", "variant": "full"},
                          "local_point": {"coordinates": coords}},
          "design": {"horizon": {"start": start, "end": 8.0}, "groups": [
@@ -140,7 +141,7 @@ def request(groups, prior_doc, theta, interest=None, start=0.0):
         r["design"]["tie_orders"] = {s["id"]: 1 for g in r["design"]["groups"] for s in g["samples"]
                                      if s["time"] == 0.0}
     if interest:
-        r["parameters"] = {"treatment": {"treatment": "schur_complement", "interest": interest}}
+        r["parameters"] = {"treatment": {"treatment": "schur_complement", "interest": [{"kind": "parameter", "id": i} for i in interest]}}
     if prior_doc is not None:
         r["analysis_prior"] = prior_doc
     return r

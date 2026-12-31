@@ -126,7 +126,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `random_effects::*` | a diagnostics report (and its events) | `random-effects D [--view distribution\|qq\|covariate] [--level subject\|occasion]` |
 | `simulation::simulated_observations` | a simulation report | `simulation S [--subject] [--replicate] [--values predictions]` |
 | `fit::fit_trace`, `fit::trace_of_result` | a fit result's iterations | `trace FIT` |
-| `posterior::posterior_trace` | a posterior sample's retained draws, their digest checked (issue #487) | `posterior-trace STAGE\|BUNDLE --coordinate NAME [--transform exp] [--label TEXT] [--y-min A --y-max B] [--layout overlay\|panels]` |
+| `posterior::posterior_trace` | a posterior sample's retained draws, their digest checked (issue #487) | `posterior-trace STAGE\|BUNDLE --coordinate TARGET [--transform natural] [--label TEXT] [--y-min A --y-max B] [--layout overlay\|panels]` |
 | `diagnostics::residual_histogram`, `residual_qq` | a diagnostics report | `residual-histogram D`, `residual-qq D` |
 | `uncertainty::forest`, `correlation`, `spectrum` | parameter uncertainty reports | `forest U...`, `correlation U`, `spectrum U` |
 | `forest::exposure_rows` + `forest::forest` | derived metric reports, one per scenario | `exposure-forest --source L=M... --reference L` |

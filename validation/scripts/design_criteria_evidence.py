@@ -28,6 +28,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+from request_targets import omega_point, parameter
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DIR = ROOT / "validation/design_criteria"
@@ -60,8 +61,8 @@ def events(times):
 sm = model["scientific_model"]
 values = {p["id"]: p["value"] for p in sm["parameters"]}
 omega = sm["random_effects"][0]["covariance"]
-coordinates = [{"label": f"log_{k}", "natural_value": values[k]} for k in ("CL", "V", "Ka", "SIGMA_ADD", "SIGMA_PROP")]
-coordinates += [{"label": f"omega_log_cholesky_{a}_{b}", "natural_value": omega[a][b]} for a in range(3) for b in range(a + 1)]
+coordinates = [{"target": parameter(k), "natural_value": values[k]} for k in ("CL", "V", "Ka", "SIGMA_ADD", "SIGMA_PROP")]
+coordinates += omega_point(sm["random_effects"][0])
 FIXED = ["log_CL", "log_V", "log_Ka"]
 AUC = {
     "schema_version": "mantra.derived-metric-request/v1alpha1",
@@ -74,7 +75,10 @@ AUC = {
 
 
 def request(spec, times, mode="optimize", singularity=None, reference=None):
-    chart, treatment, interest, base = spec["chart"], spec["treatment"], spec["interest"], spec["base"]
+    chart, treatment, base = spec["chart"], spec["treatment"], spec["base"]
+    # Every criterion's interest is the three structural parameters, on the operator's scale or
+    # their own (`chart`).
+    interest = [parameter(k) for k in ("CL", "V", "Ka")] if spec["interest"] else None
     parameters = {"chart": chart, "treatment": {"treatment": {"full": "full", "schur": "schur_complement",
                                                               "principal": "principal_block"}[treatment]}}
     if interest:
@@ -82,14 +86,14 @@ def request(spec, times, mode="optimize", singularity=None, reference=None):
     if base == "d":
         criterion = {"kind": "d"}
     elif base == "a":
-        criterion = {"kind": "a", "weight": {"labels": interest, "values": spec["weight"]}}
+        criterion = {"kind": "a", "weight": {"targets": interest, "values": spec["weight"]}}
     elif spec.get("estimand"):
         criterion = {"kind": "c", "contrast": {"source": "estimand", "estimand": spec["estimand"]}}
     else:
-        criterion = {"kind": "c", "contrast": {"source": "explicit", "labels": interest, "values": spec["contrast"]}}
+        criterion = {"kind": "c", "contrast": {"source": "explicit", "targets": interest, "values": spec["contrast"]}}
     samples = [{"id": f"s{i + 1}", "time": t} for i, t in enumerate(times)]
     out = {
-        "schema_version": "mantra.experimental-design-request/v1alpha2",
+        "schema_version": "mantra.experimental-design-request/v1alpha3",
         "information": {"operator": {"kind": "first_order_fisher_rao", "variant": "full"},
                         "local_point": {"coordinates": coordinates}},
         "parameters": parameters,

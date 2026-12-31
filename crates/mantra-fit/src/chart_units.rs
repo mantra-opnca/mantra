@@ -30,6 +30,7 @@
 //! `p = 0` it exists to reach, no scale of its own and no information (the chart's Jacobian is
 //! zero there), so the lift of the ridge is what keeps its metric entry positive.
 
+pub(crate) use mantra_model::chart_coordinate::ChartBlock;
 use mantra_model::{ExecutableModelPlan, ParameterDomain};
 use mantra_types::{MantraError, Result};
 
@@ -230,30 +231,9 @@ pub fn frem_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
 /// `[fixed; residual; omega; pi; rho; sigma_group per tier]`, then a fitted mixture's weights. For
 /// a single-level plan the occasion and group blocks are empty.
 pub fn laplace_closure_chart_units(plan: &ExecutableModelPlan) -> Result<Vec<ChartUnit>> {
-    let mut blocks = vec![
-        ChartBlock::Fixed,
-        ChartBlock::Residual,
-        ChartBlock::Omega,
-        ChartBlock::Frem,
-        ChartBlock::Pi,
-        ChartBlock::Rho,
-    ];
-    blocks.extend((0..plan.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+    let mut blocks = plan.theta_blocks();
     blocks.push(ChartBlock::MixtureWeights);
     chart_units_in(plan, &blocks)
-}
-
-/// One block of a chart, for [`chart_units_in`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ChartBlock {
-    Fixed,
-    Omega,
-    Frem,
-    Pi,
-    Rho,
-    GroupSigma { tier: usize },
-    Residual,
-    MixtureWeights,
 }
 
 /// The units of a whole chart whose blocks are `blocks`, in that order, at `plan`.

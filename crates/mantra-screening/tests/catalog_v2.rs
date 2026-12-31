@@ -217,6 +217,7 @@ fn a_lumped_iov_proposal_is_screened_through_every_stage() {
         "iov_lumped_kappa",
         "clearance may vary between dosing occasions",
         vec![TransformOperation::AddIovLumped {
+            effects: None,
             id: "CL_IOV".into(),
             individual_parameter: "CL_i".into(),
             block: "IIV".into(),

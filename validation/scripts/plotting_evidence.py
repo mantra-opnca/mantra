@@ -226,8 +226,8 @@ def builds(root):
         ("fit_trace", ["trace", bundle]),
         # Issue #487: two samplers' short runs of one posterior on one scale; both unqualified.
         *[(f"posterior_trace_{name}",
-           ["posterior-trace", f"validation/plotting/fixtures/posterior_{name}.json", "--coordinate", "log_CL",
-            "--transform", "exp", "--label", "Clearance (L/h)", "--y-min", "2.5", "--y-max", "7"])
+           ["posterior-trace", f"validation/plotting/fixtures/posterior_{name}.json", "--coordinate", "CL",
+            "--transform", "natural", "--label", "Clearance (L/h)", "--y-min", "2.5", "--y-max", "7"])
           for name in ["nuts", "metropolis_gibbs"]],
         ("residual_histogram", ["residual-histogram", bundle, "--kind", "cwres"]),
         ("residual_qq", ["residual-qq", bundle, "--kind", "cwres"]),

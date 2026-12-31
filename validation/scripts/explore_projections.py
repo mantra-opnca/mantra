@@ -31,7 +31,7 @@ BINS = 6
 req = json.loads((FIX / "gradient_activity.request.json").read_text())
 req["design"] = {"kind": "scrambled_sobol", "log2_points": 9, "replicates": 1, "seed": 20260930}
 for a in req["axes"]:
-    a["range"] = {"kind": "chart_offset_from_anchor", "min": -0.5, "max": 0.5}
+    a["range"] = {"chart_offset": [-0.5, 0.5]}
 req["summaries"] = [{"kind": "projections", "evaluand": "population_nll", "bins": BINS}]
 (FIX / "projections.request.json").write_bytes((json.dumps(req, indent=2) + "\n").encode())
 

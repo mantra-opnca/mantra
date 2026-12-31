@@ -27,8 +27,9 @@ mod group_occasion;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::any_fit::{fit_any, AnyFitResult, LatentStructureSettings};
-use mantra_fit::global_search::{CoordinateBox, CoordinateRange};
+use mantra_fit::global_search::{CoordinateBox, CoordinateRange, CoordinateTarget};
 use mantra_fit::{ConventionalTrustRegion, FitConfig, OptimizerKind, TrustRegionStep};
+use mantra_model::chart_coordinate::ChartCoordinate;
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -54,12 +55,12 @@ fn fixture(root: &std::path::Path) -> (ExecutableModelPlan, SegmentedPopulation)
     (plan, population)
 }
 
-fn boxed(labels: &[String]) -> Vec<CoordinateBox> {
-    labels
+fn boxed(chart: &[ChartCoordinate]) -> Vec<CoordinateBox> {
+    chart
         .iter()
-        .map(|label| CoordinateBox {
-            label: label.clone(),
-            range: CoordinateRange::Offset([-WIDE, WIDE]),
+        .map(|coordinate| CoordinateBox {
+            target: coordinate.target.clone(),
+            range: CoordinateRange::chart_offset(-WIDE, WIDE),
             scale: None,
         })
         .collect()
@@ -131,15 +132,15 @@ fn row(
     case: &str,
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
-    labels: &[String],
+    chart: &[ChartCoordinate],
 ) -> Value {
     let policy = cohorts::policy();
     let riemannian = fit(plan, population, &policy, &cohorts::config());
-    let conventional = fit(plan, population, &policy, &conventional(boxed(labels)));
+    let conventional = fit(plan, population, &policy, &conventional(boxed(chart)));
     let (largest, coordinate) = largest_difference(&conventional, &riemannian);
     json!({
         "case": case,
-        "coordinates": labels.len(),
+        "coordinates": chart.len(),
         "riemannian": summary(&riemannian),
         "conventional": summary(&conventional),
         "objective_gap": conventional.objective() - riemannian.objective(),
@@ -148,13 +149,15 @@ fn row(
     })
 }
 
-fn log_value(model: &mantra_model::ScientificModel, label: &str) -> f64 {
-    let id = label.strip_prefix("log_").expect("a logged fixed effect");
+fn log_value(model: &mantra_model::ScientificModel, coordinate: &ChartCoordinate) -> f64 {
+    let CoordinateTarget::Parameter { id } = &coordinate.target else {
+        panic!("{} is not a parameter", coordinate.target);
+    };
     mantra_types::math::ln(
         model
             .parameters
             .iter()
-            .find(|parameter| parameter.id.0 == id)
+            .find(|parameter| parameter.id == *id)
             .expect("the parameter")
             .value,
     )
@@ -166,25 +169,22 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     let (plan, population) = fixture(&root);
-    let labels = mantra_information::theta_parameter_names(&plan);
-    let mut rows = vec![row("single_level", &plan, &population, &labels)];
+    let chart = plan.chart_coordinates(&plan.theta_blocks());
+    let mut rows = vec![row("single_level", &plan, &population, &chart)];
     for case in cohorts::cases() {
-        let labels = match case.name {
-            "group_chain" => mantra_information::group_chain_theta_parameter_names(&case.plan),
-            _ => mantra_information::theta_parameter_names(&case.plan),
-        };
-        rows.push(row(case.name, &case.plan, &case.population, &labels));
+        let chart = case.plan.chart_coordinates(&case.plan.theta_blocks());
+        rows.push(row(case.name, &case.plan, &case.population, &chart));
     }
 
     // A side halfway from the start to the logged parameter the fit moves furthest.
     let policy = cohorts::policy();
     let reference = fit(&plan, &population, &policy, &cohorts::config());
-    let label = labels
+    let label = chart
         .iter()
-        .filter(|label| label.starts_with("log_"))
+        .filter(|c| matches!(c.target, CoordinateTarget::Parameter { .. }) && c.is_log())
         .max_by(|a, b| {
-            let moved = |label: &str| {
-                (log_value(reference.model(), label) - log_value(&plan.model, label)).abs()
+            let moved = |c: &ChartCoordinate| {
+                (log_value(reference.model(), c) - log_value(&plan.model, c)).abs()
             };
             moved(a).total_cmp(&moved(b))
         })
@@ -198,17 +198,17 @@ fn main() {
     } else {
         [side, start + 5.0]
     };
-    let mut bounds = boxed(&labels);
-    bounds.retain(|bound| bound.label != label);
+    let mut bounds = boxed(&chart);
+    bounds.retain(|bound| bound.target != label.target);
     bounds.push(CoordinateBox {
-        label: label.clone(),
-        range: CoordinateRange::Absolute(range),
+        target: label.target.clone(),
+        range: CoordinateRange::chart(range[0], range[1]),
         scale: None,
     });
     let held = fit(&plan, &population, &policy, &conventional(bounds));
     let held_at = log_value(held.model(), &label);
     let binding = json!({
-        "coordinate": label,
+        "coordinate": label.label,
         "start": start,
         "unconstrained_optimum": optimum,
         "side": side,
@@ -229,7 +229,7 @@ fn main() {
                 num_threads: Some(count),
                 ..cohorts::policy()
             };
-            let result = fit(&plan, &population, &policy, &conventional(boxed(&labels)));
+            let result = fit(&plan, &population, &policy, &conventional(boxed(&chart)));
             let bytes = serde_json::to_vec(&result).expect("serializes");
             json!({
                 "threads": count,

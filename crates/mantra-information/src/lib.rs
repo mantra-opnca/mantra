@@ -93,7 +93,8 @@ pub use group_population_closure::{
 
 mod group_chain_population_closure;
 pub use group_chain_population_closure::{
-    group_chain_model_at_theta, group_chain_theta_coordinates, group_chain_theta_parameter_names,
+    group_chain_model_at_theta, group_chain_theta_coordinate_targets,
+    group_chain_theta_coordinates, group_chain_theta_parameter_names,
     population_group_chain_laplace_nll_closure, population_group_chain_laplace_nll_closure_batched,
     GroupChainLaplaceClosure, GroupChainPopulationClosure,
 };

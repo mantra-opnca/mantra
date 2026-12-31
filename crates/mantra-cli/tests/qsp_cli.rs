@@ -171,10 +171,10 @@ fn a_qsp_profile_is_written_under_the_objective_name() {
     );
     let request = |summaries: serde_json::Value| {
         serde_json::json!({
-            "schema_version": "mantra.surface-exploration-request/v1alpha1",
+            "schema_version": "mantra.surface-exploration-request/v1alpha2",
             "anchor": {"kind": "fit_report"},
-            "axes": [{"coordinate": "log_KON",
-                      "range": {"kind": "chart_offset_from_anchor", "min": -0.2, "max": 0.2}}],
+            "axes": [{"target": {"kind": "parameter", "id": "KON"},
+                      "range": {"chart_offset": [-0.2, 0.2]}}],
             "nuisance_treatment": {"kind": "held_at_anchor"},
             "evaluands": [{"id": "objective", "kind": "supplied_objective"}],
             "design": {"kind": "tensor_grid", "points_per_axis": 3},
@@ -589,7 +589,7 @@ fn a_calibration_posterior_is_drawn_under_its_digest_and_refused_as_a_population
         "posterior-trace",
         &result,
         "--coordinate",
-        "log_KON",
+        "KON",
         "--output",
         &trace,
     ];
@@ -597,7 +597,7 @@ fn a_calibration_posterior_is_drawn_under_its_digest_and_refused_as_a_population
     let figure: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&trace).unwrap()).unwrap();
     assert_eq!(figure["schema_version"], "mantra.plot-spec/v1alpha2");
-    assert!(figure.to_string().contains("log_KON"));
+    assert!(figure.to_string().contains("KON (log scale)"));
 
     let refused = mantra(&["simulate", MODEL, EVENTS, "--posterior-sample", &result]);
     assert!(!refused.status.success());

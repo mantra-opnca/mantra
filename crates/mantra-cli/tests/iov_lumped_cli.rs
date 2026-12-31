@@ -262,7 +262,14 @@ fn a_lumped_model_and_its_occasion_twin_are_one_model() {
         &variance[..],
     ]
     .concat();
-    let lumped = fit("lumped", &[&lumped[..], &["--max-groups", "3"]].concat());
+    let lumped = fit(
+        "lumped",
+        &[
+            &lumped[..],
+            &["--max-groups", "3", "--effects", "first,second,third"],
+        ]
+        .concat(),
+    );
     let occasion = ["add-occasion-effect", "KAPPA_CL", "CL_i", "--block", "IOV"];
     let occasion = fit("occasion", &[&occasion[..], &variance].concat());
     std::fs::remove_dir_all(&dir).unwrap();
@@ -273,6 +280,11 @@ fn a_lumped_model_and_its_occasion_twin_are_one_model() {
     let covariance = |block: &Value| -> Vec<Vec<f64>> {
         serde_json::from_value(block["covariance"].clone()).unwrap()
     };
+    let effects = block(&lumped, 0)["effects"].clone();
+    assert_eq!(
+        effects.as_array().unwrap()[3..],
+        ["first", "second", "third"]
+    );
     let omega = covariance(&block(&lumped, 0));
     assert_eq!(omega.len(), 6);
     for (occasion, row) in omega.iter().enumerate().skip(3) {

@@ -22,6 +22,7 @@
 use super::{chain, group_hub, group_occasion};
 use mantra_data::SegmentedPopulation;
 use mantra_fit::FitConfig;
+use mantra_model::chart_coordinate::{ChartBlock, CoordinateTarget};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 
 /// The objective two optima share, in nats: two orders of magnitude below a unit change of the
@@ -54,8 +55,17 @@ pub struct Case {
     pub name: &'static str,
     pub plan: ExecutableModelPlan,
     pub population: SegmentedPopulation,
-    /// The structure's own variance coordinate, in its closure chart's labels.
-    pub variance: &'static str,
+    /// The chart block of the structure's own variance.
+    pub variance: ChartBlock,
+}
+
+impl Case {
+    /// The structure's own variance, as a request names it.
+    pub fn variance_target(&self) -> CoordinateTarget {
+        self.plan.chart_coordinates(&[self.variance])[0]
+            .target
+            .clone()
+    }
 }
 
 /// The four structures, in the order a report lists them.
@@ -72,7 +82,7 @@ pub fn cases() -> Vec<Case> {
                 go::TRUE_PI_VAR * 2.0,
             ),
             population: go::generate_population(31, 4, 5),
-            variance: "pi_log_cholesky_0_0",
+            variance: ChartBlock::Pi,
         },
         Case {
             name: "group",
@@ -84,7 +94,7 @@ pub fn cases() -> Vec<Case> {
                 group_hub::INDIVIDUAL_TRUE_GROUP_VARIANCE * 2.0,
             ),
             population: group_hub::individual_cohort(17, 6, 5),
-            variance: "sigma_group_log_cholesky_0_0",
+            variance: ChartBlock::GroupSigma { tier: 0 },
         },
         Case {
             name: "group_occasion",
@@ -97,7 +107,7 @@ pub fn cases() -> Vec<Case> {
                 go::TRUE_SIGMA_GROUP_VAR * 2.0,
             ),
             population: go::generate_population(31, 4, 5),
-            variance: "sigma_group_log_cholesky_0_0",
+            variance: ChartBlock::GroupSigma { tier: 0 },
         },
         Case {
             name: "group_chain",
@@ -112,7 +122,7 @@ pub fn cases() -> Vec<Case> {
             .compile()
             .unwrap(),
             population: chain::generate_population(7),
-            variance: "sigma_tier1_log_cholesky_0_0",
+            variance: ChartBlock::GroupSigma { tier: 1 },
         },
     ]
 }

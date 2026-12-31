@@ -40,7 +40,7 @@ def mantra(*args):
 
 
 def explore(name, axes, design, summaries, nuisance="held_at_anchor"):
-    req = {"schema_version": "mantra.surface-exploration-request/v1alpha1", "anchor": {"kind": "model"},
+    req = {"schema_version": "mantra.surface-exploration-request/v1alpha2", "anchor": {"kind": "model"},
            "axes": axes, "nuisance_treatment": {"kind": nuisance}, "evaluands": [EVALUAND], "design": design,
            "summaries": summaries}
     path = FIX / f"{name}.request.json"
@@ -52,11 +52,11 @@ def explore(name, axes, design, summaries, nuisance="held_at_anchor"):
 
 
 def axis(c, lo=-0.2, hi=0.2):
-    return {"coordinate": c, "range": {"kind": "chart_offset_from_anchor", "min": lo, "max": hi}}
+    return {"target": {"kind": "parameter", "id": c}, "range": {"chart_offset": [lo, hi]}}
 
 
 # ---- 1. envelope gradient vs finite difference of the profile -------------------------------------
-rep, pts = explore("followup_profiled_activity", [axis("log_CL")],
+rep, pts = explore("followup_profiled_activity", [axis("CL")],
                    {"kind": "scrambled_sobol", "log2_points": 3, "replicates": 1, "seed": 20261001},
                    [{"kind": "gradient_activity", "evaluand": "population_nll"}], nuisance="profiled")
 ga = rep["summaries"][0]
@@ -65,7 +65,7 @@ H = 1e-3
 rows, worst = [], 0.0
 for p in pts:
     x = p["axis_values"][0]
-    r2, g = explore("followup_fd", [{"coordinate": "log_CL", "range": {"kind": "chart_absolute", "min": x - H, "max": x + H}}],
+    r2, g = explore("followup_fd", [{"target": {"kind": "parameter", "id": "CL"}, "range": {"chart": [x - H, x + H]}}],
                     {"kind": "tensor_grid", "points_per_axis": 3}, [], nuisance="profiled")
     assert r2["denominators"]["failed"] == 0 and r2["denominators"]["profile_not_converged"] == 0
     fd = (g[2]["value"] - g[0]["value"]) / (2 * H)
@@ -74,7 +74,7 @@ for p in pts:
     rows.append((x, env, fd))
 assert worst < 1e-4, f"envelope gradient vs finite-difference profile slope: {worst}"
 # the profile's activity is a different quantity from the held-at-anchor one (nuisance coordinates move to their optimum)
-held_rep, _ = explore("followup_held_activity", [axis("log_CL")],
+held_rep, _ = explore("followup_held_activity", [axis("CL")],
                       {"kind": "scrambled_sobol", "log2_points": 3, "replicates": 1, "seed": 20261001},
                       [{"kind": "gradient_activity", "evaluand": "population_nll"}])
 held_c, prof_c = held_rep["summaries"][0]["matrix"][0][0], ga["matrix"][0][0]
@@ -82,7 +82,7 @@ assert abs(prof_c - held_c) > 0.1 * held_c, (prof_c, held_c)
 
 # ---- 2. df = 3 Sobol' confidence set ------------------------------------------------------------------
 LEVEL = 0.95
-cs_rep, cs_pts = explore("followup_sobol_set", [axis("log_CL", -0.3, 0.3), axis("log_V", -0.3, 0.3), axis("log_Ka", -0.3, 0.3)],
+cs_rep, cs_pts = explore("followup_sobol_set", [axis("CL", -0.3, 0.3), axis("V", -0.3, 0.3), axis("Ka", -0.3, 0.3)],
                          {"kind": "scrambled_sobol", "log2_points": 8, "replicates": 1, "seed": 20261001},
                          [{"kind": "profile_confidence_set", "evaluand": "population_nll", "level": LEVEL}],
                          nuisance="profiled")
@@ -96,7 +96,7 @@ assert s["lower_crossing"] is None and s["reference_minimum_source"] in (
     "anchor_objective", "design_minimum_may_exceed_true_minimum")
 
 # ---- 3. bootstrap SE vs replicate spread ---------------------------------------------------------------
-three = [axis(c, -0.25, 0.25) for c in ("log_CL", "log_V", "log_Ka")]
+three = [axis(c, -0.25, 0.25) for c in ("CL", "V", "Ka")]
 boot_rep, _ = explore("followup_sobol_bootstrap", three,
                       {"kind": "saltelli_sobol", "log2_points": 8, "replicates": 1, "seed": 20261001},
                       [{"kind": "sobol_indices", "evaluand": "population_nll",

@@ -620,7 +620,7 @@ marginal fit refuse it by its objective name.
     recorded in the search report's `local_searches`. `crates/mantra-qsp/tests/search.rs` holds its
     result to the local fit's optimum and its bytes across threads.
 - **Profiles** (#65, `mantra qsp profile`) run the explorer's own grid engine on the declared
-  objective. The request is an ordinary `mantra.surface-exploration-request/v1alpha1` whose one
+  objective. The request is an ordinary `mantra.surface-exploration-request/v1alpha2` whose one
   evaluand is `supplied_objective`, an evaluand kind the explorer scores only through a caller's
   surface; `mantra explore` refuses it. QSP fills in its `supplied` field with the objective's
   name and scale, and refuses a request that states another.
@@ -632,7 +632,7 @@ marginal fit refuse it by its objective name.
     parameters (`residual_log_coordinates`). A profile therefore re-optimizes the residual SDs at
     every point, and an axis may be one of them. Held at the anchor instead, every rise would be
     overstated and every Wilks interval narrowed. The first version did this, and the scipy oracle of
-    `validation/qsp_calibration/` caught it: the demonstrator's profile of `log_KON` stood 0.82 above
+    `validation/qsp_calibration/` caught it: the demonstrator's profile of `KON` (log scale) stood 0.82 above
     the oracle's at 0.4 chart units from the fit. WRC never reads the residual parameters, so its
     surface is over the estimated chart coordinates only.
   - A point where any calibration experiment fails is a failed point, with its reason. It is

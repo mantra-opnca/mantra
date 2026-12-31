@@ -8,6 +8,16 @@ use crate::{
     SeriesRole,
 };
 use mantra_fit::posterior_sampling::{PosteriorDraw, PosteriorSampleResult};
+use mantra_model::{find_coordinate, ChartCoordinate, CoordinateTarget};
+
+/// Which quantity of a sample is drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Traced {
+    /// A population coordinate, by what it is about.
+    Coordinate(CoordinateTarget),
+    /// A hyperparameter of a hierarchical prior factor, by the name the result lists.
+    Hyperparameter(String),
+}
 
 /// What each draw of the coordinate is mapped by before it is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -15,9 +25,67 @@ pub enum DrawTransform {
     /// The coordinate itself, as the sampler stepped in it.
     #[default]
     Identity,
-    /// `exp` of the coordinate: a clearance from its logarithm. Declared by the caller; no name
-    /// is read as a logarithm.
+    /// The model's own number, by the coordinate's declared inverse: a clearance from its
+    /// logarithm, a fraction from its logit, a variance from its log standard deviation. A
+    /// coordinate that is no function of one number, and a hyperparameter, are refused.
+    Natural,
+    /// `exp` of the coordinate, whatever it is: declared by the caller.
     Exp,
+}
+
+/// The sample's own name of what is drawn, its place in a draw's list, and the coordinate where it
+/// is one.
+struct Found {
+    name: String,
+    index: usize,
+    coordinate: Option<ChartCoordinate>,
+}
+
+impl Found {
+    fn of(sample: &PosteriorSampleResult, traced: &Traced) -> Result<Self, String> {
+        let header = &sample.draws_artifact.header;
+        match traced {
+            Traced::Coordinate(target) => {
+                let mut coordinates = sample.chart_coordinates().map_err(|e| e.to_string())?;
+                let index = find_coordinate("the sample", &coordinates, None, target)
+                    .map_err(|e| e.to_string())?;
+                if header.parameters.get(index) != Some(&coordinates[index].label) {
+                    return Err("the draws list other coordinates than the result".into());
+                }
+                Ok(Self {
+                    name: header.parameters[index].clone(),
+                    index,
+                    coordinate: Some(coordinates.swap_remove(index)),
+                })
+            }
+            Traced::Hyperparameter(name) => header
+                .auxiliary
+                .iter()
+                .position(|p| p == name)
+                .map(|index| Self {
+                    name: name.clone(),
+                    index,
+                    coordinate: None,
+                })
+                .ok_or_else(|| match header.auxiliary.as_slice() {
+                    [] => format!(
+                        "the sample has no hyperparameter `{name}`: its prior has no hierarchical \
+                         factor"
+                    ),
+                    names => format!(
+                        "the sample has no hyperparameter `{name}`; it has {}",
+                        names.join(", ")
+                    ),
+                }),
+        }
+    }
+
+    /// `CL (log scale)`, or a hyperparameter's name.
+    fn described(&self) -> String {
+        self.coordinate
+            .as_ref()
+            .map_or_else(|| self.name.clone(), ChartCoordinate::describe)
+    }
 }
 
 /// How a trace is drawn.
@@ -35,31 +103,32 @@ fn number(value: Option<f64>, digits: usize) -> String {
     value.map_or("undefined".to_string(), |v| format!("{v:.digits$}"))
 }
 
-/// The retained draws of `coordinate` (a population chart coordinate, or a hyperparameter of a
-/// hierarchical prior factor) by chain. `draws` are the sample's own, read through
+/// The retained draws of `traced` by chain. `draws` are the sample's own, read through
 /// `PosteriorSampleResult::verified_draws`; warm-up is not among them.
 pub fn posterior_trace(
     sample: &PosteriorSampleResult,
     draws: &[PosteriorDraw],
-    coordinate: &str,
+    traced: &Traced,
     options: &TraceOptions,
     layout: GroupLayout,
 ) -> Result<Figure, String> {
-    let header = &sample.draws_artifact.header;
-    let population = header.parameters.iter().position(|p| p == coordinate);
-    let auxiliary = header.auxiliary.iter().position(|p| p == coordinate);
-    if population.is_none() && auxiliary.is_none() {
-        let names: Vec<&str> = header
-            .parameters
-            .iter()
-            .chain(&header.auxiliary)
-            .map(String::as_str)
-            .collect();
-        return Err(format!(
-            "the sample has no coordinate `{coordinate}`; it has {}",
-            names.join(", ")
-        ));
-    }
+    let found = Found::of(sample, traced)?;
+    let described = found.described();
+    let natural = match (options.transform, &found.coordinate) {
+        (DrawTransform::Natural, None) => {
+            return Err(format!(
+                "{described} is a hyperparameter with no scale of the model's own: draw it as it \
+                 is, or its exponential"
+            ))
+        }
+        (DrawTransform::Natural, Some(coordinate)) => {
+            if let Some(reason) = coordinate.no_natural_value() {
+                return Err(format!("{described} has no natural value: {reason}"));
+            }
+            Some(coordinate)
+        }
+        (DrawTransform::Identity | DrawTransform::Exp, _) => None,
+    };
     if let Some([low, high]) = options.limits {
         if !(low.is_finite() && high.is_finite() && low < high) {
             return Err(format!(
@@ -76,23 +145,22 @@ pub fn posterior_trace(
     let mut values = Vec::with_capacity(ordered.len());
     let (mut outside, mut not_finite) = (0usize, 0usize);
     for draw in &ordered {
-        let list = match population {
+        let list = match found.coordinate {
             Some(_) => &draw.population,
             None => &draw.auxiliary,
         };
-        let raw = population
-            .or(auxiliary)
-            .and_then(|k| list.get(k))
-            .copied()
-            .ok_or_else(|| {
-                format!(
-                    "draw {} of {} lists no value of `{coordinate}`",
-                    draw.draw + 1,
-                    level(draw.chain)
-                )
-            })?;
+        let raw = list.get(found.index).copied().ok_or_else(|| {
+            format!(
+                "draw {} of {} lists no value of {described}",
+                draw.draw + 1,
+                level(draw.chain)
+            )
+        })?;
         let value = match options.transform {
             DrawTransform::Identity => raw,
+            DrawTransform::Natural => natural
+                .and_then(|coordinate| coordinate.natural(raw))
+                .unwrap_or(f64::NAN),
             DrawTransform::Exp => mantra_types::math::exp(raw),
         };
         if !value.is_finite() {
@@ -112,8 +180,9 @@ pub fn posterior_trace(
         );
     }
     let drawn = match options.transform {
-        DrawTransform::Identity => coordinate.to_string(),
-        DrawTransform::Exp => format!("exp({coordinate})"),
+        DrawTransform::Identity => described.clone(),
+        DrawTransform::Natural => natural.map_or(String::new(), |c| c.target.to_string()),
+        DrawTransform::Exp => format!("exp({described})"),
     };
     let mut y = Scale::continuous(options.label.clone().unwrap_or_else(|| drawn.clone()));
     if let (Scale::Continuous { limits, .. }, Some(declared)) = (&mut y, options.limits) {
@@ -162,7 +231,7 @@ pub fn posterior_trace(
         let (own, others): (Vec<&String>, Vec<&String>) = qualification
             .reasons
             .iter()
-            .partition(|reason| reason.contains(&format!(" of {coordinate} is ")));
+            .partition(|reason| reason.contains(&format!(" of {} is ", found.name)));
         let mut said: Vec<String> = own.into_iter().cloned().collect();
         match others.len() {
             0 if said.is_empty() => said.push("no reason recorded".into()),
@@ -176,20 +245,21 @@ pub fn posterior_trace(
         .coordinates
         .iter()
         .chain(&sample.auxiliary)
-        .find(|s| s.name == coordinate);
+        .find(|s| s.name == found.name);
     figure.notes.push(match summary {
         Some(s) => format!(
-            "diagnostics of {coordinate}{}: split R-hat {}, bulk ESS {}, tail ESS {}, of {} draws",
+            "diagnostics of {described}{}: split R-hat {}, bulk ESS {}, tail ESS {}, of {} draws",
             match options.transform {
                 DrawTransform::Identity => "",
-                DrawTransform::Exp => " (the sampler's coordinate, not its exponential)",
+                DrawTransform::Natural => ", the sampler's coordinate and not its natural value",
+                DrawTransform::Exp => ", the sampler's coordinate and not its exponential",
             },
             number(s.r_hat, 3),
             number(s.ess_bulk, 0),
             number(s.ess_tail, 0),
             s.draws
         ),
-        None => format!("the sample reports no diagnostics of {coordinate}"),
+        None => format!("the sample reports no diagnostics of {described}"),
     });
     figure.notes.push(format!(
         "{} chains; {} warm-up draws per chain are not drawn",

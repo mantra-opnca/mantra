@@ -110,10 +110,10 @@ fn explore(request: serde_json::Value) -> Result<Exploration, String> {
 
 fn request(nuisance: serde_json::Value, points: usize) -> serde_json::Value {
     json!({
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
         // The model's CL is 4.3; the data were generated at 5.6, so the minimum is off the anchor.
-        "axes": [{"coordinate": "CL", "range": {"kind": "chart_offset_from_anchor",
+        "axes": [{"target": {"kind": "parameter", "id": "CL"}, "range": {"kind": "chart_offset_from_anchor",
                                                   "min": -0.4, "max": 0.6}}],
         "nuisance_treatment": nuisance,
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],

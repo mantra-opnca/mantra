@@ -35,6 +35,7 @@ sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
 import evidence_provenance  # noqa: E402
 import evidence_tier  # noqa: E402
+from request_targets import omega_point, parameter
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument("root", nargs="?", default=".")
@@ -102,10 +103,8 @@ def local_point(model):
     sm = model["scientific_model"]
     fixed = [p for p in sm["parameters"] if p["role"] != "residual"]
     residual = [p for p in sm["parameters"] if p["role"] == "residual"]
-    omega = sm["random_effects"][0]["covariance"]
-    n = len(omega)
-    coords = [{"label": f"log_{p['id']}", "natural_value": p["value"]} for p in fixed + residual]
-    coords += [{"label": f"omega_log_cholesky_{a}_{b}", "natural_value": omega[a][b]} for a in range(n) for b in range(a + 1)]
+    coords = [{"target": parameter(p["id"]), "natural_value": p["value"]} for p in fixed + residual]
+    coords += omega_point(sm["random_effects"][0])
     return coords
 
 
@@ -113,7 +112,7 @@ def request(model, groups, operator=None, comparators=None, allocation=None, unc
             simulation=None, references=None, horizon=24.0, search=None):
     operator = operator or {"kind": "first_order_fisher_rao", "variant": "full"}
     out = {
-        "schema_version": "mantra.experimental-design-request/v1alpha2",
+        "schema_version": "mantra.experimental-design-request/v1alpha3",
         "information": {"operator": operator, "local_point": {"coordinates": local_point(model)},
                         "comparators": comparators if comparators is not None else [
                             {"kind": "laplace_expected", "form": "score_outer_product",

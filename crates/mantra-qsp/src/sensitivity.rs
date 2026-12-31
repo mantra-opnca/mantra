@@ -13,6 +13,7 @@ use mantra_explore::{
     explore_surface_in_batches, EvaluandKind, Exploration, ExplorationReport, ExplorationRequest,
     ExploreOptions, Lineage, ObjectiveBatch, SurfaceContext,
 };
+use mantra_model::chart_coordinate::ChartBlock;
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -133,21 +134,9 @@ pub fn sensitivity(
         }
     };
     let evaluator = VpEvaluator::new(package, protocol, &[], policy.generic_ode_solver)?;
-    let (anchor, labels) = evaluator.coordinates();
+    let (anchor, _) = evaluator.coordinates();
     let anchor = anchor.to_vec();
     let plan = evaluator.plan();
-    let charts: Vec<String> = plan
-        .fixed_parameter_ids
-        .iter()
-        .map(|id| {
-            plan.model
-                .parameters
-                .iter()
-                .find(|p| p.id == *id)
-                .map_or("unknown", |p| p.domain.chart_name())
-                .to_string()
-        })
-        .collect();
     let output = |simulation: VpSimulation, endpoint: &String, time: f64| match simulation {
         VpSimulation::Simulated { outputs } => outputs
             .iter()
@@ -203,14 +192,14 @@ pub fn sensitivity(
     };
     let context = SurfaceContext {
         anchor_kind: "model".into(),
-        coordinate_labels: labels,
+        coordinates: plan.chart_coordinates(&[ChartBlock::Fixed]),
+        plan: Some(plan),
         natural_parameter_names: plan
             .fixed_parameter_ids
             .iter()
             .map(|id| id.0.clone())
             .collect(),
         anchor,
-        charts,
         evaluand_description: format!(
             "{name}: the residual-free prediction of the protocol's compiled experiment at the \
              model's values with the axes' chart coordinates in place"

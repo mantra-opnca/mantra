@@ -10,6 +10,7 @@
 
 use mantra_data::CanonicalEventDocument;
 use mantra_information::{FirstOrderInformationVariant, LaplaceDraws};
+use mantra_model::CoordinateTarget;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -522,11 +523,17 @@ pub enum CovarianceStatus {
     Failed,
 }
 
-/// Recovery of one parameter on its recovery scale (the log of a positive parameter, the identity
-/// of a real one, the covariance cell of an Omega coordinate).
+/// Recovery of one parameter on its recovery scale: the coordinate a fit moves in (the log of a
+/// positive parameter, a real one itself, an entry of Omega's log-Cholesky factor).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ParameterRecovery {
+    /// The coordinate's label, as display text.
     pub parameter: String,
+    /// What the coordinate moves, by its declared ids.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<CoordinateTarget>,
+    /// `log`, `log_shifted` or `log_reflected` (a log of the distance to a declared bound),
+    /// `log_cholesky`, or `chart` for any other coordinate.
     pub scale: String,
     /// Statistics over the converged replicates (conditional on success).
     pub converged_only: RecoveryStatistics,
@@ -542,7 +549,11 @@ pub struct ParameterRecovery {
     /// with no converged estimate is a miss), with its Monte Carlo error.
     pub coverage_all_requested: Option<f64>,
     pub coverage_mc_error: Option<f64>,
+    /// The mean over the converged replicates of `estimate / truth - 1`, both read through the
+    /// parameter's own declared chart. Given for a parameter on a log, shifted-log or
+    /// reflected-log scale whose truth is not zero.
     pub relative_bias: Option<f64>,
+    /// The median of the same.
     pub median_relative_bias: Option<f64>,
     pub mean_fit_se: Option<f64>,
     pub sd_over_mean_fit_se: Option<f64>,

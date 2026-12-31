@@ -311,6 +311,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `rename.rs`'s classifier, never default it. The issue's moderated
   user study was not run (owner's decision); `validation/model_authoring` holds the scripted
   evidence (the oral model in 6 edits after `new` against 14).
+  A builder that creates a few declarations takes their names (#507): `--scaffold ID,INDIVIDUAL=...`,
+  `add-mixture --split PARAM=ID:V1,ID:V2`, `add-iov-lumped --effects`, `add-trajectory --block`, and
+  `add_peripheral`'s `individuals`. A name not given takes the documented default (`<id>_i`,
+  `<param>_<class>`, `<id>_OCC<k>`, `<curve>_IIV`), which nothing reads back; giving some of a list and
+  not all is refused. `model review` states the scale a fit steps each parameter on, and `model
+  coordinates` lists every coordinate as a request names it.
   `show --view map` (#223, research prototype, `docs/model-map.md`, `mantra-authoring`'s
   `model_map.rs`) prints the compiled plan as an N2 matrix (row source -> column target) with a
   relation ledger, `mantra.model-map/v1alpha2`: presentation data, never in a package or its hash;

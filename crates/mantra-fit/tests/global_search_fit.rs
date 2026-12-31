@@ -29,8 +29,8 @@ fn population() -> SegmentedPopulation {
 
 fn offset(label: &str, low: f64, high: f64) -> CoordinateBox {
     CoordinateBox {
-        label: label.into(),
-        range: CoordinateRange::Offset([low, high]),
+        target: CoordinateTarget::parameter(label),
+        range: CoordinateRange::chart_offset(low, high),
         scale: None,
     }
 }
@@ -40,9 +40,9 @@ fn request(algorithm: SearchAlgorithm, evaluations: usize) -> GlobalSearchReques
         schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
         algorithm,
         coordinates: vec![
-            offset("log_CL", -1.0, 1.0),
-            offset("log_V", -1.0, 1.0),
-            offset("log_Ka", -1.0, 1.0),
+            offset("CL", -1.0, 1.0),
+            offset("V", -1.0, 1.0),
+            offset("Ka", -1.0, 1.0),
         ],
         held: HeldCoordinates::PackageValues,
         box_policy: BoxPolicy::Reflect,
@@ -158,9 +158,12 @@ fn a_polished_search_reports_a_fresh_local_fit_from_its_representative() {
     )
     .unwrap();
     let mut full = field.coordinates().unwrap();
-    let labels = field.parameter_names().unwrap();
+    let chart = field.chart_coordinates();
     for (j, coordinate) in report.coordinates.iter().enumerate() {
-        let index = labels.iter().position(|l| *l == coordinate.label).unwrap();
+        let index = chart
+            .iter()
+            .position(|c| c.label == coordinate.label)
+            .unwrap();
         full[index] = polish.fits[selected].representative.point[j];
     }
     let start = field.apply_coordinates(&full).unwrap();
@@ -229,8 +232,8 @@ fn a_search_request_is_refused_by_name_where_it_cannot_be_read() {
     assert!(refusal(OptimizerKind::Gage, config(request(cma(), 10)))
         .contains("declares the cma_es algorithm"));
     let mut req = request(cma(), 10);
-    req.coordinates[0].label = "log_Q".into();
-    assert!(refusal(OptimizerKind::CmaEs, config(req)).contains("has no coordinate log_Q"));
+    req.coordinates[0].target = CoordinateTarget::parameter("Q");
+    assert!(refusal(OptimizerKind::CmaEs, config(req)).contains("no coordinate for Q"));
     let mut req = request(cma(), 10);
     req.coordinates[0].scale = Some(2.0);
     assert!(refusal(OptimizerKind::CmaEs, config(req)).contains("has a chart unit of its own"));
@@ -255,15 +258,17 @@ fn a_search_request_is_refused_by_name_where_it_cannot_be_read() {
 #[test]
 fn a_box_with_no_admissible_covariance_is_refused_before_any_evaluation() {
     let mut req = request(cma(), 10);
+    // The factor entry of the first two effects, and the second's diagonal entry.
+    let omega = plan().chart_coordinates(&[mantra_model::chart_coordinate::ChartBlock::Omega]);
     req.coordinates = vec![
         CoordinateBox {
-            label: "omega_log_cholesky_1_0".into(),
-            range: CoordinateRange::Absolute([1.0, 2.0]),
+            target: omega[1].target.clone(),
+            range: CoordinateRange::chart(1.0, 2.0),
             scale: None,
         },
         CoordinateBox {
-            label: "omega_log_cholesky_1_1".into(),
-            range: CoordinateRange::Absolute([-40.0, -30.0]),
+            target: omega[2].target.clone(),
+            range: CoordinateRange::chart(-40.0, -30.0),
             scale: None,
         },
     ];

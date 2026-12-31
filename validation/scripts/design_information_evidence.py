@@ -31,6 +31,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+from request_targets import omega_point, parameter
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DIR = ROOT / "validation/design_information"
@@ -64,14 +65,10 @@ def design_request(case, operator):
                        "samples": [{"id": f"{subject}/{i + 1}", "time": t} for i, t in enumerate(times)]})
     fixed = [p for p in sm["parameters"] if p["role"] == "structural"]
     residual = [p for p in sm["parameters"] if p["role"] == "residual"]
-    label = lambda p: (f"log_{p['id']}" if p["domain"] in ("positive", "nonnegative") else p["id"])
-    coordinates = [{"label": label(p), "natural_value": p["value"]} for p in fixed]
-    coordinates += [{"label": f"log_{p['id']}", "natural_value": p["value"]} for p in residual]
-    for a in range(len(omega)):
-        for b in range(a + 1):
-            coordinates.append({"label": f"omega_log_cholesky_{a}_{b}", "natural_value": omega[a][b]})
+    coordinates = [{"target": parameter(p["id"]), "natural_value": p["value"]} for p in fixed + residual]
+    coordinates += omega_point(sm["random_effects"][0])
     request = {
-        "schema_version": "mantra.experimental-design-request/v1alpha2",
+        "schema_version": "mantra.experimental-design-request/v1alpha3",
         "information": {"operator": operator, "local_point": {"coordinates": coordinates}},
         "design": {"horizon": {"start": 0.0, "end": 30.0}, "groups": groups},
         "search": {"mode": {"kind": "evaluate_only", "designs": []}, "starts": 1, "seed": 1,

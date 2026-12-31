@@ -52,6 +52,8 @@ fn package_with(parameters: &[(&str, f64)], omega: Option<[[f64; 3]; 3]>) -> Mod
     serde_json::from_value(m).unwrap()
 }
 
+const EFFECTS: [&str; 3] = ["ETA_CL", "ETA_V", "ETA_KA"];
+
 fn local_point(parameters: &[(&str, f64)], omega: [[f64; 3]; 3]) -> Value {
     let mut c: Vec<Value> = THETA
         .iter()
@@ -60,12 +62,15 @@ fn local_point(parameters: &[(&str, f64)], omega: [[f64; 3]; 3]) -> Value {
                 .iter()
                 .find(|(p, _)| p == id)
                 .map_or(*v, |(_, v)| *v);
-            json!({"label": format!("log_{id}"), "natural_value": v})
+            json!({"target": {"kind": "parameter", "id": id}, "natural_value": v})
         })
         .collect();
     for (a, row) in omega.iter().enumerate() {
         for (b, v) in row.iter().enumerate().take(a + 1) {
-            c.push(json!({"label": format!("omega_log_cholesky_{a}_{b}"), "natural_value": v}));
+            let effects = [EFFECTS[a], EFFECTS[b]];
+            c.push(
+                json!({"target": {"kind": "covariance", "effects": effects}, "natural_value": v}),
+            );
         }
     }
     json!({"coordinates": c})

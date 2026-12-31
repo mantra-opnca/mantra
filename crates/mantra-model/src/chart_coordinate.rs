@@ -39,6 +39,10 @@ pub enum CoordinateTarget {
     /// An entry of a random-effect block's lower Cholesky factor, by the two effects it is for.
     /// The same effect twice is a diagonal entry.
     CovarianceFactor { effects: [SemanticId; 2] },
+    /// The covariance of two random effects of one block, or the variance of one named twice: the
+    /// model's own number, whatever chart a fit moves it on. It is a coordinate where a reader
+    /// states its question in the natural parameters, never of a fit's chart.
+    Covariance { effects: [SemanticId; 2] },
     /// A mixture class's weight, on the log of its ratio to the last class's.
     MixtureWeight { class: SemanticId },
     /// A coordinate label of an older document. It opens, and is refused where it is resolved.
@@ -57,6 +61,9 @@ enum WrittenTarget {
     /// An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;
     /// the same effect twice is a diagonal entry.
     CovarianceFactor { effects: [SemanticId; 2] },
+    /// The covariance of two random effects of one block (the same effect twice is its variance):
+    /// taken where a request states its question in the natural parameters.
+    Covariance { effects: [SemanticId; 2] },
     /// A mixture class's weight, on the log of its ratio to the last class's.
     MixtureWeight { class: SemanticId },
 }
@@ -67,6 +74,7 @@ impl From<WrittenTarget> for CoordinateTarget {
             WrittenTarget::Parameter { id } => Self::Parameter { id },
             WrittenTarget::Variance { effect } => Self::Variance { effect },
             WrittenTarget::CovarianceFactor { effects } => Self::CovarianceFactor { effects },
+            WrittenTarget::Covariance { effects } => Self::Covariance { effects },
             WrittenTarget::MixtureWeight { class } => Self::MixtureWeight { class },
         }
     }
@@ -103,6 +111,47 @@ impl CoordinateTarget {
     }
 }
 
+/// A target as a command line writes it: a parameter by its id alone, anything else as
+/// `variance(ETA_CL)`, `factor(ETA_V, ETA_CL)`, `covariance(ETA_V, ETA_CL)` or `weight(SLOW)`, or a
+/// request's own JSON.
+impl std::str::FromStr for CoordinateTarget {
+    type Err = String;
+
+    fn from_str(text: &str) -> std::result::Result<Self, String> {
+        let text = text.trim();
+        if text.starts_with('{') {
+            return serde_json::from_str(text).map_err(|error| error.to_string());
+        }
+        let Some((form, rest)) = text.split_once('(') else {
+            if text.is_empty() {
+                return Err("name a declared parameter or random effect".into());
+            }
+            return Ok(Self::parameter(text));
+        };
+        let ids: Vec<&str> = rest
+            .strip_suffix(')')
+            .ok_or_else(|| format!("{text}: the parenthesis is not closed"))?
+            .split(',')
+            .map(str::trim)
+            .collect();
+        let pair = |a: &str, b: &str| [SemanticId(a.into()), SemanticId(b.into())];
+        match (form.trim(), ids.as_slice()) {
+            ("variance", [effect]) => Ok(Self::variance(*effect)),
+            ("factor", [a, b]) => Ok(Self::CovarianceFactor {
+                effects: pair(a, b),
+            }),
+            ("covariance", [a, b]) => Ok(Self::Covariance {
+                effects: pair(a, b),
+            }),
+            ("weight", [class]) => Ok(Self::mixture_weight(*class)),
+            _ => Err(format!(
+                "{text}: write a parameter's id, variance(EFFECT), factor(EFFECT, EFFECT), \
+                 covariance(EFFECT, EFFECT) or weight(CLASS)"
+            )),
+        }
+    }
+}
+
 /// The declared thing in words: `CL`, `the variance of ETA_CL`.
 impl std::fmt::Display for CoordinateTarget {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -114,6 +163,12 @@ impl std::fmt::Display for CoordinateTarget {
             }
             Self::CovarianceFactor { effects: [a, b] } => {
                 write!(f, "the factor entry of {} and {}", a.0, b.0)
+            }
+            Self::Covariance { effects: [a, b] } if a == b => {
+                write!(f, "the variance of {}", a.0)
+            }
+            Self::Covariance { effects: [a, b] } => {
+                write!(f, "the covariance of {} and {}", a.0, b.0)
             }
             Self::MixtureWeight { class } => write!(f, "the weight of class {}", class.0),
             Self::Label(label) => write!(f, "{label}"),
@@ -128,6 +183,7 @@ impl Serialize for CoordinateTarget {
             Self::Parameter { id } => WrittenTarget::Parameter { id },
             Self::Variance { effect } => WrittenTarget::Variance { effect },
             Self::CovarianceFactor { effects } => WrittenTarget::CovarianceFactor { effects },
+            Self::Covariance { effects } => WrittenTarget::Covariance { effects },
             Self::MixtureWeight { class } => WrittenTarget::MixtureWeight { class },
         };
         written.serialize(serializer)
@@ -156,7 +212,8 @@ impl JsonSchema for CoordinateTarget {
 }
 
 /// The map between a coordinate and the number it stands for.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum ChartLaw {
     /// A parameter on its domain's chart.
     Domain(ParameterDomain),
@@ -183,6 +240,17 @@ pub struct ChartCoordinate {
 }
 
 impl ChartCoordinate {
+    /// A coordinate of a caller's own surface, with no model behind it: its name, on the
+    /// identity chart.
+    pub fn unmodelled(name: impl Into<String>) -> Self {
+        let name = name.into();
+        Self {
+            target: CoordinateTarget::parameter(name.clone()),
+            law: ChartLaw::Domain(ParameterDomain::Real),
+            label: name,
+        }
+    }
+
     /// A parameter on its domain's chart.
     pub fn of_parameter(id: &SemanticId, domain: ParameterDomain) -> Self {
         Self {
@@ -298,14 +366,41 @@ impl ChartCoordinate {
             (
                 CoordinateTarget::CovarianceFactor { effects: [a, b] },
                 CoordinateTarget::CovarianceFactor { effects: [c, d] },
+            )
+            | (
+                CoordinateTarget::Covariance { effects: [a, b] },
+                CoordinateTarget::Covariance { effects: [c, d] },
             ) => (a, b) == (c, d) || (a, b) == (d, c),
             (
                 CoordinateTarget::Variance { effect },
                 CoordinateTarget::CovarianceFactor { effects: [a, b] },
+            )
+            | (
+                CoordinateTarget::Variance { effect },
+                CoordinateTarget::Covariance { effects: [a, b] },
+            )
+            | (
+                CoordinateTarget::Covariance { effects: [a, b] },
+                CoordinateTarget::Variance { effect },
             ) => a == effect && b == effect,
             (_, CoordinateTarget::Label(_)) => false,
             (own, other) => own == other,
         }
+    }
+}
+
+impl ChartCoordinate {
+    /// Whether `target` is this place of the chart on a plan of the same model that holds other
+    /// things: a diagonal factor entry is a variance on one and a factor entry on the other,
+    /// with the same number at both.
+    pub fn is_same_place(&self, target: &CoordinateTarget) -> bool {
+        let place = |target: &CoordinateTarget| match target {
+            CoordinateTarget::Variance { effect } => CoordinateTarget::CovarianceFactor {
+                effects: [effect.clone(), effect.clone()],
+            },
+            other => other.clone(),
+        };
+        self.is_named_by(target) || place(&self.target) == place(target)
     }
 }
 
@@ -411,6 +506,85 @@ impl JsonSchema for ScaledValue {
 
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         WrittenValue::json_schema(generator)
+    }
+}
+
+/// Several numbers on one stated scale.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ScaledValues {
+    /// The parameter's own values, or variances.
+    Natural(Vec<f64>),
+    /// The coordinate's values on its chart.
+    Chart(Vec<f64>),
+    /// A bare list of an older document: it opens, and is refused where it is resolved.
+    Unstated(Vec<f64>),
+}
+
+/// [`ScaledValues`] as a document writes it.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "ScaledValues")]
+enum WrittenValues {
+    /// The parameter's own values, or variances.
+    Natural(Vec<f64>),
+    /// The coordinate's values on its chart: logs, logits, factor entries.
+    Chart(Vec<f64>),
+}
+
+impl ScaledValues {
+    /// The numbers as written.
+    pub fn numbers(&self) -> &[f64] {
+        match self {
+            Self::Natural(values) | Self::Chart(values) | Self::Unstated(values) => values,
+        }
+    }
+
+    /// The coordinate's values, in order.
+    pub fn resolve(&self, coordinate: &ChartCoordinate) -> Result<Vec<f64>> {
+        let scaled = |value: f64| match self {
+            Self::Natural(_) => ScaledValue::Natural(value),
+            Self::Chart(_) => ScaledValue::Chart(value),
+            Self::Unstated(_) => ScaledValue::Unstated(value),
+        };
+        self.numbers()
+            .iter()
+            .map(|&value| scaled(value).resolve(coordinate))
+            .collect()
+    }
+}
+
+impl Serialize for ScaledValues {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        match self {
+            Self::Natural(values) => WrittenValues::Natural(values.clone()).serialize(serializer),
+            Self::Chart(values) => WrittenValues::Chart(values.clone()).serialize(serializer),
+            Self::Unstated(values) => values.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ScaledValues {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        let read = if value.is_array() {
+            serde_json::from_value(value).map(Self::Unstated)
+        } else {
+            serde_json::from_value(value).map(|written| match written {
+                WrittenValues::Natural(values) => Self::Natural(values),
+                WrittenValues::Chart(values) => Self::Chart(values),
+            })
+        };
+        read.map_err(serde::de::Error::custom)
+    }
+}
+
+impl JsonSchema for ScaledValues {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "ScaledValues".into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        WrittenValues::json_schema(generator)
     }
 }
 
@@ -649,6 +823,17 @@ pub fn find_coordinate(
     if let Some(reason) = plan.and_then(|plan| plan.why_no_coordinate(target)) {
         return refuse(reason);
     }
+    // An id nothing declares that is a coordinate's label: the label was typed as if it were one.
+    if let CoordinateTarget::Parameter { id } = target {
+        if let Some(meant) = coordinates.iter().find(|c| c.label == id.0) {
+            return refuse(format!(
+                "no parameter is called {}; to name {}, write {}",
+                id.0,
+                meant.describe(),
+                meant.target.as_json()
+            ));
+        }
+    }
     refuse(format!(
         "the model has no coordinate for {target}; it has {}",
         listing(coordinates)
@@ -721,6 +906,21 @@ fn selected(ids: &[SemanticId], indices: &[usize]) -> Vec<SemanticId> {
 }
 
 impl ExecutableModelPlan {
+    /// A Laplace closure's theta order: `[fixed; residual; omega; frem; pi; rho; sigma_group per
+    /// tier]`. Blocks the plan does not have are empty.
+    pub fn theta_blocks(&self) -> Vec<ChartBlock> {
+        let mut blocks = vec![
+            ChartBlock::Fixed,
+            ChartBlock::Residual,
+            ChartBlock::Omega,
+            ChartBlock::Frem,
+            ChartBlock::Pi,
+            ChartBlock::Rho,
+        ];
+        blocks.extend((0..self.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+        blocks
+    }
+
     /// The coordinates of the chart whose blocks are `blocks`, in that order: what every reader
     /// of a coordinate's name, scale or natural value takes it from.
     pub fn chart_coordinates(&self, blocks: &[ChartBlock]) -> Vec<ChartCoordinate> {
@@ -901,7 +1101,38 @@ impl ExecutableModelPlan {
             CoordinateTarget::Variance { effect } => self.why_no_effect_coordinate(effect),
             CoordinateTarget::CovarianceFactor { effects } => effects
                 .iter()
-                .find_map(|effect| self.why_no_effect_coordinate(effect)),
+                .find_map(|effect| self.why_no_effect_coordinate(effect))
+                .or_else(|| {
+                    // Both effects move and the entry does not: the cell itself is what is held.
+                    let [a, b] = effects;
+                    let declared = |effect| self.eta_ids.contains(effect);
+                    (a != b && declared(a) && declared(b)).then(|| {
+                        format!(
+                            "the covariance of {} and {} is held, or the model gives them none, \
+                             so its factor entry is no coordinate of this fit",
+                            a.0, b.0
+                        )
+                    })
+                }),
+            CoordinateTarget::Covariance { effects } => {
+                let held = effects
+                    .iter()
+                    .find_map(|effect| self.why_no_effect_coordinate(effect));
+                let [a, b] = effects;
+                let declared = |effect| self.eta_ids.contains(effect);
+                held.or_else(|| {
+                    (declared(a) && declared(b)).then(|| {
+                        let entry = CoordinateTarget::CovarianceFactor {
+                            effects: effects.clone(),
+                        };
+                        format!(
+                            "{target} is a function of several coordinates, or of none, and is \
+                             not one itself; the factor entry of the two effects is {}",
+                            entry.as_json()
+                        )
+                    })
+                })
+            }
             CoordinateTarget::MixtureWeight { .. } | CoordinateTarget::Label(_) => None,
         }
     }
@@ -926,6 +1157,54 @@ impl ExecutableModelPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_target_is_written_on_a_command_line_by_what_it_is() {
+        let read = |text: &str| text.parse::<CoordinateTarget>();
+        assert_eq!(read("CL"), Ok(CoordinateTarget::parameter("CL")));
+        // A name that looks like a label is a name.
+        assert_eq!(read(" log_CL "), Ok(CoordinateTarget::parameter("log_CL")));
+        assert_eq!(read("variance(B)"), Ok(CoordinateTarget::variance("B")));
+        assert_eq!(
+            read("factor(B, A)"),
+            Ok(CoordinateTarget::covariance_factor("B", "A"))
+        );
+        assert_eq!(
+            read("covariance(B,A)").unwrap().to_string(),
+            "the covariance of B and A"
+        );
+        assert_eq!(
+            read("weight(SLOW)"),
+            Ok(CoordinateTarget::mixture_weight("SLOW"))
+        );
+        let written = CoordinateTarget::covariance_factor("B", "A").as_json();
+        assert_eq!(
+            read(&written),
+            Ok(CoordinateTarget::covariance_factor("B", "A"))
+        );
+        for bad in ["", "variance(B", "variance(A, B)", "omega(0, 0)", "{}"] {
+            assert!(read(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_label_typed_as_an_id_is_refused_with_the_id_it_stands_for() {
+        let plan = oral();
+        let chart = plan.chart_coordinates(&[ChartBlock::Fixed]);
+        let label = chart[0].label.clone();
+        let error = find_coordinate(
+            "reader",
+            &chart,
+            Some(&plan),
+            &CoordinateTarget::parameter(label.as_str()),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("no parameter is called") && error.contains(&chart[0].target.as_json()),
+            "{error}"
+        );
+    }
 
     fn oral() -> ExecutableModelPlan {
         crate::load_model_package(include_bytes!(
@@ -956,6 +1235,40 @@ mod tests {
         (ParameterDomain::GreaterThan { lower: 1.0 }, 3.0),
         (ParameterDomain::LessThan { upper: 4.0 }, 1.0),
     ];
+
+    /// A covariance names a cell of the natural chart and nothing of a fit's, where the refusal
+    /// gives the factor entry; a factor entry never names a covariance.
+    #[test]
+    fn a_covariance_is_not_a_factor_entry() {
+        let id = |text: &str| SemanticId(text.into());
+        let pair = |a: &str, b: &str| [id(a), id(b)];
+        let covariance = |a: &str, b: &str| CoordinateTarget::Covariance {
+            effects: pair(a, b),
+        };
+        let cell = |a: &str, b: &str| ChartCoordinate {
+            target: covariance(a, b),
+            law: ChartLaw::Domain(ParameterDomain::Real),
+            label: String::new(),
+        };
+        let factor = CoordinateTarget::CovarianceFactor {
+            effects: pair("A", "A"),
+        };
+        assert!(cell("B", "A").is_named_by(&covariance("A", "B")));
+        assert!(cell("A", "A").is_named_by(&CoordinateTarget::variance("A")));
+        assert!(!cell("A", "A").is_named_by(&factor));
+        assert!(!cell("B", "A").is_named_by(&CoordinateTarget::variance("A")));
+        assert_eq!(covariance("A", "A").to_string(), "the variance of A");
+        let written = covariance("B", "A").as_json();
+        assert_eq!(written, r#"{"kind":"covariance","effects":["B","A"]}"#);
+        let read: CoordinateTarget = serde_json::from_str(&written).unwrap();
+        assert_eq!(read, covariance("B", "A"));
+        let plan = oral();
+        let effect = plan.eta_ids[0].0.clone();
+        let coordinates = plan.chart_coordinates(&plan.theta_blocks());
+        // One effect alone: its variance is the coordinate, whichever way it is written.
+        let own = covariance(&effect, &effect);
+        assert!(find_coordinate("r", &coordinates, Some(&plan), &own).is_ok());
+    }
 
     #[test]
     fn a_label_is_built_by_the_fits_own_order_and_never_differs_from_the_plans() {

@@ -6,7 +6,7 @@
 
 mod support;
 
-use mantra_model::RuntimePolicy;
+use mantra_model::{CoordinateTarget, RuntimePolicy};
 use mantra_postre::bank::AxisKind;
 use mantra_postre::methods::{fit_structure, prepare, Prepared};
 use mantra_postre::objective::frozen_nuisance_at;
@@ -19,7 +19,8 @@ fn request() -> PostreRequest {
         "schema_version": "mantra.postre-request/v1alpha1",
         "bank": {"axes": ["CL", "V"],
                  "shared": {"coordinates": {"kind": "named",
-                                            "labels": ["log_Ka", "omega_log_cholesky_0_0"]}},
+                                            "targets": [{"kind": "parameter", "id": "Ka"},
+                                                        {"kind": "variance", "effect": "ETA_CL"}]}},
                  "design": {"kind": "sobol_covariance", "points_per_scramble": 64,
                             "scrambles": 3, "diagnostic_scrambles": 1, "inflation": 4.0},
                  "seed": 318},
@@ -112,10 +113,10 @@ fn a_recycled_fit_with_shared_axes_is_the_exact_objective_at_its_point() {
     let with_wt = vec![1];
     let start = prepared.start(&none, None, &with_wt);
     let fit = fit_structure(&prepared.recycled(&with_wt), &start, 200, Some(&prepared)).unwrap();
-    let shared: Vec<(String, f64)> = fit
+    let shared: Vec<(CoordinateTarget, f64)> = fit
         .shared
         .iter()
-        .map(|v| (v.coordinate.clone(), v.value))
+        .map(|v| (v.target.clone().unwrap(), v.value))
         .collect();
     let (exact, _) = frozen_nuisance_at(
         &base.package,

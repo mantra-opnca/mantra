@@ -7,6 +7,7 @@ mod support;
 
 use mantra_identifiability::*;
 use mantra_information::InformationKind;
+use mantra_model::chart_coordinate::{ChartBlock, ScaledValue};
 use mantra_types::Status;
 use support::*;
 
@@ -71,14 +72,16 @@ fn a_realized_data_operator_is_refused_in_pre_fit_design_mode() {
 fn an_unmappable_evaluation_point_fails_and_leaves_the_probe_without_an_anchor() {
     let (package, population) = load(ORAL_MODEL, ORAL_EVENTS);
     let plan = plan_of(&package);
-    let label = plan.free_fixed_coordinate_labels()[0].clone();
+    let target = plan.chart_coordinates(&[ChartBlock::Fixed])[0]
+        .target
+        .clone();
     let mut request = request(OperatorSpec::EtaZeroExpectedFim);
     // A finite chart value whose natural value is not: exp(1000) overflows.
     request.evaluation_points = vec![EvaluationPointSpec::Explicit {
         label: "overflow".into(),
         coordinates: vec![CoordinateValue {
-            coordinate: label,
-            value: 1000.0,
+            target,
+            value: ScaledValue::Chart(1000.0),
         }],
     }];
     request.ambiguity_probe = Some(probe());

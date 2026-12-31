@@ -15,6 +15,10 @@ pub use affine_state::{
     AffineSplit, AffineSplitAnalysis, AffineSplitSummary, AffineSplitUnavailable,
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
 };
+pub use chart_coordinate::{
+    find_coordinate, labels_of, ChartBlock, ChartCoordinate, ChartLaw, CoordinateRange,
+    CoordinateTarget,
+};
 pub mod aggregate;
 pub mod chi_square;
 pub mod distributions;

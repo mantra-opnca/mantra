@@ -2,6 +2,7 @@
 //! its points are placed. Later stages (surfaces, candidates, references, selection) add their
 //! own sections; none of it is part of a model package.
 
+use mantra_model::chart_coordinate::{CoordinateRange, CoordinateTarget};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -136,9 +137,45 @@ pub struct SharedAxes {
     /// where that is further than the standard-error rule reaches.
     #[serde(default = "default_explained_variance")]
     pub explained_variance: f64,
-    /// Declared `[lower, upper]` chart limits by coordinate label, in place of both rules.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub limits: std::collections::BTreeMap<String, [f64; 2]>,
+    /// Declared limits, each of a named shared axis, in place of both rules.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "declared_limits"
+    )]
+    pub limits: Vec<SharedLimit>,
+}
+
+/// How far one shared axis reaches: a parameter or a random effect's variance, and a range that
+/// states its scale.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SharedLimit {
+    pub target: CoordinateTarget,
+    pub range: CoordinateRange,
+}
+
+/// The limits as a list, or an older request's map from coordinate labels to chart limits: it
+/// opens, and each label is refused where it is resolved, with what to write in its place.
+fn declared_limits<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<SharedLimit>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Written {
+        Listed(Vec<SharedLimit>),
+        ByLabel(std::collections::BTreeMap<String, [f64; 2]>),
+    }
+    Ok(match Written::deserialize(deserializer)? {
+        Written::Listed(limits) => limits,
+        Written::ByLabel(limits) => limits
+            .into_iter()
+            .map(|(label, [low, high])| SharedLimit {
+                target: CoordinateTarget::Label(label),
+                range: CoordinateRange::chart(low, high),
+            })
+            .collect(),
+    })
 }
 
 fn default_shared_standard_errors() -> f64 {
@@ -155,8 +192,11 @@ fn default_explained_variance() -> f64 {
 pub enum SharedSelection {
     /// Every free population chart coordinate of the base fit that is not an axis.
     All,
-    /// The coordinates with these labels (`log_Q`, `omega_log_cholesky_0_0`, ...).
-    Named { labels: Vec<String> },
+    /// These parameters, and these random effects' variances or factor entries.
+    Named {
+        #[serde(alias = "labels")]
+        targets: Vec<CoordinateTarget>,
+    },
 }
 
 impl SharedAxes {
@@ -174,21 +214,24 @@ impl SharedAxes {
                 self.explained_variance
             ));
         }
-        for (label, [lower, upper]) in &self.limits {
-            if !(lower.is_finite() && upper.is_finite() && lower < upper) {
+        for limit in &self.limits {
+            let finite = |side: Option<f64>| side.filter(|v| v.is_finite());
+            let [lower, upper] = limit.range.declared().map(finite);
+            if !lower.zip(upper).is_some_and(|(lower, upper)| lower < upper) {
                 return refuse(format!(
-                    "the shared axis `{label}`'s limits must be finite with lower < upper"
+                    "the shared axis {}'s limits must be finite with lower < upper",
+                    limit.target
                 ));
             }
         }
-        if let SharedSelection::Named { labels } = &self.coordinates {
-            if labels.is_empty() {
+        if let SharedSelection::Named { targets } = &self.coordinates {
+            if targets.is_empty() {
                 return refuse("named shared axes name at least one coordinate".into());
             }
             let mut seen = std::collections::BTreeSet::new();
-            for label in labels {
-                if !seen.insert(label) {
-                    return refuse(format!("shared axis `{label}` is named twice"));
+            for target in targets {
+                if !seen.insert(target) {
+                    return refuse(format!("shared axis {target} is named twice"));
                 }
             }
         }

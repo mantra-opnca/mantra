@@ -109,7 +109,7 @@ fn a_held_request_holds_the_fit_s_held_parameters_in_the_assessed_plan() {
     let request = dir.join("request.json");
     std::fs::write(
         &request,
-        r#"{"schema_version": "mantra.identifiability-request/v1alpha1", "mode": "pre_fit_design",
+        r#"{"schema_version": "mantra.identifiability-request/v1alpha2", "mode": "pre_fit_design",
             "operator": {"kind": "eta_zero_expected_fim"}}"#,
     )
     .unwrap();

@@ -137,8 +137,8 @@ def scenario(tmp, s, ic50):
     if deps:
         departure = max(deps)
 
-    req = {"schema_version": "mantra.surface-exploration-request/v1alpha1", "anchor": {"kind": "model"},
-           "axes": [{"coordinate": "log_IC50", "range": {"kind": "chart_offset_from_anchor", "min": -DELTA, "max": DELTA}}],
+    req = {"schema_version": "mantra.surface-exploration-request/v1alpha2", "anchor": {"kind": "model"},
+           "axes": [{"target": {"kind": "parameter", "id": "IC50"}, "range": {"chart_offset": [-DELTA, DELTA]}}],
            "nuisance_treatment": {"kind": "profiled", "profile": {"gradient_tolerance": 2e-2}},
            "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
            "design": {"kind": "tensor_grid", "points_per_axis": 7},

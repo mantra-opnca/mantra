@@ -55,8 +55,8 @@ replicates.
 | `shrinkage` | `mantra plot shrinkage validation/plotting/fixtures/golden_bundle` | 1 | 3 | 1 | 6/6 | 6,067 / 41,502 |
 | `simulation` | `mantra plot simulation validation/plotting/fixtures/oral_simulation_replicates.json --replicate 0` | 2 | 11 | 2 | 6/6 | 7,943 / 47,670 |
 | `fit_trace` | `mantra plot trace validation/plotting/fixtures/golden_bundle` | 2 | 14 | 0 | 6/6 | 6,105 / 33,026 |
-| `posterior_trace_nuts` | `mantra plot posterior-trace validation/plotting/fixtures/posterior_nuts.json --coordinate log_CL --transform exp --label Clearance (L/h) --y-min 2.5 --y-max 7` | 1 | 200 | 3 | 6/6 | 11,030 / 122,525 |
-| `posterior_trace_metropolis_gibbs` | `mantra plot posterior-trace validation/plotting/fixtures/posterior_metropolis_gibbs.json --coordinate log_CL --transform exp --label Clearance (L/h) --y-min 2.5 --y-max 7` | 1 | 200 | 3 | 6/6 | 10,978 / 132,873 |
+| `posterior_trace_nuts` | `mantra plot posterior-trace validation/plotting/fixtures/posterior_nuts.json --coordinate CL --transform natural --label Clearance (L/h) --y-min 2.5 --y-max 7` | 1 | 200 | 3 | 6/6 | 11,030 / 122,525 |
+| `posterior_trace_metropolis_gibbs` | `mantra plot posterior-trace validation/plotting/fixtures/posterior_metropolis_gibbs.json --coordinate CL --transform natural --label Clearance (L/h) --y-min 2.5 --y-max 7` | 1 | 200 | 3 | 6/6 | 10,978 / 132,873 |
 | `residual_histogram` | `mantra plot residual-histogram validation/plotting/fixtures/golden_bundle --kind cwres` | 2 | 207 | 1 | 6/6 | 10,989 / 58,414 |
 | `residual_qq` | `mantra plot residual-qq validation/plotting/fixtures/golden_bundle --kind cwres` | 2 | 64 | 1 | 6/6 | 18,090 / 62,116 |
 | `forest` | `mantra plot forest validation/plotting/fixtures/golden_bundle --level 0.95` | 1 | 11 | 0 | 6/6 | 24,005 / 79,582 |

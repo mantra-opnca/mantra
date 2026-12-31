@@ -145,8 +145,7 @@ pub(crate) fn fit(
         policy,
         SubjectModeCache::default(),
     )?;
-    let labels = objective.labels().to_vec();
-    let Layout { penalty, units } = request.layout(&labels)?;
+    let Layout { penalty, units } = request.layout(objective.coordinates())?;
     let (solution, stop) = proximal_newton_traced(
         &Whole(super::FollowedObjective::new(&objective)),
         &units,

@@ -120,7 +120,7 @@
   },
   "local_geometry": {
     "identifiability": {
-      "schema_version": "mantra.identifiability-request/v1alpha1",
+      "schema_version": "mantra.identifiability-request/v1alpha2",
       "mode": "pre_fit_design",
       "operator": {
         "kind": "eta_zero_expected_fim"
@@ -156,7 +156,7 @@
       "fitted"
     ],
     "identifiability": {
-      "schema_version": "mantra.identifiability-request/v1alpha1",
+      "schema_version": "mantra.identifiability-request/v1alpha2",
       "mode": "post_fit",
       "operator": {
         "kind": "eta_zero_expected_fim"

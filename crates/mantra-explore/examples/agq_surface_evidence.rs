@@ -176,7 +176,7 @@ fn oracle_total(base: &ExecutableModelPlan, population: &SegmentedPopulation, c:
 
 fn request(approximation: Option<usize>, design: Value, summaries: Value, axis: Value) -> Value {
     let mut request = json!({
-        "schema_version": "mantra.surface-exploration-request/v1alpha1",
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
         "anchor": {"kind": "model"},
         "axes": [axis],
         "nuisance_treatment": {"kind": "held_at_anchor"},
@@ -204,8 +204,8 @@ fn explore(request: Value) -> Exploration {
 }
 
 fn slice_axis() -> Value {
-    json!({"coordinate": "log_KE",
-           "range": {"kind": "chart_offset_from_anchor", "min": -HALF_WIDTH, "max": HALF_WIDTH}})
+    json!({"target": {"kind": "parameter", "id": "KE"},
+           "range": {"chart_offset": [-HALF_WIDTH, HALF_WIDTH]}})
 }
 
 fn main() {
@@ -295,7 +295,7 @@ fn main() {
             json!({"kind": "fisher_radial", "radii": [0.02], "directions": "coordinate_axes",
                    "curve": {"kind": "chart_ray"}, "metric": metric}),
             json!([{"kind": "fisher_radial_audit", "evaluand": "nll"}]),
-            json!({"coordinate": "log_KE"}),
+            json!({"target": {"kind": "parameter", "id": "KE"}}),
         ));
         let Some(SummaryResult::FisherRadialAudit(audit)) = run.report.summaries.first() else {
             panic!("expected an audit");

@@ -11,7 +11,7 @@
 //! (the radial scheme), so the design does not depend on the threads.
 
 use crate::report::{BootstrapRecord, MorrisFactor, MorrisResult, PointRecord, PointStatus};
-use crate::request::{BootstrapSpec, MorrisGroup, MorrisScheme};
+use crate::request::{BootstrapSpec, MorrisScheme};
 use mantra_engine::rng::KeyedRng;
 use mantra_engine::sobol::ScrambledSobol;
 
@@ -26,8 +26,11 @@ pub(crate) struct MorrisPoint {
     pub unit: Vec<f64>,
 }
 
+/// A declared group resolved: its id and the axes in it, by index.
+pub(crate) type AxisGroup = (String, Vec<usize>);
+
 /// The factors: the declared groups, or one per axis, as indices into the axes.
-pub(crate) fn factors(axes: &[String], groups: &[MorrisGroup]) -> Vec<(String, Vec<usize>)> {
+pub(crate) fn factors(axes: &[String], groups: &[AxisGroup]) -> Vec<AxisGroup> {
     if groups.is_empty() {
         return axes
             .iter()
@@ -35,24 +38,13 @@ pub(crate) fn factors(axes: &[String], groups: &[MorrisGroup]) -> Vec<(String, V
             .map(|(i, a)| (a.clone(), vec![i]))
             .collect();
     }
-    groups
-        .iter()
-        .map(|g| {
-            (
-                g.id.clone(),
-                g.axes
-                    .iter()
-                    .map(|a| axes.iter().position(|b| b == a).expect("validated"))
-                    .collect(),
-            )
-        })
-        .collect()
+    groups.to_vec()
 }
 
 /// The design's points, trajectory by trajectory, `factors + 1` each.
 pub(crate) fn plan(
     axes: &[String],
-    groups: &[MorrisGroup],
+    groups: &[AxisGroup],
     scheme: &MorrisScheme,
     trajectories: usize,
     seed: u64,
@@ -208,7 +200,7 @@ pub(crate) fn summary(
     evaluand: &str,
     axes: &[String],
     chart_ranges: &[[f64; 2]],
-    groups: &[MorrisGroup],
+    groups: &[AxisGroup],
     scheme: &MorrisScheme,
     trajectories: usize,
     points: &[PointRecord],

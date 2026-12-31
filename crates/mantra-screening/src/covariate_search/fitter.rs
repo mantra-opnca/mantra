@@ -39,16 +39,22 @@ pub struct ParetoCheck {
 pub struct SharedValue {
     /// The chart coordinate's label.
     pub coordinate: String,
+    /// What it moves, by the id the model declares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<mantra_model::chart_coordinate::CoordinateTarget>,
     pub value: f64,
     /// The base fit's value.
     pub base: f64,
-    /// The natural value where the chart gives it alone: `exp` of a `log` coordinate, an Omega
-    /// variance `exp(2 c)` from a diagonal log-Cholesky coordinate whose row has no off-diagonal
-    /// entry, and the base fit's likewise.
+    /// The natural value where the coordinate gives it alone, and the base fit's likewise: a
+    /// parameter's through its declared domain, an Omega variance `exp(2 c)` from a diagonal
+    /// log-Cholesky coordinate whose row has no other entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub natural: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub natural_base: Option<f64>,
+    /// Why there is no natural value, where there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub natural_unavailable: Option<String>,
 }
 
 /// One structure's fit by a backend: its coefficients on the backend's objective, with no prior.

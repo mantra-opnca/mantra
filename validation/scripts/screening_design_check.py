@@ -152,7 +152,7 @@ def main():
     generated = scratch / "generated"
     subprocess.run([str(binary), "--mode", "full", "--protocol", str(protocol_path), "--generate", str(generated)], cwd=root, check=True)
     eta_zero = scratch / "eta_zero.request.json"
-    eta_zero.write_bytes((json.dumps({"schema_version": "mantra.identifiability-request/v1alpha1", "mode": "pre_fit_design",
+    eta_zero.write_bytes((json.dumps({"schema_version": "mantra.identifiability-request/v1alpha2", "mode": "pre_fit_design",
                                     "operator": {"kind": "eta_zero_expected_fim"}})).encode())
     report = {
         "schema_version": SCHEMA,

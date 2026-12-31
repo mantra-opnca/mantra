@@ -48,8 +48,8 @@ fn the_schema_and_the_axes_are_checked_first() {
     );
     assert_refused(
         "cl_held.request.json",
-        |r| r["axes"][0]["range"]["max"] = json!(-0.3),
-        "axis \"log_CL\": range must be finite with min < max",
+        |r| r["axes"][0]["range"] = json!({"chart_offset": [0.3, -0.3]}),
+        "axis CL: range must be finite with min < max",
     );
 }
 
@@ -78,7 +78,7 @@ fn a_derived_metric_evaluand_is_held_to_its_own_contract() {
     assert_refused(
         name,
         |r| {
-            r["axes"] = json!([{"coordinate": "log_CL"}]);
+            r["axes"] = json!([{"target": {"kind": "parameter", "id": "CL"}}]);
             r["design"] = fixture("radial_observed_chart.request.json")["design"].clone();
         },
         "fisher_radial audits the negative log likelihood surface",

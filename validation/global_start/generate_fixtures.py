@@ -488,17 +488,17 @@ def tcl_decay_exchange_point():
     r2 = (-(t["DELTA"] + t["CLEAR"]) - disc) / 2.0
     v0 = t["V0"] * (t["CLEAR"] + r2) / (t["DELTA"] + r2)
     return {"kind": "explicit", "label": "decay_rate_exchange",
-            "coordinates": [{"coordinate": "log_DELTA", "value": math.log(t["CLEAR"])},
-                            {"coordinate": "log_CLEAR", "value": math.log(t["DELTA"])},
-                            {"coordinate": "log_V0", "value": math.log(v0)}]}
+            "coordinates": [{"target": {"kind": "parameter", "id": "DELTA"}, "value": {"chart": math.log(t["CLEAR"])}},
+                            {"target": {"kind": "parameter", "id": "CLEAR"}, "value": {"chart": math.log(t["DELTA"])}},
+                            {"target": {"kind": "parameter", "id": "V0"}, "value": {"chart": math.log(v0)}}]}
 
 
 def emax_flip_flop_point():
     """The flip-flop partner of the truth: KA' = CL / V and V' = CL / KA (k' = KA), every other value unchanged."""
     t = EMAX_TRUTH
     return {"kind": "explicit", "label": "flip_flop",
-            "coordinates": [{"coordinate": "log_KA", "value": math.log(t["CL"] / t["V"])},
-                            {"coordinate": "log_V", "value": math.log(t["CL"] / t["KA"])}]}
+            "coordinates": [{"target": {"kind": "parameter", "id": "KA"}, "value": {"chart": math.log(t["CL"] / t["V"])}},
+                            {"target": {"kind": "parameter", "id": "V"}, "value": {"chart": math.log(t["CL"] / t["KA"])}}]}
 
 
 # Points audited beyond the Sobol' ensemble: a known discrete alternative of the fixture, if it has one.
@@ -512,13 +512,13 @@ def identifiability_requests(name):
     points = [{"kind": "anchor"}, *extra,
               {"kind": "sobol_ensemble", "count": AUDIT_POINTS, "seed": AUDIT_SEED,
                "chart_radius": SEARCH_BOX_CHART_RADIUS}]
-    base = {"schema_version": "mantra.identifiability-request/v1alpha1", "mode": "pre_fit_design",
+    base = {"schema_version": "mantra.identifiability-request/v1alpha2", "mode": "pre_fit_design",
             "operator": {"kind": "eta_zero_expected_fim"}, "thresholds": THRESHOLDS, "evaluation_points": points,
             "ambiguity_probe": PROBE}
     if FIXTURE_SPECS[name]["lloq"] is None:
         return [("eta_zero_expected_fim", base)]
     approximation = dict(base, censoring="treat_as_observed_design_approximation")
-    monte_carlo = {"schema_version": "mantra.identifiability-request/v1alpha1", "mode": "pre_fit_design",
+    monte_carlo = {"schema_version": "mantra.identifiability-request/v1alpha2", "mode": "pre_fit_design",
                    "operator": MONTE_CARLO, "thresholds": THRESHOLDS,
                    "evaluation_points": [{"kind": "anchor"}, *extra]}
     return [("monte_carlo_expected_fim", monte_carlo),

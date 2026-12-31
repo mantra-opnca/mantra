@@ -309,28 +309,17 @@ impl ResolvedPopulationPrior {
                     normalized: *normalized,
                 },
                 (
-                    ResolvedFactor::InverseWishart { density, .. },
-                    PopulationPriorFactor::InverseWishart { effects, input, .. },
-                ) => {
-                    // The plan order of the unit is the order its coordinates' labels name.
-                    let mut in_plan_order = Vec::new();
-                    for label in &self.coordinate_labels[index] {
-                        if let Some(effect) = label
-                            .strip_prefix("log_cholesky_diagonal[")
-                            .and_then(|rest| rest.strip_suffix(']'))
-                        {
-                            in_plan_order.push(effect.to_string());
-                        }
-                    }
-                    debug_assert_eq!(in_plan_order.len(), effects.len());
-                    PopulationPriorFactorDetails::InverseWishart {
-                        convention: input.label().into(),
-                        df: density.nu,
-                        scale: density.scale.clone(),
-                        effects_in_plan_order: in_plan_order,
-                        summaries: density.summaries(),
-                    }
-                }
+                    ResolvedFactor::InverseWishart {
+                        density, effects, ..
+                    },
+                    PopulationPriorFactor::InverseWishart { input, .. },
+                ) => PopulationPriorFactorDetails::InverseWishart {
+                    convention: input.label().into(),
+                    df: density.nu,
+                    scale: density.scale.clone(),
+                    effects_in_plan_order: effects.clone(),
+                    summaries: density.summaries(),
+                },
                 (ResolvedFactor::Flat { .. }, _) => PopulationPriorFactorDetails::Flat {},
                 (ResolvedFactor::NetworkRoughness { roughness, .. }, _) => {
                     PopulationPriorFactorDetails::NetworkRoughness {

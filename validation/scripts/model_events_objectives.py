@@ -62,8 +62,8 @@ Z_BOUND = 3.0
 SAME_OPTIMUM = 1e-3
 FO_AGREEMENT = 1e-6
 
-COORDINATES = [{"label": "log_K", "range": {"offset": [-0.3, 0.3]}},
-               {"label": "log_TRES", "range": {"offset": [-0.3, 0.3]}}]
+COORDINATES = [{"target": {"kind": "parameter", "id": "K"}, "range": {"chart_offset": [-0.3, 0.3]}},
+               {"target": {"kind": "parameter", "id": "TRES"}, "range": {"chart_offset": [-0.3, 0.3]}}]
 STOPS = {"sigma_tolerance": 1e-6, "flat_window": 4, "flat_resolution": 1e-6,
          "max_consecutive_refusals": 2}
 SEARCHES = {
@@ -220,7 +220,7 @@ def run(root, mode):
         (scratch / "prior.json").write_bytes((json.dumps(PRIOR)).encode())
         (scratch / "pipeline.json").write_bytes((json.dumps(PIPELINE)).encode())
         for name, request in SEARCHES.items():
-            document = {"schema_version": "mantra.global-search-request/v1alpha1",
+            document = {"schema_version": "mantra.global-search-request/v1alpha2",
                         "coordinates": COORDINATES, "held": "package_values",
                         "box_policy": {"kind": "reflect"}, "seed": 326}
             document.update(request)

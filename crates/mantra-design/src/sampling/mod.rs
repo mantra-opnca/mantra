@@ -11,8 +11,6 @@
 //! This is a design artifact, distinct from #66 decisions: a design is a property of the event
 //! scenario, never of the scientific model, whose hash it never changes.
 
-use std::collections::BTreeMap;
-
 mod allocation;
 mod comparison;
 mod criteria;
@@ -53,7 +51,10 @@ pub use worlds::WorldDescription;
 use mantra_data::{
     canonical_hash, compile_event_document, scenario_fingerprint, CanonicalEventDocument,
 };
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::{
+    find_coordinate, labels_of, ChartCoordinate, CoordinateTarget, ExecutableModelPlan,
+    ModelPackage, RuntimePolicy,
+};
 use mantra_types::math;
 use mantra_types::{MantraError, Result};
 
@@ -65,7 +66,12 @@ use worlds::Rule;
 
 fn validate(request: &ExperimentalDesignRequest) -> Result<()> {
     let bad = |m: &str| Err(MantraError::Validation(m.into()));
-    if request.schema_version != EXPERIMENTAL_DESIGN_REQUEST_SCHEMA {
+    if ![
+        EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
+        EXPERIMENTAL_DESIGN_REQUEST_SCHEMA_V1ALPHA2,
+    ]
+    .contains(&request.schema_version.as_str())
+    {
         return bad(&format!(
             "schema_version must be {EXPERIMENTAL_DESIGN_REQUEST_SCHEMA}"
         ));
@@ -115,54 +121,52 @@ fn validate(request: &ExperimentalDesignRequest) -> Result<()> {
     Ok(())
 }
 
-/// The declared local point must be the compiled model's point, coordinate for coordinate.
+/// The declared local point must be the compiled model's point, quantity for quantity.
 fn check_local_point(
     point: &LocalPoint,
     plan: &ExecutableModelPlan,
-    labels: &[String],
+    operator: &[ChartCoordinate],
 ) -> Result<()> {
-    let bad = |m: String| {
-        Err(MantraError::Validation(format!(
-            "information.local_point: {m}"
-        )))
-    };
-    let declared: Vec<&str> = point.coordinates.iter().map(|c| c.label.as_str()).collect();
-    if declared != labels.iter().map(String::as_str).collect::<Vec<_>>() {
-        return bad(format!(
-            "coordinates {declared:?} are not the operator's ordered coordinates {labels:?}"
-        ));
-    }
-    // The natural value each label stands for.
-    let mut natural: Vec<f64> = Vec::with_capacity(labels.len());
-    let fixed: BTreeMap<String, f64> = plan.fixed_parameter_values().into_iter().collect();
-    for id in plan.free_fixed_parameter_ids() {
-        natural.push(fixed[&id.0]);
-    }
-    if labels.len() > natural.len() {
-        for id in plan.free_residual_parameter_ids() {
-            let value = plan
-                .model
-                .parameters
-                .iter()
-                .find(|p| p.id == id)
-                .map(|p| p.value)
-                .unwrap_or(f64::NAN);
-            natural.push(value);
+    const READER: &str = "information.local_point";
+    let bad = |m: String| Err(MantraError::Validation(format!("{READER}: {m}")));
+    // The natural quantities, under the operator's labels so that a request of the version that
+    // named those is told what to write.
+    let (known, values): (Vec<ChartCoordinate>, Vec<f64>) =
+        criteria::natural_point(plan, operator.len())?
+            .into_iter()
+            .zip(operator)
+            .map(|((natural, value), own)| {
+                let label = own.label.clone();
+                (ChartCoordinate { label, ..natural }, value)
+            })
+            .unzip();
+    let mut declared = vec![false; known.len()];
+    for c in &point.coordinates {
+        let i = find_coordinate(READER, &known, Some(plan), &c.target)?;
+        if std::mem::replace(&mut declared[i], true) {
+            return bad(format!("{} is declared twice", c.target));
         }
-        let free = plan.omega_free_indices();
-        for (a, b) in plan.omega_free_coordinate_entries() {
-            natural.push(plan.omega[free[a]][free[b]]);
-        }
-    }
-    for (c, model) in point.coordinates.iter().zip(&natural) {
+        let model = values[i];
         if !c.natural_value.is_finite()
             || (c.natural_value - model).abs() > 1e-12 * model.abs().max(1.0)
         {
             return bad(format!(
                 "{} is declared as {} but the model package compiles to {model}",
-                c.label, c.natural_value
+                c.target, c.natural_value
             ));
         }
+    }
+    let missing: Vec<String> = known
+        .iter()
+        .zip(&declared)
+        .filter(|(_, declared)| !**declared)
+        .map(|(c, _)| c.target.to_string())
+        .collect();
+    if !missing.is_empty() {
+        return bad(format!(
+            "the operator's information is also about {}, which it does not declare",
+            missing.join(", ")
+        ));
     }
     Ok(())
 }
@@ -357,8 +361,8 @@ fn attach_dose_grid(
 /// The terms of the objective and their descriptions.
 fn resolve_terms(
     request: &ExperimentalDesignRequest,
-    chart_labels: &[String],
-    estimand: &dyn Fn(&EstimandSpec, &[String]) -> Result<ResolvedContrast>,
+    chart: &[ChartCoordinate],
+    estimand: &dyn Fn(&EstimandSpec, &[ChartCoordinate]) -> Result<ResolvedContrast>,
 ) -> Result<(Vec<Term>, Vec<TermDescription>, bool)> {
     let mut terms = Vec::new();
     let mut descriptions = Vec::new();
@@ -368,11 +372,11 @@ fn resolve_terms(
                    weight: f64,
                    compound: bool|
      -> Result<()> {
-        let treatment = Treatment::resolve(treatment, chart_labels)?;
-        let reduced: Vec<String> = treatment
+        let treatment = Treatment::resolve(treatment, chart)?;
+        let reduced: Vec<ChartCoordinate> = treatment
             .interest
             .iter()
-            .map(|&i| chart_labels[i].clone())
+            .map(|&i| chart[i].clone())
             .collect();
         let (base, provenance) = Base::resolve(spec, &reduced, &|e| estimand(e, &reduced))?;
         descriptions.push(TermDescription {
@@ -381,7 +385,7 @@ fn resolve_terms(
             formula: base.formula().into(),
             weight,
             treatment: treatment.kind,
-            interest: reduced.clone(),
+            interest: labels_of(&reduced),
             references: None,
             reference_kind: None,
             contrast: match &base {
@@ -471,7 +475,7 @@ fn resolve_terms(
     Ok((terms, descriptions, compound))
 }
 
-/// The analysis prior's exact curvature at each world's point in `labels`' coordinates (issue
+/// The analysis prior's exact curvature at each world's point in the operator's coordinates (issue
 /// #383), or `None` without one. A prior the operator cannot carry is refused by name; a world
 /// where the curvature is not positive semidefinite (a natural-measure factor in a nonlinear chart,
 /// a heavy-tailed factor away from its centre) keeps the reason and is not evaluable there, never
@@ -479,7 +483,6 @@ fn resolve_terms(
 pub(crate) fn prior_curvature(
     request: &ExperimentalDesignRequest,
     source: &InformationSource<'_>,
-    labels: &[String],
 ) -> Result<Option<problem::PriorCurvature>> {
     let Some(document) = request.analysis_prior.as_deref() else {
         return Ok(None);
@@ -496,13 +499,23 @@ pub(crate) fn prior_curvature(
     let mut per_world = Vec::with_capacity(source.plans.len());
     for (w, plan) in source.plans.iter().enumerate() {
         let prior = mantra_fit::population_prior::population_prior_theta_hessian(document, plan)?;
-        let position: Vec<usize> = labels
+        let theta = plan.chart_coordinates(&plan.theta_blocks());
+        if labels_of(&theta) != prior.labels {
+            return Err(MantraError::Numerical(
+                "the analysis prior's coordinates are not the plan's theta coordinates".into(),
+            ));
+        }
+        let position: Vec<usize> = source
+            .operator
+            .coordinates(plan)
             .iter()
-            .map(|label| {
-                prior.labels.iter().position(|l| l == label).ok_or_else(|| {
+            .map(|own| {
+                let found = theta.iter().position(|c| c.target == own.target);
+                found.ok_or_else(|| {
                     MantraError::Unsupported(format!(
-                        "the operator's coordinate {label} is not one of the fit's theta \
-                         coordinates the analysis prior is read over"
+                        "the operator's coordinate {} is not one of the fit's theta coordinates \
+                         the analysis prior is read over",
+                        own.describe()
                     ))
                 })
             })
@@ -513,7 +526,7 @@ pub(crate) fn prior_curvature(
             return Err(MantraError::Unsupported(format!(
                 "the analysis prior reaches {}, which {} does not carry: an approximate posterior \
                  precision needs every coordinate the prior curves in the operator's own",
-                prior.labels[missing],
+                theta[missing].describe(),
                 source.operator.name()
             )));
         }
@@ -598,7 +611,7 @@ fn build_problem<'a>(
     rule: Rule,
 ) -> Result<Built<'a>> {
     let labels = source.operator.labels(&source.plans[0]);
-    let prior = prior_curvature(request, source, &labels)?.map(std::rc::Rc::new);
+    let prior = prior_curvature(request, source)?.map(std::rc::Rc::new);
     let natural = natural_charts(request.parameters.chart, source, &labels)?;
     let chart_labels = match request.parameters.chart {
         CriterionChart::Operator => labels.clone(),
@@ -676,8 +689,8 @@ fn run_inner(
             operator.name()
         )));
     }
-    let labels = operator.labels(&local_plan);
-    check_local_point(&request.information.local_point, &local_plan, &labels)?;
+    let coordinates = operator.coordinates(&local_plan);
+    check_local_point(&request.information.local_point, &local_plan, &coordinates)?;
     // Two coefficients the data identify only as a sum (issue #383): with neither restricted by
     // a curved factor of the analysis prior, nothing identifies their split and the pair is
     // refused; with one restricted (an established relationship's prior beside a skeptical
@@ -735,17 +748,12 @@ fn run_inner(
     let weights: Vec<f64> = worlds.iter().map(|w| w.weight).collect();
     let rule = Rule::of(&request.uncertainty)?;
 
-    // Chart labels, for resolving the terms.
-    let natural0 = natural_charts(request.parameters.chart, &source, &labels)?;
-    let chart_labels = match request.parameters.chart {
-        CriterionChart::Operator => labels.clone(),
-        CriterionChart::Natural => natural0[0].as_ref().unwrap().0.clone(),
-    };
-    let estimand = |e: &EstimandSpec, reduced: &[String]| -> Result<ResolvedContrast> {
+    // The criterion chart's coordinates, for resolving the terms.
+    let chart = criteria::criterion_coordinates(request.parameters.chart, &plans[0], &coordinates)?;
+    let estimand = |e: &EstimandSpec, reduced: &[ChartCoordinate]| -> Result<ResolvedContrast> {
         estimand_contrast(e, reduced, &local_plan, template, &request.parameters.chart)
     };
-    let (mut terms, mut term_descriptions, compound) =
-        resolve_terms(request, &chart_labels, &estimand)?;
+    let (mut terms, mut term_descriptions, compound) = resolve_terms(request, &chart, &estimand)?;
     if compound && matches!(rule, Rule::Minimax { .. }) {
         return Err(MantraError::Unsupported(
             "a minimax-efficiency rule needs one base criterion; aggregate a compound criterion with \
@@ -1322,12 +1330,12 @@ fn run_inner(
             },
             policy,
         );
-        let comparator_labels = op.labels(&plans[0]);
-        let comparator_chart_labels = match request.parameters.chart {
-            CriterionChart::Operator => comparator_labels.clone(),
-            CriterionChart::Natural => criteria::natural_chart(&plans[0], &comparator_labels)?.0,
-        };
-        let at = match resolve_terms(request, &comparator_chart_labels, &estimand) {
+        let comparator_chart = criteria::criterion_coordinates(
+            request.parameters.chart,
+            &plans[0],
+            &op.coordinates(&plans[0]),
+        )?;
+        let at = match resolve_terms(request, &comparator_chart, &estimand) {
             Ok((mut cterms, _, _)) => {
                 for (c, t) in cterms.iter_mut().zip(&terms) {
                     c.references = t.references.clone();
@@ -1612,7 +1620,6 @@ fn run_inner(
         ),
     };
 
-    let parameters = labels.len();
     let d_type = !compound && matches!(terms[0].base, Base::D);
     let baseline_efficiency = d_type
         .then(|| {
@@ -1620,7 +1627,6 @@ fn run_inner(
             efficiency(baseline_eval.value, selected_value, k.max(1))
         })
         .flatten();
-    let _ = parameters;
     let first = &terms[0];
     let identity = information_identity(
         &operator,
@@ -2233,23 +2239,19 @@ fn prediction(
 /// A c-criterion's contrast from a named estimand, in the criterion chart.
 fn estimand_contrast(
     estimand: &EstimandSpec,
-    reduced: &[String],
+    reduced: &[ChartCoordinate],
     plan: &ExecutableModelPlan,
     template: &CanonicalEventDocument,
     chart: &CriterionChart,
 ) -> Result<ResolvedContrast> {
     match estimand {
-        EstimandSpec::Parameter { label } => {
-            let i = reduced.iter().position(|l| l == label).ok_or_else(|| {
-                MantraError::Validation(format!(
-                    "estimand parameter {label} is not a parameter of interest {reduced:?}"
-                ))
-            })?;
+        EstimandSpec::Parameter { target } => {
+            let i = criteria::of_interest("the estimand", reduced, target)?;
             let mut values = vec![0.0; reduced.len()];
             values[i] = 1.0;
             Ok(ResolvedContrast {
                 values,
-                provenance: format!("the unit contrast of {label} in the {chart:?} chart"),
+                provenance: format!("the unit contrast of {target} in the {chart:?} chart"),
             })
         }
         EstimandSpec::DerivedMetric {
@@ -2307,7 +2309,7 @@ fn derived_metric_contrast(
     subject: &str,
     unit: &str,
     step: f64,
-    reduced: &[String],
+    reduced: &[ChartCoordinate],
     plan: &ExecutableModelPlan,
     template: &CanonicalEventDocument,
     chart: &CriterionChart,
@@ -2350,18 +2352,17 @@ fn derived_metric_contrast(
     let population = compile_event_document(&document)?;
     let value = metric_value(plan, &population, request, metric)?;
     let coordinates = plan.free_fixed_coordinates();
-    let labels = plan.free_fixed_coordinate_labels();
     let natural = match chart {
         CriterionChart::Operator => None,
-        CriterionChart::Natural => Some(criteria::natural_chart(plan, &labels)?),
-    };
-    let names: Vec<String> = match &natural {
-        None => labels.clone(),
-        Some((names, _)) => names.clone(),
+        CriterionChart::Natural => {
+            let labels = plan.free_fixed_coordinate_labels();
+            Some(criteria::natural_chart(plan, &labels)?)
+        }
     };
     let mut values = vec![0.0; reduced.len()];
-    for (i, name) in names.iter().enumerate() {
-        let Some(position) = reduced.iter().position(|l| l == name) else {
+    for (i, id) in plan.free_fixed_parameter_ids().iter().enumerate() {
+        let own = CoordinateTarget::Parameter { id: id.clone() };
+        let Some(position) = reduced.iter().position(|c| c.target == own) else {
             continue;
         };
         let at = |delta: f64| -> Result<f64> {

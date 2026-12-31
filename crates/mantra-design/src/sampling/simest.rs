@@ -23,7 +23,10 @@ use mantra_fit::population_prior::PopulationPriorDocument;
 use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_manifolds::CovarianceChart;
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::{
+    labels_of, ChartBlock, ChartCoordinate, ChartLaw, ExecutableModelPlan, ModelPackage,
+    ParameterDomain, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result};
 
 use super::report::{
@@ -65,15 +68,12 @@ fn coordinates(plan: &ExecutableModelPlan, which: RecoveryParameters) -> Result<
     Ok(out)
 }
 
-fn labels(plan: &ExecutableModelPlan, which: RecoveryParameters) -> Vec<String> {
-    let mut out = plan.free_fixed_coordinate_labels();
-    if which == RecoveryParameters::All {
-        out.extend(plan.free_residual_coordinate_labels());
-        for (a, b) in plan.omega_free_coordinate_entries() {
-            out.push(format!("omega_log_cholesky_{a}_{b}"));
-        }
-    }
-    out
+/// What each of [`coordinates`] moves and on which scale.
+fn chart(plan: &ExecutableModelPlan, which: RecoveryParameters) -> Vec<ChartCoordinate> {
+    plan.chart_coordinates(match which {
+        RecoveryParameters::FixedEffects => &[ChartBlock::Fixed],
+        RecoveryParameters::All => &[ChartBlock::Fixed, ChartBlock::Residual, ChartBlock::Omega],
+    })
 }
 
 fn statistics(errors: &[f64]) -> RecoveryStatistics {
@@ -213,14 +213,54 @@ fn log_det_sample_covariance(rows: &[Vec<f64>]) -> Option<f64> {
 /// from the truth (a factor of `e^10`, about 22 000).
 const RUNAWAY: f64 = 10.0;
 
-/// A coordinate on a log scale: a fixed effect or residual scale on its log chart, or a diagonal
-/// log-Cholesky coordinate (the log of an IIV standard deviation's factor).
-fn on_log_scale(label: &str) -> bool {
-    if let Some(cell) = label.strip_prefix("omega_log_cholesky_") {
-        let mut parts = cell.split('_');
-        return parts.next() == parts.next();
+/// Whether a coordinate is measured in nats, as [`RUNAWAY`] is: the log of a parameter or of its
+/// distance to a declared bound, or a diagonal log-Cholesky entry (the log of an IIV standard
+/// deviation's factor).
+fn is_in_nats(coordinate: &ChartCoordinate) -> bool {
+    matches!(
+        coordinate.law,
+        ChartLaw::Domain(
+            ParameterDomain::Positive
+                | ParameterDomain::GreaterThan { .. }
+                | ParameterDomain::LessThan { .. }
+        ) | ChartLaw::LogStandardDeviation
+            | ChartLaw::LogFactorDiagonal
+    )
+}
+
+/// The name of a coordinate's recovery scale.
+fn recovery_scale(coordinate: &ChartCoordinate) -> &'static str {
+    match coordinate.law {
+        ChartLaw::Domain(ParameterDomain::Positive) => "log",
+        ChartLaw::Domain(ParameterDomain::GreaterThan { .. }) => "log_shifted",
+        ChartLaw::Domain(ParameterDomain::LessThan { .. }) => "log_reflected",
+        ChartLaw::LogStandardDeviation | ChartLaw::LogFactorDiagonal | ChartLaw::FactorEntry => {
+            "log_cholesky"
+        }
+        ChartLaw::Domain(
+            ParameterDomain::Real | ParameterDomain::Nonnegative | ParameterDomain::Bounded { .. },
+        )
+        | ChartLaw::LogGap
+        | ChartLaw::LogWeightRatio => "chart",
     }
-    label.starts_with("log_")
+}
+
+/// `estimate / truth - 1` of the parameter two values of its coordinate stand for, where the
+/// recovery reports one: a parameter on a log, shifted-log or reflected-log chart.
+fn relative_error(coordinate: &ChartCoordinate, estimate: f64, truth: f64) -> Option<f64> {
+    match coordinate.law {
+        // The ratio of two exponentials, without forming either.
+        ChartLaw::Domain(ParameterDomain::Positive) => {
+            Some(mantra_types::math::exp(estimate - truth) - 1.0)
+        }
+        ChartLaw::Domain(
+            ParameterDomain::GreaterThan { .. } | ParameterDomain::LessThan { .. },
+        ) => {
+            let truth = coordinate.natural(truth).filter(|value| *value != 0.0)?;
+            Some(coordinate.natural(estimate)? / truth - 1.0)
+        }
+        _ => None,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -330,10 +370,11 @@ pub(crate) fn simulate_and_estimate(
         d
     });
     let z = z_value(spec.level)?;
-    let names = labels(truth, spec.parameters);
+    let recovered = chart(truth, spec.parameters);
+    let names = labels_of(&recovered);
     let truth_values = coordinates(truth, spec.parameters)?;
     let truth_all = coordinates(truth, RecoveryParameters::All)?;
-    let labels_all = labels(truth, RecoveryParameters::All);
+    let chart_all = chart(truth, RecoveryParameters::All);
     let start = start_plan(package, spec.start_multiplier)?;
     let config = SimulationConfig {
         seed: spec.seed,
@@ -541,10 +582,10 @@ pub(crate) fn simulate_and_estimate(
                                 Ok(all) => all
                                     .iter()
                                     .zip(own_truth_all.as_ref().unwrap_or(&truth_all))
-                                    .zip(&labels_all)
-                                    .filter(|((_, _), label)| on_log_scale(label))
+                                    .zip(&chart_all)
+                                    .filter(|((_, _), coordinate)| is_in_nats(coordinate))
                                     .filter(|((e, t), _)| (*e - *t).abs() > RUNAWAY)
-                                    .map(|(_, label)| label.clone())
+                                    .map(|(_, coordinate)| coordinate.label.clone())
                                     .collect(),
                                 Err(e) => return fail(ReplicateStatus::FitError, e.to_string()),
                             };
@@ -689,10 +730,10 @@ pub(crate) fn simulate_and_estimate(
                 .count(),
             boundary_or_runaway: outcomes.iter().filter(|o| o.boundary).count(),
         };
-        let summaries = names
+        let summaries = recovered
             .iter()
             .enumerate()
-            .map(|(p, name)| {
+            .map(|(p, coordinate)| {
                 let truth_of =
                     |o: &ReplicateOutcome| o.truth.as_ref().map_or(truth_values[p], |t| t[p]);
                 let errors = |only_converged: bool| -> Vec<f64> {
@@ -719,15 +760,17 @@ pub(crate) fn simulate_and_estimate(
                     })
                     .count();
                 let coverage = predicted_se.map(|_| hits as f64 / spec.replicates as f64);
-                // Relative bias on the natural scale of a log coordinate.
-                let natural: Vec<f64> = errors(true)
+                let relative: Vec<f64> = outcomes
                     .iter()
-                    .map(|e| mantra_types::math::exp(*e) - 1.0)
+                    .filter(|o| o.status == ReplicateStatus::Converged)
+                    .filter_map(|o| {
+                        relative_error(coordinate, o.estimates.as_ref()?[p], truth_of(o))
+                    })
+                    .filter(|v| v.is_finite())
                     .collect();
-                let is_log = name.starts_with("log_");
-                let relative_bias = (is_log && !natural.is_empty())
-                    .then(|| natural.iter().sum::<f64>() / natural.len() as f64);
-                let median_relative_bias = if is_log { median(natural) } else { None };
+                let relative_bias = (!relative.is_empty())
+                    .then(|| relative.iter().sum::<f64>() / relative.len() as f64);
+                let median_relative_bias = median(relative);
                 let reported: Vec<(f64, f64)> = outcomes
                     .iter()
                     .filter_map(|o| {
@@ -755,14 +798,9 @@ pub(crate) fn simulate_and_estimate(
                     .collect();
                 ParameterRecovery {
                     predicted_by_operator,
-                    parameter: name.clone(),
-                    scale: if is_log {
-                        "log".into()
-                    } else if name.starts_with("omega_log_cholesky") {
-                        "log_cholesky".into()
-                    } else {
-                        "chart".into()
-                    },
+                    parameter: coordinate.label.clone(),
+                    target: Some(coordinate.target.clone()),
+                    scale: recovery_scale(coordinate).into(),
                     sd_over_predicted_se: converged_only.sd.zip(predicted_se).map(|(s, p)| s / p),
                     coverage_mc_error: coverage
                         .map(|c| (c * (1.0 - c) / spec.replicates as f64).sqrt()),
@@ -912,7 +950,47 @@ pub(crate) fn simulate_and_estimate(
 
 #[cfg(test)]
 mod summary_tests {
-    use super::{median, statistics};
+    use mantra_model::{ChartCoordinate, ChartLaw, CoordinateTarget, ParameterDomain};
+    use mantra_types::SemanticId;
+
+    use super::{is_in_nats, median, recovery_scale, relative_error, statistics};
+
+    /// The runaway test and the scale are the declared chart's: a real parameter called `log_CL`
+    /// a hundred units from its truth is no runaway, and a positive one called `CL` is.
+    #[test]
+    fn a_scale_is_the_charts_and_never_the_names() {
+        let of = |id: &str, domain| ChartCoordinate::of_parameter(&SemanticId(id.into()), domain);
+        let real = of("log_CL", ParameterDomain::Real);
+        assert!(!is_in_nats(&real));
+        assert_eq!(recovery_scale(&real), "chart");
+        assert_eq!(relative_error(&real, 4.4, 4.0), None);
+        let positive = of("CL", ParameterDomain::Positive);
+        assert!(is_in_nats(&positive));
+        assert_eq!(recovery_scale(&positive), "log");
+        let bounded = ParameterDomain::Bounded {
+            lower: 0.0,
+            upper: 1.0,
+        };
+        assert!(!is_in_nats(&of("log_F", bounded)));
+        assert_eq!(recovery_scale(&of("log_F", bounded)), "chart");
+        // At a shift the distance to the bound doubles while the parameter goes from 2 to 3.
+        let shifted = of("GAMMA", ParameterDomain::GreaterThan { lower: 1.0 });
+        let doubled = relative_error(&shifted, 2.0f64.ln(), 0.0).unwrap();
+        assert!((doubled - 0.5).abs() < 1e-15, "{doubled}");
+        // A truth of zero has no relative error.
+        let around_zero = of("E0", ParameterDomain::GreaterThan { lower: -1.0 });
+        assert_eq!(relative_error(&around_zero, 1.0, 0.0), None);
+        // A factor's diagonal is a log and its other entries are not, whatever they are called.
+        let entry = |law, label: &str| ChartCoordinate {
+            target: CoordinateTarget::parameter("X"),
+            law,
+            label: label.into(),
+        };
+        let diagonal = entry(ChartLaw::LogFactorDiagonal, "omega_log_cholesky_1_0");
+        let below = entry(ChartLaw::FactorEntry, "omega_log_cholesky_1_1");
+        assert!(is_in_nats(&diagonal) && !is_in_nats(&below));
+        assert_eq!(recovery_scale(&below), "log_cholesky");
+    }
 
     #[test]
     fn recovery_statistics_are_none_without_replicates_and_hand_computed_with_them() {

@@ -130,6 +130,11 @@ pub struct OccasionMetricField<'a> {
 }
 
 impl<'a> OccasionMetricField<'a> {
+    /// The plan the field is read at.
+    pub fn model(&self) -> &ExecutableModelPlan {
+        self.model
+    }
+
     pub fn new(
         model: &'a ExecutableModelPlan,
         population: &'a SegmentedPopulation,

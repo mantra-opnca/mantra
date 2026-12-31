@@ -34,6 +34,7 @@ sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
 import evidence_provenance  # noqa: E402
 import evidence_tier  # noqa: E402
+from request_targets import covariance, parameter
 
 NODES = 9
 CL, V, SIGMA, DOSE = 4.0, 20.0, 0.15, 100.0
@@ -105,15 +106,16 @@ def request(schedule, lloq, settings, reference=None):
     draws = {"virtual_subjects": settings["draws"], "seed": 51, "run_id": "censored-design"}
     operator = ({"kind": "laplace_expected"} if lloq is None else
                 {"kind": "adaptive_gauss_hermite_expected_under_declared_limits", "nodes_per_dimension": NODES})
-    point = [("log_CL", CL), ("log_V", V), ("log_SIGMA_PROP", SIGMA),
-             ("omega_log_cholesky_0_0", OMEGA[0]), ("omega_log_cholesky_1_0", 0.0),
-             ("omega_log_cholesky_1_1", OMEGA[1])]
+    effects = ("ETA_CL", "ETA_V")
+    point = [(parameter("CL"), CL), (parameter("V"), V), (parameter("SIGMA_PROP"), SIGMA),
+             (covariance(effects, 0, 0), OMEGA[0]), (covariance(effects, 1, 0), 0.0),
+             (covariance(effects, 1, 1), OMEGA[1])]
     out = {
-        "schema_version": "mantra.experimental-design-request/v1alpha2",
+        "schema_version": "mantra.experimental-design-request/v1alpha3",
         "information": {
             "operator": dict(operator, form="score_outer_product", draws=draws,
                              fresh_draws=dict(draws, seed=52)),
-            "local_point": {"coordinates": [{"label": k, "natural_value": x} for k, x in point]}},
+            "local_point": {"coordinates": [{"target": k, "natural_value": x} for k, x in point]}},
         "design": {"horizon": {"start": 0.1, "end": 24.1}, "min_spacing": 0.5,
                    "groups": [{"id": "g", "subjects": ["g"], "size": size, "samples": samples}]},
         "search": {"starts": settings["starts"], "seed": 51, "max_iterations": 60,

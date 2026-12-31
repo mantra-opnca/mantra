@@ -543,13 +543,13 @@ fn a_population_search_ranks_by_the_posterior_and_its_polish_reads_the_prior() {
         }),
         coordinates: vec![
             CoordinateBox {
-                label: "A".into(),
-                range: CoordinateRange::Offset([-2.0, 2.0]),
+                target: CoordinateTarget::parameter("A"),
+                range: CoordinateRange::chart_offset(-2.0, 2.0),
                 scale: Some(1.0),
             },
             CoordinateBox {
-                label: "B".into(),
-                range: CoordinateRange::Offset([-0.5, 0.5]),
+                target: CoordinateTarget::parameter("B"),
+                range: CoordinateRange::chart_offset(-0.5, 0.5),
                 scale: Some(0.1),
             },
         ],

@@ -1,23 +1,31 @@
 {
-  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "schema_version": "mantra.surface-exploration-request/v1alpha2",
   "anchor": {
     "kind": "model"
   },
   "axes": [
     {
-      "coordinate": "log_CL",
+      "target": {
+        "kind": "parameter",
+        "id": "CL"
+      },
       "range": {
-        "kind": "chart_offset_from_anchor",
-        "min": -0.5,
-        "max": 0.5
+        "chart_offset": [
+          -0.5,
+          0.5
+        ]
       }
     },
     {
-      "coordinate": "log_V",
+      "target": {
+        "kind": "parameter",
+        "id": "V"
+      },
       "range": {
-        "kind": "chart_offset_from_anchor",
-        "min": -0.5,
-        "max": 0.5
+        "chart_offset": [
+          -0.5,
+          0.5
+        ]
       }
     }
   ],
@@ -34,18 +42,23 @@
     "kind": "tensor_grid",
     "points_per_axis": 15,
     "frame": {
-      "coordinate": "log_Ka",
-      "values": [
-        -0.704689820195675,
-        -0.5046898201956751,
-        -0.3046898201956751,
-        -0.10468982019567508,
-        0.09531017980432493,
-        0.29531017980432495,
-        0.49531017980432496,
-        0.6953101798043251,
-        0.895310179804325
-      ]
+      "target": {
+        "kind": "parameter",
+        "id": "Ka"
+      },
+      "values": {
+        "chart": [
+          -0.704689820195675,
+          -0.5046898201956751,
+          -0.3046898201956751,
+          -0.10468982019567508,
+          0.09531017980432493,
+          0.29531017980432495,
+          0.49531017980432496,
+          0.6953101798043251,
+          0.895310179804325
+        ]
+      }
     }
   },
   "summaries": []

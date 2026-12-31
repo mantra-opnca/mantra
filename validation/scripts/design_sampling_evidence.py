@@ -51,11 +51,11 @@ def cli(kind, request_name, output):
 
 # The IV-bolus request: K = 2, reference is the boundary supremum's t_2 with t_1 -> 0.
 iv_request = {
-    "schema_version": "mantra.experimental-design-request/v1alpha2",
+    "schema_version": "mantra.experimental-design-request/v1alpha3",
     "information": {"operator": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
                     "local_point": {"coordinates": [
-                        {"label": "log_CL", "natural_value": 4.0},
-                        {"label": "log_V", "natural_value": 20.0}]}},
+                        {"target": {"kind": "parameter", "id": "CL"}, "natural_value": 4.0},
+                        {"target": {"kind": "parameter", "id": "V"}, "natural_value": 20.0}]}},
     "design": {"horizon": {"start": 0.0, "end": 24.0},
                "groups": [{"id": "all", "subjects": [f"subject-{i}" for i in range(1, 25)],
                            "samples": [{"id": "slot_1", "time": 1.0}, {"id": "slot_2", "time": 6.0}]}]},
@@ -545,7 +545,7 @@ The report is bitwise identical for `--threads 1` and `--threads 4` (`crates/man
 | path | what |
 |---|---|
 | `fixtures/oral.{{model,events}}.json`, `fixtures/iv_bolus.{{model,events}}.json` | model packages and event templates |
-| `fixtures/oral.design-request.json`, `fixtures/iv_bolus.design-request.json` | versioned `mantra.experimental-design-request/v1alpha2` |
+| `fixtures/oral.design-request.json`, `fixtures/iv_bolus.design-request.json` | versioned `mantra.experimental-design-request/v1alpha3` |
 | `reports/oracle.json` | independent analytical reference |
 | `reports/oral.design-report.json`, `reports/iv_bolus.design-report.json` | `mantra.experimental-design-report/v1alpha2`: fingerprints, every branch, start and trace, comparators, reference, per-world information and criterion, time-derivative check, selected event document with lineage, replicate-level results |
 | `assets/*.png` | figures above |

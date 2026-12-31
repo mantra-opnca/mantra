@@ -17,7 +17,10 @@
 //! `tr(dPhi/dG dG/dt)`, with `dG/dt` the information operator's own.
 
 use mantra_manifolds::CovarianceChart;
-use mantra_model::ExecutableModelPlan;
+use mantra_model::{
+    find_coordinate, labels_of, ChartBlock, ChartCoordinate, ChartLaw, CoordinateTarget,
+    ExecutableModelPlan, ParameterDomain,
+};
 use mantra_types::{math, MantraError, Result};
 use nalgebra::{DMatrix, DVector};
 use schemars::JsonSchema;
@@ -44,6 +47,79 @@ fn vm(m: &DMatrix<f64>) -> Matrix {
         .collect()
 }
 
+/// The natural quantities an operator with `d` coordinates is about, in its order, each with its
+/// value on `plan`: the free fixed effects and residual parameters themselves, and the covariance
+/// cell of each Omega coordinate's row and column. An operator on the fixed effects alone has the
+/// first of them only.
+pub(crate) fn natural_point(
+    plan: &ExecutableModelPlan,
+    d: usize,
+) -> Result<Vec<(ChartCoordinate, f64)>> {
+    let coordinate = |target, label| ChartCoordinate {
+        target,
+        law: ChartLaw::Domain(ParameterDomain::Real),
+        label,
+    };
+    let values: std::collections::BTreeMap<String, f64> =
+        plan.fixed_parameter_values().into_iter().collect();
+    let mut out = Vec::with_capacity(d);
+    let fixed = plan.free_fixed_parameter_ids();
+    let residual = if d > fixed.len() {
+        plan.free_residual_parameter_ids()
+    } else {
+        Vec::new()
+    };
+    for id in fixed.iter().chain(&residual) {
+        let declared = plan.model.parameters.iter().find(|p| p.id == *id);
+        let value = values
+            .get(&id.0)
+            .copied()
+            .or(declared.map(|p| p.value))
+            .ok_or_else(|| MantraError::Numerical(format!("no compiled parameter {}", id.0)))?;
+        let target = CoordinateTarget::Parameter { id: id.clone() };
+        out.push((coordinate(target, id.0.clone()), value));
+    }
+    if d > fixed.len() {
+        let free = plan.omega_free_indices();
+        for (a, b) in plan.omega_free_coordinate_entries() {
+            let (row, column) = (free[a], free[b]);
+            let (first, second) = (&plan.eta_ids[row], &plan.eta_ids[column]);
+            out.push((
+                coordinate(
+                    CoordinateTarget::Covariance {
+                        effects: [first.clone(), second.clone()],
+                    },
+                    format!("omega[{},{}]", first.0, second.0),
+                ),
+                plan.omega[row][column],
+            ));
+        }
+    }
+    if out.len() != d {
+        return Err(MantraError::Numerical(format!(
+            "the natural chart has {} coordinates, the operator {d}",
+            out.len()
+        )));
+    }
+    Ok(out)
+}
+
+/// The coordinates a request's treatment, weights and contrasts name: the operator's own, or in
+/// the natural chart the quantities they stand for.
+pub(crate) fn criterion_coordinates(
+    chart: CriterionChart,
+    plan: &ExecutableModelPlan,
+    operator: &[ChartCoordinate],
+) -> Result<Vec<ChartCoordinate>> {
+    Ok(match chart {
+        CriterionChart::Operator => operator.to_vec(),
+        CriterionChart::Natural => natural_point(plan, operator.len())?
+            .into_iter()
+            .map(|(coordinate, _)| coordinate)
+            .collect(),
+    })
+}
+
 /// The natural-chart labels and the Jacobian `J = d natural / d operator coordinate` on `plan`, for
 /// an operator whose coordinates are `labels` (the population closures' layout, or the free fixed
 /// effects alone).
@@ -52,58 +128,38 @@ pub(crate) fn natural_chart(
     labels: &[String],
 ) -> Result<(Vec<String>, Matrix)> {
     let d = labels.len();
-    let mut natural = Vec::with_capacity(d);
+    let point = natural_point(plan, d)?;
     let mut jacobian = vec![vec![0.0; d]; d];
-    let fixed = plan.free_fixed_parameter_ids();
-    let values: std::collections::BTreeMap<String, f64> =
-        plan.fixed_parameter_values().into_iter().collect();
-    let domain_of = |id: &str| {
-        plan.model
-            .parameters
-            .iter()
-            .find(|p| p.id.0 == id)
-            .map(|p| (p.domain, p.value))
-    };
-    let mut at = 0;
-    for id in &fixed {
-        let (domain, value) = domain_of(&id.0)
-            .ok_or_else(|| MantraError::Numerical(format!("no compiled parameter {}", id.0)))?;
-        let value = values.get(&id.0).copied().unwrap_or(value);
-        natural.push(id.0.clone());
-        jacobian[at][at] = domain.coordinate_derivatives(value).0;
-        at += 1;
-    }
-    if at == d {
-        return Ok((natural, jacobian));
-    }
-    let chart = plan.residual_chart_derivatives();
-    for (c, &ri) in plan.free_residual_indices().iter().enumerate() {
-        let id = &plan.free_residual_parameter_ids()[c];
-        natural.push(id.0.clone());
-        jacobian[at][at] = chart[ri].0;
-        at += 1;
-    }
-    let entries = plan.omega_free_coordinate_entries();
-    let free = plan.omega_free_indices();
-    let point = plan.free_omega_chart_point()?;
-    let (_, omega_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
-    for (row, (a, b)) in entries.iter().enumerate() {
-        natural.push(format!(
-            "omega[{},{}]",
-            plan.eta_ids[free[*a]].0, plan.eta_ids[free[*b]].0
-        ));
-        let cell = a * (a + 1) / 2 + b;
-        for (col, _) in entries.iter().enumerate() {
-            jacobian[at + row][at + col] = omega_jacobian[cell][col];
+    let fixed = plan.free_fixed_parameter_ids().len();
+    for (at, coordinate) in plan
+        .chart_coordinates(&[ChartBlock::Fixed])
+        .iter()
+        .enumerate()
+    {
+        if let ChartLaw::Domain(domain) = coordinate.law {
+            jacobian[at][at] = domain.coordinate_derivatives(point[at].1).0;
         }
     }
-    if natural.len() != d {
-        return Err(MantraError::Numerical(format!(
-            "the natural chart has {} coordinates, the operator {d}",
-            natural.len()
-        )));
+    if d > fixed {
+        let chart = plan.residual_chart_derivatives();
+        let residual = plan.free_residual_indices();
+        for (c, &index) in residual.iter().enumerate() {
+            jacobian[fixed + c][fixed + c] = chart[index].0;
+        }
+        let at = fixed + residual.len();
+        let entries = plan.omega_free_coordinate_entries();
+        let (_, omega_jacobian) = plan
+            .free_omega_chart_point()?
+            .natural_lower_triangle_and_coordinate_jacobian()?;
+        for (row, (a, b)) in entries.iter().enumerate() {
+            let cell = a * (a + 1) / 2 + b;
+            for col in 0..entries.len() {
+                jacobian[at + row][at + col] = omega_jacobian[cell][col];
+            }
+        }
     }
-    Ok((natural, jacobian))
+    let coordinates: Vec<ChartCoordinate> = point.into_iter().map(|(c, _)| c).collect();
+    Ok((labels_of(&coordinates), jacobian))
 }
 
 /// The information in the criterion chart, and the map back of a gradient.
@@ -154,7 +210,7 @@ impl ChartedInformation {
     }
 }
 
-/// The parameter treatment resolved against the chart's labels.
+/// The parameter treatment resolved against the chart's coordinates.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Treatment {
     pub kind: TreatmentKind,
@@ -171,18 +227,14 @@ pub enum TreatmentKind {
 }
 
 impl Treatment {
-    pub fn resolve(spec: &ParameterTreatment, labels: &[String]) -> Result<Self> {
-        let index = |names: &[String]| -> Result<Vec<usize>> {
-            let mut out = Vec::with_capacity(names.len());
-            for name in names {
-                let i = labels.iter().position(|l| l == name).ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "parameter {name} is not a coordinate of the criterion chart {labels:?}"
-                    ))
-                })?;
+    pub fn resolve(spec: &ParameterTreatment, coordinates: &[ChartCoordinate]) -> Result<Self> {
+        let index = |targets: &[CoordinateTarget]| -> Result<Vec<usize>> {
+            let mut out = Vec::with_capacity(targets.len());
+            for target in targets {
+                let i = find_coordinate("parameters.treatment", coordinates, None, target)?;
                 if out.contains(&i) {
                     return Err(MantraError::Validation(format!(
-                        "parameter {name} is repeated"
+                        "parameters.treatment: {target} is repeated"
                     )));
                 }
                 out.push(i);
@@ -195,7 +247,7 @@ impl Treatment {
             Ok(out)
         };
         let (kind, interest) = match spec {
-            ParameterTreatment::Full => (TreatmentKind::Full, (0..labels.len()).collect()),
+            ParameterTreatment::Full => (TreatmentKind::Full, (0..coordinates.len()).collect()),
             ParameterTreatment::PrincipalBlock { interest } => {
                 (TreatmentKind::PrincipalBlock, index(interest)?)
             }
@@ -203,7 +255,7 @@ impl Treatment {
                 (TreatmentKind::SchurComplement, index(interest)?)
             }
         };
-        let nuisance = (0..labels.len())
+        let nuisance = (0..coordinates.len())
             .filter(|i| !interest.contains(i))
             .collect();
         Ok(Self {
@@ -278,7 +330,7 @@ impl Treatment {
     }
 }
 
-/// A base criterion resolved against the reduced labels.
+/// A base criterion resolved against the parameters of interest.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Base {
     D,
@@ -310,29 +362,56 @@ pub(crate) struct ResolvedContrast {
     pub provenance: String,
 }
 
-fn reorder_matrix(spec: &LabelledMatrix, labels: &[String]) -> Result<DMatrix<f64>> {
-    let k = labels.len();
-    if spec.values.len() != spec.labels.len()
-        || spec.values.iter().any(|r| r.len() != spec.labels.len())
+/// The place of `target` among the parameters of interest.
+pub(crate) fn of_interest(
+    reader: &str,
+    reduced: &[ChartCoordinate],
+    target: &CoordinateTarget,
+) -> Result<usize> {
+    let place = reduced.iter().position(|c| c.is_named_by(target));
+    if place.is_none() && !matches!(target, CoordinateTarget::Label(_)) {
+        let about: Vec<String> = reduced.iter().map(ChartCoordinate::describe).collect();
+        return Err(MantraError::Validation(format!(
+            "{reader}: {target} is not a parameter of interest; the criterion is about {}",
+            about.join(", ")
+        )));
+    }
+    place.map_or_else(|| find_coordinate(reader, reduced, None, target), Ok)
+}
+
+/// The place of each target among the parameters of interest, each at most once.
+fn places(
+    reader: &str,
+    targets: &[CoordinateTarget],
+    reduced: &[ChartCoordinate],
+) -> Result<Vec<usize>> {
+    let mut out = Vec::with_capacity(targets.len());
+    for target in targets {
+        let i = of_interest(reader, reduced, target)?;
+        if out.contains(&i) {
+            return Err(MantraError::Validation(format!(
+                "{reader}: {target} is repeated"
+            )));
+        }
+        out.push(i);
+    }
+    Ok(out)
+}
+
+fn reorder_matrix(spec: &LabelledMatrix, reduced: &[ChartCoordinate]) -> Result<DMatrix<f64>> {
+    let k = reduced.len();
+    if spec.values.len() != spec.targets.len()
+        || spec.values.iter().any(|r| r.len() != spec.targets.len())
     {
         return Err(MantraError::Validation(
-            "the weight matrix is not square in its labels".into(),
+            "the weight matrix is not square in its targets".into(),
         ));
     }
     let mut out = DMatrix::zeros(k, k);
-    let position = |name: &str| spec.labels.iter().position(|l| l == name);
-    for label in &spec.labels {
-        if !labels.contains(label) {
-            return Err(MantraError::Validation(format!(
-                "weight label {label} is not a parameter of interest in the criterion chart {labels:?}"
-            )));
-        }
-    }
-    for (i, a) in labels.iter().enumerate() {
-        for (j, b) in labels.iter().enumerate() {
-            if let (Some(pa), Some(pb)) = (position(a), position(b)) {
-                out[(i, j)] = spec.values[pa][pb];
-            }
+    let place = places("the weight matrix", &spec.targets, reduced)?;
+    for (row, &i) in spec.values.iter().zip(&place) {
+        for (value, &j) in row.iter().zip(&place) {
+            out[(i, j)] = *value;
         }
     }
     if (0..k).any(|i| {
@@ -359,43 +438,35 @@ fn reorder_matrix(spec: &LabelledMatrix, labels: &[String]) -> Result<DMatrix<f6
 impl Base {
     pub fn resolve(
         spec: &BaseCriterionSpec,
-        reduced_labels: &[String],
+        reduced: &[ChartCoordinate],
         estimand: &dyn Fn(&EstimandSpec) -> Result<ResolvedContrast>,
     ) -> Result<(Self, Option<String>)> {
         Ok(match spec {
             BaseCriterionSpec::D => (Self::D, None),
-            BaseCriterionSpec::A { weight } => {
-                (Self::A(reorder_matrix(weight, reduced_labels)?), None)
-            }
+            BaseCriterionSpec::A { weight } => (Self::A(reorder_matrix(weight, reduced)?), None),
             BaseCriterionSpec::C { contrast } => {
-                let (values, labels, provenance) = match contrast {
-                    ContrastSpec::Explicit { labels, values } => (
+                let (values, place, provenance) = match contrast {
+                    ContrastSpec::Explicit { targets, values } => (
                         values.clone(),
-                        labels.clone(),
+                        places("the contrast", targets, reduced)?,
                         "explicit contrast".to_string(),
                     ),
                     ContrastSpec::Estimand { estimand: e } => {
                         let resolved = estimand(e)?;
                         (
                             resolved.values,
-                            reduced_labels.to_vec(),
+                            (0..reduced.len()).collect(),
                             resolved.provenance,
                         )
                     }
                 };
-                if values.len() != labels.len() {
+                if values.len() != place.len() {
                     return Err(MantraError::Validation(
-                        "the contrast's labels and values differ in length".into(),
+                        "the contrast's targets and values differ in length".into(),
                     ));
                 }
-                let mut c = DVector::zeros(reduced_labels.len());
-                for (label, v) in labels.iter().zip(&values) {
-                    let i = reduced_labels.iter().position(|l| l == label).ok_or_else(|| {
-                        MantraError::Validation(format!(
-                            "contrast label {label} is not a parameter of interest in the criterion \
-                             chart {reduced_labels:?}"
-                        ))
-                    })?;
+                let mut c = DVector::zeros(reduced.len());
+                for (&i, v) in place.iter().zip(&values) {
                     c[i] = *v;
                 }
                 if c.iter().any(|v| !v.is_finite()) || c.norm() == 0.0 {

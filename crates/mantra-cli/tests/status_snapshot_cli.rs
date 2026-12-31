@@ -51,13 +51,13 @@ const SLOW_EVENTS: &str = "validation/global_start/fixtures/tcl_viral.events.jso
 fn slow_search(directory: &Path, evaluations: u64) -> PathBuf {
     let path = directory.join("search.json");
     let request = serde_json::json!({
-        "schema_version": "mantra.global-search-request/v1alpha1",
+        "schema_version": "mantra.global-search-request/v1alpha2",
         "algorithm": {"kind": "cma_es", "population": 8, "initial_step": 0.3,
                       "initial_mean": "package_start", "restarts": {"kind": "none"},
                       "injection": {"seeded": []}},
-        "coordinates": [{"label": "log_BETA", "range": {"offset": [-0.5, 0.5]}},
-                        {"label": "log_DELTA", "range": {"offset": [-0.5, 0.5]}},
-                        {"label": "log_CLEAR", "range": {"offset": [-0.5, 0.5]}}],
+        "coordinates": [{"target": {"kind": "parameter", "id": "BETA"}, "range": {"chart_offset": [-0.5, 0.5]}},
+                        {"target": {"kind": "parameter", "id": "DELTA"}, "range": {"chart_offset": [-0.5, 0.5]}},
+                        {"target": {"kind": "parameter", "id": "CLEAR"}, "range": {"chart_offset": [-0.5, 0.5]}}],
         "held": "package_values", "box_policy": {"kind": "reflect"},
         "budget": {"evaluations": evaluations}, "seed": 417,
         "stops": {"sigma_tolerance": 1e-9, "flat_window": 8, "flat_resolution": 1e-9,
