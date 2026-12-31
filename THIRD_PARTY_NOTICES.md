@@ -42,3 +42,12 @@ and `svgtypes` (MIT OR Apache-2.0). Plotters (MIT) is not a dependency: it is me
 `mantra-predictive-check` solves a binless VPC's additive quantile regressions (issue #87,
 `docs/vpc.md`) with `microlp` 0.7.0 (Apache-2.0), a pure-Rust simplex solver.
 `validation/vpc` checks every fit against scipy's HiGHS and, on demand, `quantreg::rqss`.
+
+## FeRx example models and data
+
+`validation/ferx/cases/` holds model and data files copied verbatim from
+[ferx-core](https://github.com/FeRx-NLME/ferx-core), under the MIT license in
+[`licenses/FeRx-LICENSE-MIT.txt`](licenses/FeRx-LICENSE-MIT.txt). `validation/ferx/manifest.json`
+pins the commits and each case's `mapping.json` holds the file hashes. FeRx's
+`data/mbma_naproxen.csv` (CC BY-NC 4.0) is not copied. The released `mantra` binaries contain none
+of these files.
