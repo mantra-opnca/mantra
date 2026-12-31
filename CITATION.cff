@@ -5,7 +5,7 @@ type: software
 authors:
   - given-names: John
     family-names: Prybylski
-repository-code: "https://github.com/jprybylski/mantra"
+repository-code: "https://github.com/mantra-opnca/mantra"
 license: Apache-2.0
 version: 0.1.0
 date-released: "2026-12-18"

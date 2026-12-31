@@ -13,9 +13,9 @@ The crate is used only behind `mantra_types::units::UnitEngine`.
 > warranties or conditions of any kind.
 
 This product is not affiliated with, sponsored by, or endorsed by the Regenstrief Institute or
-the UCUM Organization. Whether compiled tables derived from the UCUM essence file are a derivative
-work under that licence has not been reviewed by counsel; that review is open before public binary
-distribution (issue #71).
+the UCUM Organization. The licence text is [`licenses/UCUM-LICENSE-1.1.md`](licenses/UCUM-LICENSE-1.1.md)
+and accompanies every released binary. Whether the compiled tables derived from the UCUM essence
+file are a derivative work under that licence has not had legal review (issue #71).
 
 The engine treats `mol` as dimensionless, as UCUM does. MANTRA keeps amount of substance a separate
 dimension with a small tokenizer of its own over the already-validated code (`mantra_types::units`);
