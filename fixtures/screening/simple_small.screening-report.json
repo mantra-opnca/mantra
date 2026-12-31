@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.screening-report/v1alpha1",
   "maturity": "research_fixture",
-  "request_hash": "d543895ae25201d50a43c76c859d1ccbe314dd48a971ca20ebe111f8677d1b90",
+  "request_hash": "6baa554c7a08a7084fec70082ae68a08ac2e97b40edf79eb0be62e98959d303d",
   "catalog": {
     "id": "mantra.screening-catalog/v1",
     "version": 1,
@@ -18,7 +18,7 @@
   },
   "universe": {
     "schema_version": "mantra.screening-candidate-graph/v1alpha1",
-    "request_hash": "d543895ae25201d50a43c76c859d1ccbe314dd48a971ca20ebe111f8677d1b90",
+    "request_hash": "6baa554c7a08a7084fec70082ae68a08ac2e97b40edf79eb0be62e98959d303d",
     "catalog_id": "mantra.screening-catalog/v1",
     "catalog_version": 1,
     "catalog_sha256": "601e726e6ef719436712bf0647d8547db1994743b5d876b01ddf6fb4228b8ff0",
@@ -360,7 +360,7 @@
               "lineage": {
                 "model_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
                 "event_fingerprint": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d",
-                "request_hash": "bf6d91029a0c6be4da45174c9cac2eea7c700037657230ab175a3e7675c5bd5d",
+                "request_hash": "31f96a47136cbd6c48c90a9764fb0d804e5ca4a823efa7a52e15462c01a88364",
                 "engine_version": "0.1.0"
               },
               "operator": {
@@ -720,7 +720,7 @@
                 "lineage": {
                   "model_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
                   "event_fingerprint": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d",
-                  "request_hash": "6d3f84c6db635cd3f03b5143cea512bea1cb35663984cb9ce398028367af77d7",
+                  "request_hash": "09bf341f37581498e9792ee44c6bab826d4158299715890c548fadf7dc317f59",
                   "fitted_model_hash": "9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b",
                   "engine_version": "0.1.0"
                 },
@@ -1187,6 +1187,20 @@
                   {
                     "parameter": "log_Ka",
                     "value": 0.04992102581162165
+                  }
+                ],
+                "coordinate_targets": [
+                  {
+                    "kind": "parameter",
+                    "id": "CL"
+                  },
+                  {
+                    "kind": "parameter",
+                    "id": "V"
+                  },
+                  {
+                    "kind": "parameter",
+                    "id": "Ka"
                   }
                 ],
                 "information": {
@@ -7427,7 +7441,7 @@
               "lineage": {
                 "model_hash": "882e608c5f09237e8dbf8e01c308ee7fc4368e169900e9166422102d3a3459db",
                 "event_fingerprint": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d",
-                "request_hash": "bf6d91029a0c6be4da45174c9cac2eea7c700037657230ab175a3e7675c5bd5d",
+                "request_hash": "31f96a47136cbd6c48c90a9764fb0d804e5ca4a823efa7a52e15462c01a88364",
                 "engine_version": "0.1.0"
               },
               "operator": {
@@ -7881,7 +7895,7 @@
                 "lineage": {
                   "model_hash": "882e608c5f09237e8dbf8e01c308ee7fc4368e169900e9166422102d3a3459db",
                   "event_fingerprint": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d",
-                  "request_hash": "6d3f84c6db635cd3f03b5143cea512bea1cb35663984cb9ce398028367af77d7",
+                  "request_hash": "09bf341f37581498e9792ee44c6bab826d4158299715890c548fadf7dc317f59",
                   "fitted_model_hash": "480ca3121585d73fdf254af5c17d3d6ce75993c3096c042b3b7ef255c937c403",
                   "engine_version": "0.1.0"
                 },
@@ -8656,6 +8670,28 @@
                   {
                     "parameter": "log_VP",
                     "value": 1.1190118745814035
+                  }
+                ],
+                "coordinate_targets": [
+                  {
+                    "kind": "parameter",
+                    "id": "CL"
+                  },
+                  {
+                    "kind": "parameter",
+                    "id": "V"
+                  },
+                  {
+                    "kind": "parameter",
+                    "id": "Ka"
+                  },
+                  {
+                    "kind": "parameter",
+                    "id": "Q"
+                  },
+                  {
+                    "kind": "parameter",
+                    "id": "VP"
                   }
                 ],
                 "information": {
@@ -16717,6 +16753,42 @@
         "reference": "metric operator full_observed_laplace_hessian; request chart model_declared_product; declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky; spectrum of full observed Laplace Hessian",
         "candidates": {
           "cand:882e608c5f09237e": "metric operator full_observed_laplace_hessian; request chart model_declared_product; declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky; spectrum of full observed Laplace Hessian"
+        }
+      },
+      {
+        "rule": "population_prior",
+        "gates": [
+          "ranking",
+          "uncertainty"
+        ],
+        "holds": true,
+        "reference": "none",
+        "candidates": {
+          "cand:882e608c5f09237e": "none"
+        }
+      },
+      {
+        "rule": "group_lasso",
+        "gates": [
+          "ranking",
+          "uncertainty"
+        ],
+        "holds": true,
+        "reference": "none",
+        "candidates": {
+          "cand:882e608c5f09237e": "none"
+        }
+      },
+      {
+        "rule": "factor_partition",
+        "gates": [
+          "ranking",
+          "uncertainty"
+        ],
+        "holds": true,
+        "reference": "subjects (8)",
+        "candidates": {
+          "cand:882e608c5f09237e": "subjects (8)"
         }
       }
     ],
