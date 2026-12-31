@@ -45,8 +45,8 @@ crates/
                        `review/references.rs` (the one reference walk: typed readers, completeness),
                        `review/law.rs` (each endpoint's law from its likelihood's parts),
                        `review/ledger.rs` (the coverage ledger) and `review/v1alpha1.rs` (legacy)
-  mantra-model-text    models as text (#503, docs/model-text.md; library and `examples/dsl.rs` only, `mantra dsl` is
-                       open): `syntax.rs` (lines, headings and rows with byte ranges; never fails),
+  mantra-model-text    models as text (#503, docs/model-text.md, `mantra dsl check|build|builds|fmt|export|
+                       reference`): `syntax.rs` (lines, headings and rows with byte ranges; never fails),
                        `vocabulary.rs` (the headings; field names and words are computed from the grammar's),
                        `rows.rs` (one row through `grammar_text`'s per-field functions), `spellings.rs`
                        (the table of readable rows, each beside the fragment it means), `forms.rs` (reads
@@ -55,10 +55,17 @@ crates/
                        sections), `analysis.rs`
                        (`analyze`, the one entry point; the compiler's refusal placed by the draft status's
                        path), `format.rs` (source to source, only space moves), `export.rs` (read back to
-                       the same canonical digest, or refused by path) and `reference.rs`, which writes
+                       the same canonical digest, or refused by path), `check.rs` (the report both forms of
+                       `dsl check` print) and `reference.rs`, which writes
                        docs/model-text-reference.md from the table and `diagnostic.rs`'s `CODES`;
-                       `tests/guide.rs` holds both pages to the reader. Depends on `mantra-authoring`,
-                       `mantra-model` and `mantra-types` alone
+                       `tests/guide.rs` holds both pages to the reader. Beside the model:
+                       `accessory_rows.rs` (the rows of requests, recipes and `Build`),
+                       `assemble/accessories.rs` (what they say, their findings kept apart from the
+                       model's) and `builds.rs` (the targets, the one selection rule, running a build;
+                       a prior's check, the macro expander and the FREM construction are asked of a
+                       `Host`). Depends on `mantra-authoring`, `mantra-model` and `mantra-types` alone;
+                       the host is `mantra-cli`'s `dsl_build.rs`, which also writes a build's
+                       directory and `manifest.json`. `validation/model_text/` is the evidence
   mantra-data          canonical event/data types built on mantra-types
                        and the CSV binding (docs/data-binding.md); `dataset_codes.rs` (#495): what a source's
                        steady-state, rate and missing codes mean, and the named convention set; `adppk/` (#428, docs/adppk-import.md): a

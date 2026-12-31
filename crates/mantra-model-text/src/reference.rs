@@ -7,7 +7,7 @@ use crate::diagnostic::CODES;
 use crate::forms::{shown, Form, Piece};
 use crate::kinds::Kind;
 use crate::spellings;
-use crate::vocabulary::{phrase, DECLARATIONS};
+use crate::vocabulary::{phrase, Accessory, Heading, DECLARATIONS};
 
 /// Tables that are neither a section, a component nor a likelihood, with their titles.
 const OTHERS: &[(&str, &str)] = &[
@@ -41,6 +41,13 @@ A word listed here is one the grammar has; the compiler may still refuse it, and
 
 A section also takes every field of its grammar definition by the field's name in words. Those are not
 repeated here: `mantra model explain` describes them.
+";
+
+const BESIDE: &str = "
+## Beside the model
+
+These sections are in no package. A request without a name goes with every build; one with a name, and
+every recipe, goes with the builds that select it. `Default build = NAME` stands above the first heading.
 ";
 
 /// The whole page.
@@ -78,6 +85,18 @@ pub fn reference() -> String {
             part(&mut out, &title, table);
         }
     }
+    out.push_str(BESIDE);
+    for kind in Accessory::ALL {
+        let words = kind.words();
+        let id = if kind.is_recipe() { "NAME" } else { "[NAME]" };
+        section(
+            &mut out,
+            &format!("`{words} {id}`"),
+            spellings::table(words),
+        );
+    }
+    let build = Heading::Build.words();
+    section(&mut out, "`Build NAME`", spellings::table(build));
     out.push_str("\n## Phrases inside a row\n");
     for (table, title) in PHRASES {
         part(&mut out, title, table);

@@ -572,7 +572,8 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `model kinds` |  | typed model-editing operations on a package |
 | `model templates` |  | typed model-editing operations on a package |
 | `dsl check` |  | reads a model document |
-| `dsl build` |  | translates a model document into a package |
+| `dsl build` |  | translates a model document into a package; a recipe in it runs under its own command's credits |
+| `dsl builds` |  | lists the builds of a model document |
 | `dsl fmt` |  | lays a model document out |
 | `dsl export` |  | translates a package into a model document |
 | `dsl reference` |  | prints the model language's reference page |

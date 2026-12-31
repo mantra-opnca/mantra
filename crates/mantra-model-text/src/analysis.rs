@@ -11,7 +11,8 @@ use mantra_model::ModelPackage;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::assemble::{assemble, class_words, Assembly, Declared, Place};
+use crate::assemble::{assemble, class_words, Accessories, Assembly, Declared, Place};
+use crate::builds::{settle, Targets};
 use crate::diagnostic::{Diagnostic, Position, Range, Severity};
 use crate::syntax::{self, Document};
 use crate::vocabulary::nearest;
@@ -33,15 +34,22 @@ pub struct Analysis {
     pub document: Document,
     /// Every name declared, in order.
     pub declared: Vec<Declared>,
-    /// In the order of the text; errors first where two begin together.
+    /// What is wrong with the model, in the order of the text; errors first where two begin
+    /// together. What is wrong beside it is [`Analysis::check_builds`]'s to say.
     pub diagnostics: Vec<Diagnostic>,
     /// The package, where the document says a whole one the grammar takes.
     pub package: Option<ModelPackage>,
     /// `None` where the compiler refused, or was not run because the document has errors.
     pub compiled: Option<Compiled>,
+    /// The model's id; none where the document has recipes alone and a source of one of them
+    /// pins the model.
+    pub model_id: Option<String>,
+    pub(crate) accessories: Accessories,
+    pub(crate) targets: Targets,
 }
 
 impl Analysis {
+    /// Whether the model has an error.
     pub fn has_errors(&self) -> bool {
         self.diagnostics
             .iter()
@@ -67,7 +75,9 @@ pub fn analyze(text: &str, version: i64) -> Analysis {
     let mut diagnostics = std::mem::take(&mut assembly.diagnostics);
     let mut compiled = None;
     let mut package = None;
-    if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+    if assembly.rootless {
+        // The builds have what there is to check.
+    } else if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
         match package_of(&assembly) {
             Err(message) => diagnostics.push(Diagnostic::error("grammar", assembly.root, message)),
             Ok(built) => {
@@ -133,6 +143,9 @@ pub fn analyze(text: &str, version: i64) -> Analysis {
         }
     }
     diagnostics.sort_by_key(|d| (d.range.start, d.severity));
+    let id = assembly.document["scientific_model"]["id"].as_str();
+    let model_id = id.filter(|_| !assembly.rootless).map(String::from);
+    let targets = settle(&mut assembly.accessories, model_id.as_deref());
     Analysis {
         version,
         document,
@@ -140,6 +153,9 @@ pub fn analyze(text: &str, version: i64) -> Analysis {
         diagnostics,
         package,
         compiled,
+        model_id,
+        accessories: assembly.accessories,
+        targets,
     }
 }
 

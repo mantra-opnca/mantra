@@ -5,6 +5,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::analysis::{Analysis, Compiled};
+use crate::builds::{Host, Listed};
 use crate::diagnostic::{Diagnostic, Position, Range, Severity, Suggestion};
 use crate::LANGUAGE_VERSION;
 
@@ -16,6 +17,11 @@ pub const CHECK_REPORT_SCHEMA: &str = "mantra.model-text-check/v1alpha1";
 pub enum CheckStatus {
     /// The compiler takes the model.
     Compiles,
+    /// The compiler takes the model, and a build, request or recipe beside it has an error. The
+    /// other builds stand.
+    BuildsHaveErrors,
+    /// The document says no model of its own, and nothing is wrong with its builds.
+    BuildsOnly,
     /// The document is no model until its errors are repaired.
     HasErrors,
 }
@@ -65,11 +71,13 @@ pub struct CheckReport {
     /// Which text of the source this is about, [`Analysis::version`].
     pub revision: i64,
     pub status: CheckStatus,
-    /// `null` unless the status is `compiles`.
+    /// `null` where the document has no model or the model has an error.
     pub semantic_hash: Option<String>,
     pub canonical_digest: Option<String>,
     /// The compiler's notices, such as the solver a component got.
     pub notices: Vec<Value>,
+    /// Every build of the document, the model as written first.
+    pub builds: Vec<Listed>,
     pub diagnostics: Vec<Finding>,
     /// The findings as a terminal shows them.
     #[serde(skip)]
@@ -78,7 +86,12 @@ pub struct CheckReport {
 
 impl CheckReport {
     /// The report of `analysis`, which must be of `text`.
-    pub fn of(source: &str, text: &str, analysis: &Analysis) -> Self {
+    pub fn of(source: &str, text: &str, analysis: &Analysis, host: &dyn Host) -> Self {
+        let beside = analysis.check_builds(host);
+        let builds_stand = beside.iter().all(|d| d.severity != Severity::Error);
+        let mut diagnostics: Vec<&Diagnostic> =
+            analysis.diagnostics.iter().chain(&beside).collect();
+        diagnostics.sort_by_key(|d| (d.range.start, d.severity));
         let compiled = analysis
             .compiled
             .as_ref()
@@ -104,24 +117,24 @@ impl CheckReport {
             language_version: LANGUAGE_VERSION,
             source: source.into(),
             revision: analysis.version,
-            status: match compiled {
-                Some(_) => CheckStatus::Compiles,
-                None => CheckStatus::HasErrors,
+            status: match (compiled, &analysis.model_id) {
+                (Some(_), _) if builds_stand => CheckStatus::Compiles,
+                (None, None) if builds_stand => CheckStatus::BuildsOnly,
+                (Some(_), _) | (None, None) => CheckStatus::BuildsHaveErrors,
+                (None, Some(_)) => CheckStatus::HasErrors,
             },
             semantic_hash: of(|c| &c.semantic_hash),
             canonical_digest: of(|c| &c.canonical_digest),
             notices: compiled.map(|c| c.notices.clone()).unwrap_or_default(),
-            diagnostics: analysis.diagnostics.iter().map(placed).collect(),
-            rendered: analysis
-                .diagnostics
-                .iter()
-                .map(|d| d.render(source, text))
-                .collect(),
+            builds: analysis.builds(),
+            rendered: diagnostics.iter().map(|d| d.render(source, text)).collect(),
+            diagnostics: diagnostics.into_iter().map(placed).collect(),
         }
     }
 
-    pub fn compiles(&self) -> bool {
-        self.status == CheckStatus::Compiles
+    /// Whether nothing in the document is an error.
+    pub fn is_good(&self) -> bool {
+        matches!(self.status, CheckStatus::Compiles | CheckStatus::BuildsOnly)
     }
 
     fn count(&self, severity: Severity) -> usize {
@@ -139,13 +152,23 @@ impl CheckReport {
             .map(|finding| format!("{finding}\n"))
             .collect();
         let of = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
-        out.push_str(&match &self.semantic_hash {
-            Some(hash) => format!("{}: compiles, semantic hash {hash}", self.source),
-            None => format!(
-                "{}: no model, {}",
-                self.source,
-                of(self.count(Severity::Error), "error")
-            ),
+        let errors = of(self.count(Severity::Error), "error");
+        let hash = self.semantic_hash.as_deref().unwrap_or_default();
+        let name = &self.source;
+        out.push_str(&match self.status {
+            CheckStatus::Compiles => format!("{name}: compiles, semantic hash {hash}"),
+            CheckStatus::BuildsHaveErrors if self.semantic_hash.is_some() => {
+                format!("{name}: the model compiles, semantic hash {hash}; {errors} beside it")
+            }
+            CheckStatus::BuildsOnly => {
+                format!(
+                    "{name}: no model of its own, {}",
+                    of(self.builds.len(), "build")
+                )
+            }
+            CheckStatus::BuildsHaveErrors | CheckStatus::HasErrors => {
+                format!("{name}: no model, {errors}")
+            }
         });
         for (severity, word) in [(Severity::Warning, "warning"), (Severity::Note, "note")] {
             let n = self.count(severity);

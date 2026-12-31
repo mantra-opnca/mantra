@@ -3,14 +3,18 @@
 //! A block of the guide is one of three things. A whole document compiles and is laid out as the
 //! formatter would. A quoted section, marked `<!-- from FILE -->`, is in that model's export. A
 //! message, marked `<!-- replace: A | B -->`, is what the document above says after that change
-//! (`of the next document:` takes the one below). Sections marked `<!-- after those operations -->`
+//! (`of the next document:` takes the one below). Sections marked `<!-- with FILE -->` stand after that
+//! model's export, and are laid out and checked with it. Sections marked `<!-- after those operations -->`
 //! are in the export of the model the `json` block before them makes.
 
 use std::path::{Path, PathBuf};
 
 use mantra_authoring::{apply_operations, Gate, TransformOperation};
-use mantra_model::load_model_package;
-use mantra_model_text::{analyze, export, format, reference, Severity};
+use mantra_model::held::HeldParameterRequest;
+use mantra_model::{load_model_package, ModelPackage};
+use mantra_model_text::{
+    analyze, export, format, reference, Construction, Expansion, Host, Severity,
+};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -119,6 +123,57 @@ fn the_operations_of_the_guide_make_the_sections_under_them() {
     }
 }
 
+/// What a check asks of the program that runs it: every prior of the guide is a good one.
+struct Checks;
+
+impl Host for Checks {
+    fn prior(
+        &self,
+        _: &ModelPackage,
+        _: Option<&HeldParameterRequest>,
+        factors: &[serde_json::Value],
+    ) -> Result<serde_json::Value, String> {
+        Ok(factors.into())
+    }
+    fn expand(&self, _: &str) -> Result<Expansion, String> {
+        unreachable!("the guide's builds are made without one")
+    }
+    fn has_events(&self) -> bool {
+        false
+    }
+    fn construct_frem(
+        &self,
+        _: &ModelPackage,
+        _: &serde_json::Value,
+    ) -> Result<Construction, String> {
+        unreachable!("there are no events")
+    }
+}
+
+#[test]
+fn the_builds_of_the_guide_are_made_with_the_model_above_them() {
+    let (mut made, mut waiting) = (0, 0);
+    for (mark, text) in blocks() {
+        let Some(path) = mark.as_deref().and_then(|m| m.strip_prefix("with ")) else {
+            continue;
+        };
+        let text = format!("{}\n{text}", exported(read(path).as_bytes()));
+        assert_eq!(format(&text).text, text);
+        let analysis = analyze(&text, 1);
+        let mut said = analysis.check_builds(&Checks);
+        said.retain(|d| d.severity != Severity::Note);
+        assert!(said.is_empty(), "{said:#?}");
+        for build in analysis.builds() {
+            match analysis.build(Some(&build.build), &Checks) {
+                Ok(_) => made += 1,
+                Err(_) if build.inputs == ["events"] => waiting += 1,
+                Err(refusal) => panic!("{refusal:#?}"),
+            }
+        }
+    }
+    assert_eq!((made, waiting), (6, 1));
+}
+
 #[test]
 fn a_message_of_the_guide_is_what_the_reader_says() {
     let blocks = blocks();
@@ -161,6 +216,7 @@ fn every_block_of_the_guide_is_checked() {
     for (mark, text) in blocks() {
         let known = [
             "from ",
+            "with ",
             "replace: ",
             "of the next document: ",
             "after those operations",

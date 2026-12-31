@@ -18,8 +18,6 @@ use crate::vocabulary::{label, nearest, normal, phrase, Declaration};
 
 impl<'d> Assembler<'d> {
     /// Reports why a spelling does not take a row.
-    /// Reads one row as a field of `owner` into `into`; reports a key that is no field.
-    /// Reports why a spelling does not take a row.
     pub(super) fn fault(&mut self, fault: Fault) {
         if fault.expression {
             let error = TextError {

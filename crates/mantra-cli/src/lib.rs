@@ -24,6 +24,8 @@ pub mod document_adapters;
 pub mod document_catalog;
 pub mod document_cli;
 #[cfg(feature = "model-text")]
+mod dsl_build;
+#[cfg(feature = "model-text")]
 pub mod dsl_cli;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;
@@ -5284,12 +5286,22 @@ impl Ctx<'_> {
         let package = model::load_model_package(&bytes)
             .map_err(anyhow::Error::msg)?
             .package;
+        let population = self.load_events_for(&package, events_path)?;
+        Ok((package, population))
+    }
+
+    /// The events at `events_path` for `package`, checked against it.
+    fn load_events_for(
+        &self,
+        package: &model::ModelPackage,
+        events_path: &Path,
+    ) -> Result<data::SegmentedPopulation> {
         self.refuse_unsupported_frem(&package.scientific_model)?;
         self.refuse_unsupported_model_events(&package.scientific_model)?;
         let events = load_events(events_path)?;
         let population =
             data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
-        self.check_event_units(&package, &events.document)?;
+        self.check_event_units(package, &events.document)?;
         // A `geometric_distance` endpoint reads the predicted curve, whose knots are records of its
         // own (issue #501); any other model's population is returned as it is.
         let with_knots =
@@ -5299,7 +5311,7 @@ impl Ctx<'_> {
                 std::borrow::Cow::Owned(with_knots) => Some(with_knots),
                 std::borrow::Cow::Borrowed(_) => None,
             };
-        Ok((package, with_knots.unwrap_or(population)))
+        Ok(with_knots.unwrap_or(population))
     }
 
     /// `--exclude-zero-variance-records` (issue #312): turns every observed record whose residual

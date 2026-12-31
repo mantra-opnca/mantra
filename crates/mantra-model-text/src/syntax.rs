@@ -328,7 +328,8 @@ fn heading(clean: &str, line: Range) -> Option<HeadingLine> {
         .flat_map(|h| (1..=words.len().min(5)).map(move |k| (*h, k)))
         .filter(|(h, k)| {
             let rest = words.len() - k;
-            h.words().len() > 4 && if h.takes_id() { rest >= 1 } else { rest == 0 }
+            let named = if h.takes_id() { rest >= 1 } else { rest == 0 };
+            h.words().len() > 4 && (named || h.id_is_optional())
         })
         .map(|(h, k)| (distance(&prefix(k), &normal(h.words())), h, k))
         .filter(|(d, h, _)| *d <= 1 + h.words().len() / 10)
@@ -390,7 +391,7 @@ fn complete(
             line.id = rest.first().copied();
         }
         (h, [id]) if h.takes_id() => line.id = Some(*id),
-        (h, []) if h.takes_id() => {
+        (h, []) if h.takes_id() && !h.id_is_optional() => {
             complain(
                 "incomplete_heading",
                 range,

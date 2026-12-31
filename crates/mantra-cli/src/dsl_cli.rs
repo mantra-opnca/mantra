@@ -2,14 +2,15 @@
 //! `.mantra` documents. The language is `mantra-model-text`; what is here is files, streams and
 //! exit codes. A command that finds an error writes no file.
 
+use super::dsl_build::{self, json_text, Origin, Runner};
 use super::frem_cli::write_new;
 use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Subcommand, ValueEnum};
 use mantra_api::jobs::write_file_atomically;
-use mantra_api::model::ModelPackage;
 use mantra_model_text::{
-    analyze, export, format, reference, Analysis, CheckReport, Position, Severity,
+    analyze, export, format, reference, BuildRefusal, CheckReport, Diagnostic, Host, Position,
+    Severity,
 };
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -28,8 +29,8 @@ pub enum CheckFormat {
 #[derive(Debug, Subcommand)]
 pub enum DslCommand {
     /// Reads a document and says everything that is wrong with it, each finding at its line, and
-    /// whether the compiler takes the model. It writes no file. The exit code is 1 where the
-    /// document is no model.
+    /// whether the compiler takes the model. It writes no file and runs no recipe. The exit code
+    /// is 1 where anything in the document is an error.
     Check {
         /// The `.mantra` document, or `-` for standard input.
         file: PathBuf,
@@ -41,17 +42,39 @@ pub enum DslCommand {
         #[arg(long)]
         watch: bool,
     },
-    /// Builds the model package a document says. Without `--output` the package goes to standard
-    /// output. Nothing is written where the document has an error.
+    /// Makes one of a document's builds: the model with the requests and recipes a `Build`
+    /// section names, or the model as written. With `--out-dir` everything a fit takes is
+    /// written, and the `mantra fit` command is printed. Without a destination the package goes
+    /// to standard output. Nothing is written where the build has an error.
     Build {
         /// The `.mantra` document, or `-` for standard input.
         file: PathBuf,
-        /// Where the package goes.
-        #[arg(short, long, value_name = "MODEL.json")]
+        /// The build to make: a `Build` section's name, or `base` for the model as written.
+        /// Without it, the one `Default build` names, and `base` where the document names none.
+        #[arg(long, value_name = "NAME")]
+        build: Option<String>,
+        /// The events a `Construct FREM` recipe reads. No other build needs them.
+        #[arg(long, value_name = "EVENTS.json")]
+        events: Option<PathBuf>,
+        /// Where the package goes, alone.
+        #[arg(short, long, value_name = "MODEL.json", group = "destination")]
         output: Option<PathBuf>,
-        /// Replace an existing file.
-        #[arg(long, requires = "output")]
+        /// The directory the whole build goes to: the package, the held parameters and the prior
+        /// it has, what its recipes report, and `manifest.json`, which says what each file is.
+        #[arg(long, value_name = "DIR", group = "destination")]
+        out_dir: Option<PathBuf>,
+        /// Replace an existing file, or a directory this command wrote.
+        #[arg(long, requires = "destination")]
         overwrite: bool,
+    },
+    /// Lists the builds of a document: what each is made of, what its recipes read, and which is
+    /// made where none is named. It runs nothing.
+    Builds {
+        /// The `.mantra` document, or `-` for standard input.
+        file: PathBuf,
+        /// `human`, or `json`.
+        #[arg(long, value_enum, default_value = "human")]
+        format: CheckFormat,
     },
     /// Lays a document out again: space moves, and nothing else. A row that cannot be read is left
     /// as written. Without a flag the new text goes to standard output.
@@ -90,6 +113,7 @@ impl DslCommand {
         match self {
             Self::Check { .. } => "dsl-check",
             Self::Build { .. } => "dsl-build",
+            Self::Builds { .. } => "dsl-builds",
             Self::Fmt { .. } => "dsl-fmt",
             Self::Export { .. } => "dsl-export",
             Self::Reference => "dsl-reference",
@@ -135,6 +159,10 @@ fn refuse_input(output: &Path, input: &Path) -> Result<()> {
     Ok(())
 }
 
+fn refuse_output(output: Option<&Path>, read: &Path) -> Result<()> {
+    output.map_or(Ok(()), |output| refuse_input(output, read))
+}
+
 fn exit(good: bool) -> Exit {
     if good {
         Exit::Success
@@ -151,12 +179,13 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             watch: false,
         } => {
             let text = read(&file)?;
-            let report = CheckReport::of(&source_name(&file), &text, &analyze(&text, 1));
+            let host = Runner::new(ctx, &file, None);
+            let report = CheckReport::of(&source_name(&file), &text, &analyze(&text, 1), &host);
             ctx.frontend.stdout(&match format {
                 CheckFormat::Human => report.text(),
                 CheckFormat::Json => serde_json::to_string_pretty(&report)?,
             });
-            Ok(exit(report.compiles()))
+            Ok(exit(report.is_good()))
         }
         DslCommand::Check {
             file,
@@ -168,6 +197,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             }
             watch(
                 &source_name(&file),
+                &Runner::new(ctx, &file, None),
                 || read(&file).map_err(|e| format!("{e:#}")),
                 |seen| match (seen, format) {
                     (Seen::Report(report), CheckFormat::Human) => {
@@ -187,16 +217,78 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
         }
         DslCommand::Build {
             file,
+            build,
+            events,
             output,
+            out_dir,
             overwrite,
         } => {
             let text = read(&file)?;
+            let name = source_name(&file);
             let analysis = analyze(&text, 1);
-            let Some(package) = built(ctx, &file, &text, &analysis) else {
-                return Ok(Exit::Failure);
+            let runner = Runner::new(ctx, &file, events.as_deref());
+            let say = |found: &[Diagnostic]| {
+                for diagnostic in found {
+                    ctx.frontend.note(&diagnostic.render(&name, &text));
+                }
             };
-            let bytes = package_text(package)?;
-            deliver(ctx, &file, &bytes, output.as_deref(), overwrite)
+            let built = match analysis.build(build.as_deref(), &runner) {
+                Ok(built) => built,
+                Err(BuildRefusal::Selection(message)) => bail!("{name}: {message}"),
+                Err(BuildRefusal::Findings(found)) => {
+                    say(&found);
+                    ctx.frontend.note(&format!("{name}: nothing was built"));
+                    return Ok(Exit::Failure);
+                }
+            };
+            let warnings = analysis.diagnostics.iter();
+            let warnings = warnings.filter(|d| d.severity == Severity::Warning);
+            say(&warnings.cloned().collect::<Vec<_>>());
+            ctx.frontend.note(&dsl_build::headline(&built));
+            for line in dsl_build::created(&built) {
+                ctx.frontend.note(&line);
+            }
+            if let Some(directory) = &out_dir {
+                let origin = Origin {
+                    name: &name,
+                    file: &file,
+                    text: &text,
+                };
+                let command =
+                    dsl_build::write_directory(&built, &origin, &runner, directory, overwrite)?;
+                ctx.frontend.note(&format!("wrote {}", directory.display()));
+                ctx.frontend.stdout(&command);
+                return Ok(Exit::Success);
+            }
+            if let Some(warning) = dsl_build::left_behind(&built) {
+                ctx.frontend.note(&warning);
+            }
+            for read in built.sources.iter().map(|s| runner.directory.join(s)) {
+                refuse_output(output.as_deref(), &read)?;
+            }
+            if let Some(read) = &events {
+                refuse_output(output.as_deref(), read)?;
+            }
+            let package = json_text(&built.package)?;
+            deliver(ctx, &file, &package, output.as_deref(), overwrite)
+        }
+        DslCommand::Builds { file, format } => {
+            let text = read(&file)?;
+            let analysis = analyze(&text, 1);
+            let builds = analysis.builds();
+            let name = source_name(&file);
+            ctx.frontend.stdout(&match format {
+                CheckFormat::Human => dsl_build::listing(&builds),
+                CheckFormat::Json => serde_json::to_string_pretty(
+                    &serde_json::json!({"source": name, "builds": builds}),
+                )?,
+            });
+            let broken = analysis.has_errors() || builds.iter().any(|b| b.broken);
+            if broken {
+                ctx.frontend
+                    .note(&format!("{name} has errors; `mantra dsl check` says where"));
+            }
+            Ok(Exit::Success)
         }
         DslCommand::Fmt {
             file,
@@ -264,32 +356,6 @@ fn fmt(ctx: &Ctx<'_>, file: &Path, check: bool, write: bool, diff: bool) -> Resu
     Ok(Exit::Success)
 }
 
-/// The package of a document the compiler takes; what is wrong with it otherwise, and every
-/// warning, goes to standard error.
-fn built<'a>(
-    ctx: &Ctx<'_>,
-    file: &Path,
-    text: &str,
-    analysis: &'a Analysis,
-) -> Option<&'a ModelPackage> {
-    let name = source_name(file);
-    let report = CheckReport::of(&name, text, analysis);
-    if !report.compiles() {
-        ctx.frontend.note(&report.text());
-        return None;
-    }
-    for diagnostic in &analysis.diagnostics {
-        if diagnostic.severity == Severity::Warning {
-            ctx.frontend.note(&diagnostic.render(&name, text));
-        }
-    }
-    analysis.package.as_ref()
-}
-
-fn package_text(package: &ModelPackage) -> Result<String> {
-    Ok(format!("{}\n", serde_json::to_string_pretty(package)?))
-}
-
 /// `text` at `output`, or on standard output.
 fn deliver(
     ctx: &Ctx<'_>,
@@ -320,6 +386,7 @@ enum Seen {
 /// comes back with the text it had is reported again.
 fn watch(
     source: &str,
+    host: &dyn Host,
     mut read: impl FnMut() -> Result<String, String>,
     mut emit: impl FnMut(Seen),
     mut wait: impl FnMut() -> bool,
@@ -332,7 +399,12 @@ fn watch(
             emit(match &now {
                 Ok(text) => {
                     revision += 1;
-                    Seen::Report(CheckReport::of(source, text, &analyze(text, revision)))
+                    Seen::Report(CheckReport::of(
+                        source,
+                        text,
+                        &analyze(text, revision),
+                        host,
+                    ))
                 }
                 Err(why) => Seen::Unreadable(why.clone()),
             });
@@ -419,10 +491,35 @@ mod tests {
 
     /// What a watch emits for the readings, given in turn.
     fn watched(readings: &[Result<&str, &str>]) -> Vec<String> {
+        struct Nothing;
+        impl Host for Nothing {
+            fn prior(
+                &self,
+                _: &mantra_api::model::ModelPackage,
+                _: Option<&mantra_api::model::held::HeldParameterRequest>,
+                _: &[serde_json::Value],
+            ) -> Result<serde_json::Value, String> {
+                unreachable!("the texts have no prior")
+            }
+            fn expand(&self, _: &str) -> Result<mantra_model_text::Expansion, String> {
+                unreachable!("a check runs no recipe")
+            }
+            fn has_events(&self) -> bool {
+                false
+            }
+            fn construct_frem(
+                &self,
+                _: &mantra_api::model::ModelPackage,
+                _: &serde_json::Value,
+            ) -> Result<mantra_model_text::Construction, String> {
+                unreachable!("a check runs no recipe")
+            }
+        }
         let next = std::cell::Cell::new(0);
         let mut out = Vec::new();
         watch(
             "one.mantra",
+            &Nothing,
             || {
                 let reading = readings[next.get()];
                 next.set(next.get() + 1);

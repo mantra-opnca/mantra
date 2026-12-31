@@ -10,13 +10,15 @@
 //! - [`endpoints`]: `Observe` sections and their likelihood;
 //! - [`fields`]: rows read through the spelling table or the grammar's schema, which the others
 //!   share, and every rare section, which needs nothing else;
-//! - [`metadata`]: what the package carries beside the model.
+//! - [`metadata`]: what the package carries beside the model;
+//! - [`accessories`]: the requests, recipes and builds of the document, which are in no package.
 //!
 //! [`typed`] then holds each declaration to its grammar type. A declaration that cannot be read is
 //! reported once and stands in as a placeholder: what refers to it is checked, and no package
 //! comes of it. Order in the document is order in the package, whatever heading a declaration sits
 //! under.
 
+mod accessories;
 mod components;
 mod endpoints;
 mod fields;
@@ -35,8 +37,9 @@ use serde_json::{json, Map, Value};
 use crate::diagnostic::{Diagnostic, Range, Severity};
 use crate::rows::{self, Names};
 use crate::syntax::{trim, unit_end, Document, HeadingLine, Row};
-use crate::vocabulary::{nearest, normal, quoted, Heading};
+use crate::vocabulary::{nearest, normal, quoted, Accessory, Heading};
 
+pub(crate) use accessories::{Accessories, Beside, Content, Hold, Selection};
 pub(crate) use metadata::json_text;
 use names::closed_form_states;
 pub(crate) use names::names_of;
@@ -72,6 +75,9 @@ pub(crate) struct Assembly {
     pub diagnostics: Vec<Diagnostic>,
     /// The `Model` heading, or the start of the text.
     pub root: Range,
+    /// Whether the document says no model of its own and expands one another file pins.
+    pub rootless: bool,
+    pub accessories: Accessories,
 }
 
 /// A heading with the rows under it.
@@ -109,6 +115,10 @@ struct Assembler<'d> {
     places: Vec<Place>,
     declared: Vec<Declared>,
     diagnostics: Vec<Diagnostic>,
+    /// What is wrong in a section beside the model.
+    aside: Vec<Diagnostic>,
+    /// The rows above the first heading.
+    preamble: Vec<&'d Row>,
     /// The keys the section being read has given, each under its sub-heading.
     seen: BTreeMap<String, Range>,
 }
@@ -121,6 +131,8 @@ pub(crate) fn assemble(document: &Document) -> Assembly {
         places: Vec::new(),
         declared: Vec::new(),
         diagnostics: Vec::new(),
+        aside: Vec::new(),
+        preamble: Vec::new(),
         seen: BTreeMap::new(),
     };
     let sections = a.sections(document);
@@ -382,9 +394,11 @@ impl<'d> Assembler<'d> {
                 Heading::Observe => a.observe(section, model),
                 Heading::PackageMetadata => a.metadata(section, &mut extensions),
                 Heading::Declaration(d) => a.declaration(section, d, model),
+                Heading::Accessory(_) | Heading::Build => {}
             }
         });
         self.typed(&model);
+        let accessories = self.accessories(sections);
         Assembly {
             document: json!({
                 "schema_version": mantra_model::MODEL_PACKAGE_SCHEMA,
@@ -398,6 +412,8 @@ impl<'d> Assembler<'d> {
             declared: self.declared,
             diagnostics: self.diagnostics,
             root,
+            rootless: is_rootless(sections),
+            accessories,
         }
     }
 
@@ -426,7 +442,9 @@ impl<'d> Assembler<'d> {
             .collect();
         let Some(first) = models.first() else {
             let start = Range::new(0, 0);
-            self.error("no_model", start, "a document begins with `Model NAME`");
+            if !is_rootless(sections) {
+                self.error("no_model", start, "a document begins with `Model NAME`");
+            }
             model.insert("id".into(), json!("model"));
             return (start, None);
         };
@@ -498,6 +516,15 @@ impl<'d> Assembler<'d> {
     }
 }
 
+/// Whether a document has builds and recipes alone, its model being one that a source pins.
+fn is_rootless(sections: &[Section]) -> bool {
+    let expands = Heading::Accessory(Accessory::ExpandModel);
+    sections.iter().any(|s| s.line.heading == expands)
+        && sections
+            .iter()
+            .all(|s| s.line.heading.is_beside_the_model())
+}
+
 /// A class of [`Declared`] as a message names it.
 pub(crate) fn class_words(class: &str) -> &str {
     match class {
@@ -540,7 +567,6 @@ fn push_value(object: &mut Value, key: &str, value: Value) {
 
 /// Whether `matrix` is `n` by `n` and equal to its transpose to the bit, which is what rows of
 /// variances and covariances can say. Export writes any other matrix whole.
-/// A block's covariance rows: `None` where the matrix has no such form and is written whole.
 pub(crate) fn symmetric(matrix: &[Vec<f64>], n: usize) -> bool {
     matrix.len() == n
         && matrix.iter().all(|row| row.len() == n)
@@ -548,7 +574,6 @@ pub(crate) fn symmetric(matrix: &[Vec<f64>], n: usize) -> bool {
 }
 
 /// Two effects as a covariance row names them.
-/// The name in the form a covariance row takes it.
 pub(crate) fn pair(a: &str, b: &str) -> String {
     format!("{}, {}", quoted(a), quoted(b))
 }

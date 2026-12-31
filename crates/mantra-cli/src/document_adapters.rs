@@ -520,6 +520,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     // A `.mantra` document (issue #503), the text a package is built from.
     ("dsl check", "file", "model_text"),
     ("dsl build", "file", "model_text"),
+    ("dsl builds", "file", "model_text"),
     ("dsl fmt", "file", "model_text"),
     // The document service's own subjects: any registered contract.
     ("document show", "file", "any_document"),

@@ -6526,7 +6526,11 @@
     },
     {
       "command": "dsl build",
-      "reason": "translates a model document into a package"
+      "reason": "translates a model document into a package; a recipe in it runs under its own command's credits"
+    },
+    {
+      "command": "dsl builds",
+      "reason": "lists the builds of a model document"
     },
     {
       "command": "dsl fmt",

@@ -28,6 +28,50 @@ pub enum Heading {
     PackageMetadata,
     /// A declaration written as its grammar's fields.
     Declaration(&'static Declaration),
+    /// A request or a recipe, which is no part of the model.
+    Accessory(Accessory),
+    /// What to build: the model with the requests and recipes it names.
+    Build,
+}
+
+/// What a document says beside its model: requests about it, and recipes that change it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Accessory {
+    HeldParameters,
+    PopulationPrior,
+    AddLumped,
+    CreateNetwork,
+    ExpandModel,
+    ConstructFrem,
+}
+
+impl Accessory {
+    pub const ALL: [Accessory; 6] = [
+        Self::HeldParameters,
+        Self::PopulationPrior,
+        Self::AddLumped,
+        Self::CreateNetwork,
+        Self::ExpandModel,
+        Self::ConstructFrem,
+    ];
+
+    /// The heading's words, which are also the key of the `Build` row that selects one.
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::HeldParameters => "Held parameters",
+            Self::PopulationPrior => "Population prior",
+            Self::AddLumped => "Add lumped occasion variability",
+            Self::CreateNetwork => "Create network",
+            Self::ExpandModel => "Expand model",
+            Self::ConstructFrem => "Construct FREM",
+        }
+    }
+
+    /// Whether it is a recipe, which changes the model and runs only when it is built. A request
+    /// leaves the model as it is.
+    pub fn is_recipe(self) -> bool {
+        !matches!(self, Self::HeldParameters | Self::PopulationPrior)
+    }
 }
 
 /// A section of the model that is one declaration, or a list of them, given field by field.
@@ -158,7 +202,9 @@ impl Heading {
             Heading::Covariates,
             Heading::Observe,
             Heading::PackageMetadata,
+            Heading::Build,
         ];
+        out.extend(Accessory::ALL.map(Heading::Accessory));
         out.extend(ROLES.iter().map(|(role, _)| Heading::Parameters(role)));
         out.extend(DECLARATIONS.iter().map(Heading::Declaration));
         out.sort_by_key(|h| std::cmp::Reverse(h.words().split_whitespace().count()));
@@ -184,7 +230,19 @@ impl Heading {
             Self::Observe => "Observe",
             Self::PackageMetadata => "Package metadata",
             Self::Declaration(d) => d.words,
+            Self::Accessory(a) => a.words(),
+            Self::Build => "Build",
         }
+    }
+
+    /// Whether the heading may stand without the name it takes: a request about the model itself.
+    pub fn id_is_optional(self) -> bool {
+        matches!(self, Self::Accessory(a) if !a.is_recipe())
+    }
+
+    /// Whether the section is no part of the model.
+    pub fn is_beside_the_model(self) -> bool {
+        matches!(self, Self::Accessory(_) | Self::Build)
     }
 
     /// Whether the heading is followed by an id.
@@ -195,6 +253,8 @@ impl Heading {
             | Self::Variability
             | Self::Component
             | Self::DifferentialEquations
+            | Self::Accessory(_)
+            | Self::Build
             | Self::Observe => true,
             Self::Parameters(_)
             | Self::IndividualParameters

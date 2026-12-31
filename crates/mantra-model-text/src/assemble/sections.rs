@@ -12,7 +12,6 @@ use crate::syntax::{
 use crate::vocabulary::{normal, Heading};
 
 /// Whether a section's rows may stand under sub-headings.
-/// Whether a section's rows may stand under sub-headings.
 fn has_groups(section: Option<&Section>) -> bool {
     section.is_some_and(|s| matches!(s.line.heading, Heading::Observe | Heading::Declaration(_)))
 }
@@ -33,16 +32,22 @@ pub(super) const STATES_ELSEWHERE: &str =
     "`State` and `Dose into` rows belong under `Differential equations NAME`";
 
 impl<'d> Assembler<'d> {
-    /// Puts each row under the heading above it, reporting the lines that are neither.
+    /// Puts each row under the heading above it, reporting the lines that are neither. What is
+    /// wrong in a section beside the model is kept apart: the model stands without it.
     pub(super) fn sections(&mut self, document: &'d Document) -> Vec<Section<'d>> {
         let mut out: Vec<Section<'d>> = Vec::new();
         for item in &document.items {
+            let before = self.diagnostics.len();
             match item {
                 Item::Blank | Item::Comment(_) => {}
                 Item::Heading(line) => out.push(self.section(line)),
                 Item::Row(row) => {
                     if let Some(problem) = &row.problem {
                         self.error(problem.code, problem.range, &problem.message);
+                    }
+                    if out.is_empty() && self.is_default_build(row) {
+                        self.preamble.push(row);
+                        continue;
                     }
                     match self.out_of_place(row, out.last()) {
                         Some(diagnostic) => self.report(diagnostic),
@@ -51,8 +56,18 @@ impl<'d> Assembler<'d> {
                     }
                 }
             }
+            let beside = |s: &Section| s.line.heading.is_beside_the_model();
+            if out.last().is_some_and(beside) {
+                let found = self.diagnostics.split_off(before);
+                self.aside.extend(found);
+            }
         }
         out
+    }
+
+    /// `Default build = NAME`, the one row that stands above the first heading.
+    fn is_default_build(&self, row: &Row) -> bool {
+        row.value.is_some() && normal(row.key.text(self.clean)) == "default build"
     }
 
     /// A heading as a section with no rows yet.
@@ -92,7 +107,8 @@ impl<'d> Assembler<'d> {
         if normal(text).starts_with("composition ") && row.value.is_none() {
             return error(
                 "unsupported",
-                "a `Composition` document is not read yet (issue #503)",
+                "a document says one model; compose models with `mantra compose` and \
+                 `mantra dsl export` the package it writes",
             );
         }
         if self.is_loose(row, above) {

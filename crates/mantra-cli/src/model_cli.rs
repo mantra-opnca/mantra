@@ -1026,7 +1026,9 @@ pub fn result_kind(command: &str) -> &'static str {
         // Writes the package `--output` names and prints the expansion report (issue #19).
         "model expand" => "file",
         // A package or a document, and without `--output` its text (issue #503).
-        "dsl check" | "dsl build" | "dsl fmt" | "dsl export" | "dsl reference" => "text",
+        "dsl check" | "dsl build" | "dsl builds" | "dsl fmt" | "dsl export" | "dsl reference" => {
+            "text"
+        }
         // `plot render` writes the image it is given with `--output` and prints its rendering
         // record (issue #87): `--output` is not the report's destination.
         // `project export-figure` does the same with a recorded figure.

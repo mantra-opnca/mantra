@@ -341,8 +341,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   Never lost or assumed: declaration order, a declared Cholesky factor, a free covariance at zero
   against a fixed one (`Structure` is required from two effects up), an unverified unit, and an
   undeclared name, which is an error and never a covariate. An export is read back to the same
-  canonical digest before it is returned. Not built: compositions, Lua extensions, `--watch`, the
-  command.
+  canonical digest before it is returned. Requests (`Held parameters`, `Population prior`), recipes and `Build`
+  sections stand beside the model and are in no package: a recipe runs only in `mantra dsl build`, in a build
+  that names it, never on `check`, `fmt` or `export`; a build is chosen by `--build`, then the declared
+  `Default build`, then `base`, never by order and never by falling back; a recipe's own names are read
+  from what it declared and listed with roles, never guessed from their spelling. Not built: compositions,
+  Lua extensions, fit settings.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a

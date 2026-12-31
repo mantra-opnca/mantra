@@ -77,13 +77,18 @@ impl Dir {
     }
 
     fn names(&self) -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(&self.0)
-            .unwrap()
-            .map(|e| e.unwrap().file_name().into_string().unwrap())
-            .collect();
-        names.sort();
-        names
+        names_in(&self.0)
     }
+}
+
+/// The names in a directory, in order.
+fn names_in(directory: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(directory)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
 }
 
 impl Drop for Dir {
@@ -340,4 +345,403 @@ fn a_watch_prints_the_batch_report_of_each_new_text() {
 
     let stream = piped(&["check", "-", "--watch"], "");
     assert!(err(&stream).contains("standard input is read once"));
+}
+
+const SIMPLE: &str = "validation/basic/fixtures/simple_initial.model.json";
+const SIMPLE_EVENTS: &str = "validation/basic/fixtures/simple_population.events.json";
+
+const REQUESTS: &str = "
+Held parameters fixed_ka
+    Parameter = Ka
+
+Population prior volume
+    Parameter = V
+    Measure = natural
+    Distribution = normal
+    Mean = 20
+    SD = 2
+    Support = truncate to parameter domain
+
+Build plain
+    Held parameters = none
+
+Build steady
+    Held parameters = fixed_ka
+    Population prior = volume
+";
+
+/// The simple population's document with `rest` after it.
+fn simple(dir: &Dir, rest: &str) -> String {
+    dir.write(
+        "simple.mantra",
+        &format!("{}{rest}", good(&["export", SIMPLE])),
+    )
+}
+
+fn json(path: &str) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}"))).unwrap()
+}
+
+fn sha256(path: &str) -> String {
+    mantra_api::bundle::compute_sha256(&fs::read(path).unwrap())
+}
+
+#[test]
+fn a_build_goes_to_a_directory_that_says_how_to_fit_it() {
+    let dir = Dir::new("out-dir");
+    let document = simple(&dir, REQUESTS);
+    let target = dir.path("my run");
+    let output = run(&[
+        "build",
+        &document,
+        "--build",
+        "steady",
+        "--out-dir",
+        &target,
+        "--events",
+        SIMPLE_EVENTS,
+    ]);
+    assert!(output.status.success(), "{}", err(&output));
+    assert!(err(&output).contains("built `steady`, named by --build: Held parameters fixed_ka"));
+    let file = |name: &str| format!("{target}/{name}");
+    let manifest = json(&file("manifest.json"));
+    assert_eq!(
+        manifest["schema_version"],
+        "mantra.model-text-build/v1alpha1"
+    );
+    assert_eq!(manifest["document"]["sha256"], sha256(&document));
+    assert_eq!(manifest["build"]["name"], "steady");
+    assert_eq!(manifest["build"]["chosen_by"], "name");
+    // No recipe read the events, so they are what the fit takes and nothing the build did.
+    assert_eq!(manifest["build_inputs"], serde_json::json!([]));
+    let artifacts = manifest["artifacts"].as_array().unwrap();
+    let roles: Vec<&Value> = artifacts.iter().map(|a| &a["role"]).collect();
+    assert_eq!(roles, ["model", "held_parameters", "population_prior"]);
+    for artifact in artifacts {
+        let path = file(artifact["path"].as_str().unwrap());
+        assert_eq!(artifact["sha256"], sha256(&path));
+    }
+    // The package is the document's own; the requests are no part of it.
+    assert_eq!(
+        digest(&fs::read(file("model.json")).unwrap()),
+        digest(&fs::read(root().join(SIMPLE)).unwrap())
+    );
+    let printed = out(&output);
+    assert_eq!(
+        printed.trim(),
+        format!(
+            "mantra fit '{target}/model.json' {SIMPLE_EVENTS} --held-request '{target}/held.json' \
+             --population-prior '{target}/prior.json'"
+        )
+    );
+    // The command runs as it is given.
+    let words: Vec<&str> = manifest["fit_command"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w.as_str().unwrap())
+        .collect();
+    let fitted = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(&words[1..])
+        .args(["--max-iterations", "2"])
+        .output()
+        .unwrap();
+    let fit: Value =
+        serde_json::from_slice(&fitted.stdout).unwrap_or_else(|e| panic!("{e}: {}", err(&fitted)));
+    let text = fit.to_string();
+    assert!(text.contains("map(LaplaceContinuous)"), "the prior is read");
+    let ka = fit["model"]["parameters"][2].clone();
+    assert_eq!(
+        (ka["id"].as_str(), ka["value"].as_f64()),
+        (Some("Ka"), Some(1.1))
+    );
+}
+
+#[test]
+fn a_directory_is_replaced_only_where_this_command_wrote_all_of_it() {
+    let dir = Dir::new("replace");
+    let document = simple(&dir, REQUESTS);
+    let target = dir.path("run");
+    let steady = [
+        "build",
+        &document,
+        "--build",
+        "steady",
+        "--out-dir",
+        &target,
+    ];
+    good(&steady);
+    let again = run(&steady);
+    assert!(
+        err(&again).contains("pass --overwrite to replace it"),
+        "{}",
+        err(&again)
+    );
+    // A build with fewer files leaves none of the last one's behind.
+    let plain = [
+        "build",
+        &document,
+        "--build",
+        "plain",
+        "--out-dir",
+        &target,
+        "--overwrite",
+    ];
+    good(&plain);
+    assert_eq!(
+        names_in(Path::new(&target)),
+        ["manifest.json", "model.json"]
+    );
+    fs::write(format!("{target}/notes.txt"), "mine").unwrap();
+    let refused = run(&plain);
+    assert!(
+        err(&refused).contains("also has notes.txt"),
+        "{}",
+        err(&refused)
+    );
+    let other = dir.path("other");
+    fs::create_dir(&other).unwrap();
+    // An empty directory is taken as it is.
+    good(&["build", &document, "--out-dir", &other]);
+    fs::write(format!("{other}/manifest.json"), "{}").unwrap();
+    let refused = run(&["build", &document, "--out-dir", &other, "--overwrite"]);
+    assert!(err(&refused).contains("is not a directory `mantra dsl build` wrote"));
+    let refused = run(&["build", &document, "--out-dir", &document, "--overwrite"]);
+    assert!(
+        err(&refused).contains("names a directory"),
+        "{}",
+        err(&refused)
+    );
+    // An error leaves the directory, and nothing beside it.
+    let broken = dir.write(
+        "broken.mantra",
+        &fs::read_to_string(&document)
+            .unwrap()
+            .replace("Mean = 20", "Mean = -20 kg"),
+    );
+    let failed = run(&[
+        "build",
+        &broken,
+        "--build",
+        "steady",
+        "--out-dir",
+        &dir.path("never"),
+    ]);
+    assert_eq!(failed.status.code(), Some(1));
+    assert!(err(&failed).contains("nothing was built"));
+    assert_eq!(
+        dir.names(),
+        ["broken.mantra", "other", "run", "simple.mantra"]
+    );
+}
+
+#[test]
+fn a_model_alone_says_what_it_leaves_behind_and_a_missing_build_is_named() {
+    let dir = Dir::new("alone");
+    let document = simple(&dir, REQUESTS);
+    let alone = run(&["build", &document, "--build", "steady"]);
+    assert!(alone.status.success());
+    digest(&alone.stdout);
+    assert!(
+        err(&alone).contains("leaves out held parameters and a population prior of `steady`"),
+        "{}",
+        err(&alone)
+    );
+    let base = run(&["build", &document]);
+    assert!(err(&base).contains("built `base`, the model as written"));
+    assert!(!err(&base).contains("warning"), "{}", err(&base));
+    let unknown = run(&["build", &document, "--build", "stedy"]);
+    assert!(!unknown.status.success());
+    assert!(
+        err(&unknown).contains("there is base, plain, steady"),
+        "{}",
+        err(&unknown)
+    );
+
+    let table = good(&["builds", &document]);
+    let lines: Vec<&str> = table.lines().collect();
+    assert_eq!(
+        lines[3],
+        "steady  simple-population-initial  held (Ka), prior (volume)  \u{2014}"
+    );
+    let listed: Value =
+        serde_json::from_str(&good(&["builds", &document, "--format", "json"])).unwrap();
+    assert_eq!(listed["builds"][0]["default"], true);
+    // The owner of priors refuses one here, and the check places it.
+    let text = fs::read_to_string(&document).unwrap();
+    let bad = piped(&["check", "-"], &text.replace("SD = 2", "SD = -2"));
+    assert_eq!(bad.status.code(), Some(1));
+    assert!(out(&bad).contains("error [prior]"), "{}", out(&bad));
+    assert!(out(&bad).contains("the model compiles"), "{}", out(&bad));
+    let bad = piped(
+        &["builds", "-"],
+        &text.replace("SD = 2", "SD = 2\n    Colour = red"),
+    );
+    assert!(out(&bad).contains("steady (has an error)"), "{}", out(&bad));
+    assert!(err(&bad).contains("`mantra dsl check` says where"));
+}
+
+#[test]
+fn a_frem_build_is_what_frem_construct_makes() {
+    const BASE: &str = "examples/models/one-compartment-oral/model.json";
+    const EVENTS: &str = "fixtures/frem/one_compartment_oral_frem.events.json";
+    let dir = Dir::new("frem");
+    let recipe = "
+Construct FREM size
+    Covariate WT = log, reference 70
+    Covariate AGE = identity, reference 40, effect age, mean mean_age
+    Targets = ETA_CL, ETA_V
+    Hold response covariance = yes
+
+Build frem
+    Construct FREM = size
+";
+    let document = dir.write(
+        "frem.mantra",
+        &format!("{}{recipe}", good(&["export", BASE])),
+    );
+    let target = dir.path("run");
+    let without = run(&["build", &document, "--build", "frem", "--out-dir", &target]);
+    assert!(
+        err(&without).contains("add --events EVENTS.json"),
+        "{}",
+        err(&without)
+    );
+    let made = run(&[
+        "build",
+        &document,
+        "--build",
+        "frem",
+        "--out-dir",
+        &target,
+        "--events",
+        EVENTS,
+    ]);
+    assert!(made.status.success(), "{}", err(&made));
+    assert!(
+        err(&made).contains("`age`: the Gaussian coordinate of AGE"),
+        "{}",
+        err(&made)
+    );
+
+    let request = serde_json::json!({
+        "schema_version": "mantra.frem-construction-request/v1alpha1",
+        "covariates": [
+            {"covariate": "WT", "transform": {"kind": "log", "reference": 70.0}},
+            {"covariate": "AGE", "transform": {"kind": "identity", "reference": 40.0},
+             "effect": "age", "mean": "mean_age"},
+        ],
+        "targets": ["ETA_CL", "ETA_V"],
+        "hold_response_covariance": true,
+    });
+    let request = dir.write("request.json", &request.to_string());
+    let (package, held) = (dir.path("direct.json"), dir.path("direct-held.json"));
+    let direct = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["frem", "construct", BASE, EVENTS, "--request", &request])
+        .args(["--package", &package, "--held-output", &held])
+        .output()
+        .unwrap();
+    assert!(direct.status.success(), "{}", err(&direct));
+    assert_eq!(
+        digest(&fs::read(format!("{target}/model.json")).unwrap()),
+        digest(&fs::read(&package).unwrap())
+    );
+    assert_eq!(json(&format!("{target}/held.json")), json(&held));
+    let manifest = json(&format!("{target}/manifest.json"));
+    assert_eq!(manifest["build_inputs"][0]["role"], "events");
+    let report = &manifest["artifacts"][2];
+    assert_eq!(report["role"], "frem_construction");
+    // The construction's report is no input of a fit.
+    assert_eq!(report["used_by"], serde_json::json!([]));
+    assert!(!out(&made).contains("report"), "{}", out(&made));
+}
+
+#[test]
+fn an_expansion_build_is_what_model_expand_makes() {
+    let dir = Dir::new("expand");
+    let fixtures = root().join("validation/model_macros/fixtures");
+    fs::create_dir(dir.0.join("modules")).unwrap();
+    for name in [
+        "base.model.json",
+        "mixed_absorption.source.json",
+        "modules/k0ka.lua",
+        "modules/peripheral.lua",
+    ] {
+        fs::copy(fixtures.join(name), dir.0.join(name)).unwrap();
+    }
+    // A source and the document that says the model it pins.
+    let example = "examples/models/allometry-maturation/model.json";
+    fs::copy(root().join(example), dir.0.join("pinned.json")).unwrap();
+    let source = serde_json::json!({
+        "schema_version": "mantra.model-source/v1alpha1",
+        "base": {"path": "pinned.json", "sha256": sha256(&dir.path("pinned.json"))},
+        "modules": [{
+            "id": "peripheral", "version": "2.1.0", "path": "modules/peripheral.lua",
+            "sha256": sha256(&dir.path("modules/peripheral.lua")),
+        }],
+        "calls": [{
+            "namespace": "P2", "module": "peripheral", "changes": ["PK"],
+            "arguments": {
+                "clearance": {"value": 0.9, "unit": "L/h"}, "volume": {"value": 20.0, "unit": "L"},
+            },
+        }],
+    });
+    let source = dir.write("own.source.json", &source.to_string());
+    let direct = dir.path("direct.json");
+    let expanded = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["model", "expand", &source, "--output", &direct])
+        .output()
+        .unwrap();
+    assert!(expanded.status.success(), "{}", err(&expanded));
+    let own = "Expand model more\n    Source = \"own.source.json\"\n\n\
+               Build more\n    Expand model = more\n";
+    let document = dir.write(
+        "whole.mantra",
+        &format!("{}\n{own}", good(&["export", example])),
+    );
+    // The source is found beside the document, wherever the command runs.
+    let made = good(&["build", &document, "--build", "more"]);
+    assert_eq!(digest(made.as_bytes()), digest(&fs::read(&direct).unwrap()));
+
+    let recipe = "Expand model mixed\n    Source = \"mixed_absorption.source.json\"\n\n\
+                  Build mixed\n    Expand model = mixed\n";
+    let expected = fs::read(fixtures.join("hand_written.model.json")).unwrap();
+    let hash = |bytes: &[u8]| {
+        let loaded = mantra_api::model::load_model_package(bytes).unwrap();
+        loaded.package.semantic_hash().unwrap()
+    };
+    // A document with no model has the source's, here one that compiles only when expanded.
+    let document = dir.write("only.mantra", recipe);
+    let made = good(&["build", &document]);
+    assert_eq!(hash(made.as_bytes()), hash(&expected));
+    let target = dir.path("run");
+    good(&["build", &dir.path("only.mantra"), "--out-dir", &target]);
+    let manifest = json(&format!("{target}/manifest.json"));
+    assert_eq!(manifest["build"]["chosen_by"], "only");
+    let source = &manifest["build_inputs"][0];
+    assert_eq!(source["role"], "model_source");
+    assert_eq!(
+        source["sha256"],
+        sha256(&dir.path("mixed_absorption.source.json"))
+    );
+    let checked = good(&["check", &dir.path("only.mantra")]);
+    assert!(
+        checked.contains("no model of its own, 1 build"),
+        "{checked}"
+    );
+    let over = run(&[
+        "build",
+        &dir.path("only.mantra"),
+        "-o",
+        &dir.path("mixed_absorption.source.json"),
+        "--overwrite",
+    ]);
+    assert!(
+        err(&over).contains("is the file being read"),
+        "{}",
+        err(&over)
+    );
 }

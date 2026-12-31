@@ -474,6 +474,149 @@ Cause recorded as = NAME
 Cause NAME = code N, hazard NAME
 ```
 
+## Beside the model
+
+These sections are in no package. A request without a name goes with every build; one with a name, and
+every recipe, goes with the builds that select it. `Default build = NAME` stands above the first heading.
+
+### `Held parameters [NAME]`
+
+```text
+Parameter = A, B
+Variance = A, B
+Effects = A, B
+Block = NAME
+Covariance = A, B
+Correlation = A, B
+```
+
+### `Population prior [NAME]`
+
+```text
+Parameter = NAME
+Parameters = A, B
+Effects = A, B
+Block = NAME
+Measure = natural
+Measure = chart
+Chart = NAME
+Charts = A, B
+Distribution = normal
+Distribution = lognormal
+Distribution = student t
+Distribution = beta
+Distribution = inverse gamma
+Distribution = multivariate normal
+Distribution = inverse Wishart
+Distribution = flat
+Mean = N, N
+SD = N
+Variance = N
+Precision = N
+Precision = [[N]]
+Historical SE = N
+Lower = N
+Upper = N
+Probability = N
+Mu = N
+Sigma = N
+Median = N
+GSD = N
+Degrees of freedom = N
+Location = N
+Scale = N
+Alpha = N
+Beta = N
+Covariance = [[N]]
+Precision multiplier = N
+Mode = [[N]]
+Omega prior = [[N]]
+Support = truncate to parameter domain
+```
+
+### `Add lumped occasion variability NAME`
+
+```text
+Parameter = NAME
+Block = NAME
+Variance = N
+Max occasions = N
+Occasion effects = A, B
+Starts at = every N doses
+Starts at = each dose that changes tag NAME
+Starts at = each dose that changes administration
+Starts at = each dose
+Starts at = each record of NAME
+Starts at = each change of NAME
+Before first = reject / own occasion / join first
+Sharing = independent
+Sharing = by dose tag NAME
+Sharing = by value of NAME
+Sharing = by administration
+Missing value = reject / as level
+```
+
+### `Create network NAME`
+
+```text
+Input NAME = center N, scale N [UNIT]
+Hidden = dense N identity / tanh / softplus / expit / relu
+Output NAME = identity / positive, offset N, scale N [UNIT]
+Output NAME = identity / positive, scale N [UNIT]
+Bias = yes
+Bias = no
+Initialize = glorot uniform / glorot normal, seed N, output gain N
+Initialize = glorot uniform / glorot normal, seed N
+Replace NAME = EXPRESSION
+```
+
+### `Expand model NAME`
+
+```text
+Source = "TEXT"
+```
+
+### `Construct FREM NAME`
+
+```text
+Covariate NAME = log, reference N [UNIT], effect NAME, mean NAME
+Covariate NAME = log, reference N, effect NAME, mean NAME
+Covariate NAME = log, reference N [UNIT]
+Covariate NAME = log, reference N
+Covariate NAME = identity, reference N [UNIT], effect NAME, mean NAME
+Covariate NAME = identity, reference N, effect NAME, mean NAME
+Covariate NAME = identity, reference N [UNIT]
+Covariate NAME = identity, reference N
+Targets = A, B
+Hold means = yes
+Hold means = no
+Hold response covariance = yes
+Hold response covariance = no
+Categorical NAME = general location, reference NAME
+Categorical NAME = threshold, reference NAME
+Categorical NAME shifts = A, B
+Interaction = A, B
+Minimum cell subjects = N
+```
+
+### `Build NAME`
+
+```text
+Model = NAME
+Held parameters = NAME instead of base and generated
+Held parameters = NAME and generated
+Held parameters = NAME instead of base
+Held parameters = none
+Held parameters = NAME
+Population prior = NAME instead of base
+Population prior = none
+Population prior = NAME
+Add lumped occasion variability = NAME
+Create network = NAME
+Expand model = NAME
+Construct FREM = NAME
+```
+
 ## Phrases inside a row
 
 ### `ANCHOR`, an instant
@@ -569,9 +712,13 @@ that nothing reads a declaration of that class.
 | `duplicate_model` | There are two `Model` headings. |
 | `duplicate_section` | A section a model has once is given twice. |
 | `factor` | A `factor` row has the wrong number of values for its place in the lower triangle. |
+| `generated` | A build whose recipe holds what it adds has holds of its own and does not say that it has both, or says so and no recipe holds anything. |
 | `grammar` | The rows can be read, but the declaration they make is not one the grammar takes. |
 | `heading_name` | The name after a heading has a space and no quotes, or the heading takes no name. |
+| `held` | Something to hold is not in the built model, or cannot be held as the row says. |
+| `held_prior` | A build holds a parameter and puts a prior on it. The build, the hold and the prior are all given. |
 | `incomplete_heading` | A heading lacks the name it needs, or `Observe` lacks the component it reads. |
+| `inherited` | A build names a request where an unnamed one is inherited, and does not say `instead of base`. |
 | `initial` | A starting value is neither a number nor an individual parameter. |
 | `input` | An input is not `covariate(NAME) [unit]`. |
 | `language_version` | The document states a version of the language this MANTRA does not read. |
@@ -586,8 +733,12 @@ that nothing reads a declaration of that class.
 | `no_endpoint` | The model observes nothing. |
 | `no_heading` | A row stands above the first heading. |
 | `no_model` | There is no `Model` heading. |
+| `not_run` | Note: a build has a recipe, which a check does not run. |
 | `not_a_number` | A number was expected. |
 | `not_a_row` | A line is neither a heading nor a row, or is a row its section does not read. |
+| `prior` | A prior cannot be used on the built model. The message is the prior's own check. |
+| `recipe` | A recipe could not be carried out. The message is that of what runs it. |
+| `reserved_name` | A section is named `base` or `none`, which a `Build` row reads as something else. |
 | `resolved_value` | Note: the package stores a value in another form than it was given, such as an SD as a variance. |
 | `structural_zero` | A covariance is given between two groups the structure keeps apart. |
 | `structure` | A `Structure` is neither `dense` nor `blocks (A, B), (C)`. |
@@ -595,11 +746,14 @@ that nothing reads a declaration of that class.
 | `unclosed_bracket` | A bracket is open at the end of a row. |
 | `undeclared_name` | Nothing declares the name. It is never taken for a covariate. |
 | `unfinished_row` | A row ends with an operator, a comma or `=`. |
+| `unknown_build` | `Default build` or `Model` names nothing in the document. |
 | `unknown_domain` | The words after a parameter's unit are no domain. |
 | `unknown_field` | The section has no such row. The message lists those it has. |
 | `unknown_heading` | A line looks like a heading and is none. |
+| `unknown_section` | A `Build` row names a section the document does not have. |
 | `unknown_word` | A value is not one of the words the row takes. |
 | `unreadable` | A value or an expression cannot be read. The message says where it stopped. |
+| `unselected` | Warning: no build selects a named request or recipe. |
 | `unsupported` | The document says something this version of the language has no form for. |
 | `unverified_unit` | Note: the compiler could not check a unit, usually because a covariate declares none. |
 | `wrong_class` | The name is declared, but as something the row cannot read. |

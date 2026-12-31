@@ -17,7 +17,7 @@ use crate::forms::Form;
 const MAX_WIDTH: usize = 4096;
 
 /// Lines of a table: a row's text beside the fragment it means.
-type Lines = &'static [(&'static str, &'static str)];
+pub(crate) type Lines = &'static [(&'static str, &'static str)];
 
 /// When an occasion begins and what its records share (`OccasionRule`).
 const RULE: Lines = &[
@@ -752,8 +752,13 @@ fn phrases(lines: Lines) -> Vec<Form> {
     lines.map(|(text, says)| Form::phrase(text, says)).collect()
 }
 
+/// The rows that say when an occasion begins, as the field `rule`.
+pub(crate) fn occasion_rule() -> Vec<Form> {
+    within("rule", RULE)
+}
+
 /// Lines read as rows.
-fn rows(lines: Lines) -> Vec<Form> {
+pub(crate) fn rows(lines: Lines) -> Vec<Form> {
     lines
         .iter()
         .map(|(text, says)| Form::row(text, says))
@@ -798,7 +803,7 @@ static TABLES: LazyLock<BTreeMap<&'static str, Vec<Form>>> = LazyLock::new(|| {
     let mut level = rows(LEVEL);
     level.extend(rows(RULE));
     let mut lumped = rows(LUMPED);
-    lumped.extend(within("rule", RULE));
+    lumped.extend(occasion_rule());
     BTreeMap::from([
         ("Level", level),
         ("RandomEffectBlock", rows(BLOCK)),
@@ -870,9 +875,12 @@ static TABLES: LazyLock<BTreeMap<&'static str, Vec<Form>>> = LazyLock::new(|| {
     ])
 });
 
-/// The spellings of a definition, or of one of its variants (`Definition.variant`).
+/// The spellings of a definition, of one of its variants (`Definition.variant`), or of a section
+/// beside the model by its heading.
 pub(crate) fn table(name: &str) -> &'static [Form] {
-    TABLES.get(name).map_or(&[], Vec::as_slice)
+    let own = TABLES.get(name).map(Vec::as_slice);
+    own.or_else(|| crate::accessory_rows::table(name))
+        .unwrap_or(&[])
 }
 
 /// The name of every table.

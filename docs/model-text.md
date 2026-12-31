@@ -11,8 +11,9 @@ from text, and its semantic hash is the one the same model has when written by h
 This page explains the language. [`model-text-reference.md`](model-text-reference.md) lists every
 readable row and every diagnostic code, and is generated from the reader's own table.
 
-The commands are `mantra dsl check`, `build`, `fmt`, `export` and `reference`; see "Checking" and
-"Formatting" below. `Composition` documents, Lua extensions and fit settings are open on #503.
+The commands are `mantra dsl check`, `build`, `builds`, `fmt`, `export` and `reference`; see "Builds",
+"Checking" and "Formatting" below. A document says no fit settings and no composition: options stay on
+`mantra fit`, and a composition is made by `mantra compose`, whose package `mantra dsl export` then writes as text.
 
 ## Which way to write a model
 
@@ -25,10 +26,12 @@ All of these give the same kind of package, and a model can go from one to anoth
 | `mantra model expand` ([`model-macros.md`](model-macros.md)) | The same structure recurs in many models and is worth a Lua module with arguments. |
 | `mantra compose` ([`model-composition.md`](model-composition.md)) | A model is put together from smaller models with declared ports. |
 
-Some sections are normally written by a command and only read here; see "Sections a command writes".
+Some sections are normally written by a command and only read here; see "Sections a command writes". A
+document can ask for the command itself with a recipe; see "Builds".
 
 `mantra document` is for the other JSON contracts (requests, bindings, plots) and does not write models.
-A document says the model. Data bindings and fit settings stay in their own files.
+A document says the model, and beside it what to hold and which prior to use. Data bindings and fit settings stay
+in their own files.
 
 ## A first document
 
@@ -689,6 +692,165 @@ Network EFF
 **Unit definitions** ([`unit-definitions.md`](unit-definitions.md)) declare molar masses and equivalences, one
 row each: `Equivalence = 1 oxycodone is 1.5 morphine by mass`.
 
+## Builds: one model, several analyses
+
+A document may say more than its model: what to hold, which prior to use, and which command should add
+something to the model. None of that is part of a package, so each stands in a section of its own, and a
+`Build` says which of them go together.
+
+| Section | What it is |
+| --- | --- |
+| `Held parameters` | What a fit holds at the value the model declares. |
+| `Population prior` | The factors of a prior ([`population-priors.md`](population-priors.md)). |
+| `Add lumped occasion variability`, `Create network`, `Expand model`, `Construct FREM` | Recipes: each is run by the command that would do it on a file, on the model this document says. |
+| `Build` | One analysis: the model with the requests and recipes it names. |
+
+These follow the allometry example:
+
+<!-- with examples/models/allometry-maturation/model.json -->
+```text
+Held parameters theory
+    Parameter = WT_REF
+    Parameter = HILL
+
+Held parameters reference
+    Parameter = WT_REF
+
+Population prior hill
+    Parameter = HILL
+    Measure = natural
+    Distribution = normal
+    Mean = 3.4
+    SD = 0.5
+    Support = truncate to parameter domain
+
+Build standard
+    Held parameters = theory
+
+Build regularized
+    Held parameters = reference
+    Population prior = hill
+```
+
+Everything is named by the id it has in the model. The variance of `ETA_CL` is held with `Variance = ETA_CL`, a
+covariance with `Covariance = ETA_CL, ETA_V1`, and a whole block with `Block = IIV`. A prior on a parameter says
+the scale it is on with `Measure`: `natural` is the parameter's own value, and `chart` the coordinate it is fitted
+on. Neither is assumed. A normal prior on the value of a positive parameter also needs the `Support` row above,
+since a normal law reaches below zero.
+
+`mantra dsl builds MODEL.mantra` lists what there is and runs nothing:
+
+| BUILD | MODEL | ACCESSORIES | BUILD INPUTS |
+| --- | --- | --- | --- |
+| `base *` | the model | — | — |
+| `standard` | the model | held (WT_REF, HILL) | — |
+| `regularized` | the model | held (WT_REF), prior (hill) | — |
+
+### Which build is made
+
+1. The one `--build NAME` names. `base` is the model as written.
+2. Otherwise the one the document names. `Default build = standard` stands above the first heading.
+3. Otherwise `base`.
+
+A document with no model of its own (see `Expand model` below) has no `base`. Its one build is made, and with
+several `--build` must name one.
+
+The order of the sections in the file decides nothing, and a build that cannot be made is an error. No other build
+takes its place. Every build starts at the model as written and never at another build. The recipes of one build
+run in the order of its rows, each on the model the one before it gave.
+
+### Requests without a name
+
+A request with no name belongs to the model and goes with every build, `base` included. A `Build` changes that
+only in so many words:
+
+| Row | Means |
+| --- | --- |
+| `Held parameters = none` | without the unnamed request |
+| `Held parameters = theory instead of base` | `theory`, and not the unnamed one |
+| `Held parameters = theory and generated` | `theory`, together with what a `Construct FREM` recipe holds |
+
+`base` and `none` are therefore no names for a section. Where an unnamed request exists and a build names another
+without `instead of base`, the check says so and gives the row to write.
+
+A prior on a parameter the same build holds is an error, reported with the build, the prior and the hold. The
+other builds can still be made.
+
+### Recipes
+
+A recipe is run only by `mantra dsl build`, and only in a build that names it. `check`, `builds`, `fmt` and `export`
+run none; a check says in a note which builds it has not seen whole.
+
+<!-- with examples/models/one-compartment-oral/model.json -->
+```text
+Add lumped occasion variability clearance
+    Parameter = CL_i
+    Block = IIV
+    Variance = 0.05
+    Max occasions = 2
+    Occasion effects = first_visit, second_visit
+    Starts at = each dose
+    Before first = reject
+    Sharing = independent
+
+Create network size
+    Input WT = center 70, scale 15 [kg]
+    Hidden = dense 3 tanh
+    Output FOLD = positive, scale 1 [1]
+    Bias = yes
+    Initialize = glorot uniform, seed 17
+    Replace CL_i = CL * network(size, [covariate(WT)], FOLD) * exp(ETA_CL)
+
+Construct FREM demographics
+    Covariate WT = log, reference 70 [kg], effect weight, mean mean_weight
+    Covariate AGE = identity, reference 40
+    Targets = ETA_CL, ETA_V
+
+Build occasions
+    Add lumped occasion variability = clearance
+
+Build learned
+    Create network = size
+
+Build covariates
+    Construct FREM = demographics
+```
+
+What a recipe makes takes the names you write: `Occasion effects`, or `effect` and `mean` on a FREM covariate. Without
+them it names its own, and the build prints each new name with what it is for, such as `occasion 2 of CL_i` or
+`weight of layer 1, unit 2, on input WT`. A network's weights are always listed that way. To hold one, or to put
+a prior on it, use the listed name.
+
+- `Add lumped occasion variability` and `Create network` are the operations of `mantra model add-iov-lumped` and
+  `add-network`. `Replace` gives the individual parameter that calls the network its new expression, and a network
+  nothing calls is an error.
+- `Construct FREM` is `mantra frem construct` ([`frem.md`](frem.md)). It reads the data, so the build needs
+  `--events EVENTS.json`.
+- `Expand model` runs a model source ([`model-macros.md`](model-macros.md)), with `Source = "FILE"` relative to the
+  document. A source pins the package it expands. If the document also says a model, it must be that package, and
+  the build is refused otherwise. A document may leave the model out and have only the recipe and its builds.
+  `Create network` cannot follow it there, because a `Replace` row can only name what the document declares.
+
+### What a build writes
+
+```sh
+mantra dsl build MODEL.mantra --build regularized --out-dir run
+```
+
+writes `model.json`, `held.json` and `prior.json` where the build has them, `report-1.json` and on for what a recipe
+reports, and `manifest.json`. The manifest names the build and why it was the one, the digests of the document and
+of every file, what each file is, which argument of `mantra fit` takes it, what the recipes read, and what they
+added. The command then prints the fit to run:
+
+```sh
+mantra fit run/model.json EVENTS.json --held-request run/held.json --population-prior run/prior.json
+```
+
+The directory appears whole or not at all. `--overwrite` replaces one only if this command wrote everything in it.
+
+`-o MODEL.json`, or no destination, gives the package alone. If the build also has held parameters or a prior, a
+warning says that a fit of that file would not have them.
+
 ## Sections a command writes
 
 A few sections hold rows that must agree with each other or come from the data. A command writes them, and the
@@ -719,6 +881,12 @@ answer can be told from a current one.
 - What the compiler refuses is placed at the declaration `mantra-authoring`'s draft status names. If
   it names none, it is placed at the `Model` heading. No place is guessed from the wording.
 - A unit the compiler could not verify is a note, and a declaration nothing reads is a warning.
+- What is wrong in a request, a recipe or a `Build` is reported with the rest and does not stop the model: the
+  outcome says that the model compiles and that something beside it has an error.
+
+`mantra dsl check` is this for a file, with exit code 1 where anything is an error. `--format json` gives one
+object with stable codes and each place in bytes, lines and columns, and `--watch` reports each new text of the
+file until it is interrupted. `-` reads standard input.
 
 A document that compiles is a model the runtime can execute. Whether it is the model you meant is
 another question, and `mantra model review` on the built package restates it for that purpose.
@@ -727,7 +895,8 @@ another question, and `mantra model review` on the built package restates it for
 
 The formatter works on the source and never goes through the package. Only space moves, and
 formatting twice changes nothing. A row that is unfinished, or has a comment between its lines, is
-left as written and reported.
+left as written and reported. `mantra dsl fmt` prints the new text; `--write` changes the file, `--diff` shows
+the lines that would change, and `--check` only answers by its exit code.
 
 ## Export
 
@@ -758,4 +927,6 @@ package has no place in a document, and such a package is refused by path.
 The files are in `crates/mantra-model-text/`, whose crate documentation follows a row from the file to the
 package. [`validation/model_text`](../validation/model_text/README.md) does the round trip over the example
 library through the `mantra` binary on every validation run, with four faulty translators it must catch.
+| A build takes what it names and nothing else. The default is declared and never the first or the only build. A recipe gives the package its command gives. A hold or a prior that cannot be used is reported at its row, and stops only the builds that select it. | `tests/builds.rs`, and `crates/mantra-cli/tests/dsl_cli.rs` through the binary |
+
 These hold the translation. Whether the notation is easy to use is not established by any of them.

@@ -7,6 +7,8 @@
 //!
 //! - [`analyze`] is the one entry point over a text that may be unfinished: tree, declarations,
 //!   diagnostics with ranges and, where the text is complete, the compiled result.
+//! - [`Analysis::build`] makes one of the document's builds: the model with the requests and
+//!   recipes a `Build` names, or as written. A [`Host`] runs what this crate does not own.
 //! - [`CheckReport`] is what an analysis says, for a person and as JSON.
 //! - [`export`] writes a package as a document, and refuses rather than lose a field.
 //! - [`format()`] lays a document out again; it never goes through the package.
@@ -39,8 +41,10 @@
 //! to the schema and to its own reading. A new section needs a line in
 //! [`vocabulary::DECLARATIONS`], and the exporter refuses a package with one it does not know.
 
+mod accessory_rows;
 mod analysis;
 mod assemble;
+mod builds;
 mod check;
 mod diagnostic;
 mod export;
@@ -55,6 +59,9 @@ pub mod vocabulary;
 
 pub use analysis::{analyze, Analysis, Compiled};
 pub use assemble::Declared;
+pub use builds::{
+    BuildRefusal, Built, ChosenBy, Construction, Created, Expansion, Host, Listed, Report, BASE,
+};
 pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
 pub use export::{export, export_in, ExportError};

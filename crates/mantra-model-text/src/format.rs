@@ -454,7 +454,12 @@ pub fn format(source: &str) -> Formatted {
             }
             out.push('\n');
         };
-        let indent = if group { GROUPED } else { INDENT };
+        let indent = match section {
+            // What is said before the first heading, such as the default build.
+            None => "",
+            Some(_) if group => GROUPED,
+            Some(_) => INDENT,
+        };
         match items[i] {
             Item::Blank => out.push('\n'),
             Item::Comment(range) => {
