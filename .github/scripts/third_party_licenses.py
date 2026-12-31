@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the licence files of every crate linked into `mantra` into one document.
+"""Writes the licence files of every crate linked into `mantra` and `mantra-ui` into one document.
 
 Usage: third_party_licenses.py TARGET_TRIPLE OUTPUT
 
@@ -16,9 +16,10 @@ metadata = json.loads(subprocess.check_output(
     ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", target]))
 packages = {p["id"]: p for p in metadata["packages"]}
 nodes = {n["id"]: n for n in metadata["resolve"]["nodes"]}
-root = next(i for i, p in packages.items() if p["name"] == "mantra-cli")
+# The two programs a release distributes.
+roots = [i for i, p in packages.items() if p["name"] in ("mantra-cli", "mantra-tui")]
 
-seen, queue = set(), [root]
+seen, queue = set(), list(roots)
 while queue:
     current = queue.pop()
     if current in seen:
