@@ -1439,6 +1439,9 @@
   "adppk-binding": {
    "class": "core"
   },
+  "model-text": {
+   "class": "core"
+  },
   "iwsp-replay": {
    "class": "record"
   },

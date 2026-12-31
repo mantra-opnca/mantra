@@ -1,0 +1,1106 @@
+{
+ "schema_version": "mantra.model-text-evidence/v1",
+ "issue": 503,
+ "packages": 56,
+ "failures": [],
+ "controls": [
+  {
+   "control": "parameters written in the order of their names",
+   "package": "examples/models/irt-mixed-item-3pl/model.json",
+   "caught": true,
+   "differences": 19,
+   "first_difference": "/scientific_model/parameters/0/domain",
+   "semantic_hash_moved": true
+  },
+  {
+   "control": "a declared covariance factor left out",
+   "package": "examples/models/frem-covariates/model.json",
+   "caught": true,
+   "differences": 1,
+   "first_difference": "/scientific_model/random_effects/0/covariance_cholesky",
+   "semantic_hash_moved": true
+  },
+  {
+   "control": "network weights drawn again",
+   "package": "examples/models/neural-covariate-effect/model.json",
+   "caught": true,
+   "differences": 17,
+   "first_difference": "/scientific_model/parameters/5/value",
+   "semantic_hash_moved": true
+  },
+  {
+   "control": "a free covariance at zero read as a fixed one",
+   "package": "examples/models/one-compartment-iv-bolus/model.json",
+   "caught": true,
+   "differences": 1,
+   "first_difference": "/scientific_model/random_effects/0/structure",
+   "semantic_hash_moved": true
+  }
+ ],
+ "cases": [
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/one-compartment-iv-bolus/model.json",
+   "text_lines": 30,
+   "json_lines": 131,
+   "text_sha256": "b7093d39704037c8bbd54270132d787be765a136c82d53e46e696c6d17564cfc",
+   "semantic_hash": "9e85f0e8f1415ff21815cca07039cd93d356f2dbd363742d86ea1169b5040030",
+   "canonical_digest": "db8180f73b8742eaf06cca9987979ef27fff81b6b93959281c7fe752d7540f2b",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/one-compartment-iv-infusion/model.json",
+   "text_lines": 32,
+   "json_lines": 141,
+   "text_sha256": "1b135cb9fa7041b7109ce3f9e7c9812a886d6e32f0fc9cd5cee3a21fcd7a59ff",
+   "semantic_hash": "480dca42de8a68b876a06621c285067c14aaded6ddb06d3f07100d0e52f90f30",
+   "canonical_digest": "f40af7ea35e3577664c2058dda652d0bd37e7f831c242fd5c63213e182a4d6c9",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/one-compartment-oral/model.json",
+   "text_lines": 38,
+   "json_lines": 177,
+   "text_sha256": "b3d5db6b9683183df380d4aa2d90c35b44debbcb597c712f711825401115514c",
+   "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+   "canonical_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/oral-lag-repeated-dosing/model.json",
+   "text_lines": 41,
+   "json_lines": 244,
+   "text_sha256": "761aea118353ea3e955a35c3041de2121397f48536f5b1d1e9f38f2c4f63e4ec",
+   "semantic_hash": "4bdcd7222910e1a4174be7eb3574287b868b02e96f08c6b33124addfc168d2f5",
+   "canonical_digest": "33f7e42f832ae3bcf1fee3239cb0705681e4ba9b8fcc93c55d7f1f5911aa81fc",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/two-compartment-iv/model.json",
+   "text_lines": 35,
+   "json_lines": 176,
+   "text_sha256": "f2c706f6e593774df833ba28f715c7045b7ae44976dfefc9e33478abc8385b95",
+   "semantic_hash": "5c3b0681c160b6ad9849493aaa0dfac9b470f4f6f73e279a9122699d6c566b3f",
+   "canonical_digest": "c4a83337e94ed892b19966c0a1208f079dcc58a7415f3f6256b7d3df8e203814",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/two-compartment-oral/model.json",
+   "text_lines": 41,
+   "json_lines": 243,
+   "text_sha256": "64f2c8a16c0b3a7cfed8a2354de1fb02039f2035f5ab03bb1623f4b097149413",
+   "semantic_hash": "332178d49b20b44815121fbfec6c746bfcc31e655cb81dc98fcc2eb61f301d07",
+   "canonical_digest": "d03e369c16903f272a37099b83eb665536e8a134c7ff197de0031ee632c613f5",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/three-compartment-iv-infusion/model.json",
+   "text_lines": 40,
+   "json_lines": 252,
+   "text_sha256": "5bb8d89662beffb39180398f19fb39a616934d542650e440b89a9b2e6c1baa4c",
+   "semantic_hash": "8a3dfef969c8c9fabbfd3fe73cf2b251fe1300ac97fe01527b33be8579b00589",
+   "canonical_digest": "45008954f4083e30e27dc6c596a2ac5e2205ae3d653785318d4538a208dbd953",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/michaelis-menten-elimination/model.json",
+   "text_lines": 33,
+   "json_lines": 178,
+   "text_sha256": "2db49c466c0774e831d559b3eeaabb9926eb307e3d1e85f091f4577f66296d43",
+   "semantic_hash": "269cef7b6eec65b3bb68143fc9312a043bb90a4dd114b4e805a3c153e3c3d2cd",
+   "canonical_digest": "a4a3b9dd71f25dc50ab2dff5480fed82705c1d84c1fb78140317cff051710caa",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/transit-absorption/model.json",
+   "text_lines": 37,
+   "json_lines": 232,
+   "text_sha256": "16cb1aab1571750839161b631f33e2eeda9cfb7cc43f2b595c985f77edf2c8af",
+   "semantic_hash": "3d350bc6ff576eff4557ab345e7b27770f9807b5a3a1d33a3c861dc37d2dee13",
+   "canonical_digest": "6fc9b913d8f6cf66df7b8a7925ebd450b15cfd2fd876e64a3b8aca57a351e8b8",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/zero-first-order-absorption/model.json",
+   "text_lines": 40,
+   "json_lines": 260,
+   "text_sha256": "fe3db5e9b891c12316076a025ec861ec3240b26ed6970065e84ee9e610fb69a4",
+   "semantic_hash": "b9db359de46b0fa4e742d1a84b4e63f7d307cd0aae2d2d2b0e9218d2144274a5",
+   "canonical_digest": "ca378b3de5af8c1d0fdfc82821a136ce22bcb79c80060da3e27d8f658b2a75bb",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/parent-metabolite/model.json",
+   "text_lines": 49,
+   "json_lines": 387,
+   "text_sha256": "f5104bcfd627f110b42c9960915246ba90e6f751e0a6ee1192a89bd9597a8768",
+   "semantic_hash": "eefcfdb56a0d03818d4be86c35b86ce14f0dc048f00f9cf09d7226c08a6e3670",
+   "canonical_digest": "68dd5207a232c88885218c96d6e823f347839cd6bc5524e125111675510c712f",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Basic pharmacokinetics",
+   "package": "examples/models/enterohepatic-recirculation/model.json",
+   "text_lines": 53,
+   "json_lines": 540,
+   "text_sha256": "08ad10d7556c267a84ae1c010022fcffd93c16647ca44b5bad74147c8c69660b",
+   "semantic_hash": "0ec125499a3e32b2c646036ece6c0132b18f0dcf9e339c42d5f565670e0817eb",
+   "canonical_digest": "4ead2df3a67207ef5454b548ed2aa619f91efdf9bf872b57b00e858622550347",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Nonlinear and time-dependent pharmacokinetics",
+   "package": "examples/models/tmdd-full/model.json",
+   "text_lines": 57,
+   "json_lines": 580,
+   "text_sha256": "407499a09db4e69f4a0aa207599a0a8780a1ee67d485563cf5b8cd4e4a7b0eb4",
+   "semantic_hash": "3ca9d8f202090ad51dafff633d0f3277a8cce94b9c15acc00ed97b43ce9002a4",
+   "canonical_digest": "f4bc61f6767d169b696dd6e86082afc1c88be7e320aeebdf263e051f8bb72ac9",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Nonlinear and time-dependent pharmacokinetics",
+   "package": "examples/models/voriconazole-autoinhibition/model.json",
+   "text_lines": 57,
+   "json_lines": 557,
+   "text_sha256": "d80b9a0ea9d43c3c1e158fd5f273dde8eacd7508dbea42b75a01d64f6a19ac22",
+   "semantic_hash": "931fbf91a808593e0fa8b0fdaa11d41a991054bae2713e08ba8bf6e44b990c37",
+   "canonical_digest": "921d4d1afc30736625417deb70fe58afa57107e02d0ecfc5aaae307b1b61e3a2",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Nonlinear and time-dependent pharmacokinetics",
+   "package": "examples/models/carbamazepine-autoinduction/model.json",
+   "text_lines": 43,
+   "json_lines": 366,
+   "text_sha256": "03824f391ca30d6d5b7781b156bc1908802810c73a26be77df6abb031a4acc28",
+   "semantic_hash": "6c502b1c5bb932cf32a5fb852e8bab3ed3859a7a69c5bbe0f7073e556c8bc8f5",
+   "canonical_digest": "e11721b1e9e5c50b918da84814bd4a23e7083b1488e1494b580052b7b14e2548",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Pharmacodynamics",
+   "package": "examples/models/sigmoid-emax-effect-compartment/model.json",
+   "text_lines": 54,
+   "json_lines": 518,
+   "text_sha256": "204f2f58f6cd138b745efad2a1eb285d9dd799c6e66fcea6248596cf8a42d2a2",
+   "semantic_hash": "1f874d06c57f83a55efed218aca3d628e9fbe5b7eb7a2f930b930744b9442cc0",
+   "canonical_digest": "a512b27eb43d33d8f4da6d29316395bec9f3da8a04ec0cb756eef40f1774ce26",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Pharmacodynamics",
+   "package": "examples/models/indirect-response-type-1/model.json",
+   "text_lines": 52,
+   "json_lines": 373,
+   "text_sha256": "88c8a55c50487bc15262fca1f2025873e6ee679be3afec1ce39e49cf92b46561",
+   "semantic_hash": "181bd6a99a7ea9c3b0a486b79dd67836c430bb9b983272423823d704c2366239",
+   "canonical_digest": "b36a3a06ab2b36ddba34c9f1d9238061c51c658c5abb7e8736d86cd34ce5d77c",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Pharmacodynamics",
+   "package": "examples/models/indirect-response-type-2/model.json",
+   "text_lines": 52,
+   "json_lines": 368,
+   "text_sha256": "968af6f90c1ea01035537cf85c7807986c2c3e0ad1ab6f6e587c156462bbb7ba",
+   "semantic_hash": "23787339da4e18981db117f0355610b5317f7c83fddac4cdfb1393bf707fbf6b",
+   "canonical_digest": "bad673a54e2df4d2a2a7f5b7cd8f0dc9fbf913d82f3c289251de21b54eaa27bc",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Pharmacodynamics",
+   "package": "examples/models/indirect-response-type-3/model.json",
+   "text_lines": 53,
+   "json_lines": 393,
+   "text_sha256": "9dbdb69e7faaef0657406badccbac8a2fde3f8a05705b6cc9c2f0650526f541f",
+   "semantic_hash": "bab344e301e3e55b1b0e2f2689a704879659a46d6b088b87cdfe2c6e86864216",
+   "canonical_digest": "85f89ab5aee50516dbc0e7fce822493eed91a5d4ce972447192443f12dd2eded",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Pharmacodynamics",
+   "package": "examples/models/indirect-response-type-4/model.json",
+   "text_lines": 53,
+   "json_lines": 388,
+   "text_sha256": "92d5fdc48304c3522fb986135d494cc735b98d3677d139c8b474fd5c08ecf404",
+   "semantic_hash": "f45cf26cfc9e8d99252ac65b9b5a1fa12db2344de18563188a88a7abe19f4603",
+   "canonical_digest": "5c2334e507f9377afa7fbbcdd22db70d9d1a6128f6b62e5796e23afca8dee497",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Pharmacodynamics",
+   "package": "examples/models/tolerance-moderator/model.json",
+   "text_lines": 56,
+   "json_lines": 444,
+   "text_sha256": "424a4d98876d6364cc14475ebe0701cbc505280034377006a5af8cb888347898",
+   "semantic_hash": "87ac65b8d86d390a112b6b2b6e66de75a3700fc96709b3a64e6e026c4d8827ba",
+   "canonical_digest": "e8060b6112ea1186cb7955f7a4ad42de5945573b2c5f050db8930ee0079738af",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Pharmacodynamics",
+   "package": "examples/models/friberg-myelosuppression/model.json",
+   "text_lines": 54,
+   "json_lines": 472,
+   "text_sha256": "8be9e84c59a553de883248a62fedcd0e9da3a4d5cb19c1d948d8714f22d523f3",
+   "semantic_hash": "6350f0f38bc6f5e2f24b9c4f330c06ac6fd1b41105ce7cdaa67aecdb1b8e9a64",
+   "canonical_digest": "2b695a63d2937546c33f79ba982b525c8797faf8ecf2f101dd02cd37cb8441bb",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Disease and systems models",
+   "package": "examples/models/simeoni-tumor-growth/model.json",
+   "text_lines": 48,
+   "json_lines": 549,
+   "text_sha256": "5c739c81ca9eabf2edb2cd1bda9204f2b7779c8bb3b8d3ee424b46ee4da9610d",
+   "semantic_hash": "a8b1640022cbffec53d76c0c1f823ec2cb791ac341331d9cb81d79a050541ed4",
+   "canonical_digest": "ee5cd5b9f7344f3d500566efaf7e593cc7906a5fa7b86987f7096b26d9bc2737",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Disease and systems models",
+   "package": "examples/models/claret-tumor-size/model.json",
+   "text_lines": 41,
+   "json_lines": 282,
+   "text_sha256": "b77f5cac8982452082ec7c3aacbfc79c5341cb7986ea871363a7983456850f04",
+   "semantic_hash": "7b5127d7eb1a4f6ab2d3540561aedc4fef87d3d897f2d4e780c813dee21b73cf",
+   "canonical_digest": "c09ca97f92dc6c187f0bd7fcf3ba48381e443bdfd3a8d467249214e3728439e7",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Disease and systems models",
+   "package": "examples/models/viral-kinetics-target-cell-limited/model.json",
+   "text_lines": 43,
+   "json_lines": 367,
+   "text_sha256": "496472b9b08c44d9a3dd96d19807b4dd8a8996f64ea49039f8c86cdb4b3791bc",
+   "semantic_hash": "b3dcd76eedabd55c5905e8b10def527a26657da1a4c2cb740859f8c67a227ec4",
+   "canonical_digest": "74f352975a492f2b2b1989feba9670ed519643adbbfd9b7789c8df72c1d3950b",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Disease and systems models",
+   "package": "examples/models/glucose-insulin-minimal-model/model.json",
+   "text_lines": 46,
+   "json_lines": 361,
+   "text_sha256": "62d014ef6403d4cca01b94aae2ec6bf46c8e5388907ef5901b47a065a7a6847a",
+   "semantic_hash": "4a240472359285763dbf7a20ddd5ed90af0716921d7ef9d4b5536f2ff5aa4795",
+   "canonical_digest": "cde411a6ff05d6cfc4457700d4cbc04abae723e1ac755cec2e57598a91725ad2",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Disease and systems models",
+   "package": "examples/models/alzheimer-disease-progression/model.json",
+   "text_lines": 36,
+   "json_lines": 278,
+   "text_sha256": "df2a2d4f59bc05e0053d0d92e17d5447072f701886a623ee86d673bf49c89c84",
+   "semantic_hash": "e454a80412d4a76801ae6a0f83fcbc99e5db914ec7dc53d480ae800863c5faa5",
+   "canonical_digest": "d65d6508e97f5058ff3006c3fd3eff772dea8c431854225b9586ef7302366c01",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Disease and systems models",
+   "package": "examples/models/qsp-ligand-receptor-signal/model.json",
+   "text_lines": 48,
+   "json_lines": 492,
+   "text_sha256": "0265e060191c491fe162d5615626d9bbb38a92b230c8a16689801fb28531ec56",
+   "semantic_hash": "3e75901a04c6363afdaafe7a616b65ab12d9615b3d6012e3d35ec3cbf8177c09",
+   "canonical_digest": "af1eaf36cfcb99691e1fad9b857f7c2c387931f0ded9ed36f3f324864336dbcf",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Item response and hidden Markov models",
+   "package": "examples/models/irt-adas-cog-reduced/model.json",
+   "text_lines": 78,
+   "json_lines": 642,
+   "text_sha256": "9225c5fe0b2b98416106b229ffffa879de2c184b966909a2b056afa8eeabe812",
+   "semantic_hash": "90a4ff8132918f18ca8bf70c516db9d8f0b63e694f416d48f3776407a7f05471",
+   "canonical_digest": "3beed20d50a280e64f7b6c8cf6d55f74f224d821048ba9230cc842f0289697c7",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Item response and hidden Markov models",
+   "package": "examples/models/irt-mixed-item-3pl/model.json",
+   "text_lines": 91,
+   "json_lines": 629,
+   "text_sha256": "56274552ab420028ec98d321affb1083b39f7ed91f181fc827f8c38c8b2194d8",
+   "semantic_hash": "158d1f408b903307eb02a0a66d2f54351194cfb94cf93e7f109af6b08a23ccf4",
+   "canonical_digest": "49e4050d88ca646a63dfadae107c6e82eda8903802794c5a02fe24b8f0fa438f",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Item response and hidden Markov models",
+   "package": "examples/models/hmm-fev1/model.json",
+   "text_lines": 50,
+   "json_lines": 297,
+   "text_sha256": "cb2c9313a371f8ef22b76e8fb4926aa7346a12e9b3943492b22236f5e481ea45",
+   "semantic_hash": "9951e453541c078278257ae9c445d3059e917809d5b4815fea4fcb2839dee613",
+   "canonical_digest": "f266d88c4815231e27fedc81aa6d9ea555de985554bf1d036385d1ebdf2d0ed6",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Item response and hidden Markov models",
+   "package": "examples/models/hmm-fev1-arm-split/model.json",
+   "text_lines": 93,
+   "json_lines": 448,
+   "text_sha256": "98ae122c9c0305d2232a4139965d8ab6f38f31d3c895da6759a0eeb25297812e",
+   "semantic_hash": "3d75e2ed71a1410f01e9dce89d144d75b09ebadad31ebbd22d5a43aee2f999e6",
+   "canonical_digest": "d0131ed3d86ebed11bbdf7066020309449f606bfabfc1ea6bc0880f7442be756",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Item response and hidden Markov models",
+   "package": "examples/models/hmm-fev1-pro-bivariate/model.json",
+   "text_lines": 76,
+   "json_lines": 492,
+   "text_sha256": "35c6435dda6815b51e6f580a06b30437a43915831e4ed07ca14fc618fc00339f",
+   "semantic_hash": "3c233e17d587dd17ffa0bf09c94cf307b354cd21a30bbc26707f5261be83d0b7",
+   "canonical_digest": "2fdb6f9e8b47471139015743036ff3858be9645f0a8f9eb6c9559d0c7ff45fb5",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Likelihood families",
+   "package": "examples/models/binary-logistic-exposure-response/model.json",
+   "text_lines": 29,
+   "json_lines": 180,
+   "text_sha256": "5410824f783eb931657551c8105e8a0e33963803d3f931c9f0c5cee39053297b",
+   "semantic_hash": "3962b840ac7f4151b236ebba16c8c1bc08d9a0a9e91346c0e31d82a66274d4d1",
+   "canonical_digest": "992da9c2759e8f532d4e49209f9ac0b294570f1ae4cdaf05c707e87c638e00af",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Likelihood families",
+   "package": "examples/models/ordinal-proportional-odds/model.json",
+   "text_lines": 33,
+   "json_lines": 213,
+   "text_sha256": "4ecb3cbffe00df71729176d70fac34e31bc0b498a89f661c57fc712a66e499cd",
+   "semantic_hash": "c0fa8f0416936eae181955bd83836fa9916684e44c4558455548d9a124e41798",
+   "canonical_digest": "1737bfe3a768ce5d80b3dc6a1d96b8f512b670fcbafa155f7f89aff21979a297",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Likelihood families",
+   "package": "examples/models/seizure-counts/model.json",
+   "text_lines": 35,
+   "json_lines": 282,
+   "text_sha256": "2ff24039b214a562f55275e56dd0e3b4573205715f2a72eb787c4d231ca29dac",
+   "semantic_hash": "c1682bbe3d1415ebb9265c58dbedc891fc500a3f276f7513cc5bb5199666742c",
+   "canonical_digest": "8ae185b2dad5d6c4cf2378d01231bb198e6e6306b6005f93788efb659c20cf9f",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Likelihood families",
+   "package": "examples/models/zero-inflated-counts/model.json",
+   "text_lines": 37,
+   "json_lines": 291,
+   "text_sha256": "c05e63030d7d93e7e1a5cd03a864fd61ef3cc2ab9f2abe11600031ec4b08609d",
+   "semantic_hash": "a51ad249769e29a6c4c23082401ba3c2f02e601f5cc772e0c1ab5407078edb4c",
+   "canonical_digest": "400da0213da2a9b63f85b18652dd11738486f6bd9f52d3cb027ccab1afda1923",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Likelihood families",
+   "package": "examples/models/transform-both-sides-box-cox/model.json",
+   "text_lines": 35,
+   "json_lines": 166,
+   "text_sha256": "de336079b7de8f14c14ff682846a08354121514009f52332220a6fcde5779b7b",
+   "semantic_hash": "784d8891e2d2aa7ccd42347c850dca08b9d075490df73567fb204ab78ce1b519",
+   "canonical_digest": "3e80004deb9438806abc6290ad7b6bf188a86b10d2ba116c643f9ed0384f278c",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Time to event",
+   "package": "examples/models/weibull-tte-exposure/model.json",
+   "text_lines": 27,
+   "json_lines": 189,
+   "text_sha256": "5feb00b65b23ad3ba7085806576fdae42320fa9d16b140e2959564f15cc670e4",
+   "semantic_hash": "5bd8034d07a85f27978bb429f3b421d08017d560519ee1bc248c9eed29b52fe3",
+   "canonical_digest": "715aad4bc4e454fc8603ba0fc2d9656c6b5de4d86f912f47ee9229ac50093a73",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Time to event",
+   "package": "examples/models/joint-pk-tte-alectinib/model.json",
+   "text_lines": 39,
+   "json_lines": 238,
+   "text_sha256": "210240dd286213849509b6d8d510dfbabe0597cf0c3a6da2a73c27ac274040be",
+   "semantic_hash": "a289c10a860800c9d19036cfece8ffb048bd38c7b6297c3128774e9e218368d8",
+   "canonical_digest": "e63439685e56c590cc5898dd085957c22e1211464922891e287652cf6c48bed8",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/iov-occasions/model.json",
+   "text_lines": 48,
+   "json_lines": 226,
+   "text_sha256": "2d4cb66845e4be20ee533b9018551470f84284e2703a813b9d6d88233f8773a5",
+   "semantic_hash": "c33d6d1476f4be908206443a3de43bc7dfc140da9d55091fe8e331a0e94bdb7d",
+   "canonical_digest": "03963504d307a6a89b6186b828ba970398c571f55189bcee20cf3da5e396ba0f",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/iov-lumped/model.json",
+   "text_lines": 51,
+   "json_lines": 291,
+   "text_sha256": "932c0931f15424212ef66dfd2c2438127cdd976c57e0a4d5bb2e7e8348dce003",
+   "semantic_hash": "921b53fbab12e8551c9c3e1873745847de1686c24d2362b455889ae452451020",
+   "canonical_digest": "f44408ffcad15554ea581d20b8f0692cf2cdb51de436488bb7e5063915085da3",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/population-mixture/model.json",
+   "text_lines": 46,
+   "json_lines": 216,
+   "text_sha256": "989896f812861dfe46f02603ab69258dcaebf4a251795b5b8b9618bcbc3973eb",
+   "semantic_hash": "52e739d13416012ac13e92b81c1dc2bd4c341dc166e9e2cba832dba98cca2efd",
+   "canonical_digest": "be4f15185c2216291b47115e8f19607acc0e04c389e4aeffb08832904e12bbc4",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/site-level-effects/model.json",
+   "text_lines": 36,
+   "json_lines": 166,
+   "text_sha256": "f2597a49d8392c38741265e586be379596d4d54e54c2b574ec623242786dd2a8",
+   "semantic_hash": "ea6b701b2a9677275181f3ef799826bf1e6aeb75e5576c7ba1557f2b786446f7",
+   "canonical_digest": "260c4c14327469323de132bd3ec22be32e464290646fbdb8704c08e8588b3fa9",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/site-level-effects/naive.model.json",
+   "text_lines": 32,
+   "json_lines": 141,
+   "text_sha256": "35ec6c5d78bc32f12e21c3024b0daefe0bd683e3518d882d4d682511d12a7d63",
+   "semantic_hash": "d764429361771cf15b2414a51812add8860b5246de24b14fd9dc9588d31a2426",
+   "canonical_digest": "7efbb06764fe6f2214545bbbbd9246ca786b57b0c9230a09515605065b28cfe9",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/frem-covariates/model.json",
+   "text_lines": 52,
+   "json_lines": 299,
+   "text_sha256": "026e0cf3d80f558dea1c5d3924dcf939320dd2f49bc78b39ea9d603c0804f657",
+   "semantic_hash": "bdd8e989719145afc7898a5bb16efe2e6ee5cc5c90ec07be6f58228887951bd4",
+   "canonical_digest": "2a37d4b5122ff58e06f911bcbed746c5940922f1807c2bc415e25869b18513bf",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/allometry-maturation/model.json",
+   "text_lines": 47,
+   "json_lines": 357,
+   "text_sha256": "8f2b9028e7ca41fbe4891c91294b511f9f88e282cbc2c7ce96cdda60894993ab",
+   "semantic_hash": "d9bdd243b03b65870c23717511dde99cb227d01d3b755c914e963a7442c927ce",
+   "canonical_digest": "94e47adc105a1c2cff74aee097c8c6f8ac87edbee217784e290c130fc812193a",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Variability structures and covariates",
+   "package": "examples/models/time-varying-renal-function/model.json",
+   "text_lines": 39,
+   "json_lines": 186,
+   "text_sha256": "2ea768139881dbdb13bf19d6b32f69397e67cbdc724e6551f730a19242a89988",
+   "semantic_hash": "9ef0346b0969e77d620ce16f961bfb6a78b12288a4acf2bccec717d53c7ad4e2",
+   "canonical_digest": "e7633d37624777b3ab76319a6b312c797238f55e7fb5d64b11d6a86095f3bf03",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Advanced model features",
+   "package": "examples/models/model-events-rescue-dosing/model.json",
+   "text_lines": 41,
+   "json_lines": 242,
+   "text_sha256": "c2ead279d480062b1bab341c95b55a045d30fee0c4c26bb3920ba5afaf2e7858",
+   "semantic_hash": "d8803ba286b112ded520f47b8d1c47a16843ffdfccc31e6801ca5196fabbe1db",
+   "canonical_digest": "8eeea35367c5e00d49e615d15310611e4025ae02dfa9ddda2aed45b4ea5dcbea",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Advanced model features",
+   "package": "examples/models/pkpd-composition/model.json",
+   "text_lines": 60,
+   "json_lines": 482,
+   "text_sha256": "f00e28610efa6d84360a1333a7342f9155084b7caee71c4fa5dc2a0385ef55e6",
+   "semantic_hash": "5b5b5c633009458e17b52c375d06dfc48b69e5f49cf3c8b02ca81d64ff6ab08d",
+   "canonical_digest": "e312dbeea7da923d0860cb29a1b1e120663b6eaf892bedf4f7b1f796366a913c",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Advanced model features",
+   "package": "examples/models/pkpd-composition/pd.model.json",
+   "text_lines": 36,
+   "json_lines": 234,
+   "text_sha256": "2e74ca567f87378e618de22a194ed06e03b4dfbebe82d82ed3e380b365f83ef1",
+   "semantic_hash": "8c266726001d7a688e70e4550623b11f4cc3eee5bf1cbb22b73a1f554bcb7d0e",
+   "canonical_digest": "3863e772c76d9fd31c41efcf3a98f12dff257107027a99a83973392371273d0f",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Advanced model features",
+   "package": "examples/models/pkpd-composition/pk.model.json",
+   "text_lines": 36,
+   "json_lines": 166,
+   "text_sha256": "7b925e9d73ee31e71867a82562d37cad3029231cdd6dd91801e111e374d15b38",
+   "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+   "canonical_digest": "ba6b15c1e3bddf1961db3a6854ef1fcdf69142533bcf947ef2b6da2f4e593c7e",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Advanced model features",
+   "package": "examples/models/neural-covariate-effect/model.json",
+   "text_lines": 68,
+   "json_lines": 457,
+   "text_sha256": "12fb9e03ab5b913bebd4c6ba28e94f88cbbba680aed1741f20d90d286fdcd3a4",
+   "semantic_hash": "ff58cb25d2cafd1f9951f7db598a4109beabe5371e3975cc5ec1a5ab8439b60e",
+   "canonical_digest": "90566d3ffb5f08eb56cdf018568a7f80b5c69d01834b64b0bf3119dbc9e80512",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Golden run bundles",
+   "package": "validation/run-bundle/golden_bundle/model/package.json",
+   "text_lines": 41,
+   "json_lines": 179,
+   "text_sha256": "e3770a747703f0dcf9a54b4df2480f1354044a96e2ad21cb493d2def7ccb8a7d",
+   "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+   "canonical_digest": "24cb6ce0a236b3a57fd12ae645aec0e1c8656dab3a51a98520efe98e10cc9d4a",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Golden run bundles",
+   "package": "validation/run-bundle/golden_bundle_b/model/package.json",
+   "text_lines": 41,
+   "json_lines": 179,
+   "text_sha256": "e3770a747703f0dcf9a54b4df2480f1354044a96e2ad21cb493d2def7ccb8a7d",
+   "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+   "canonical_digest": "24cb6ce0a236b3a57fd12ae645aec0e1c8656dab3a51a98520efe98e10cc9d4a",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  },
+  {
+   "group": "Golden run bundles",
+   "package": "validation/run-bundle/golden_bundle_c/model/package.json",
+   "text_lines": 41,
+   "json_lines": 179,
+   "text_sha256": "c9b4edc78e19bad80399f659f9e5f8b6c748f45e5e5c724e1594e36e44d9cab4",
+   "semantic_hash": "a8a98fc26dd75230757c06c85771e1fece269bbd5db185cda3f186ec44b27483",
+   "canonical_digest": "9dbb4ff989d2c43568854041a36c38e2fdadfd918d91d3f8c7ccb4a13896e4be",
+   "differences": [],
+   "checks": {
+    "the text checks with no error": true,
+    "formatting the export changes nothing": true,
+    "formatting twice changes nothing": true,
+    "a squeezed copy is laid out as the export": true,
+    "the rebuilt package is the original": true,
+    "the semantic hash is the original's": true,
+    "a second export is the first": true
+   }
+  }
+ ]
+}

@@ -3881,6 +3881,14 @@
     "geometric_residuals"
    ],
    "after": []
+  },
+  {
+   "command": "just model-text",
+   "seconds": 0.0,
+   "writes": [
+    "validation/model_text"
+   ],
+   "after": []
   }
  ],
  "epilogue": [

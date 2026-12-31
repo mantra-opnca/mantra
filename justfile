@@ -2785,6 +2785,8 @@ validation-serial:
     just adppk-binding
     # Issue #501: the shortest-distance law against its oracle, validation/geometric_residuals/.
     just geometric-residuals
+    # Issue #503: every library package through `.mantra` text and back, validation/model_text/.
+    just model-text
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .
@@ -2900,6 +2902,14 @@ adppk-binding:
     python3 validation/scripts/adppk_binding_evidence.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_adppk_binding.py .
     python3 validation/scripts/render_adppk_binding.py .
+
+# Models as text (issue #503, validation/model_text/README.md): every example library package exported,
+# laid out twice, built again and compared through the binary, with four faulty translators that must be
+# caught. Seconds; needs the release binary; part of `just validation`.
+model-text:
+    python3 validation/scripts/release.py build -p mantra-cli --bin mantra
+    python3 validation/scripts/model_text_evidence.py .
+    python3 validation/scripts/render_model_text.py .
 
 # The scripted replay of programmed networks (issue #447, validation/iwsp/README.smoke.md): writes its
 # request and proposals, replays them and renders the page. A few seconds with a built binary.

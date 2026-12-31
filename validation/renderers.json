@@ -520,6 +520,11 @@
   "write": true
  },
  {
+  "script": "render_model_text.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_model_composition.py",
   "args": [],
   "write": true
