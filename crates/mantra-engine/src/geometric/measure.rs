@@ -211,15 +211,17 @@ impl MeasuredGeometry {
             else {
                 continue;
             };
-            let mut record = self.projected(&curve, prediction, y);
+            let mut record = match self.projected(&curve, prediction, y) {
+                Ok(record) => record,
+                Err(error) => {
+                    failures.push(failed(prediction, &error));
+                    continue;
+                }
+            };
             if let Some(dispersion) = self.dispersion {
                 match self.law_of(&curve, prediction.time, y, dispersion) {
                     Ok(law) => record.law = Some(law),
-                    Err(error) => failures.push(GeometricFailure {
-                        subject: prediction.subject.clone(),
-                        source_row: Some(prediction.source_row),
-                        reason: error.to_string(),
-                    }),
+                    Err(error) => failures.push(failed(prediction, &error)),
                 }
             }
             records.push(record);
@@ -227,9 +229,10 @@ impl MeasuredGeometry {
         Ok((records, failures))
     }
 
-    fn projected(&self, curve: &Curve, prediction: &Prediction, y: f64) -> GeometricRecord {
+    fn projected(&self, curve: &Curve, prediction: &Prediction, y: f64) -> Result<GeometricRecord> {
         let (time, scales) = (prediction.time, self.scales);
         let projection = curve.project(scales, time, y);
+        projection.require_distance(time, y)?;
         let foot: Foot = projection.foot();
         let status = if projection.is_tie() {
             ProjectionStatus::Tie
@@ -246,7 +249,7 @@ impl MeasuredGeometry {
         let vector = [time - foot.time, y - foot.ordinate];
         let scaled = [vector[0] / scales.time, vector[1] / scales.response];
         let slope = curve.at(foot.time).1 * scales.time / scales.response;
-        GeometricRecord {
+        Ok(GeometricRecord {
             subject: prediction.subject.clone(),
             source_row: prediction.source_row,
             time,
@@ -271,7 +274,7 @@ impl MeasuredGeometry {
             }),
             squared_distance_gap: projection.gap,
             law: None,
-        }
+        })
     }
 
     fn law_of(&self, curve: &Curve, time: f64, y: f64, dispersion: f64) -> Result<RecordLaw> {
@@ -326,6 +329,15 @@ pub(crate) fn declared_geometry(
     }))
 }
 
+/// The failure of one record of a subject whose others are measured.
+fn failed(prediction: &Prediction, error: &MantraError) -> GeometricFailure {
+    GeometricFailure {
+        subject: prediction.subject.clone(),
+        source_row: Some(prediction.source_row),
+        reason: error.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::knot_times;
@@ -359,15 +371,17 @@ mod tests {
     fn a_tie_has_a_distance_and_no_direction() {
         let f = |u: f64| 4.0 * (u - 1.0) * (u - 1.0);
         let curve = curve(f);
-        let tie = GEOMETRY.projected(&curve, &row(1.0, 0.0), 2.0);
+        let tie = GEOMETRY.projected(&curve, &row(1.0, 0.0), 2.0).unwrap();
         assert_eq!(tie.status, ProjectionStatus::Tie);
         assert_eq!(tie.feet.len(), 2);
         assert!((tie.feet[0].time + tie.feet[1].time - 2.0).abs() < 1e-9);
         assert!(tie.distance > 0.0 && tie.vector.is_none() && tie.scaled_vector.is_none());
-        let off = GEOMETRY.projected(&curve, &row(1.01, f(1.01)), 2.0);
+        let off = GEOMETRY
+            .projected(&curve, &row(1.01, f(1.01)), 2.0)
+            .unwrap();
         assert_eq!(off.status, ProjectionStatus::Interior);
         assert!(off.feet[0].time > 1.0);
-        let below = GEOMETRY.projected(&curve, &row(1.0, 0.0), -0.5);
+        let below = GEOMETRY.projected(&curve, &row(1.0, 0.0), -0.5).unwrap();
         assert_eq!(below.feet.len(), 1);
         assert_eq!(below.signed_distance, -below.distance);
         assert!((below.distance - 0.5).abs() < 1e-12);
@@ -377,12 +391,12 @@ mod tests {
     #[test]
     fn an_end_is_named() {
         let curve = curve(|u| 3.0 * u);
-        let start = GEOMETRY.projected(&curve, &row(0.0, 0.0), -1.0);
+        let start = GEOMETRY.projected(&curve, &row(0.0, 0.0), -1.0).unwrap();
         assert_eq!(start.status, ProjectionStatus::AtStart);
         assert!(start.tangential_cosine.unwrap().abs() > 0.1);
-        let end = GEOMETRY.projected(&curve, &row(2.0, 6.0), 7.0);
+        let end = GEOMETRY.projected(&curve, &row(2.0, 6.0), 7.0).unwrap();
         assert_eq!(end.status, ProjectionStatus::AtEnd);
-        let inside = GEOMETRY.projected(&curve, &row(1.0, 3.0), 3.5);
+        let inside = GEOMETRY.projected(&curve, &row(1.0, 3.0), 3.5).unwrap();
         assert_eq!(inside.status, ProjectionStatus::Interior);
         assert!(inside.tangential_cosine.unwrap().abs() < 1e-10);
     }

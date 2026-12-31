@@ -517,3 +517,51 @@ fn a_request_that_asks_for_nothing_measurable_is_refused_by_name() {
         "{message}"
     );
 }
+
+/// An observation whose squared distance overflows is a failure of its own record beside the
+/// others' distances, at once: against a distance of infinity the search ruled no piece out and
+/// halved every one to its last level. A fit that starts there has no loss and says whose it is.
+#[test]
+fn an_observation_at_no_finite_distance_is_a_named_failure() {
+    let far = json!({"subject": "1", "time": 6.0, "order": null, "source_row": 94,
+        "kind": "observation", "value": 1e200});
+    let population = events(&[far]);
+    let report = run_with(&additive(), &population, &declared(None), 1).unwrap();
+    assert_eq!((report.counts.observed, report.counts.measured), (15, 14));
+    assert_eq!(report.failures.len(), 1);
+    assert_eq!(report.failures[0].source_row, Some(94));
+    assert!(report.failures[0].reason.contains("no finite value"));
+    assert!(report.loss.sum_of_squared_distances.is_none());
+
+    let said = match run_with(&additive(), &population, &fit_request(), 1) {
+        Ok(report) => {
+            let fit = report.fit.unwrap();
+            assert!(!fit.converged && fit.start_loss.is_none(), "{fit:?}");
+            format!("{:?}", fit.detail)
+        }
+        Err(message) => message,
+    };
+    assert!(
+        said.contains("subject 1") && said.contains("no finite value"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_model_with_no_random_effect_has_no_conditional_mode_to_measure_at() {
+    let mut model = serde_json::to_value(additive()).unwrap();
+    let scientific = &mut model["scientific_model"];
+    for individual in scientific["individual_parameters"].as_array_mut().unwrap() {
+        let fixed = individual["expression"]["args"][0].clone();
+        individual["expression"] = fixed;
+    }
+    scientific["random_effects"] = json!([]);
+    let package = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package;
+    let mut request = declared(None);
+    assert!(run(&package, &request).is_ok());
+    request["random_effects"] = json!("conditional_mode");
+    let message = run(&package, &request).unwrap_err();
+    assert!(message.contains("ask for `zero`"), "{message}");
+}

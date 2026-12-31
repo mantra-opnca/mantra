@@ -275,6 +275,18 @@ impl Projection {
     pub fn is_tie(&self) -> bool {
         self.feet.len() > 1
     }
+
+    /// Refuses by name a search whose least distance has no value: the observation `y` at `time`
+    /// is so far from the curve, in its scale, that the squared distance overflows.
+    pub fn require_distance(&self, time: f64, y: f64) -> Result<()> {
+        if self.foot().squared_distance.is_finite() {
+            return Ok(());
+        }
+        Err(MantraError::Numerical(format!(
+            "the observation {y} at time {time} is so far from the curve that its squared distance \
+             has no finite value"
+        )))
+    }
 }
 
 /// A curve at its values, ready to be searched.
@@ -428,6 +440,14 @@ impl Curve {
         let mut found: Vec<Foot> = Vec::new();
         let seed = search.at_time(self.panel_of(t), t);
         let mut best = seed.squared_distance;
+        // No bound rules a piece out against a distance that is not a number: every piece would be
+        // halved to the last level.
+        if !best.is_finite() {
+            return Projection {
+                feet: vec![seed],
+                gap: f64::INFINITY,
+            };
+        }
         // An end the distance falls towards is a foot no stationary point leads to: halving a piece
         // only comes near it, and stays above it.
         let ends =
@@ -1554,6 +1574,7 @@ ordinate, and the boundary between them has no derivative"
     /// `-ln p(y | t)`: half the squared distance over `s^2`, and `log Z`.
     pub(crate) fn record_nll(&self, law: &Law<'_>, y: f64, s: &D) -> Result<D> {
         let projection = self.curve.project(law.scales, law.time, y);
+        projection.require_distance(law.time, y)?;
         let foot = projection.foot();
         if s.has_derivatives() {
             if projection.is_tie() {

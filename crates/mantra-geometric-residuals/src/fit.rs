@@ -97,6 +97,7 @@ impl MinimumDistance<'_> {
                 continue;
             }
             let projection = curve.project(self.geometry.scales, row.prediction.time, y);
+            projection.require_distance(row.prediction.time, y)?;
             if projection.is_tie() {
                 return Err(MantraError::Numerical(format!(
                     "source row {} is equally near {} points of the curve, where its squared \

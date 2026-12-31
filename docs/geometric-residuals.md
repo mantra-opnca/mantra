@@ -67,6 +67,7 @@ mantra geometric-residuals model.json events.json request.json [--fit fit.json] 
   logit has no distance to a response and is refused.
 - `random_effects` is `zero` or `conditional_mode`. A mode is each subject's own under the model's own
   likelihood. A subject whose search stops short is a failure, and is not measured at another point.
+  An observation so far off that its squared distance overflows is a failure of that record.
 - Units are compared by dimension and scale. No conversion is inserted.
 - With a `dispersion` each record also gets its negative log density, conditional mean and SD,
   cumulative probability and normal score under the normalized law below.
