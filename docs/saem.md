@@ -402,7 +402,7 @@ of the joint observed-data likelihood `p(y, c_O)` under each subject's own covar
 `crates/mantra-information/tests/frem_louis.rs` holds it to `mantra-reference`'s exact derivatives
 on a linear-Gaussian FREM with complete, partly observed and unobserved covariates, and
 `validation/frem_geometry/` uses it. SAEM, the importance-sampling stages and the posterior
-samplers still refuse a FREM plan.
+samplers run a FREM plan since issue #494 ("FREM" above, and `docs/posterior-sampling.md`).
 
 ### Which latent variable
 
