@@ -1,6 +1,6 @@
 # MANTRA website
 
-Every page carries the development warning above any installation guidance, and the build fails without it. The four pages for [mantra.tools](https://mantra.tools/) introduce the command line program. The [book](https://book.mantra.tools/) publishes independently. See [issue 310](https://github.com/jprybylski/mantra/issues/310) for the scope.
+Every page carries the development warning above any installation guidance, and the build fails without it. The four pages for [mantra.tools](https://mantra.tools/) introduce the command line program. The [book](https://book.mantra.tools/) publishes independently. See [issue 310](https://github.com/mantra-opnca/mantra/issues/310) for the scope.
 
 ## Local build
 
