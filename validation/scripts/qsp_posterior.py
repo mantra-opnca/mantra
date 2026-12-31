@@ -185,7 +185,7 @@ def front(binary, model, folder, settings):
     request = common("mantra.qsp-pareto-request/v1alpha1", ["V", "L0", "R0"]) | {
         "cost": {"transform": "log", "weights": [{"endpoint": "COMPLEX", "weight": 1.0 / PROP**2}]},
         "objectives": [{"id": e, "experiments": [e]} for e in data],
-        "box": [{"label": f"log_{p}", "range": {"absolute": list(side)}} for p, side in zip(NAMES, box)],
+        "box": [{"target": {"kind": "parameter", "id": p}, "range": {"chart": list(side)}} for p, side in zip(NAMES, box)],
         "search": {"primary_objective": "early", "caps_per_objective": settings["caps"],
                    "additional_starts": 4, "seed": 450},
         "archive": {"dominance": 1e-4, "duplicate": 1e-3}}

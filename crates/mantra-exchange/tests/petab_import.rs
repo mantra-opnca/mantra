@@ -1382,7 +1382,7 @@ kr_cap\t-inf\t10\t0.6\ttrue
     let request = serde_json::to_value(&imported.request).unwrap();
     assert_eq!(
         request["trust_region_step"]["scales"],
-        json!([{"label": "offset", "scale": 1.0}])
+        json!([{"target": {"kind": "parameter", "id": "offset"}, "scale": 1.0}])
     );
 
     // Bounds [0, inf) on a log chart and a finite box on a real coordinate, a midpoint start.

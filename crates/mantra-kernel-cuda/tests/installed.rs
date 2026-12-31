@@ -696,14 +696,14 @@ fn a_sensitivity_of_an_output_is_the_same_bytes() {
     };
     let explored = |design: Value, summary: Value, far: f64, policy: &RuntimePolicy| {
         // `KON` overflows at the far end of its range: a failed point keeps its place.
-        let axis = |coordinate: &str, max: f64| {
-            json!({"coordinate": coordinate,
+        let axis = |id: &str, max: f64| {
+            json!({"target": {"kind": "parameter", "id": id},
                    "range": {"chart_offset": [-1.0, max]}})
         };
         let request = serde_json::from_value(json!({
             "schema_version": "mantra.surface-exploration-request/v1alpha2",
             "anchor": {"kind": "model"},
-            "axes": [axis("log_KON", far), axis("log_KOFF", 1.0)],
+            "axes": [axis("KON", far), axis("KOFF", 1.0)],
             "nuisance_treatment": {"kind": "held_at_anchor"},
             "evaluands": [{"id": "q", "kind": "supplied_quantity",
                            "supplied": {"name": target.name(), "likelihood_scale": false}}],

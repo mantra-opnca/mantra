@@ -1608,12 +1608,11 @@ fn likelihood(
     out
 }
 
-/// An estimated parameter's domain, its box on its chart (label, `[low, high]`) and the unit of
-/// an unbounded real coordinate.
+/// An estimated parameter's domain, its box on its own scale and the unit of a real coordinate.
 struct Estimation {
     domain: Value,
-    bound: Option<(String, [f64; 2])>,
-    scale: Option<(String, f64)>,
+    bound: Option<[f64; 2]>,
+    scale: Option<f64>,
 }
 
 fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String> {
@@ -1641,10 +1640,7 @@ fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String>
             }
             Estimation {
                 domain: json!("positive"),
-                bound: Some((
-                    format!("log_{id}"),
-                    [mantra_types::math::ln(lower), mantra_types::math::ln(upper)],
-                )),
+                bound: Some([lower, upper]),
                 scale: None,
             }
         } else {
@@ -1665,8 +1661,8 @@ fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String>
     } else if lower.is_finite() && upper.is_finite() {
         Estimation {
             domain: json!("real"),
-            bound: Some((id.to_string(), [lower, upper])),
-            scale: Some((id.to_string(), 1.0)),
+            bound: Some([lower, upper]),
+            scale: Some(1.0),
         }
     } else if lower.is_finite() {
         interior("shifted log")?;
@@ -1686,7 +1682,7 @@ fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String>
         Estimation {
             domain: json!("real"),
             bound: None,
-            scale: Some((id.to_string(), 1.0)),
+            scale: Some(1.0),
         }
     })
 }
@@ -3030,24 +3026,23 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 ));
             }
             entry["domain"] = e.domain;
-            if let Some((label, scale)) = &e.scale {
+            if let Some(scale) = e.scale {
                 declared.push(format!(
-                    "the unit of the real coordinate {label}: {scale}, the parameter's own scale \
+                    "the unit of the real coordinate {id}: {scale}, the parameter's own scale \
                      (the conventional trust region steps a coordinate with no unit of its own \
                      in a declared one)"
                 ));
             }
+            let target = json!({"kind": "parameter", "id": id});
             match (e.bound, e.scale) {
-                (Some((label, range)), scale) => {
-                    let mut entry = json!({"label": label, "range": {"absolute": range}});
-                    if let Some((_, scale)) = scale {
+                (Some(range), scale) => {
+                    let mut entry = json!({"target": target, "range": {"natural": range}});
+                    if let Some(scale) = scale {
                         entry["scale"] = json!(scale);
                     }
                     bounds.push(entry);
                 }
-                (None, Some((label, scale))) => {
-                    scales.push(json!({"label": label, "scale": scale}));
-                }
+                (None, Some(scale)) => scales.push(json!({"target": target, "scale": scale})),
                 (None, None) => {}
             }
             estimated.insert(id);
