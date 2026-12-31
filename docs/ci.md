@@ -4,9 +4,12 @@
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | every pull request, and `main` | `just check` on Linux; a build, the base crates' tests and a fit on macOS and Windows |
-| `platforms.yml` | weekly and by hand | `cargo test --workspace` on macOS, Windows and Linux arm64; the example library |
-| `release.yml` | a `vX.Y.Z` tag, or by hand | the six executables, their manifest and the release |
+| `ci.yml` | every pull request, and `main` | formatting and the consistency scripts, clippy, and a build with one fit, on Linux |
+| `platforms.yml` | weekly and by hand | `just check` on Linux; `cargo test --workspace` on macOS, Windows and Linux arm64; the example library |
+| `release.yml` | a `vX.Y.Z` tag, or by hand | the executables, their manifest and the release |
+
+Pull request checks run no tests. A first `just check` on a hosted runner takes hours, against
+minutes on a developer's machine, so run it before opening a pull request.
 
 `just validation`, `just check-heavy`, `just coverage` and the execution-invariance recipes are run
 by hand and never by GitHub Actions: they need hours, a quiet machine or a device. A green check

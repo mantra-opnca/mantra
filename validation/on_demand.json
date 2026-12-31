@@ -8,6 +8,7 @@
  "not_studies": [
   "check",
   "check-agents",
+  "check-consistency",
   "check-heavy",
   "check-pharmpy",
   "check-r",

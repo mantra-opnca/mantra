@@ -1,5 +1,6 @@
-# The fast suite for every pull request (issues #13, #513). `validation`, `check-heavy`, coverage
-# and execution-invariance are never run by GitHub Actions; see docs/ci.md.
+# Quick checks for every pull request (issues #13, #513). The test suite and the other platforms run
+# weekly and by hand (platforms.yml). `validation`, `check-heavy`, coverage and execution-invariance
+# are never run by GitHub Actions; see docs/ci.md.
 name: CI
 
 on:
@@ -21,16 +22,11 @@ env:
   CARGO_INCREMENTAL: '0'
 
 jobs:
-  check:
-    name: just check (Linux)
+  consistency:
+    name: format and consistency
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 15
     steps:
-      # The workspace's test binaries do not fit beside the runner's preinstalled toolchains.
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
-          df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -41,22 +37,26 @@ jobs:
       - uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
         with:
           tool: just
+      - run: just fmt-check check-consistency
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
-      - run: just check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   smoke:
-    name: build and fit (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
+    name: build and fit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,5 +68,4 @@ jobs:
       # The development profile, which compiles far sooner. `release.yml` builds and runs the
       # released profile on every platform.
       - run: cargo build --locked -p mantra-cli
-      - run: cargo test --locked -p mantra-types -p mantra-data -p mantra-model --lib --tests
       - run: bash .github/scripts/smoke.sh target/debug/mantra

@@ -46,11 +46,9 @@ fmt-check:
 fmt-check:
     status=0; for package in $(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(" ".join(p["name"] for p in json.load(sys.stdin)["packages"]))'); do cargo fmt -p "$package" -- --check || status=1; done; exit $status
 
-# Per-change gate: fmt, clippy `-D warnings` over every target, and the whole test suite.
-# Measured at issue #174: 6.5 min after a change to the engine (it rebuilds the debug tests). It must stay cheaper than `just validation` (~16 min); keep heavy runs in their own recipes
-# (`just check-heavy` runs the `#[ignore]`d recovery/uncertainty tests the gate leaves out).
-check:
-    just fmt-check
+# The checks that compile nothing: the consistency scripts and the rendered tables. A pull
+# request runs these in GitHub Actions (docs/ci.md); `check` runs them first.
+check-consistency:
     python3 validation/scripts/check_execution_layer.py .
     python3 validation/scripts/check_optional_backends.py .
     python3 validation/scripts/check_evidence_tiers.py .
@@ -76,6 +74,13 @@ check:
     # Every example the validation recipe or a script names exists (the prologue's own check).
     python3 validation/scripts/build_validation_examples.py . --list > /dev/null
     just check-renders
+
+# Per-change gate: fmt, clippy `-D warnings` over every target, and the whole test suite.
+# Measured at issue #174: 6.5 min after a change to the engine (it rebuilds the debug tests). It must stay cheaper than `just validation` (~16 min); keep heavy runs in their own recipes
+# (`just check-heavy` runs the `#[ignore]`d recovery/uncertainty tests the gate leaves out).
+check:
+    just fmt-check
+    just check-consistency
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --lib --bins --tests
     cargo test -p mantra-fit --example generic_ode_admissibility

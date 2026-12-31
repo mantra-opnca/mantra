@@ -1,5 +1,6 @@
-# The wider matrix: weekly and on demand, never required for a merge. It runs the repository's
-# tests and example library, not the scientific validation suites (issue #13; docs/ci.md).
+# The long runs: weekly and on demand, never required for a merge. `just check`, the tests on the
+# other platforms and the example library; not the scientific validation suites (issue #13;
+# docs/ci.md).
 name: Platforms
 
 on:
@@ -15,6 +16,31 @@ env:
   CARGO_INCREMENTAL: '0'
 
 jobs:
+  check:
+    name: just check (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      # The workspace's test binaries do not fit beside the runner's preinstalled toolchains.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Install zsh, which the justfile runs under
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+        with:
+          tool: just
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - run: just check
+
   test:
     name: cargo test (${{ matrix.os }})
     strategy:

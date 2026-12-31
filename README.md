@@ -77,8 +77,8 @@ Known limits:
 
 - One structural component per model, with one or more endpoints.
 - Arbitrary user code is not accepted in a model.
-- Gating has been done on macOS. Linux and Windows are exercised by continuous integration with a
-  smaller suite, described in [`docs/ci.md`](docs/ci.md).
+- Gating has been done on macOS. Continuous integration runs quick checks on Linux, and the tests
+  on other platforms weekly, as [`docs/ci.md`](docs/ci.md) describes.
 
 `mantra update-check` asks whether a newer release is published. Nothing else contacts the
 network for it.
