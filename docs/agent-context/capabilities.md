@@ -281,7 +281,9 @@ their retained effects (`posterior_sampling::posterior_predictive`,
 `mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;
 `validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). `DiscreteMixingContinuous` (issue #304, `docs/nonparametric.md`, `docs/extended-inference.md` section 6;
 optimizer `npag`, `--support-request`, `mantra-fit`'s `nonparametric/`, the matrix in `mantra-engine`'s
-`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects on a support in a
+`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects (on an occasion-level
+plan the subject-level ones, with each occasion's integrated under `N(0, Pi)` by a declared quadrature and `Pi`
+a shared parameter, #494: `nonparametric/occasions.rs`, `mantra-engine`'s `occasion_integral.rs`) on a support in a
 declared box (the package's Omega never read; each record scored by the package's residual error at the prediction, as Yamada et al. 2021 write the likelihood; a departure from Pmetrics's implementation, whose assay error is evaluated at the observation, stated as such in `docs/nonparametric.md`), by Burke's primal-dual interior point on each grid
 (`interior_point.rs`, the `N x N` system, rows scaled, a certificate on the grid and off-grid probes never
 called one) and Yamada et al.'s adaptive grid (`grid.rs`: condense, expand, the `eps` schedule, named stops),

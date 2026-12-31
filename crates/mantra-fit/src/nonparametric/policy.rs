@@ -92,6 +92,24 @@ pub struct SupportDistributionPolicy {
     pub probes: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bootstrap: Option<BootstrapRules>,
+    /// The Gauss-Hermite nodes per effect of the integral over a plan's occasion effects (issue
+    /// #494). Read only where the plan has some.
+    #[serde(
+        default = "default_occasion_nodes",
+        skip_serializing_if = "is_default_occasion_nodes"
+    )]
+    pub occasion_nodes_per_effect: usize,
+}
+
+/// The nodes per occasion effect where a request declares none.
+pub const DEFAULT_OCCASION_NODES_PER_EFFECT: usize = 5;
+
+fn default_occasion_nodes() -> usize {
+    DEFAULT_OCCASION_NODES_PER_EFFECT
+}
+
+fn is_default_occasion_nodes(nodes: &usize) -> bool {
+    *nodes == DEFAULT_OCCASION_NODES_PER_EFFECT
 }
 
 fn default_initial_points() -> usize {
@@ -126,6 +144,11 @@ impl SupportDistributionPolicy {
                  iteration factors an N x N matrix; raise `max_subjects` to accept the cost)",
                 self.max_subjects
             )));
+        }
+        if self.occasion_nodes_per_effect == 0 {
+            return Err(MantraError::Validation(
+                "npag: occasion_nodes_per_effect must be positive".into(),
+            ));
         }
         let shared = &self.shared;
         if shared.update

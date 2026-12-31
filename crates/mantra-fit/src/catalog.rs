@@ -577,7 +577,8 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::DiscreteMixingContinuous,
-        latent_structures: SINGLE_LEVEL,
+        // Issue #494: an occasion's effects are integrated under their own Gaussian law.
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::GroupLasso,
