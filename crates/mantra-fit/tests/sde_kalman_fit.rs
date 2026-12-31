@@ -447,27 +447,20 @@ fn a_fit_without_process_noise_has_no_confounding_report() {
     assert!(fit.process_noise_confounding_unavailable.is_none());
 }
 
-/// The first-order laws linearize records independent given eta, so they refuse the law by name.
+/// The law linearized at the mode takes records independent given eta, so it refuses the Kalman law
+/// by name. The law at zero covers it (issue #494, `first_order_features.rs`).
 #[test]
-fn first_order_objectives_refuse_the_kalman_law_by_name() {
+fn the_conditional_first_order_law_refuses_the_kalman_law_by_name() {
     let plan = compile(&package(1.2, 0.15, 3.0, 2.0, 0.09));
     let population = events(Some(&[10.0; SUBJECTS * TIMES.len()]));
-    for objective in [
-        PopulationObjective::FirstOrderGaussianContinuous {
+    let config = FitConfig {
+        population_objective: PopulationObjective::FirstOrderConditionalGaussianContinuous {
             information: FirstOrderInformationVariant::Full,
         },
-        PopulationObjective::FirstOrderConditionalGaussianContinuous {
-            information: FirstOrderInformationVariant::Full,
-        },
-    ] {
-        let config = FitConfig {
-            population_objective: objective,
-            ..FitConfig::default()
-        };
-        let error =
-            fit_first_order_gaussian(&plan, &population, &RuntimePolicy::default(), &config)
-                .unwrap_err()
-                .to_string();
-        assert!(error.contains("Kalman innovation law"), "{error}");
-    }
+        ..FitConfig::default()
+    };
+    let error = fit_first_order_gaussian(&plan, &population, &RuntimePolicy::default(), &config)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("Kalman innovation law"), "{error}");
 }
