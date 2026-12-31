@@ -41,6 +41,8 @@ jobs:
         with:
           tool: just
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
       - run: just check
 
   smoke:
@@ -63,6 +65,8 @@ jobs:
           persist-credentials: false
           submodules: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
       - run: cargo build --release --locked -p mantra-cli
       - run: cargo test --release --locked -p mantra-types -p mantra-data -p mantra-model --lib --tests
       - run: bash .github/scripts/smoke.sh target/release/mantra

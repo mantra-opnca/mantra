@@ -69,6 +69,14 @@ jobs:
         with:
           persist-credentials: false
           submodules: false
+      # The released profile needs more memory than the hosted Linux runners have.
+      - name: Add swap
+        if: runner.os == 'Linux'
+        run: |
+          sudo fallocate -l 12G /swap-mantra
+          sudo chmod 600 /swap-mantra
+          sudo mkswap /swap-mantra
+          sudo swapon /swap-mantra
       - run: cargo build --release --locked --target ${{ matrix.target }} -p mantra-cli
       - name: Smoke-test the binary that will be distributed
         env:
