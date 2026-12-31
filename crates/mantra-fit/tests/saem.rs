@@ -737,7 +737,7 @@ fn the_surrogate_of_draws_is_the_weighted_observation_term() {
     // carries a prior term (which the surrogate's parameters do not move, so its gradient would
     // not show it) fails here.
     use mantra_fit::expectation_maximization::{
-        ConditionalSurrogate, SurrogateCoordinate, SurrogatePoint,
+        ConditionalSurrogate, SurrogateBlock, SurrogateCoordinate, SurrogatePoint,
     };
     let plan = plan(LMM_MODEL);
     let (reference, population) = lmm_data(5);
@@ -761,14 +761,14 @@ fn the_surrogate_of_draws_is_the_weighted_observation_term() {
     let residual = plan.residual_parameter_ids();
     let coordinates = vec![SurrogateCoordinate {
         id: residual[0].clone(),
-        residual: true,
+        block: SurrogateBlock::Residual,
         free_position: 0,
-        joint: plan.fixed_parameter_ids.len(),
+        joint: Some(plan.fixed_parameter_ids.len()),
     }];
     let policy = RuntimePolicy::default();
     let mut surrogate =
         ConditionalSurrogate::new(plan.clone(), &population, &policy, points, coordinates).unwrap();
-    let start = surrogate.start();
+    let start = surrogate.start().unwrap();
     let found = surrogate.evaluate_at(&start).unwrap();
     let mut expected = 0.0;
     for subject in &reference {
@@ -924,7 +924,7 @@ fn an_uncertainty_report_on_the_louis_information_is_named_and_never_qualified()
 #[test]
 fn moving_residuals_alone_is_the_residual_block_of_the_joint_pass() {
     use mantra_fit::expectation_maximization::{
-        ConditionalSurrogate, SurrogateCoordinate, SurrogatePoint,
+        ConditionalSurrogate, SurrogateBlock, SurrogateCoordinate, SurrogatePoint,
     };
     let plan = plan(LMM_MODEL);
     let (_, population) = lmm_data(5);
@@ -946,15 +946,15 @@ fn moving_residuals_alone_is_the_residual_block_of_the_joint_pass() {
     let p = plan.fixed_parameter_ids.len();
     let residual = SurrogateCoordinate {
         id: plan.residual_parameter_ids()[0].clone(),
-        residual: true,
+        block: SurrogateBlock::Residual,
         free_position: 0,
-        joint: p,
+        joint: Some(p),
     };
     let fixed = SurrogateCoordinate {
         id: plan.fixed_parameter_ids[0].clone(),
-        residual: false,
+        block: SurrogateBlock::Fixed,
         free_position: 0,
-        joint: 0,
+        joint: Some(0),
     };
     let of = |coordinates| {
         ConditionalSurrogate::new(
@@ -968,7 +968,7 @@ fn moving_residuals_alone_is_the_residual_block_of_the_joint_pass() {
     };
     let mut alone = of(vec![residual.clone()]);
     let mut both = of(vec![fixed, residual]);
-    let at = both.start();
+    let at = both.start().unwrap();
     // Away from the base plan: the predictions are the base's, the residual parameter is not.
     for step in [0.0, 0.7] {
         let short = alone.evaluate_at(&[at[1] + step]).unwrap();

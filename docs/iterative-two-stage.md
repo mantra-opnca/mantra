@@ -159,6 +159,26 @@ assembling `Omega_{k+1}` and refactoring it, and without the `Omega^-1` that los
 collapses (#280). It is handed to the plan through `with_free_omega_factor` and refused, by name,
 at or below `FitConfig::covariance_pivot_floor` (`chart::covariance_pivot_refusal`).
 
+### Omega read in an expression
+
+Where an expression reads a free cell of Omega (`docs/model-ir.md`, "Omega and sigma leaves"), the
+records still depend on Omega once the effects are given, and the average second moment is not the
+maximizer (issue #494, `expectation_maximization/omega_read.rs`). The GLS step runs first, as
+everywhere. Then the surrogate below moves every free coordinate together, Omega's log-Cholesky
+chart among them, on
+
+```text
+Q(psi, c) = sum_i sum_s w_is [nll_obs,i(eta_is; psi, Omega(c)) + 1/2 tr(C_is A_is)]
+            + N [ln|L(c)| + 1/2 tr(Omega(c)^-1 S)] + prior
+```
+
+with `S` the second moments about the GLS step's means, the matrix the closed form would have written.
+A population prior's factors on Omega are in it like every other. The mu-referenced means move again
+here because a read can shift them: with a mean held while Omega moves, the iteration takes many
+short steps to the same point. `tests/omega_read_em_stages.rs` is the evidence, on a linear model
+whose marginal law is an exact normal density: `Q` and its derivatives against the written-out sum,
+the exact optimum unmoved by a step of the stage, and the second moment alone 12% off it.
+
 ### Omega with structure
 
 The unconstrained average is not the constrained maximizer, and is never projected. The structures
@@ -350,7 +370,8 @@ scores, process noise with an exact Kalman law included (issue #494).
 
 Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with categorical or
 ordinal covariates, `same` replicas or held covariances; a right- or interval-censored record on a
-likelihood that defines no probability for one (the built-in normal errors); free `omega` cell reads;
+likelihood that defines no probability for one (the built-in normal errors); a free `omega` cell read
+beside a FREM block;
 a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
 latent-coordinate and fixed-effect-metric requests; and the per-iteration
 `conditional_hessian_stop_below` (the audit runs at the reported point). A user-written `custom`

@@ -229,9 +229,11 @@ Group effects are refused because the subjects of a group are independent only g
 effects: the chains, the statistics and the standard errors are per subject. The other structural
 refusals are the iterative two-stage stage's, in the same words
 (`expectation_maximization::refuse_unsupported_for`): a mixture class with a covariance of its own, residual-effect bindings above the subject
-level and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). A free `omega` cell read by an expression (issue #97) is refused with its reason: the records
-then depend on Omega once the effects are given, and the closed-form Omega step would leave that out.
-Before issue #308 the stage's guard let such a plan through and dropped the term without saying so.
+level and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). A free `omega` cell read by an expression
+(issue #97) is taken since issue #494: the surrogate then moves Omega with every other free
+coordinate (`docs/iterative-two-stage.md`, "Omega read in an expression"), and a declared annealing
+raises the variances it returns. It is refused beside a FREM block, whose covariate rows the
+surrogate does not move.
 
 **Population mixtures** (issue #308). The chains sample the effects' distribution with the class
 summed out, so no label switches and no chain is stuck in one. Each state is then a point of every

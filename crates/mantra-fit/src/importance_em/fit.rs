@@ -603,6 +603,7 @@ impl Driver<'_> {
                     self.policy,
                     surrogate_points(),
                     &closed.values,
+                    closed.omega_moments.as_ref(),
                     prior,
                     steps,
                     tolerance,
@@ -1169,6 +1170,15 @@ fn fit_in_region(
     )?;
     let rules = config.importance_em.clone().unwrap_or_default();
     rules.validate()?;
+    if rules.conditional_maximization == ConditionalMaximizationMethod::FirstOrder
+        && !initial.free_omega_cell_reads().is_empty()
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{WHAT}: `conditional_maximization: first_order` holds its draws whitened by the \
+             E-step's Omega and moves no coordinate of it, and an expression of this plan reads a \
+             free Omega cell (issue #97), so the M-step must move it; use `trust_region`"
+        )));
+    }
     let floor = config.covariance_pivot_floor()?;
     // The Laplace evaluations that place proposals keep each subject's conditional covariance and
     // name a failed subject rather than failing as a whole.

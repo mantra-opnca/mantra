@@ -30,8 +30,8 @@ use crate::expectation_maximization::classes;
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::surrogate;
 use crate::expectation_maximization::{
-    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
-    SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
+    ClosedFormUpdate, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
+    SufficientStatistics, SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 use crate::held_zero_form::HeldAtZero;
 use crate::run_context::FitRunContext;
@@ -653,7 +653,8 @@ impl Driver<'_> {
                 }
             };
         record.population_moves = closed.moves.clone();
-        if let Some(annealing) = &annealing {
+        // Where the records read Omega the surrogate moves it, and its variances are raised after.
+        if let (Some(annealing), None) = (&annealing, &closed.omega_moments) {
             record.annealed_variances = Some(super::annealing::raise_variances(
                 annealing,
                 &model,
@@ -696,7 +697,7 @@ impl Driver<'_> {
         }
         retained.push(Retained {
             weight: gamma,
-            predictions: self.predictions(&model, &closed.values, &states)?,
+            predictions: self.predictions(&model, &closed, &states)?,
             eta: states,
             class_shift: of_class
                 .iter()
@@ -773,6 +774,7 @@ impl Driver<'_> {
             self.policy,
             points,
             &closed.values,
+            closed.omega_moments.as_ref(),
             self.prior.as_ref(),
             self.rules.conditional_maximization_steps,
             self.config.gradient_tolerance,
@@ -791,6 +793,21 @@ impl Driver<'_> {
                 self.trace.push(record);
                 return Ok(Some(SaemStop::MStepFailed));
             }
+        };
+        let maximized = match (&annealing, &closed.omega_moments) {
+            (Some(annealing), Some(_)) => {
+                let mut factor = maximized.free_omega_lower()?.to_vec();
+                let floor = &mut factor;
+                record.annealed_variances = Some(super::annealing::raise_variances(
+                    annealing,
+                    &model,
+                    &lower,
+                    &[],
+                    floor,
+                ));
+                maximized.with_free_omega_factor(&factor)?
+            }
+            _ => maximized,
         };
         let candidate = match closed.with_covariance(&maximized).and_then(|candidate| {
             classes::with_weights(candidate, class_probabilities.as_deref().unwrap_or(&[]))
@@ -896,17 +913,20 @@ impl Driver<'_> {
     }
 
     /// Every record's prediction at `states`, per subject and chain, where the surrogate has
-    /// residual parameters alone to move after a closed form that moved `moved`; none elsewhere,
+    /// residual parameters alone to move after `closed`; none elsewhere,
     /// and none at a state whose pass fails, which the surrogate's own pass names.
     #[allow(clippy::type_complexity)]
     fn predictions(
         &self,
         model: &ExecutableModelPlan,
-        moved: &[(mantra_model::SemanticId, f64)],
+        closed: &ClosedFormUpdate,
         states: &[Vec<Vec<f64>>],
     ) -> Result<Vec<Vec<Option<Arc<[f64]>>>>> {
-        let coordinates = surrogate::coordinates_after(model, moved);
-        if model.population_mixture.is_some() || !surrogate::moves_residuals_alone(&coordinates) {
+        let coordinates = surrogate::coordinates_after(model, &closed.values);
+        if model.population_mixture.is_some()
+            || closed.omega_moments.is_some()
+            || !surrogate::moves_residuals_alone(&coordinates)
+        {
             return Ok(states.iter().map(|s| vec![None; s.len()]).collect());
         }
         let solver = self.policy.generic_ode_solver;

@@ -260,6 +260,7 @@ fn fit_in_region(
             points,
             &held,
             None,
+            None,
             rules.shared.steps,
             rules.shared.gradient_tolerance,
         )?

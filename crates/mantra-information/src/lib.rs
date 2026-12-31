@@ -23,6 +23,7 @@ mod factored_adjoint;
 mod moving_basis;
 pub use moving_basis::MovingBasis;
 mod omega_cell_fold;
+pub use omega_cell_fold::OmegaCellFold;
 mod perturbed_plans;
 mod subject_axis;
 mod third_order_jet_memo;

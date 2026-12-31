@@ -57,6 +57,10 @@ pub struct ClosedFormUpdate {
     pub free_factor: Vec<Vec<f64>>,
     /// A FREM plan's new covariate means and covariate rows of the joint factor (issue #308).
     pub frem: Option<super::frem::FremUpdate>,
+    /// The effects' centred second moments where the records read a free Omega cell (issue #494).
+    /// `free_factor` is then no maximizer and is written nowhere: the surrogate moves Omega, and
+    /// `plan` keeps the E-step's.
+    pub omega_moments: Option<super::omega_read::OmegaMoments>,
 }
 
 impl ClosedFormUpdate {
@@ -65,11 +69,15 @@ impl ClosedFormUpdate {
         &self.shift[subject * self.classes + class.unwrap_or(0)]
     }
 
-    /// `plan` with the new covariance: Omega's free factor, and a FREM plan's covariate block.
+    /// `plan` with the new covariance: Omega's free factor, and a FREM plan's covariate block. A
+    /// plan whose records read Omega comes from the surrogate with its own.
     pub(crate) fn with_covariance(
         &self,
         plan: &ExecutableModelPlan,
     ) -> Result<ExecutableModelPlan> {
+        if self.omega_moments.is_some() {
+            return Ok(plan.clone());
+        }
         let moved = plan.with_free_omega_factor(&self.free_factor)?;
         match &self.frem {
             Some(frem) => frem.apply_to(&moved),
@@ -89,7 +97,7 @@ fn product_lower(left: &[Vec<f64>], right: &[Vec<f64>]) -> Vec<Vec<f64>> {
     out
 }
 
-fn congruence(factor: &[Vec<f64>], middle: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub(super) fn congruence(factor: &[Vec<f64>], middle: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let n = factor.len();
     let mut out = vec![vec![0.0; n]; n];
     for i in 0..n {
@@ -751,6 +759,7 @@ pub(crate) fn closed_form_m_step_with_prior(
         values,
         free_factor,
         frem,
+        omega_moments: super::omega_read::moments_of(plan, basis, &centered, n),
     };
     update.plan = update.with_covariance(&update.base)?;
     Ok(update)

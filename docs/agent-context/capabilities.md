@@ -161,8 +161,11 @@ each family's written-out density. A custom likelihood's record derivatives are 
 (`mantra_model::binary_scale`, #356). Model-triggered events are taken where every free structural
 parameter is mu-referenced: any other moves a jump of the likelihood, whose boundary term an average
 over draws leaves out; value-only stages take events on any plan and `variational` refuses them. A
-free `omega` read is refused (`refuse_free_omega_reads`: the shared Laplace guard passes one, and
-these stages drop its term). Issue #308 gave the EM stages and the
+free `omega` read is taken by the three EM stages since #494 (`expectation_maximization/omega_read.rs`,
+`tests/omega_read_em_stages.rs`): the closed form's second moments are not the maximizer there, so the
+surrogate moves Omega's chart beside every other free coordinate, the effects' own term and the prior
+included, and `ClosedFormUpdate::omega_moments` says so. Refused beside FREM and under importance EM's
+`first_order` maximization. Issue #308 gave the EM stages and the
 importance evaluation two structures: a FREM block of continuous covariates
 (`expectation_maximization/frem.rs`, moments over the effects and covariates together) and occasion
 effects (`occasion_replicas.rs`: the plan's single-level form, one `same` copy of the occasion block

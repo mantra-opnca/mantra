@@ -320,6 +320,7 @@ impl Driver<'_> {
             self.policy,
             points,
             &closed.values,
+            closed.omega_moments.as_ref(),
             self.run.prior.as_ref().map(|prior| &prior.bound),
             self.rules.conditional_maximization_steps,
             self.config.gradient_tolerance,

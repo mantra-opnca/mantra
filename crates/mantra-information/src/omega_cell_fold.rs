@@ -26,7 +26,7 @@ use mantra_types::{MantraError, Result};
 
 /// A plan with its `omega` cell reads promoted to fixed coordinates, and the chart derivatives that
 /// fold the resulting `theta'` derivatives back onto `theta`.
-pub(crate) struct OmegaCellFold {
+pub struct OmegaCellFold {
     /// The plan to differentiate: cell `k` is fixed coordinate `p + k`.
     pub plan: ExecutableModelPlan,
     /// Free fixed coordinates of the original plan (cells follow them in `theta'`).
@@ -110,7 +110,7 @@ fn cell_function(cell: &OmegaCellRead, omega: &[Vec<f64>]) -> Result<CellFunctio
 impl OmegaCellFold {
     #[allow(clippy::needless_range_loop)]
     /// `None` when the plan reads no free `omega` cell, which is every plan before issue #97.
-    pub(crate) fn new(
+    pub fn new(
         model: &ExecutableModelPlan,
         precomputed: &OmegaPrecomputedDerivatives,
     ) -> Result<Option<Self>> {
@@ -182,7 +182,7 @@ impl OmegaCellFold {
 
     /// `T' g`: a vector over `theta'` (any trailing coordinates past the omega block, e.g. Pi, are
     /// passed through) to one over `theta`.
-    pub(crate) fn fold_vector(&self, augmented: &[f64]) -> Result<Vec<f64>> {
+    pub fn fold_vector(&self, augmented: &[f64]) -> Result<Vec<f64>> {
         self.check_len(augmented.len())?;
         let original_omega_start = self.free_fixed + self.residual;
         let mut out: Vec<f64> = (0..augmented.len() - self.cells)
@@ -254,7 +254,7 @@ impl OmegaCellFold {
         self.free_fixed + k
     }
 
-    pub(crate) fn cell_count(&self) -> usize {
+    pub fn cell_count(&self) -> usize {
         self.cells
     }
 
@@ -265,11 +265,7 @@ impl OmegaCellFold {
     }
 
     /// `T' H T + sum_k g[cell k] Hess c_k`, given the `theta'` gradient and Hessian.
-    pub(crate) fn fold_hessian(
-        &self,
-        gradient: &[f64],
-        hessian: &[Vec<f64>],
-    ) -> Result<Vec<Vec<f64>>> {
+    pub fn fold_hessian(&self, gradient: &[f64], hessian: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
         self.check_len(gradient.len())?;
         // Fold columns then rows: each axis pulls back the same way a gradient does.
         let column_folded: Vec<Vec<f64>> = hessian
