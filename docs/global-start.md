@@ -391,8 +391,7 @@ candidate (`search-archive.ndjson`, header first, hashed in the report).
   polish, with a budget other than its number of starts, or with more representatives than starts;
 - on an unpolished search, any local-step knob (`stopping`, `saddle_audit`, `latent_coordinates`,
   `fixed_effect_metric`), which it would drop;
-- on an occasion- or group-level plan (issue #314), a polish optimizer that is not built for the structure
-  (`joint-simultaneous`; `mantra optimizers`, `latent_structures`) and `gage`'s `scale_profile`, whose closed-form
+- on an occasion- or group-level plan (issue #314), `gage`'s `scale_profile`, whose closed-form
   profile is an `eta = 0` construction of a single-level plan;
 - `gage`'s `scale_profile` on a population mixture, whose records have one prediction for each class.
 

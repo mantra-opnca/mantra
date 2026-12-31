@@ -6,7 +6,7 @@ structured_optimizers_study` writes: every optimizer that fits a marginal object
 searches polished), on each structure's acceptance cohort, against `rtr`'s fit of the same cohort.
 Fails unless the report is stamped at a clean tree, every pair the catalog lists ran, every other pair
 was refused by name, and no optimizer reported convergence outside the declared objective agreement of
-`rtr` (issue #494). `--check` writes nothing
+`rtr` (issue #494), the joint step's own stationary point apart. `--check` writes nothing
 and fails when the page is out of date.
 
     python3 validation/scripts/render_structured_optimizers.py [ROOT] [--check]
@@ -20,6 +20,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from readme_blocks import render, table  # noqa: E402
 
+# How far above rtr's optimum the joint step's own stationary point may lie, in nats: the bound of
+# `crates/mantra-fit/tests/structured_optimizers.rs`.
+JOINT = "joint-simultaneous"
+JOINT_GAP = 5e-3
 STRUCTURES = ["occasion", "group", "group_occasion", "group_chain"]
 
 
@@ -63,6 +67,12 @@ def reaches(row, report):
     )
 
 
+def ends_at_its_own_point(row, report):
+    """Whether the joint step converged at its own stationary point, near rtr's optimum."""
+    return (row["optimizer"] == JOINT and row.get("error") is None and row["converged"]
+            and -report["objective_agreement"] <= row["objective_gap"] <= JOINT_GAP)
+
+
 def verify(report):
     if report.get("working_tree_dirty") is not False or not report.get("head"):
         fail("the report is not stamped at a clean tree")
@@ -76,7 +86,7 @@ def verify(report):
                 continue
             if row.get("error") is not None:
                 fail(f"{case['structure']} {row['optimizer']}: did not run: {row.get('error')}")
-            if row["converged"] and not reaches(row, report):
+            if row["converged"] and not reaches(row, report) and not ends_at_its_own_point(row, report):
                 fail(f"{case['structure']} {row['optimizer']}: reports convergence "
                      f"{row['objective_gap']:+.2e} nats from rtr's optimum")
 
@@ -118,7 +128,8 @@ def catalog_table(report):
         cells = [f"`{optimizer}`"]
         for case in report["cases"]:
             row = next(r for r in case["rows"] if r["optimizer"] == optimizer)
-            cells.append("reaches it" if reaches(row, report) else "stops short")
+            cells.append("reaches it" if reaches(row, report)
+                         else "its own point" if ends_at_its_own_point(row, report) else "stops short")
         rows.append(cells)
     return table(["optimizer", *[f"`{s}`" for s in STRUCTURES]], ["---"] * (1 + len(STRUCTURES)), rows)
 
@@ -157,7 +168,7 @@ def figure(report, path):
             row = by_name[optimizer]
             value = abs(row["objective_gap"])
             ax.bar(x[i] + (k - 1.5) * width, max(value, floor), width, color=style.SERIES[k],
-                   hatch=None if reaches(row, report) else "///", edgecolor=style.BG_CARD, linewidth=0.6)
+                   hatch=None if reaches(row, report) or ends_at_its_own_point(row, report) else "///", edgecolor=style.BG_CARD, linewidth=0.6)
     ax.axhline(report["objective_agreement"], color=style.TEXT_MUTED, linestyle="--", linewidth=0.8)
     ax.set_yscale("log")
     ax.set_xticks(x)
@@ -186,8 +197,12 @@ def main():
     total = sum(1 for case in report["cases"] for row in case["rows"] if row["optimizer"] != "rtr")
     stamp = (f"Computed at `{report['head'][:10]}` (clean tree), {report['threads']} threads, a budget of "
              f"{report['max_iterations']} iterations, objective agreement {report['objective_agreement']:g} nats.")
-    outcome = (f"**{reached} of {total}** optimizer-structure pairs reach `rtr`'s optimum; the other "
-               f"{total - reached} stop short of it and none of them reports convergence.{refusals(refused)}")
+    own = [row for case in report["cases"] for row in case["rows"]
+           if not reaches(row, report) and ends_at_its_own_point(row, report)]
+    joint = (f"{len(own)} more, all `{JOINT}`, converge at that method's own stationary point, at most "
+             f"{max(row['objective_gap'] for row in own):.1e} nats above; " if own else "")
+    outcome = (f"**{reached} of {total}** optimizer-structure pairs reach `rtr`'s optimum; {joint}the other "
+               f"{total - reached - len(own)} stop short of it and none of them reports convergence.{refusals(refused)}")
     collapse = collapses(report)
     collapse_text = ("; ".join(collapse) + ".") if collapse else \
         "No line search stopped at a variance the objective wanted raised."

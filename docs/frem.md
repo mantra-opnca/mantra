@@ -146,8 +146,11 @@ chart coordinate.
 
 ### Fitting
 
-`mantra fit` fits a FREM package with every single-level optimizer: `rtr` (the default), `rbfgs`,
-`bfgs`, `lbfgs`, `natural-gradient`, `fisher` and `euclidean`.
+`mantra fit` fits a FREM package with every marginal optimizer: `rtr` (the default), `rbfgs`,
+`bfgs`, `lbfgs`, `natural-gradient`, `fisher`, `euclidean`, the population searches, and
+`joint-simultaneous`, which carries the effects in its non-centered state there. The EM, variational,
+sampling and first-order stages take one too, each in its own document;
+`validation/optimizer_capabilities` lists every pair.
 
 - **The chart.** The FREM block is the joint log-Cholesky chart's coordinates past the response
   block, plus the free means. Its units are each covariate coordinate's marginal standard
@@ -156,7 +159,8 @@ chart coordinate.
 - **The metric block.** The FREM block's metric is the complete-data Fisher information of
   `z | w` summed over the subjects' patterns (`mantra-fit`'s `frem_metric.rs`). It shapes a step
   and is reported as nothing.
-- **Refused.** `joint_simultaneous` and the adaptive Gauss-Hermite objective are refused by name.
+- **Refused.** The adaptive Gauss-Hermite objective, the group LASSO (a FREM block has no
+  coefficients to shrink) and `npag` are refused by name.
 - **What the fit reports.** The fit's evaluation carries a `frem` declaration: the objective is
   `joint_observed_data`, the covariates are listed with their transforms, and the summed covariate
   density is given. A subject's `covariate_density_nll` is the part of its term that does not
