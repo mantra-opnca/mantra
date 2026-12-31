@@ -975,7 +975,7 @@ mod summary_tests {
         assert_eq!(recovery_scale(&of("log_F", bounded)), "chart");
         // At a shift the distance to the bound doubles while the parameter goes from 2 to 3.
         let shifted = of("GAMMA", ParameterDomain::GreaterThan { lower: 1.0 });
-        let doubled = relative_error(&shifted, 2.0f64.ln(), 0.0).unwrap();
+        let doubled = relative_error(&shifted, mantra_types::math::ln(2.0), 0.0).unwrap();
         assert!((doubled - 0.5).abs() < 1e-15, "{doubled}");
         // A truth of zero has no relative error.
         let around_zero = of("E0", ParameterDomain::GreaterThan { lower: -1.0 });

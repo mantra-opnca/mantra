@@ -268,8 +268,17 @@ fn features() -> Vec<(&'static str, Fixture)> {
             parameter["expression"] = own;
         }
     });
+    // Each value of this law searches every record's nearest point again, and a step of
+    // `group-lasso` may try hundreds of values: one random effect and four subjects keep it short.
     let distance = {
-        let (plan, population) = oral(|model| {
+        let (plan, mut population) = oral(|model| {
+            let effects = &mut model["random_effects"][0];
+            effects["effects"] = json!(["ETA_CL"]);
+            effects["covariance"] = json!([[0.09]]);
+            for parameter in &mut model["individual_parameters"].as_array_mut().unwrap()[1..] {
+                let own = parameter["expression"]["args"][0].clone();
+                parameter["expression"] = own;
+            }
             let parameters = model["parameters"].as_array_mut().unwrap();
             parameters.truncate(3);
             parameters.push(json!({"id": "S", "value": 0.5, "unit": {"symbol": "1"},
@@ -281,6 +290,8 @@ fn features() -> Vec<(&'static str, Fixture)> {
                 "interval": {"start": 0.0, "end": 12.0, "unit": {"symbol": "h"}},
                 "dispersion": "S"});
         });
+        population.subjects.truncate(4);
+        population.total_records = population.subjects.iter().map(|s| s.events.len()).sum();
         let population = mantra_engine::geometric::with_curve_knots(&plan.model, &population)
             .unwrap()
             .into_owned();
@@ -294,7 +305,7 @@ fn features() -> Vec<(&'static str, Fixture)> {
         )
     };
     let by_period = |plan: ExecutableModelPlan| {
-        let population = group_occasion::generate_population_with_period(31, 4, 5);
+        let population = group_occasion::generate_population_with_period(31, 6, 2);
         (plan, population)
     };
     // The file is a simulation template: every value in it is a placeholder.
@@ -609,11 +620,13 @@ fn request(optimizer: OptimizerKind, plan: &ExecutableModelPlan) -> FitConfig {
                     .map(|(i, row)| side * 3.0 * row[i].sqrt())
                     .collect()
             };
+            // Two nodes an occasion effect: six effects a subject at the default five are 15,625
+            // points at every support point.
             FitConfig {
                 support_distribution: Some(
                     serde_json::from_value(json!({
                         "box": {"lower": box_of(-1.0), "upper": box_of(1.0)},
-                        "initial_points": 16, "probes": 4,
+                        "initial_points": 16, "probes": 4, "occasion_nodes_per_effect": 2,
                     }))
                     .unwrap(),
                 ),

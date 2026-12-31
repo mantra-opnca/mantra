@@ -292,7 +292,13 @@ crates/
                        without them (`mantra-model`'s `held_zero_form.rs`) and its result put back;
                        `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the
                        unchanged objective; `expectation_maximization/`: the M-step that ITS, SAEM,
-                       importance EM and the variational stage share
+                       importance EM and the variational stage share, and (#494) the single-level form
+                       the stages and samplers run a structured plan in: `occasion_replicas.rs` (a copy of
+                       the block for each occasion or period), `group_units.rs` (a root group as one
+                       subject, scored by `mantra-engine`'s `subject_unit.rs`); `joint_structured.rs`:
+                       `joint-simultaneous` stepping that form, its end point reported by the
+                       structure's own fitter; `population_prior/dirichlet.rs` and `ordered_normal.rs`:
+                       the priors of class weights and of an ordinal covariate's thresholds
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-jobs          the job contract (#189, docs/job-contract.md): the three records of a job directory, the
                        state as a function of the files present, the bounded progress tail, the jobs root rule,

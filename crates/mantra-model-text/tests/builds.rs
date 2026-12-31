@@ -507,6 +507,12 @@ fn a_prior_that_says_too_little_or_too_much_is_reported_where_it_is() {
             "Distribution = regularized horseshoe",
             "--population-prior",
         ),
+        (
+            "Effects = L_SEV\nDistribution = latent loadings".into(),
+            "unsupported",
+            "Distribution = latent loadings",
+            "no rows for a latent loadings prior",
+        ),
         (format!("{on}normal\nMean = 666\nSD = 1"), "prior", "Parameter = V", "no such mean"),
         (format!("{on}normal\nMean = 1\nMean = 2\nSD = 1"), "duplicate_field", "Mean", "again"),
         (format!("{on}normal\nMeen = 1\nSD = 1"), "unknown_field", "Meen", "no field here"),

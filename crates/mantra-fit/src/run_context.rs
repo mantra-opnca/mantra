@@ -224,19 +224,32 @@ pub(crate) fn fewer_subjects_diagnostic(
         allow_fewer_subjects_than_omega_coordinates: false,
         ..config.clone()
     };
-    Ok(validate_population_size(model, population, &undeclared)
-        .err()
-        .map(|_| {
-            format!(
-                "fewer_subjects_than_omega_coordinates: the fit was declared to run with {} \
-                 subjects and {} free Omega log-Cholesky coordinates (eta dimension {}); the data \
-                 do not determine such a covariance, so the point is where the search stopped and \
-                 its uncertainty is not qualified",
-                population.subjects.len(),
-                model.omega_coordinate_dimension(),
-                model.eta_dimension()
-            )
-        }))
+    if validate_population_size(model, population, &undeclared).is_ok() {
+        return Ok(None);
+    }
+    // Where a subject is a group, the counts are of the level that is short (issue #494).
+    let form = mantra_engine::subject_unit::of(model);
+    let short = form
+        .as_ref()
+        .and_then(|form| (form.levels().iter()).find(|level| level.draws < level.coordinates));
+    let counts = match short {
+        Some(level) => format!(
+            "{} draws of the {} level's effects and {} free log-Cholesky coordinates of their \
+             covariance",
+            level.draws, level.level, level.coordinates
+        ),
+        None => format!(
+            "{} subjects and {} free Omega log-Cholesky coordinates (eta dimension {})",
+            population.subjects.len(),
+            model.omega_coordinate_dimension(),
+            model.eta_dimension()
+        ),
+    };
+    Ok(Some(format!(
+        "fewer_subjects_than_omega_coordinates: the fit was declared to run with {counts}; the \
+         data do not determine such a covariance, so the point is where the search stopped and \
+         its uncertainty is not qualified"
+    )))
 }
 
 /// Whether a request moves no parameter: the importance-sampling evaluation, and a trained

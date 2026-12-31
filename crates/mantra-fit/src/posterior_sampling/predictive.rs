@@ -165,9 +165,10 @@ pub fn posterior_predictive(
     }
     let count = selected.len();
     let descriptors = natural_parameter_descriptors_of(plan)?;
-    // A plan with occasion effects was sampled in its single-level form (issue #494) and is
-    // simulated in it: one effect per occasion, all with the draw's one occasion covariance, under
-    // the names the retained draws have. Its chart coordinates are the plan's own.
+    // A plan with occasion, period or group effects was sampled in its single-level form (issue
+    // #494) and is simulated in it: one effect per occasion, period or group instance, those of a
+    // level all with the draw's one covariance, under the names the retained draws have. Its chart
+    // coordinates are the plan's own.
     let form = OccasionReplicas::of(
         plan,
         population,

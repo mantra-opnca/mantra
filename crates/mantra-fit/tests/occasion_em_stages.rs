@@ -50,10 +50,15 @@ fn spent(occasions: usize, occasion: usize, t: f64) -> f64 {
 }
 
 fn data(n: usize) -> (Vec<Subject>, SegmentedPopulation) {
+    data_of(n, |i| if i + 1 == n { 2 } else { 3 })
+}
+
+/// `n` subjects, the `i`th with `occasions_of(i)` occasions.
+fn data_of(n: usize, occasions_of: impl Fn(usize) -> usize) -> (Vec<Subject>, SegmentedPopulation) {
     let mut z = Normals(308);
     let (mut records, mut subjects, mut row) = (Vec::new(), Vec::new(), 0);
     for i in 0..n {
-        let occasions = if i + 1 == n { 2 } else { 3 };
+        let occasions = occasions_of(i);
         let (a, b) = (10.0 + z.next(), 0.5 + 0.2 * z.next());
         let kappa: Vec<f64> = (0..3).map(|_| 0.4 * z.next()).collect();
         let id = format!("s{i:03}");
@@ -316,6 +321,28 @@ fn the_importance_evaluation_is_the_exact_likelihood() {
 /// inverse-Wishart on each level and a scalar prior the exact M-step's fixed point is the structured
 /// fitter's posterior mode. Fails if the occasion block's prior is dropped or counted once per
 /// occasion, if its copies are not all counted as draws, or if a level reads the other's prior.
+/// Issue #494: where no subject has a second occasion the effect has one copy, and a sum of one
+/// term is not in the grammar: every stage failed.
+#[test]
+fn a_population_with_one_occasion_each_is_evaluated() {
+    let (subjects, population) = data_of(12, |_| 1);
+    let plan = plan();
+    let request = FitConfig {
+        importance_sampling: Some(ImportanceSamplingPolicy {
+            draws: 400,
+            ..ImportanceSamplingPolicy::default()
+        }),
+        ..config(PopulationObjective::ImportanceSamplingContinuous)
+    };
+    let found = evaluate_importance_sampling(&plan, &population, &policy(4), &request).unwrap();
+    let direct = exact(&plan.model, &subjects);
+    let (value, error) = (found.objective, found.standard_error);
+    assert!(
+        (value - direct).abs() < 4.0 * error + 1e-5 * direct.abs(),
+        "{value} (se {error}) against {direct}"
+    );
+}
+
 #[test]
 fn a_prior_on_each_level_has_the_structured_fitters_mode_as_its_fixed_point() {
     let (_, population) = data(24);

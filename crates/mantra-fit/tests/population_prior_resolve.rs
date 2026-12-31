@@ -275,3 +275,130 @@ fn a_roughness_factor_needs_a_weight_to_act_on() {
     let value = population_prior_value(&prior(factor), &network_of_constants(1)).unwrap();
     assert!(value.is_finite() && value > 0.0, "{value}");
 }
+
+/// The model at `path` after `change`.
+fn compiled(path: &str, change: impl Fn(&mut Value)) -> ExecutableModelPlan {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path);
+    let mut package: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    change(&mut package["scientific_model"]);
+    load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn two_classes(weights: Value) -> ExecutableModelPlan {
+    compiled(
+        "validation/population_mixture/fixtures/two_class_recovery.model.json",
+        |model| model["population_mixture"]["weights"] = weights.clone(),
+    )
+}
+
+fn refuses(factor: Value, plan: &ExecutableModelPlan, phrase: &str) {
+    let error = population_prior_value(&prior(factor.clone()), plan)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(phrase),
+        "{factor}: expected {phrase:?} in {error:?}"
+    );
+}
+
+/// Issue #494: the density on the weights at 0.4 and 0.6, `12 (0.4) (0.6)^2` for concentrations 2
+/// and 3, each read by its class's id and not by its place.
+#[test]
+fn a_dirichlet_reads_each_class_s_weight() {
+    let of = |slow: f64, fast: f64| json!({"kind": "dirichlet", "concentration": {"SLOW": slow, "FAST": fast}});
+    let fitted = two_classes(json!({"kind": "fit", "initial": [0.4, 0.6]}));
+    let value = |factor| population_prior_value(&prior(factor), &fitted).unwrap();
+    assert!((value(of(2.0, 3.0)) + math::ln(12.0 * 0.4 * 0.36)).abs() < 1e-12);
+    assert!((value(of(3.0, 2.0)) + math::ln(12.0 * 0.16 * 0.6)).abs() < 1e-12);
+
+    let another = json!({"kind": "dirichlet", "concentration": {"SLOW": 2.0, "QUICK": 3.0}});
+    refuses(
+        another,
+        &fitted,
+        "one concentration to each class of the mixture, SLOW, FAST",
+    );
+    let alone = json!({"kind": "dirichlet", "concentration": {"SLOW": 2.0}});
+    refuses(
+        alone,
+        &fitted,
+        "names every class of the mixture, at least two",
+    );
+    refuses(of(0.0, 3.0), &fitted, "class `SLOW`'s concentration");
+    let declared = two_classes(json!({"kind": "fixed", "values": [0.4, 0.6]}));
+    refuses(
+        of(2.0, 3.0),
+        &declared,
+        "class weights are declared, not fitted",
+    );
+    refuses(
+        of(2.0, 3.0),
+        &plan(),
+        "class weights, and the model has none",
+    );
+    let cells = compiled(
+        "fixtures/frem/one_compartment_oral_frem_categorical.model.json",
+        |_| {},
+    );
+    refuses(of(2.0, 3.0), &cells, "place a factor on each logit");
+}
+
+/// Issue #494: the fixture's thresholds are -0.4, 0.9 and 0.3, and its latent rows' entries left of
+/// the diagonal 0.5, -0.3, 0.4 and -0.2, 0.3, 0.1, 0.3.
+#[test]
+fn the_factors_on_an_ordinal_covariate_are_normals_on_its_own_coordinates() {
+    let ordinal = compiled("fixtures/frem/linear_ordinal.model.json", |_| {});
+    let value = |factor| population_prior_value(&prior(factor), &ordinal).unwrap();
+    let term = |x: f64, mean: f64, sd: f64| {
+        0.5 * ((x - mean) / sd).powi(2) + math::ln(sd) + LN_SQRT_TWO_PI
+    };
+    let thresholds = |parameters: Value, mean: Value, sd: Value| json!({"kind": "ordered_normal", "parameters": parameters, "mean": mean, "sd": sd});
+    let severity = thresholds(
+        json!(["TAU_SEV1", "TAU_SEV2"]),
+        json!([-0.5, 0.8]),
+        json!([1.0, 2.0]),
+    );
+    let written = term(-0.4, -0.5, 1.0) + term(0.9, 0.8, 2.0);
+    assert!((value(severity) - written).abs() < 1e-12);
+    let grade = thresholds(json!(["TAU_GRADE"]), json!([0.0]), json!([0.5]));
+    assert!((value(grade) - term(0.3, 0.0, 0.5)).abs() < 1e-12);
+
+    let loadings =
+        |effects: Value, sd: f64| json!({"kind": "latent_loadings", "effects": effects, "sd": sd});
+    let of = |row: &[f64], sd: f64| row.iter().map(|x| term(*x, 0.0, sd)).sum::<f64>();
+    let (severity, grade) = ([0.5, -0.3, 0.4], [-0.2, 0.3, 0.1, 0.3]);
+    let one = value(loadings(json!(["L_GRADE"]), 0.7));
+    assert!((one - of(&grade, 0.7)).abs() < 1e-12);
+    let both = value(loadings(json!(["L_SEV", "L_GRADE"]), 2.0));
+    assert!((both - of(&severity, 2.0) - of(&grade, 2.0)).abs() < 1e-12);
+
+    let backwards = thresholds(
+        json!(["TAU_SEV2", "TAU_SEV1"]),
+        json!([0.8, -0.5]),
+        json!([1.0, 1.0]),
+    );
+    let phrase = "every free threshold of one ordinal covariate, in order";
+    refuses(backwards, &ordinal, phrase);
+    let short = thresholds(json!(["TAU_SEV1", "TAU_SEV2"]), json!([0.0]), json!([1.0]));
+    refuses(short, &ordinal, "has 2 finite means and 2 sds");
+    for (effects, phrase) in [
+        (
+            json!(["Z_WT"]),
+            "`Z_WT` is not the effect of an ordinal FREM covariate",
+        ),
+        (json!(["L_SEV", "L_SEV"]), "or is listed twice"),
+        (json!([]), "at least one ordinal covariate's effect"),
+    ] {
+        refuses(loadings(effects, 1.0), &ordinal, phrase);
+    }
+    refuses(
+        loadings(json!(["L_SEV"]), 1.0),
+        &plan(),
+        "no ordinal FREM covariate",
+    );
+}

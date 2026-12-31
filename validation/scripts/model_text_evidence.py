@@ -41,7 +41,7 @@ class Mantra:
 
     def semantic_hash(self, package):
         path = self.scratch / "package.json"
-        path.write_text(json.dumps(package))
+        path.write_bytes(json.dumps(package).encode())
         return json.loads(self("inspect-model", path))["semantic_hash"]
 
 
@@ -197,7 +197,7 @@ def main():
     }
     path = root / LAYER / "reports" / "model_text.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=1) + "\n")
+    path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"{len(cases)} packages, {len(controls)} controls, {len(failures)} failures")
     if failures:
         raise SystemExit("\n".join(failures))

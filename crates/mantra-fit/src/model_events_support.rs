@@ -140,8 +140,8 @@ fn refuse_unreferenced(optimizer: OptimizerKind, plan: &ExecutableModelPlan) -> 
         "the `{}` stage has no exact step for {} on a plan with model-triggered events: the \
          likelihood given the random effects jumps where an event decision changes, and the \
          stage's average over draws leaves out the jumps that move with a parameter that is not \
-         mu-referenced (docs/model-events.md). Hold it, give it a random effect, or fit with a \
-         marginal optimizer",
+         mu-referenced, which takes exactly one random effect of its own, added on its chart \
+         (docs/model-events.md). Hold it, write it with one, or fit with a marginal optimizer",
         optimizer.name(),
         left.join(", ")
     )))
