@@ -140,6 +140,8 @@ fn a_draw_bank_refuses_what_it_cannot_hold_by_name() {
     );
     let why = refused(&|d| d["bank"]["shared"] = json!({"coordinates": {"kind": "all"}}));
     assert!(why.contains("it has no shared axes"), "{why}");
+    let why = refused(&|d| d["bank"]["axes"] = json!(["CL", "V", "CL"]));
+    assert!(why.contains("bank axis `CL` is named twice"), "{why}");
     // Every effect's location is an axis: the one left out is named with the axes given.
     let why = refused(&|d| d["bank"]["axes"] = json!(["CL", "V"]));
     assert!(

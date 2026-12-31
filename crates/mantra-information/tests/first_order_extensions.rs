@@ -842,3 +842,36 @@ fn process_noise_beside_a_leaf_read_is_refused_by_name() {
         .to_string();
     assert!(error.contains("omega"), "{error}");
 }
+
+/// The Kalman law's fixed-effect information belongs to a plan with process noise, and holds the
+/// random effects where it is told: a subject with no mode there is named, never read at zero.
+#[test]
+fn the_kalman_information_refuses_another_law_and_a_subject_with_no_mode() {
+    use mantra_information::kalman_information::{conditional_fixed_information, ConditionalPoint};
+    let slice = "validation/differential_classes/slices/sde/oral_process_noise";
+    let mut model = document(&format!("{slice}.model.json"));
+    let population = population(&document(&format!("{slice}.events.json")));
+    let policy = RuntimePolicy::default();
+    let nobody = std::collections::BTreeMap::new();
+    let read = |model: &Value, point| {
+        conditional_fixed_information(&compile(model), &population, &policy, point)
+    };
+    let at_zero = read(&model, ConditionalPoint::Zero).unwrap();
+    assert!((0..at_zero.len()).all(|a| at_zero[a][a] > 0.0));
+    let error = read(&model, ConditionalPoint::Modes(&nobody)).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("has no conditional mode to hold"),
+        "{error}"
+    );
+    let component = model["scientific_model"]["components"][0].as_object_mut();
+    component.unwrap().remove("process_noise").unwrap();
+    let error = read(&model, ConditionalPoint::Zero).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("needs a plan with process noise"),
+        "{error}"
+    );
+}

@@ -197,16 +197,21 @@ fn an_exported_structure_is_a_direct_fit_with_its_provenance() {
             qualified: false,
             digest: None,
         };
-        let short = decide(
-            &prepared.dictionary,
-            &prepared.axes,
-            &population,
-            &[1, 0],
-            &draws,
-            &decision,
-            source(),
-        );
-        assert!(short.unwrap_err().to_string().contains("coefficient"));
+        for (structure, draws, reason) in [
+            ([1, 0], &draws[..], "coefficient"),
+            ([1, 1], &[], "a decision reads at least one draw"),
+        ] {
+            let refused = decide(
+                &prepared.dictionary,
+                &prepared.axes,
+                &population,
+                &structure,
+                draws,
+                &decision,
+                source(),
+            );
+            assert!(refused.unwrap_err().to_string().contains(reason));
+        }
     }
 
     // A free export holds nothing; one with Omega held names the blocks.

@@ -287,9 +287,16 @@ fn correlated_records_are_scored_as_one_history() {
     // Both estimators read one template: the score outer product of independent replicates.
     let plan = LINE.plan();
     let template = slots(&plan, &events(&TIMES), limit);
-    let batched =
-        monte_carlo_information_under_limits(&plan, &template, &RuntimePolicy::default(), 4000, 7)
-            .unwrap();
+    let policy = RuntimePolicy::default();
+    for uneven in [0, 7] {
+        let error = monte_carlo_information_under_limits(&plan, &template, &policy, uneven, 7);
+        let error = error.unwrap_err().to_string();
+        assert!(
+            error.contains("samples must be a positive multiple of 8"),
+            "{error}"
+        );
+    }
+    let batched = monte_carlo_information_under_limits(&plan, &template, &policy, 4000, 7).unwrap();
     let other = batched.information.values[0][0];
     assert_eq!(batched.information.failed_subject_draws, 0);
     assert!(
