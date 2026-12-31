@@ -85,6 +85,8 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
     }
     let reason = if crate::sde_kalman::applies(model) {
         "process noise makes a subject's records one law, whose term is not a sum over records"
+    } else if crate::subject_unit::of(model).is_some() {
+        "each subject is a group whose members are scored one by one"
     } else if model.occasion_block.is_some() || !model.group_chain.is_empty() {
         "a random effect above the subject level is outside the pass's joint coordinate"
     } else if !model.iov_lumped.is_empty() {

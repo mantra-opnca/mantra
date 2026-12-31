@@ -483,16 +483,8 @@ fn fit_on_the_policys_solver(
     // by name rather than silently fitting against a wrong objective.
     crate::catalog::validate_plan_structure(initial, "fit_with_optimizer")?;
     if initial.frem().is_some() {
-        // Issue #212: the joint step's blocks hold the response effects alone, and the adaptive
-        // Gauss-Hermite grid has no covariate term; both would fit the response model only.
-        if optimizer == OptimizerKind::JointSimultaneous {
-            return Err(mantra_types::MantraError::Unsupported(
-                "the joint_simultaneous optimizer does not support FREM covariates (issue \
-                 #212): its joint blocks carry the response effects alone; use rtr (the \
-                 default) or another single-level optimizer"
-                    .into(),
-            ));
-        }
+        // Issue #212: the adaptive Gauss-Hermite grid has no covariate term, and would fit the
+        // response model only.
         if crate::adaptive_closure::NonLaplace::of(config.marginal_approximation).is_some() {
             return Err(mantra_types::MantraError::Unsupported(format!(
                 "{} does not support FREM covariates (issue #212); a FREM fit uses \

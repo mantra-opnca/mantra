@@ -6863,6 +6863,28 @@ pub struct SubjectBinding {
     /// A subject's FREM covariates (issue #212), bound once per subject; `None` for every plan
     /// without a `frem` section.
     pub frem: Option<frem::SubjectFremBinding>,
+    /// Set on a plan whose every subject is a unit of several subjects that share a random effect
+    /// (issue #494): how a unit's records are scored. `None` for every plan `compile()` produces.
+    pub units: Option<SubjectUnits>,
+}
+
+/// The evaluator of a plan whose subjects are units of several subjects. Its content belongs to
+/// the engine (`mantra_engine::subject_unit::UnitForm`), which knows the event types this crate
+/// does not; a plan carries it as it carries the rest of its binding, through every value update.
+#[derive(Clone)]
+pub struct SubjectUnits(pub std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+impl std::fmt::Debug for SubjectUnits {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("SubjectUnits")
+    }
+}
+
+/// The same evaluator, not an equal one.
+impl PartialEq for SubjectUnits {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 /// A piece of plan work a counter outside this crate may want to see (issue #174).

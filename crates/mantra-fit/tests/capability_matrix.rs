@@ -4,7 +4,9 @@
 //! error the short run ended in. The checked-in matrix (`validation/optimizer_capabilities/`)
 //! is compared here, so that a new optimizer, objective or feature cannot be left out: the
 //! catalog is iterated, and the latent structures and likelihood families are matched
-//! exhaustively. `MANTRA_UPDATE_GOLDEN=1` rewrites it.
+//! exhaustively. `MANTRA_UPDATE_GOLDEN=1` rewrites it;
+//! `MANTRA_MATRIX_FEATURES=a,b` prints the cells of the features whose names hold one of the words,
+//! and compares nothing.
 
 #[path = "support/group_chain.rs"]
 mod chain;
@@ -48,7 +50,7 @@ use mantra_information::construct_replicate_population;
 use mantra_model::held::HeldTarget;
 use mantra_model::{
     load_model_package, CovarianceStructure, ExecutableModelPlan, LikelihoodFamily,
-    ParameterDomain, RandomEffectLevel, RuntimePolicy,
+    ParameterDomain, RuntimePolicy,
 };
 use mantra_types::{MantraError, SemanticId};
 use serde_json::{json, Value};
@@ -147,6 +149,49 @@ fn oral(edit: impl FnOnce(&mut Value)) -> Fixture {
     (plan, population)
 }
 
+/// The lowest fifth of the observations reported as below a limit.
+fn with_a_limit((plan, mut population): Fixture) -> Fixture {
+    let mut values: Vec<f64> = (population.subjects.iter())
+        .flat_map(|s| &s.events)
+        .filter_map(|record| match record.event {
+            mantra_data::EventKind::Observation { value } => Some(value),
+            _ => None,
+        })
+        .collect();
+    values.sort_by(f64::total_cmp);
+    let limit = values[values.len() / 5];
+    for record in population.subjects.iter_mut().flat_map(|s| &mut s.events) {
+        if matches!(record.event, mantra_data::EventKind::Observation { value } if value < limit) {
+            record.event = mantra_data::EventKind::left_censored(limit);
+        }
+    }
+    (plan, population)
+}
+
+/// The rescue-dose model with an occasion effect on the parameter its rule reads.
+fn events_by_occasion() -> Fixture {
+    let mut document: Value =
+        serde_json::from_slice(&read("validation/model_events/fixtures/rescue.model.json"))
+            .unwrap();
+    let model = &mut document["scientific_model"];
+    model["random_effects"].as_array_mut().unwrap().push(json!({
+        "id": "LEVEL", "effects": ["KAPPA_T"], "covariance": [[0.04]],
+        "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "own_occasion"}}}));
+    model["individual_parameters"][1]["expression"] = json!(
+        {"op": "multiply", "args": [{"op": "fixed", "id": "TRES"},
+         {"op": "exp", "arg": {"op": "add", "args": [
+             {"op": "random_effect", "id": "ETA_T"},
+             {"op": "random_effect", "id": "KAPPA_T"}]}}]});
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let population = events("validation/model_events/fixtures/rescue.events.json");
+    (plan, at_least(population, 12))
+}
+
 /// The latent structure's row. A new structure does not compile until it has one.
 fn structure_row(structure: LatentStructure) -> Option<&'static str> {
     match structure {
@@ -198,10 +243,9 @@ fn features() -> Vec<(&'static str, Fixture)> {
             occasions::population(kernel, occasions::SEED, 8),
         )
     };
-    let mixture = {
+    let mixture = |weights: Value| {
         let mut population = population_mixture::truth_population(3);
         population.subjects.truncate(10);
-        let weights = json!({"kind": "fixed", "values": [0.3, 0.7]});
         let (slow, fast) = (population_mixture::CL_SLOW, population_mixture::CL_FAST);
         (
             population_mixture::two_class_mixture_model(slow, fast, weights),
@@ -242,10 +286,17 @@ fn features() -> Vec<(&'static str, Fixture)> {
             .into_owned();
         (plan, population)
     };
-    let covariate = files(
-        "fixtures/frem/one_compartment_oral_frem.model.json",
-        "fixtures/frem/one_compartment_oral_frem.events.json",
-    );
+    let declared = json!({"kind": "fixed", "values": [0.3, 0.7]});
+    let covariate = || {
+        files(
+            "fixtures/frem/one_compartment_oral_frem.model.json",
+            "fixtures/frem/one_compartment_oral_frem.events.json",
+        )
+    };
+    let by_period = |plan: ExecutableModelPlan| {
+        let population = group_occasion::generate_population_with_period(31, 4, 5);
+        (plan, population)
+    };
     // The file is a simulation template: every value in it is a placeholder.
     let process_noise = {
         let (plan, template) = files(
@@ -309,8 +360,8 @@ fn features() -> Vec<(&'static str, Fixture)> {
         ("group effects", structured("group")),
         ("nested group effects", structured("group_chain")),
         ("group and occasion effects", structured("group_occasion")),
-        ("population mixture", mixture),
-        ("FREM, continuous", covariate),
+        ("population mixture", mixture(declared.clone())),
+        ("FREM, continuous", covariate()),
         (
             "FREM, categorical",
             files(
@@ -342,15 +393,61 @@ fn features() -> Vec<(&'static str, Fixture)> {
         ),
         ("random effect held at zero", held_zero),
         ("no random effect", fixed_effects),
+        // Features together, where one method has to carry both.
+        (
+            "occasion and period effects",
+            by_period(group_occasion::occasion_period_only_model(
+                4.0, 25.0, 0.4, 0.08, 0.06, 0.04,
+            )),
+        ),
+        (
+            "group, occasion and period effects",
+            by_period(group_occasion::group_occasion_period_model(
+                4.0, 25.0, 0.4, 0.08, 0.06, 0.04, 0.18,
+            )),
+        ),
+        (
+            "occasion effects, left-censored records",
+            with_a_limit(structured("occasion")),
+        ),
+        (
+            "group effects, left-censored records",
+            with_a_limit(structured("group")),
+        ),
+        (
+            "FREM, continuous, left-censored records",
+            with_a_limit(covariate()),
+        ),
+        (
+            "population mixture, fitted weights, left-censored records",
+            with_a_limit(mixture(json!({"kind": "fit", "initial": [0.3, 0.7]}))),
+        ),
+        (
+            "occasion effects, model-triggered events",
+            events_by_occasion(),
+        ),
     ]
 }
 
 /// A proper prior on every coordinate, which a posterior sampler needs.
 fn prior(plan: &ExecutableModelPlan) -> Value {
+    // An ordinal FREM covariate's thresholds are ordered, and its latent effect has unit variance:
+    // each has a factor of its own kind.
+    let frem = serde_json::to_value(&plan.model.frem).unwrap();
+    let thresholds: Vec<&Value> = (frem["categorical"].as_array().into_iter().flatten())
+        .map(|covariate| &covariate["model"])
+        .filter(|model| model["kind"] == "threshold")
+        .collect();
+    let ordered = |id: &SemanticId| {
+        let ids = thresholds.iter().map(|m| m["thresholds"].as_array());
+        ids.flatten().flatten().any(|v| *v == *id.0)
+    };
+    let latent = |id: &SemanticId| thresholds.iter().any(|m| m["effect"] == *id.0);
     let mut factors: Vec<Value> = plan
         .model
         .parameters
         .iter()
+        .filter(|parameter| !ordered(&parameter.id))
         .map(|parameter| {
             let (chart, mean) = if parameter.domain == ParameterDomain::Real {
                 ("identity_euclidean", parameter.value)
@@ -364,10 +461,27 @@ fn prior(plan: &ExecutableModelPlan) -> Value {
                 "family": {"kind": "normal", "mean": mean, "dispersion": {"sd": 0.5}}})
         })
         .collect();
-    for block in &plan.model.random_effects {
-        if block.level != RandomEffectLevel::Subject {
-            continue;
+    for model in &thresholds {
+        let ids = model["thresholds"].as_array().unwrap();
+        let value = |id: &Value| {
+            let own = plan.model.parameters.iter().find(|p| *id == *p.id.0);
+            own.unwrap().value
+        };
+        factors.push(json!({"kind": "ordered_normal", "parameters": ids,
+            "mean": ids.iter().map(value).collect::<Vec<_>>(), "sd": vec![1.0; ids.len()]}));
+    }
+    if !thresholds.is_empty() {
+        let effects: Vec<&Value> = thresholds.iter().map(|m| &m["effect"]).collect();
+        factors.push(json!({"kind": "latent_loadings", "effects": effects, "sd": 1.0}));
+    }
+    if let Some(mixture) = &plan.model.population_mixture {
+        if serde_json::to_value(&mixture.weights).unwrap()["kind"] == "fit" {
+            let classes = mixture.classes.iter().map(|c| (c.id.0.clone(), json!(2.0)));
+            let concentration: serde_json::Map<String, Value> = classes.collect();
+            factors.push(json!({"kind": "dirichlet", "concentration": concentration}));
         }
+    }
+    for block in &plan.model.random_effects {
         let units = match &block.structure {
             Some(CovarianceStructure::BlockDiagonal { blocks }) => blocks.clone(),
             None => vec![block.effects.clone()],
@@ -382,7 +496,7 @@ fn prior(plan: &ExecutableModelPlan) -> Value {
             .map(|&i| &plan.eta_ids[i])
             .collect();
         for mut unit in units {
-            unit.retain(|effect| !replica(effect) && !at_zero.contains(&effect));
+            unit.retain(|effect| !replica(effect) && !latent(effect) && !at_zero.contains(&effect));
             if unit.is_empty() {
                 continue;
             }
@@ -480,6 +594,8 @@ fn request(optimizer: OptimizerKind, plan: &ExecutableModelPlan) -> FitConfig {
         OptimizerKind::Variational => FitConfig {
             variational: Some(mantra_fit::VariationalPolicy {
                 iterations: 1,
+                // Fixed draws need two for each latent coordinate of a whole group.
+                draws: 64,
                 ..Default::default()
             }),
             ..objective(PopulationObjective::GaussianVariationalBound)
@@ -630,9 +746,13 @@ fn the_checked_in_matrix_is_what_every_optimizer_does_with_every_feature() {
         });
         assert!(read, "{row} has no {family:?} endpoint");
     }
+    let asked = std::env::var("MANTRA_MATRIX_FEATURES").ok();
+    let is_asked = |name: &str| {
+        (asked.as_ref()).is_none_or(|words| words.split(',').any(|word| name.contains(word)))
+    };
     let mut matrix: BTreeMap<&str, BTreeMap<&str, String>> = BTreeMap::new();
     let mut unexplained = Vec::new();
-    for (name, fixture) in &features {
+    for (name, fixture) in features.iter().filter(|(name, _)| is_asked(name)) {
         let began = std::time::Instant::now();
         for optimizer in OptimizerKind::ALL {
             let found = verdict(optimizer, fixture);
@@ -648,6 +768,9 @@ fn the_checked_in_matrix_is_what_every_optimizer_does_with_every_feature() {
                 .insert(optimizer.name(), found);
         }
         eprintln!("== {name}: {:.1} s", began.elapsed().as_secs_f64());
+    }
+    if asked.is_some() {
+        return;
     }
     let report = json!({
         "schema_version": "mantra.optimizer-capabilities/v1alpha1",

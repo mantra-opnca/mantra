@@ -5159,6 +5159,11 @@
           "type": "string"
         },
         {
+          "const": "frem",
+          "description": "A FREM plan's covariate means and the joint factor's covariate rows (issue #494).",
+          "type": "string"
+        },
+        {
           "const": "pi",
           "description": "The occasion block's Pi (issue #315).",
           "type": "string"
@@ -5445,6 +5450,13 @@
         },
         "rules": {
           "$ref": "#/$defs/FisherRaoTrustRegionPolicy"
+        },
+        "single_level_form": {
+          "description": "The form the fit ran in, where a subject of `evaluation` is a group of the plan's subjects\n(issue #494). Omitted for every other plan.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "step_control": {
           "$ref": "#/$defs/FisherRaoStepControl"
@@ -13427,7 +13439,8 @@
             "fixed_less_than",
             "residual_scale",
             "omega_variance",
-            "omega_covariance"
+            "omega_covariance",
+            "group_covariance"
           ],
           "type": "string"
         },
@@ -13489,6 +13502,11 @@
         {
           "const": "rho_covariance",
           "description": "An off-diagonal cell of Rho (issue #319).",
+          "type": "string"
+        },
+        {
+          "const": "group_variance",
+          "description": "A variance of one tier of the group chain, in a stage that reports groups on the shared\ncoordinate list (issue #494); a group fit's own report has its own kinds.",
           "type": "string"
         }
       ]
@@ -14749,6 +14767,65 @@
           "type": "object"
         }
       ]
+    },
+    "OccasionIntegralReport": {
+      "additionalProperties": false,
+      "description": "How the occasion effects were integrated, and what the grid leaves out.",
+      "properties": {
+        "approximation": {
+          "type": "string"
+        },
+        "covariance_moved": {
+          "description": "Whether the EM step moved the occasion covariance.",
+          "type": "boolean"
+        },
+        "effects": {
+          "description": "The package's occasion effects, whose law stays Gaussian with the covariance in `model`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "log_likelihood_two_more_nodes": {
+          "description": "The log-likelihood at the reported support, weights and parameters with two more nodes an\neffect: its distance from `log_likelihood` is what the grid leaves out.",
+          "format": "double",
+          "type": "number"
+        },
+        "nodes": {
+          "description": "The nodes of a subject at one support point.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nodes_per_effect": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "occasions": {
+          "description": "The most occasions of a subject. One with fewer has its absent ones at their prior.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unconverged_modes": {
+          "description": "Subjects at support points, over the reported support, whose mode search stopped short: the\ngrid is then centred where the search ended.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "approximation",
+        "nodes_per_effect",
+        "effects",
+        "occasions",
+        "nodes",
+        "covariance_moved",
+        "unconverged_modes",
+        "log_likelihood_two_more_nodes"
+      ],
+      "type": "object"
     },
     "OccasionKey": {
       "oneOf": [
@@ -16538,6 +16615,94 @@
           "required": [
             "kind",
             "measure"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Dirichlet over a population mixture's fitted class weights (issue #494,\n`docs/population-priors.md` section 19): a density on the weights themselves, with one\nconcentration per class.",
+          "properties": {
+            "concentration": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "Each class's concentration, by its declared id: every class of the mixture, each `> 0`.",
+              "type": "object"
+            },
+            "kind": {
+              "const": "dirichlet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "concentration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Normals on an ordinal FREM covariate's thresholds, restricted to their order (issue #494,\n`docs/population-priors.md` section 19): the density on the thresholds is proportional to\nthe product of the normals where `tau_1 < tau_2 < ...` and zero elsewhere.",
+          "properties": {
+            "kind": {
+              "const": "ordered_normal",
+              "type": "string"
+            },
+            "mean": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "parameters": {
+              "description": "Every threshold of one covariate, in order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "sd": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "mean",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Independent `normal(0, sd)` on the loadings of ordinal FREM covariates' latent coordinates\n(issue #494, `docs/population-priors.md` section 19): the entries of each one's row of the\njoint factor left of its diagonal, which is one. They are the latent coordinate's regression\ncoefficients on the standardized effects and the covariates before it.",
+          "properties": {
+            "effects": {
+              "description": "The ordinal covariates' effects in the FREM block.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "latent_loadings",
+              "type": "string"
+            },
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "effects",
+            "sd"
           ],
           "type": "object"
         },
@@ -22759,7 +22924,7 @@
     },
     "SubjectPosterior": {
       "additionalProperties": false,
-      "description": "A subject's Gaussian posterior on the latent vector `w` with prior `N(0, I)`.",
+      "description": "A subject's Gaussian posterior on the whitened effects `z = L^-1 eta`, `L` the lower Cholesky\nfactor of the fitted Omega (`latent_seed.covariance_factor`), with prior `N(0, I)`.",
       "properties": {
         "covariance": {
           "items": {
@@ -23005,6 +23170,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "occasion_nodes_per_effect": {
+          "description": "The Gauss-Hermite nodes per effect of the integral over a plan's occasion effects (issue\n#494). Read only where the plan has some.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "probes": {
           "default": 256,
           "description": "Scrambled Sobol' points in the box, off the support, at which the directional derivative is\nprobed after the search: a lower bound on its supremum, never a certificate.",
@@ -23137,6 +23308,17 @@
         },
         "objective_name": {
           "type": "string"
+        },
+        "occasion_integral": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionIntegralReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a plan's occasion effects were integrated (issue #494): they are no coordinate of the\nsupport, and their covariance in `model` is a shared parameter."
         },
         "optimizer": {
           "type": "string"
@@ -23844,7 +24026,7 @@
         },
         {
           "const": "penalized_proximal",
-          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\npath is the declared objective at the initial and at the final point.",
+          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\ndeclared objective may rise along the path. A single-level fit records the initial and the\nfinal point; a structured one every point it adopted.",
           "type": "string"
         }
       ]
@@ -24289,6 +24471,13 @@
         },
         "rules": {
           "$ref": "#/$defs/VariationalPolicy"
+        },
+        "single_level_form": {
+          "description": "Where the plan has occasion effects (issue #494), the single-level form the stage ran on:\n`model`, `parameters` and `coordinates` are the package's own; `posteriors` and\n`latent_seed` name an effect per occasion.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "stop": {
           "$ref": "#/$defs/VariationalStop"

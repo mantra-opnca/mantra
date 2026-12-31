@@ -264,8 +264,8 @@ crates/
                        structure lists (#314, #494: `rtr`, the line searches,
                        `structured_line_search.rs`, and the three population searches,
                        `global_search/structured.rs`; which reach `rtr`'s optimum and which are slow is
-                       `validation/structured_optimizers`; a line search that stopped at a variance it
-                       carried to zero asks the objective, `collapsed_variance.rs`); a
+                       `validation/structured_optimizers`; a line search or group LASSO that stopped at a
+                       variance it carried to zero asks the objective, `collapsed_variance.rs`); a
                        structured fit's closing compares two starts per block and resumes from
                        lower modes (#400, `structured_two_start.rs`; single-level: `two_start.rs`,
                        `episode.rs`); each

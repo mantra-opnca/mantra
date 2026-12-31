@@ -619,9 +619,10 @@ pub fn fit_resolved(
 ) -> Result<AnyFitResult> {
     // Issue #382: a structured plan with no estimated coordinate is one evaluation, reported by its
     // structure's own fitter at its start with no step (a single-level plan is decided in
-    // `fit_with_optimizer`); a population search refuses it by its own name.
+    // `fit_with_optimizer`); a population search and the group LASSO refuse it by their own names.
     if !matches!(resolved, AnyFitConfig::SingleLevel { .. })
         && !resolved.optimizer().is_population_search()
+        && !resolved.optimizer().is_penalized()
         && crate::no_estimated_coordinate::estimates_no_coordinate(plan)
     {
         if matches!(resolved, AnyFitConfig::SegmentedOccasion { .. }) {
@@ -646,6 +647,9 @@ pub fn fit_resolved(
         )),
         structured if structured.optimizer().is_population_search() => {
             crate::global_search::structured::run_structured(structured, plan, population, policy)?
+        }
+        structured if structured.optimizer() == OptimizerKind::JointSimultaneous => {
+            crate::joint_structured::fit(plan, population, policy, structured)?
         }
         AnyFitConfig::Occasion { optimizer, config } => AnyFitResult::Occasion(Box::new(
             fit_occasion(*optimizer, plan, population, policy, config)?,
@@ -919,16 +923,16 @@ impl AnyFitResult {
         each!(self, r => r.population_prior.as_deref())
     }
 
-    /// A penalized fit's record (issue #368): a single-level fit by the `group-lasso`
-    /// optimizer; no structured fitter runs it.
+    /// A penalized fit's record (issues #368 and #494): a fit by the `group-lasso` optimizer.
     pub fn group_lasso(&self) -> Option<&crate::group_lasso::GroupLassoRecord> {
         match self {
             Self::SingleLevel(r) => r.group_lasso.as_deref(),
-            Self::Occasion(_)
-            | Self::Group(_)
-            | Self::GroupChain(_)
-            | Self::GroupOccasion(_)
-            | Self::SegmentedOccasion(_) => None,
+            Self::Occasion(r) => r.group_lasso.as_deref(),
+            Self::Group(r) => r.group_lasso.as_deref(),
+            Self::GroupChain(r) => r.group_lasso.as_deref(),
+            Self::GroupOccasion(r) => r.group_lasso.as_deref(),
+            // Fitted by `rtr` alone (issue #293).
+            Self::SegmentedOccasion(_) => None,
         }
     }
 
@@ -1019,6 +1023,22 @@ impl AnyFitResult {
     /// Names a declared trust-region step other than rtr's own with the optimizer (issue #413).
     pub(crate) fn name_trust_region_step(&mut self, label: &str) {
         each!(self, r => r.optimizer = format!("{}[trust_region={label}]", r.optimizer))
+    }
+
+    /// Takes the joint step's name, metric and iterations, whose last point this result reports,
+    /// with what the step ran on (issue #494).
+    pub(crate) fn take_joint_path(
+        &mut self,
+        optimizer: String,
+        metric: String,
+        iterations: Vec<FitIteration>,
+        form: String,
+    ) {
+        each!(self, r => {
+            r.optimizer = optimizer;
+            r.metric = format!("{metric}; {form}");
+            r.iterations = iterations;
+        })
     }
 
     /// Adds a boundary diagnostic.

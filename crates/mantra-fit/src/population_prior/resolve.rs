@@ -2,14 +2,18 @@
 //! the chart block and the offset within it of each coordinate it reads, every refusal of
 //! `docs/population-priors.md` sections 4, 5, 7 and 8 applied by name.
 
+use super::dirichlet::DirichletDensity;
 use super::document::{
     InverseWishartInput, PopulationPriorDocument, PopulationPriorFactor, PriorMeasure,
     PriorSupport, ScalarFamily,
 };
 use super::families::{ScalarDensity, ScalarKind};
 use super::inverse_wishart::{lower_entries, InverseWishartDensity};
+use super::ordered_normal::OrderedNormalDensity;
 use crate::ParameterBlockKind;
-use mantra_model::{ExecutableModelPlan, ParameterDomain, SemanticId};
+use mantra_model::chart_coordinate::{ChartBlock, ChartLaw, CoordinateTarget};
+use mantra_model::frem::CompiledFremBlock;
+use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, SemanticId};
 use mantra_types::{math, MantraError, Result};
 use std::collections::BTreeMap;
 
@@ -30,9 +34,13 @@ pub(crate) enum BlockKey {
     Fixed,
     Residual,
     Omega,
+    /// A FREM plan's covariate block; as a unit's level, the joint covariance of effects and
+    /// covariates, whose response rows are Omega's coordinates.
+    Frem,
     Pi,
     Rho,
     GroupSigma(usize),
+    MixtureWeights,
 }
 
 impl BlockKey {
@@ -41,6 +49,8 @@ impl BlockKey {
             Self::Fixed => ParameterBlockKind::Fixed,
             Self::Residual => ParameterBlockKind::Residual,
             Self::Omega => ParameterBlockKind::Omega,
+            Self::Frem => ParameterBlockKind::Frem,
+            Self::MixtureWeights => ParameterBlockKind::MixtureWeights,
             Self::Pi => ParameterBlockKind::Pi,
             Self::Rho => ParameterBlockKind::Rho,
             Self::GroupSigma(tier) => ParameterBlockKind::GroupSigma { tier },
@@ -52,6 +62,8 @@ impl BlockKey {
             Self::Fixed => "fixed".into(),
             Self::Residual => "residual".into(),
             Self::Omega => "Omega".into(),
+            Self::Frem => "FREM covariate".into(),
+            Self::MixtureWeights => "class weight".into(),
             Self::Pi => "Pi".into(),
             Self::Rho => "Rho".into(),
             Self::GroupSigma(tier) => format!("group tier {tier} covariance"),
@@ -112,6 +124,16 @@ pub(crate) enum ResolvedFactor {
         effects: Vec<String>,
         density: InverseWishartDensity,
     },
+    /// A Dirichlet over the fitted class weights, in the mixture's order (issue #494).
+    Dirichlet {
+        addresses: Vec<PriorAddress>,
+        density: DirichletDensity,
+    },
+    /// Normals on one ordinal covariate's thresholds, restricted to their order (issue #494).
+    OrderedNormal {
+        addresses: Vec<PriorAddress>,
+        density: OrderedNormalDensity,
+    },
     Flat {
         addresses: Vec<PriorAddress>,
         /// The declared measure (issue #304): a MAP fit reads none (the factor is zero), a
@@ -149,6 +171,8 @@ impl ResolvedFactor {
             Self::Scalar { address, .. } => vec![*address],
             Self::Gaussian { addresses, .. }
             | Self::InverseWishart { addresses, .. }
+            | Self::Dirichlet { addresses, .. }
+            | Self::OrderedNormal { addresses, .. }
             | Self::Flat { addresses, .. }
             | Self::NetworkRoughness { addresses, .. }
             | Self::Shrinkage { addresses, .. } => addresses.clone(),
@@ -226,6 +250,31 @@ fn parameter_slot(plan: &ExecutableModelPlan, id: &str) -> Result<ParameterSlot>
             label: chart.coordinate_label(id),
         });
     }
+    // A FREM block's means, level shifts and thresholds, and its cell table's logits, are
+    // coordinates of their own blocks (issue #494).
+    for (chart_block, block) in [
+        (ChartBlock::Frem, BlockKey::Frem),
+        (ChartBlock::MixtureWeights, BlockKey::MixtureWeights),
+    ] {
+        let coordinates = plan.chart_coordinates(&[chart_block]);
+        let Some(offset) = coordinates.iter().position(|coordinate| {
+            matches!(&coordinate.target, CoordinateTarget::Parameter { id } if *id == sid)
+        }) else {
+            continue;
+        };
+        if coordinates[offset].law == ChartLaw::LogGap {
+            return Err(refused(format!(
+                "`{id}` is an ordinal covariate's threshold above its first, fitted as its distance \
+                 from the one before: a density on it alone is not one of a coordinate. An \
+                 `ordered_normal` factor covers a covariate's thresholds together"
+            )));
+        }
+        return Ok(ParameterSlot {
+            address: PriorAddress { block, offset },
+            chart: ParameterDomain::Real,
+            label: coordinates[offset].label.clone(),
+        });
+    }
     if plan.held_fixed_parameter_ids.contains(&sid)
         || plan.held_residual_parameter_ids.contains(&sid)
     {
@@ -248,11 +297,7 @@ fn parameter_slot(plan: &ExecutableModelPlan, id: &str) -> Result<ParameterSlot>
         )));
     }
     if domain_of(&sid).is_some() {
-        return Err(refused(format!(
-            "`{id}` is not a fixed-effect or residual coordinate of this fit (a FREM covariate \
-             parameter is a coordinate of the FREM chart, which a population prior does not \
-             target in v1alpha1)"
-        )));
+        return Err(refused(format!("`{id}` is not a coordinate of this fit")));
     }
     Err(refused(format!(
         "`{id}` is not a parameter of the compiled model"
@@ -406,6 +451,11 @@ fn covariance_unit(
     for effect in effects {
         if !seen.insert(effect) {
             return Err(refused(format!("effect `{effect}` is listed twice")));
+        }
+    }
+    if let Some(frem) = plan.frem() {
+        if (frem.covariates.iter()).any(|covariate| effects.contains(&covariate.effect.0)) {
+            return joint_unit(plan, frem, effects, block);
         }
     }
     let ids = |list: &[SemanticId]| -> Vec<String> { list.iter().map(|id| id.0.clone()).collect() };
@@ -585,19 +635,299 @@ fn covariance_unit(
     })
 }
 
+/// The offset within the FREM block's chart coordinates of its first joint-factor entry: the free
+/// means, level shifts and thresholds come before.
+fn frem_factor_start(frem: &CompiledFremBlock) -> usize {
+    frem.coordinate_dimension() - frem.factor_entries.len()
+}
+
+/// The unit of a FREM plan's joint covariance that `effects` are (issue #494): response effects
+/// and continuous covariates together, whose log-Cholesky coordinates are Omega's for the response
+/// rows and the FREM block's for the covariates'.
+fn joint_unit(
+    plan: &ExecutableModelPlan,
+    frem: &CompiledFremBlock,
+    effects: &[String],
+    block: Option<&str>,
+) -> Result<Unit> {
+    let q = frem.response_dimension;
+    let ids: Vec<&str> = plan.eta_ids[..q]
+        .iter()
+        .chain(frem.covariates.iter().map(|covariate| &covariate.effect))
+        .map(|id| id.0.as_str())
+        .collect();
+    if let Some(block) = block {
+        let known = (plan.model.random_effects.iter()).any(|declared| declared.id.0 == block);
+        if !known {
+            return Err(refused(format!(
+                "`{block}` is not a random-effect block of the model"
+            )));
+        }
+    }
+    let mut positions = Vec::with_capacity(effects.len());
+    for effect in effects {
+        let Some(position) = ids.iter().position(|id| id == effect) else {
+            return Err(refused(format!(
+                "`{effect}` is not an effect of the model's FREM block"
+            )));
+        };
+        if position >= q && frem.is_ordinal(position - q) {
+            return Err(refused(format!(
+                "`{effect}` is an ordinal covariate's latent coordinate, whose scale is fixed: it \
+                 has no covariance entries for an inverse-Wishart or a flat unit. A \
+                 `latent_loadings` factor covers its row"
+            )));
+        }
+        positions.push(position);
+    }
+    let mut sorted = positions.clone();
+    sorted.sort_unstable();
+    // A group's last covariate reads every member before it.
+    let rows: Vec<Vec<usize>> = (0..frem.dimension())
+        .filter(|&k| !frem.is_ordinal(k))
+        .map(|k| {
+            (frem.factor_entries.iter())
+                .filter(|(i, _)| *i == q + k)
+                .map(|(_, j)| *j)
+                .collect()
+        })
+        .collect();
+    let last = *sorted.last().expect("validated non-empty");
+    let whole = rows.contains(&sorted)
+        && !(rows.iter()).any(|row| row.contains(&last) && row.len() > sorted.len());
+    if !whole {
+        return Err(refused(format!(
+            "effects {effects:?} are not one covariance unit of the FREM block: an inverse-Wishart \
+             covers every response effect and continuous covariate the block's structure puts \
+             together, because the inverse-Wishart on part of a dense unit is a different prior"
+        )));
+    }
+    let declared_order: Vec<usize> = sorted
+        .iter()
+        .map(|position| {
+            (positions.iter().position(|p| p == position)).expect("a position of the unit")
+        })
+        .collect();
+    let free = plan.omega_free_indices();
+    let omega_entries = plan.omega_free_coordinate_entries();
+    let start = frem_factor_start(frem);
+    let mut addresses = Vec::new();
+    let mut labels = Vec::new();
+    for (i, j) in lower_entries(sorted.len()) {
+        let (a, b) = (sorted[i], sorted[j]);
+        let address = if a < q {
+            let position = |index: usize| free.iter().position(|&f| f == index);
+            (position(a).zip(position(b)))
+                .and_then(|entry| omega_entries.iter().position(|&e| e == entry))
+                .map(|offset| PriorAddress {
+                    block: BlockKey::Omega,
+                    offset,
+                })
+        } else {
+            (frem.factor_entries.iter().position(|&e| e == (a, b))).map(|entry| PriorAddress {
+                block: BlockKey::Frem,
+                offset: start + entry,
+            })
+        };
+        let Some(address) = address else {
+            return Err(refused(format!(
+                "`{}` and `{}` have a held covariance, so the FREM unit is not whole",
+                ids[a], ids[b]
+            )));
+        };
+        addresses.push(address);
+        labels.push(if i == j {
+            format!("log_cholesky_diagonal[{}]", ids[a])
+        } else {
+            format!("cholesky[{},{}]", ids[a], ids[b])
+        });
+    }
+    Ok(Unit {
+        level: BlockKey::Frem,
+        positions: sorted,
+        declared_order,
+        addresses,
+        labels,
+        held: Vec::new(),
+    })
+}
+
+/// A Dirichlet over `plan`'s fitted class weights, by the classes' declared ids.
+fn dirichlet(
+    plan: &ExecutableModelPlan,
+    concentration: &BTreeMap<String, f64>,
+) -> Result<(ResolvedFactor, String, Vec<String>)> {
+    if (plan.frem()).is_some_and(|frem| frem.categories.is_some()) {
+        return Err(refused(
+            "the classes are the cells of a FREM block's categorical covariates, whose \
+             probabilities are its declared logit parameters: place a factor on each logit"
+                .into(),
+        ));
+    }
+    let Some(mixture) = &plan.population_mixture else {
+        return Err(refused(
+            "a dirichlet is over a population mixture's class weights, and the model has none"
+                .into(),
+        ));
+    };
+    if !matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+        return Err(refused(
+            "the mixture's class weights are declared, not fitted: they have no coordinate for a \
+             prior to act on"
+                .into(),
+        ));
+    }
+    let alpha = mixture
+        .classes
+        .iter()
+        .map(|class| concentration.get(&class.id.0).copied())
+        .collect::<Option<Vec<f64>>>()
+        .filter(|alpha| alpha.len() == concentration.len())
+        .ok_or_else(|| {
+            let classes: Vec<&str> = mixture.classes.iter().map(|c| c.id.0.as_str()).collect();
+            refused(format!(
+                "a dirichlet gives one concentration to each class of the mixture, {}",
+                classes.join(", ")
+            ))
+        })?;
+    let count = alpha.len() - 1;
+    let coordinates = plan.chart_coordinates(&[ChartBlock::MixtureWeights]);
+    Ok((
+        ResolvedFactor::Dirichlet {
+            addresses: (0..count)
+                .map(|offset| PriorAddress {
+                    block: BlockKey::MixtureWeights,
+                    offset,
+                })
+                .collect(),
+            density: DirichletDensity::new(alpha),
+        },
+        format!(
+            "dirichlet({})",
+            (concentration.keys().cloned().collect::<Vec<_>>()).join(", ")
+        ),
+        coordinates.into_iter().map(|c| c.label).collect(),
+    ))
+}
+
+/// The FREM block a factor on an ordinal covariate reads.
+fn ordinal_block(plan: &ExecutableModelPlan) -> Result<&CompiledFremBlock> {
+    plan.frem()
+        .filter(|frem| (0..frem.dimension()).any(|k| frem.is_ordinal(k)))
+        .ok_or_else(|| refused("the model has no ordinal FREM covariate".into()))
+}
+
+/// Ordered normals over every threshold of one ordinal covariate.
+fn ordered_normal(
+    plan: &ExecutableModelPlan,
+    parameters: &[String],
+    mean: &[f64],
+    sd: &[f64],
+) -> Result<(ResolvedFactor, String, Vec<String>)> {
+    let frem = ordinal_block(plan)?;
+    let mut offset = frem.free_means().len() + frem.free_shifts().len();
+    for k in frem.free_thresholds() {
+        let ordinal = frem.covariates[k].ordinal.as_ref().expect("ordinal");
+        let count = ordinal.thresholds.len();
+        if (ordinal.thresholds.iter().map(|id| &id.0)).eq(parameters) {
+            let coordinates = plan.chart_coordinates(&[ChartBlock::Frem]);
+            return Ok((
+                ResolvedFactor::OrderedNormal {
+                    addresses: (offset..offset + count)
+                        .map(|offset| PriorAddress {
+                            block: BlockKey::Frem,
+                            offset,
+                        })
+                        .collect(),
+                    density: OrderedNormalDensity {
+                        mean: mean.to_vec(),
+                        sd: sd.to_vec(),
+                    },
+                },
+                format!("ordered_normal({})", parameters.join(", ")),
+                coordinates[offset..offset + count]
+                    .iter()
+                    .map(|coordinate| coordinate.label.clone())
+                    .collect(),
+            ));
+        }
+        offset += count;
+    }
+    Err(refused(format!(
+        "{parameters:?} are not every free threshold of one ordinal covariate, in order"
+    )))
+}
+
+/// Independent normals on the ordinal covariates' rows of the joint factor.
+fn latent_loadings(
+    plan: &ExecutableModelPlan,
+    effects: &[String],
+    sd: f64,
+) -> Result<(ResolvedFactor, String, Vec<String>)> {
+    let frem = ordinal_block(plan)?;
+    let start = frem_factor_start(frem);
+    let coordinates = plan.chart_coordinates(&[ChartBlock::Frem]);
+    let mut addresses = Vec::new();
+    let mut labels = Vec::new();
+    for (at, effect) in effects.iter().enumerate() {
+        let row = (0..frem.dimension())
+            .find(|&k| frem.is_ordinal(k) && frem.covariates[k].effect.0 == *effect)
+            .filter(|_| !effects[..at].contains(effect))
+            .ok_or_else(|| {
+                refused(format!(
+                    "`{effect}` is not the effect of an ordinal FREM covariate, or is listed twice"
+                ))
+            })?;
+        for (entry, _) in (frem.factor_entries.iter().enumerate())
+            .filter(|(_, (i, _))| *i == frem.response_dimension + row)
+        {
+            addresses.push(PriorAddress {
+                block: BlockKey::Frem,
+                offset: start + entry,
+            });
+            labels.push(coordinates[start + entry].label.clone());
+        }
+    }
+    let k = addresses.len();
+    if k == 0 {
+        return Err(refused(format!(
+            "the latent coordinates of {effects:?} have no loading: the block's structure sets \
+             them apart from every effect and covariate"
+        )));
+    }
+    let precision = (0..k)
+        .map(|i| {
+            (0..k)
+                .map(|j| if i == j { 1.0 / (sd * sd) } else { 0.0 })
+                .collect()
+        })
+        .collect();
+    Ok((
+        ResolvedFactor::Gaussian {
+            variables: vec![PriorVariable::Chart; k],
+            mean: vec![0.0; k],
+            precision,
+            log_normalizer: k as f64 * (0.5 * math::ln(2.0 * std::f64::consts::PI) + math::ln(sd)),
+            normalized: true,
+            addresses,
+        },
+        format!("latent_loadings({})", effects.join(", ")),
+        labels,
+    ))
+}
+
 impl ResolvedPopulationPrior {
     /// Whether proper inverse-Wishart factors cover every one of Omega's `dimension` chart
-    /// coordinates: then the posterior over Omega is proper whatever the subject count.
+    /// coordinates: then the posterior over Omega is proper whatever the subject count. In a
+    /// single-level form (issue #494) Omega is every level's covariance, so each level counts.
     pub(crate) fn covers_omega_properly(&self, dimension: usize) -> bool {
         let covered: usize = self
             .factors
             .iter()
             .map(|factor| match factor {
-                ResolvedFactor::InverseWishart {
-                    level: BlockKey::Omega,
-                    addresses,
-                    ..
-                } => addresses.len(),
+                ResolvedFactor::InverseWishart { addresses, .. } => (addresses.iter())
+                    .filter(|address| address.block != BlockKey::Frem)
+                    .count(),
                 _ => 0,
             })
             .sum();
@@ -883,6 +1213,15 @@ impl ResolvedPopulationPrior {
                     ),
                     coordinates,
                 ))
+            }
+            PopulationPriorFactor::Dirichlet { concentration } => dirichlet(plan, concentration),
+            PopulationPriorFactor::OrderedNormal {
+                parameters,
+                mean,
+                sd,
+            } => ordered_normal(plan, parameters, mean, sd),
+            PopulationPriorFactor::LatentLoadings { effects, sd } => {
+                latent_loadings(plan, effects, *sd)
             }
             PopulationPriorFactor::NetworkRoughness {
                 network,

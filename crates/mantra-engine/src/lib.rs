@@ -81,6 +81,7 @@ pub mod observed_lag;
 pub mod occasion_diagnostics;
 pub mod occasion_execution;
 pub mod occasion_higher_order;
+pub mod occasion_integral;
 mod occasion_kernel_loops;
 pub mod occasion_population;
 pub mod occasions;
@@ -115,6 +116,7 @@ mod staged_absorption;
 mod steady_state;
 pub mod step_trace;
 pub mod structural_marginalization;
+pub mod subject_unit;
 pub mod summary_statistics;
 pub mod support_likelihood;
 pub mod telemetry;
@@ -3836,6 +3838,11 @@ pub fn observation_nll_adjoint_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::joint_gradient(form, model, subject, eta, |plan, member, eta| {
+            observation_nll_adjoint_gradient(plan, member, eta, generic_ode_solver)
+        });
+    }
     let (predictions, gradient) =
         observation_adjoint_pass(model, subject, eta, generic_ode_solver)?;
     Ok((
@@ -4350,6 +4357,15 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::prediction_joint_second_order_sensitivities(
+            form,
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+        );
+    }
     reject_occasion_level_random_effects(
         model,
         "simulate_subject_with_joint_second_order_sensitivities",
@@ -4395,6 +4411,7 @@ pub(crate) fn joint_second_order_sensitivities_in_ode_lanes(
         || reject_group_level_random_effects(model, name).is_err()
         || reject_non_subject_residual_effect_bindings(model, name).is_err()
         || !model.iov_lumped.is_empty()
+        || subject_unit::of(model).is_some()
         || !matches!(model.kernel, CompiledComponent::GenericOde(_))
         || generic_ode_exponential::selected(model, generic_ode_solver)
     {
@@ -5753,6 +5770,9 @@ pub fn observation_nll_at_eta(
     if sde_kalman::applies(model) {
         return sde_kalman::observation_nll(model, subject, eta);
     }
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::observation_nll(form, model, subject, eta, generic_ode_solver);
+    }
     // Where a back end solved and scored this item (issue #480), its number is this one's.
     if let Some(scored) = ode_batch::score(model, subject, eta) {
         return scored;
@@ -6039,6 +6059,9 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
     if sde_kalman::applies(model) {
         return sde_kalman::mode_carrier(model, subject, eta);
     }
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::mode_carrier(form, model, subject, eta, generic_ode_solver);
+    }
     // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
     // log-space carrier.
     observation_nll_gradient_hessian_in_f64(model, subject, eta, generic_ode_solver)
@@ -6069,6 +6092,9 @@ pub(crate) fn observation_nll_gradient_hessian_through(
 ) -> Result<SubjectModeCarrier> {
     if sde_kalman::applies(model) {
         return sde_kalman::mode_carrier(model, subject, eta);
+    }
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::mode_carrier(form, model, subject, eta, generic_ode_solver);
     }
     sensitivities
         .at(eta)
@@ -6665,6 +6691,11 @@ pub fn conditional_nll_joint_gradient_hessian(
         let observation = sde_kalman::joint_gradient_hessian(model, subject, eta)?;
         return add_eta_prior_to_joint(model, eta, observation);
     }
+    if let Some(form) = subject_unit::of(model) {
+        let solver = generic_ode_solver;
+        let observation = subject_unit::joint_gradient_hessian(form, model, subject, eta, solver)?;
+        return add_eta_prior_to_joint(model, eta, observation);
+    }
     let joint = SecondOrderJoint::new(model)?;
     let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
         joint.structural_model(),
@@ -6700,6 +6731,9 @@ pub fn observation_nll_joint_gradient_hessian(
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     if sde_kalman::applies(model) {
         return sde_kalman::joint_gradient_hessian(model, subject, eta);
+    }
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::joint_gradient_hessian(form, model, subject, eta, generic_ode_solver);
     }
     let joint = SecondOrderJoint::new(model)?;
     let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
@@ -7234,6 +7268,11 @@ pub fn observation_nll_joint_gradient(
     if sde_kalman::applies(model) {
         return sde_kalman::joint_gradient(model, subject, eta);
     }
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::joint_gradient(form, model, subject, eta, |plan, member, eta| {
+            observation_nll_joint_gradient(plan, member, eta, generic_ode_solver)
+        });
+    }
     let frame = FirstOrderFrame::new(model, eta.len())?;
     frame.pass_and_score(subject, eta, generic_ode_solver)
 }
@@ -7268,6 +7307,7 @@ impl<'a> FirstOrderFrame<'a> {
         const WHO: &str = "conditional_nll_joint_gradient";
         // Issue #22: a lane pass scores records one by one.
         sde_kalman::refuse(model, "a first-order pass over several subjects (lanes)")?;
+        subject_unit::refuse(model, "a first-order pass over several subjects (lanes)")?;
         reject_occasion_level_random_effects(model, WHO)?;
         reject_unfolded_omega_reads(model, WHO)?;
         reject_group_level_random_effects(model, WHO)?;
@@ -8275,6 +8315,12 @@ fn conditional_nll_joint_derivatives_through_order(
         return sde_kalman::observation_joint(model, subject, eta, max_order)
             .map(|(total, _, _)| total);
     }
+    if let Some(form) = subject_unit::of(model) {
+        let solver = generic_ode_solver;
+        return subject_unit::joint_derivatives(
+            form, model, subject, eta, max_order, policy, solver,
+        );
+    }
     let joint = ConditionalJoint::new(model)?;
     let plain = (|| {
         let sensitivities = if max_order >= 4 {
@@ -8328,6 +8374,7 @@ pub fn conditional_nll_joint_third_order_with_records(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Option<(HigherOrderDual, Vec<PredictionJointHigherOrderSensitivity>)>> {
     sde_kalman::refuse(model, "the expected-curvature closure's per-record pass")?;
+    subject_unit::refuse(model, "the expected-curvature closure's per-record pass")?;
     if !ConditionalJoint::runs_on_the_model(model) {
         return Ok(None);
     }
@@ -8406,6 +8453,7 @@ pub fn conditional_nll_joint_derivatives_realized(
         mantra_types::JointPassRealization::Factored => {
             let name = "conditional_nll_joint_derivatives (factored joint pass)";
             sde_kalman::refuse(model, name)?;
+            subject_unit::refuse(model, name)?;
             reject_occasion_level_random_effects(model, name)?;
             reject_group_level_random_effects(model, name)?;
             reject_non_subject_residual_effect_bindings(model, name)?;
@@ -8436,6 +8484,7 @@ pub fn conditional_nll_joint_factors(
 ) -> Result<factored_joint::JointFactors> {
     let name = "conditional_nll_joint_factors (factored joint pass)";
     sde_kalman::refuse(model, name)?;
+    subject_unit::refuse(model, name)?;
     reject_occasion_level_random_effects(model, name)?;
     reject_group_level_random_effects(model, name)?;
     reject_non_subject_residual_effect_bindings(model, name)?;
@@ -8889,6 +8938,15 @@ pub fn eta_first_order_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::prediction_sensitivities(
+            form,
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+        );
+    }
     if !model.held_zero_omega_indices().is_empty() {
         return held_zero_eta::simulate_subject_with_held_zero_sensitivities(model, subject, eta);
     }
@@ -9061,6 +9119,9 @@ pub fn subject_data_fisher_information(
             eta,
             sde_kalman::KalmanInformationRoute::default(),
         );
+    }
+    if let Some(form) = subject_unit::of(model) {
+        return subject_unit::eta_information(form, model, subject, eta, generic_ode_solver);
     }
     model.require_expected_information("subject_data_fisher_information")?;
     let q = eta.len();

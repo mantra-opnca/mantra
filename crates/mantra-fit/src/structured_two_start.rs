@@ -144,6 +144,8 @@ pub(crate) struct StructuredClosing {
     /// What a line search found of the variances it carried to zero (issue #494,
     /// `collapsed_variance.rs`); empty where it carried none, or the objective wants them there.
     pub collapsed_variances: Vec<String>,
+    /// A penalized fit's record at the reported point (issue #494).
+    pub penalized: Option<crate::group_lasso::structured::Penalized>,
 }
 
 impl StructuredClosing {

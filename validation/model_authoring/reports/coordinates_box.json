@@ -1,0 +1,155 @@
+{
+  "schema_version": "mantra.model-coordinates/v1alpha1",
+  "latent_structure": "single-level",
+  "limits_of": "conventional_trust_region",
+  "coordinates": [
+    {
+      "target": {
+        "kind": "parameter",
+        "id": "CL"
+      },
+      "scale": "log scale",
+      "natural_start": 4.0,
+      "chart_start": 1.3862943611198906,
+      "unit": 1.0,
+      "limits": {
+        "chart": [
+          0.0,
+          1.5040773967762742
+        ],
+        "natural": [
+          1.0,
+          4.5
+        ],
+        "start_inside": true
+      }
+    },
+    {
+      "target": {
+        "kind": "parameter",
+        "id": "V"
+      },
+      "scale": "log scale",
+      "natural_start": 19.999999999999996,
+      "chart_start": 2.995732273553991,
+      "unit": 1.0,
+      "limits": {
+        "chart": [
+          null,
+          3.2188758248682006
+        ],
+        "natural": [
+          null,
+          24.999999999999996
+        ],
+        "start_inside": true
+      }
+    },
+    {
+      "target": {
+        "kind": "parameter",
+        "id": "Ka"
+      },
+      "scale": "log scale",
+      "natural_start": 1.2,
+      "chart_start": 0.1823215567939546,
+      "unit": 1.0
+    },
+    {
+      "target": {
+        "kind": "parameter",
+        "id": "SIGMA_ADD"
+      },
+      "scale": "log scale",
+      "natural_start": 0.05,
+      "chart_start": -2.995732273553991,
+      "unit": 1.0
+    },
+    {
+      "target": {
+        "kind": "parameter",
+        "id": "SIGMA_PROP"
+      },
+      "scale": "log scale",
+      "natural_start": 0.10000000000000002,
+      "chart_start": -2.3025850929940455,
+      "unit": 1.0
+    },
+    {
+      "target": {
+        "kind": "variance",
+        "effect": "ETA_CL"
+      },
+      "scale": "log standard deviation",
+      "natural_start": 0.08999999999999997,
+      "chart_start": -1.2039728043259361,
+      "unit": 1.0
+    },
+    {
+      "target": {
+        "kind": "covariance_factor",
+        "effects": [
+          "ETA_V",
+          "ETA_CL"
+        ]
+      },
+      "scale": "natural scale",
+      "no_natural_value": "the effect covaries with another, so its variance and covariances are functions of several coordinates",
+      "chart_start": 0.03333333333333333,
+      "unit": 0.3
+    },
+    {
+      "target": {
+        "kind": "covariance_factor",
+        "effects": [
+          "ETA_V",
+          "ETA_V"
+        ]
+      },
+      "scale": "log scale",
+      "no_natural_value": "the effect covaries with another, so its variance and covariances are functions of several coordinates",
+      "chart_start": -1.2101840643252144,
+      "unit": 1.0
+    },
+    {
+      "target": {
+        "kind": "covariance_factor",
+        "effects": [
+          "ETA_KA",
+          "ETA_CL"
+        ]
+      },
+      "scale": "natural scale",
+      "no_natural_value": "the effect covaries with another, so its variance and covariances are functions of several coordinates",
+      "chart_start": 0.0,
+      "unit": 0.4
+    },
+    {
+      "target": {
+        "kind": "covariance_factor",
+        "effects": [
+          "ETA_KA",
+          "ETA_V"
+        ]
+      },
+      "scale": "natural scale",
+      "no_natural_value": "the effect covaries with another, so its variance and covariances are functions of several coordinates",
+      "chart_start": 0.0,
+      "unit": 0.4
+    },
+    {
+      "target": {
+        "kind": "covariance_factor",
+        "effects": [
+          "ETA_KA",
+          "ETA_KA"
+        ]
+      },
+      "scale": "log scale",
+      "no_natural_value": "the effect covaries with another, so its variance and covariances are functions of several coordinates",
+      "chart_start": -0.916290731874155,
+      "unit": 1.0
+    }
+  ],
+  "not_estimated": []
+}

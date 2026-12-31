@@ -1,5 +1,5 @@
-//! Issue #314: the population searches (`gage`, `cma-es`, `multistart`) on occasion- and
-//! group-level plans.
+//! Issues #314 and #494: the population searches (`gage`, `cma-es`, `multistart`, `ess`) on
+//! occasion- and group-level plans.
 //!
 //! On each structure's synthetic cohort (the cohorts `tests/structured_optimizers.rs` holds the
 //! line-search optimizers to), each search over a box of the fixed effects and the structure's
@@ -25,7 +25,6 @@ use mantra_fit::global_search::{
 };
 use mantra_fit::{FitConfig, OptimizerKind};
 use mantra_model::RuntimePolicy;
-use mantra_types::MantraError;
 
 /// The searches' polish budget: shorter than the line searches', which `rtr` and `lbfgs` need
 /// nowhere near.
@@ -59,10 +58,11 @@ fn run(case: &Case, optimizer: OptimizerKind, config: &FitConfig) -> AnyFitResul
     .unwrap_or_else(|error| panic!("{} {optimizer:?}: {error}", case.name))
 }
 
-const SEARCHES: [OptimizerKind; 3] = [
+const SEARCHES: [OptimizerKind; 4] = [
     OptimizerKind::Gage,
     OptimizerKind::CmaEs,
     OptimizerKind::Multistart,
+    OptimizerKind::Ess,
 ];
 
 #[test]
@@ -161,10 +161,10 @@ fn an_unpolished_search_reports_its_best_candidate_on_every_structure() {
     }
 }
 
-/// What a structured search cannot read is refused by name before any candidate is scored: a
-/// polish optimizer the structure does not list, and gage's scale profiling.
+/// A search on a structured plan may be polished by the joint step, whose fit is then the result;
+/// what it cannot read, gage's scale profiling, is refused by name before any candidate is scored.
 #[test]
-fn what_a_structured_search_cannot_read_is_refused_by_name() {
+fn a_structured_search_takes_the_joint_step_and_refuses_scale_profiling_by_name() {
     let case = cases().remove(0);
     let mut config = with_variance(
         polished_probe_config(OptimizerKind::Multistart, &case.plan, &base()),
@@ -175,7 +175,7 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
         representatives: 1,
         alternative_optimum_tolerance: 0.0,
     });
-    let error = fit_any(
+    let result = fit_any(
         OptimizerKind::Multistart,
         &case.plan,
         &case.population,
@@ -183,12 +183,11 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
         &config,
         &LatentStructureSettings::default(),
     )
-    .unwrap_err();
-    assert!(
-        matches!(&error, MantraError::Unsupported(m)
-            if m.contains("joint-simultaneous") && m.contains("occasion-level")),
-        "{error}"
-    );
+    .unwrap();
+    assert!(result.occasion().is_some());
+    let polish = result.global_search().unwrap().polish.as_ref().unwrap();
+    assert_eq!(polish.optimizer, "joint-simultaneous");
+    assert!(polish.fits[0].failure.is_none(), "{:?}", polish.fits[0]);
 
     let mut config = probe_config(OptimizerKind::Gage, &case.plan, &base());
     if let mantra_fit::global_search::SearchAlgorithm::Gage(spec) =
@@ -253,4 +252,79 @@ fn a_structured_search_without_its_own_request_is_refused_by_name() {
         error.contains("the evaluation budget must be positive"),
         "{error}"
     );
+}
+
+/// An `ess` search's local fits run by the structure's own fitter (issue #494): each names the
+/// optimizer the request declares, returns a point whose cold score is its own objective, and the
+/// whole search is bitwise independent of the thread count. A local optimizer the structure does
+/// not list is refused before any candidate is scored.
+#[test]
+fn a_scatter_search_fits_locally_through_the_structures_own_fitter() {
+    use mantra_fit::global_search::{EssLocalSpec, SearchAlgorithm};
+    for case in cases() {
+        let mut config = with_variance(
+            polished_probe_config(OptimizerKind::Ess, &case.plan, &base()),
+            &case,
+        );
+        let local = |config: &mut FitConfig, optimizer| {
+            let request = config.global_search.as_deref_mut().unwrap();
+            let SearchAlgorithm::Ess(spec) = &mut request.algorithm else {
+                panic!("an ess request")
+            };
+            spec.local = Some(EssLocalSpec {
+                optimizer,
+                first_after: 0,
+                every: 1,
+                balance: 0.0,
+                max_fits: 1,
+                max_iterations: 2,
+            });
+            // A walk past a better child goes on while it improves, to a side of this narrow box.
+            spec.go_beyond = false;
+            // Enough for the reference set and the first iteration, whose local fit this is.
+            request.budget.evaluations = 16;
+        };
+        local(&mut config, OptimizerKind::Lbfgs);
+        let at = |threads: usize| {
+            fit_any(
+                OptimizerKind::Ess,
+                &case.plan,
+                &case.population,
+                &RuntimePolicy {
+                    num_threads: Some(threads),
+                    ..policy()
+                },
+                &config,
+                &LatentStructureSettings::default(),
+            )
+            .unwrap()
+        };
+        let result = at(1);
+        let report = result.global_search().expect("the search's report");
+        assert!(!report.local_searches.is_empty(), "{}", case.name);
+        for record in &report.local_searches {
+            assert_eq!(record.optimizer, "lbfgs", "{}", case.name);
+            assert!(record.end.is_some(), "{}: {record:?}", case.name);
+        }
+        assert_eq!(
+            serde_json::to_string(&result).unwrap(),
+            serde_json::to_string(&at(4)).unwrap(),
+            "{}",
+            case.name
+        );
+        local(&mut config, OptimizerKind::JointSimultaneous);
+        let joint = fit_any(
+            OptimizerKind::Ess,
+            &case.plan,
+            &case.population,
+            &policy(),
+            &config,
+            &LatentStructureSettings::default(),
+        )
+        .unwrap();
+        for record in &joint.global_search().unwrap().local_searches {
+            assert_eq!(record.optimizer, "joint-simultaneous", "{}", case.name);
+            assert!(record.end.is_some(), "{}: {record:?}", case.name);
+        }
+    }
 }

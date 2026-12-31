@@ -2,6 +2,7 @@
 //! chart coordinates and every subject's posterior parameters, each step decided on the bound at
 //! the iteration's draws.
 
+use super::basis::{mapped, LatentBasis};
 use super::objective::{BoundValue, VariationalObjective};
 use super::posterior_search::{
     remember, search, slack, squared_norm, ARMIJO, HISTORY, MAXIMUM_NATURAL_STEP,
@@ -14,18 +15,19 @@ use super::{
     PosteriorFamily, PosteriorStart, StepCheck, VariationalPolicy, VariationalSchedule,
 };
 use crate::bfgs::QuasiNewton;
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::{
     closed_form_m_step, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
     SufficientStatistics,
 };
-use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+use crate::geometric_uncertainty::{apply_coordinates_of, coordinate_labels_of, coordinates_of};
 use crate::held_zero_form::HeldAtZero;
 use crate::population_prior::{BoundPopulationPrior, VectorOrder};
 use crate::{FitConfig, OptimizerKind};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
 use mantra_information::subject_gradient::SubjectGradientRoute;
-use mantra_information::{theta_parameter_names, MovingBasis};
+use mantra_information::MovingBasis;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{math, MantraError, OdeGradientRealization, Result};
 
@@ -439,59 +441,53 @@ impl Driver<'_> {
     fn closed_form(&mut self) -> Result<Moved> {
         let (family, k) = (self.objective.family, self.objective.k);
         let plan = self.point.plan.clone();
-        let basis = MovingBasis::for_omega(&plan)?;
+        // The shared M-step reads whitened vectors of the plan's factor.
+        let basis = LatentBasis::of(&plan)?;
+        let whitened: Vec<(Vec<f64>, Vec<Vec<f64>>)> = self
+            .point
+            .posteriors
+            .iter()
+            .map(|p| basis.whitened_of_moving(&p[..k], &family.covariance(k, p)))
+            .collect();
+        let factor = plan.omega_lower()?;
         let sets: Vec<SubjectLatentSet> = self
             .objective
             .population
             .subjects
             .iter()
-            .zip(&self.point.posteriors)
-            .map(|(subject, p)| SubjectLatentSet::Points {
+            .zip(&whitened)
+            .map(|(subject, (z, covariance))| SubjectLatentSet::Points {
                 subject: subject.subject.clone(),
                 points: vec![LatentPoint {
-                    z: p[..k].to_vec(),
+                    z: z.clone(),
                     weight: 1.0,
-                    covariance: Some(family.covariance(k, p)),
+                    covariance: Some(covariance.clone()),
                 }],
             })
             .collect();
         let order = self.objective.policy.execution.reduction();
-        let update = SufficientStatistics::accumulate(&sets, basis.factor(), order)
+        let update = SufficientStatistics::accumulate(&sets, factor, order)
             .and_then(|statistics| closed_form_m_step(&plan, &statistics, &self.design, order))?;
         let moved = update.plan;
         let whitening = subject_whitening(&moved)?;
-        // `w_new = M (w - shift)` with `M = L_new^-1 L_old`.
-        let mut map = vec![vec![0.0; k]; k];
-        for j in 0..k {
-            let column: Vec<f64> = basis.factor().iter().map(|row| row[j]).collect();
+        let moved_basis = LatentBasis::of(&moved)?;
+        // `z_new = M (z - shift)` with `M = L_new^-1 L_old`, one row per random effect; a posterior
+        // has more coordinates than that where a covariance is shared.
+        let effects = factor.len();
+        let mut map = vec![vec![0.0; effects]; effects];
+        for j in 0..effects {
+            let column: Vec<f64> = factor.iter().map(|row| row[j]).collect();
             for (i, value) in whitening.coordinates(&column)?.into_iter().enumerate() {
                 map[i][j] = value;
             }
         }
-        let posteriors = self
-            .point
-            .posteriors
+        let posteriors = whitened
             .iter()
             .zip(&update.shift)
-            .map(|(p, shift)| {
-                let s = family.covariance(k, p);
-                let half: Vec<Vec<f64>> = (0..k)
-                    .map(|i| {
-                        (0..k)
-                            .map(|j| (0..k).map(|l| map[i][l] * s[l][j]).sum())
-                            .collect()
-                    })
-                    .collect();
-                let covariance: Vec<Vec<f64>> = (0..k)
-                    .map(|i| {
-                        (0..k)
-                            .map(|j| (0..k).map(|l| half[i][l] * map[j][l]).sum())
-                            .collect()
-                    })
-                    .collect();
-                let mean: Vec<f64> = (0..k)
-                    .map(|i| (0..k).map(|j| map[i][j] * (p[j] - shift[j])).sum())
-                    .collect();
+            .map(|((z, covariance), shift)| {
+                let kept: Vec<f64> = z.iter().zip(shift).map(|(z, d)| z - d).collect();
+                let (mean, covariance) = mapped(&map, &kept, covariance);
+                let (mean, covariance) = moved_basis.moving_of_whitened(&mean, &covariance);
                 family.from_gaussian(&mean, &covariance)
             })
             .collect::<Result<Vec<_>>>()?;
@@ -599,7 +595,7 @@ fn iterate(driver: &mut Driver<'_>, memory: &mut Memory, iteration: usize) -> Re
                 &start.posteriors,
                 posterior_steps,
             )?;
-            if closed_form {
+            if closed_form && has_closed_form(&driver.base) {
                 // Refused where it does not lower the bound: the steps below still move it.
                 driver.closed_form()?;
             }
@@ -660,10 +656,20 @@ fn starts(
     policy.capture_subject_failures = true;
     policy.retry_captured_subjects = true;
     // It moves nothing: the stage has asked the population's size already.
-    let evaluation =
-        crate::run_context::FitRunContext::start_evaluation(plan, population, &policy, config)?
-            .evaluation
-            .clone();
+    // Each subject's own mode is read, which no population prior is part of.
+    let likelihood = FitConfig {
+        population_prior: None,
+        ..config.clone()
+    };
+    let run = crate::run_context::FitRunContext::start_evaluation(
+        plan,
+        plan,
+        population,
+        &policy,
+        &likelihood,
+    )?;
+    let evaluation = run.evaluation.clone();
+    let basis = LatentBasis::of(plan)?;
     let mut failures = Vec::new();
     let mut found = Vec::with_capacity(population.subjects.len());
     for subject in &population.subjects {
@@ -678,9 +684,12 @@ fn starts(
             ))
         });
         let start = match gaussian {
-            Some((mean, covariance)) => family
-                .from_gaussian(mean, covariance)
-                .map_err(|e| ("conditional_covariance".to_string(), e.to_string())),
+            Some((mean, covariance)) => {
+                let (mean, covariance) = basis.moving_of_whitened(mean, covariance);
+                family
+                    .from_gaussian(&mean, &covariance)
+                    .map_err(|e| ("conditional_covariance".to_string(), e.to_string()))
+            }
             None => Err(
                 match evaluation
                     .failures
@@ -722,6 +731,16 @@ pub(super) fn declared_route(policy: &RuntimePolicy) -> Result<Option<SubjectGra
     }
 }
 
+/// Whether the shared M-step gives Omega's exact optimum at given posteriors (issue #494). It does
+/// where Omega enters through the effects' second moment alone; a FREM block's covariates, a
+/// mixture's classes and records that read a cell of Omega each add a term of their own, and the
+/// population steps move Omega there.
+fn has_closed_form(plan: &ExecutableModelPlan) -> bool {
+    plan.frem().is_none()
+        && plan.population_mixture.is_none()
+        && plan.free_omega_cell_reads().is_empty()
+}
+
 /// Whether Omega holds no covariance, so that a diagonal map keeps a mean field in its family.
 fn omega_is_diagonal(plan: &ExecutableModelPlan) -> Result<bool> {
     let lower = plan.omega_lower()?;
@@ -752,13 +771,30 @@ pub fn fit_variational(
         let result = fit_variational(held.plan(), population, policy, &held.config)?;
         return held.variational(result);
     }
+    // Issue #494: a plan with occasion effects runs in its single-level form, whose population
+    // coordinates are the plan's own.
+    if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
+        let mut result = mantra_engine::prepared::region(
+            &form.population.subjects,
+            policy.num_threads,
+            || fit_in_region(&bound, &form.plan, &form.population, policy, config),
+        )??;
+        result.model = form.restored(&result.model)?;
+        result.parameters = coordinate_labels_of(&bound)?;
+        result.held = bound.held_parameter_request();
+        result.single_level_form = Some(form.note());
+        return Ok(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(initial, population, policy, config)
+        fit_in_region(&bound, initial, population, policy, config)
     })?
 }
 
+/// Fits `initial`, `named` itself or the single-level form it runs in: the population prior is
+/// `named`'s, on coordinates the two share one for one.
 #[allow(clippy::too_many_lines)]
 fn fit_in_region(
+    named: &ExecutableModelPlan,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -776,12 +812,6 @@ fn fit_in_region(
         crate::expectation_maximization::Consumer::Variational,
     )?;
     let basis = MovingBasis::for_omega(initial)?;
-    if basis.has_replicas() {
-        return Err(MantraError::Unsupported(format!(
-            "{WHAT}: a covariance block shared by `same` writes one coordinate into several \
-             effects, and the posteriors' start and the closed form are not derived for it"
-        )));
-    }
     let k = basis.latent_dimension();
     if k == 0 {
         return Err(MantraError::Unsupported(format!(
@@ -801,13 +831,14 @@ fn fit_in_region(
         } else {
             None
         };
-    let uses_closed_form = matches!(
-        rules.schedule,
-        VariationalSchedule::Alternating {
-            closed_form: true,
-            ..
-        }
-    );
+    let uses_closed_form = has_closed_form(initial)
+        && matches!(
+            rules.schedule,
+            VariationalSchedule::Alternating {
+                closed_form: true,
+                ..
+            }
+        );
     if uses_closed_form
         && rules.family != PosteriorFamily::Structured
         && !(rules.family == PosteriorFamily::MeanField && omega_is_diagonal(initial)?)
@@ -852,8 +883,8 @@ fn fit_in_region(
     let coordinates = coordinates_of(initial)?;
     let prior = crate::population_prior::bound_for(
         config,
-        initial,
-        crate::read_coordinates(initial)?.layout(),
+        named,
+        &crate::geometric_uncertainty::layout_of(named)?,
         VectorOrder::Theta,
     )?;
     if let Some(request) = &rules.amortization {
@@ -1053,11 +1084,16 @@ fn fit_in_region(
 const UNREAD_SHARE: f64 = 0.9;
 
 /// Latent coordinates whose posteriors are about the prior for every subject.
-fn unread_coordinates(point: &Point, family: PosteriorFamily, k: usize) -> Vec<String> {
+fn unread_coordinates(
+    point: &Point,
+    basis: &LatentBasis,
+    family: PosteriorFamily,
+    k: usize,
+) -> Vec<String> {
     let n = point.posteriors.len() as f64;
-    let mut kept = vec![0.0; k];
+    let mut kept = vec![0.0; point.plan.eta_ids.len()];
     for p in &point.posteriors {
-        let covariance = family.covariance(k, p);
+        let (_, covariance) = basis.whitened_of_moving(&p[..k], &family.covariance(k, p));
         for (i, sum) in kept.iter_mut().enumerate() {
             *sum += covariance[i][i] / n;
         }
@@ -1129,6 +1165,7 @@ fn close(
                 .map(Box::new)
         })
         .transpose()?;
+    let basis = LatentBasis::of(&point.plan)?;
     let mut boundary_diagnostics = vec![format!(
         "{name} is the negative evidence lower bound under a {} posterior \
          per subject, estimated on {} draws no step read: never a marginal likelihood, and \
@@ -1160,7 +1197,7 @@ fn close(
         ));
     }
     if encoder.is_some() {
-        boundary_diagnostics.extend(unread_coordinates(&point, rules.family, k));
+        boundary_diagnostics.extend(unread_coordinates(&point, &basis, rules.family, k));
     }
     boundary_diagnostics.extend(few_subjects);
     let failed_trials: usize = trace.iter().map(|t| t.failed_trials).sum();
@@ -1183,17 +1220,21 @@ fn close(
         .iter()
         .zip(&point.posteriors)
         .zip(&closing.subjects)
-        .map(|((subject, p), estimate)| SubjectPosterior {
-            subject: subject.subject.clone(),
-            mean: p[..k].to_vec(),
-            covariance: family.covariance(k, p),
-            objective: estimate.as_ref().ok().map(|e| e.0),
-            objective_standard_error: estimate.as_ref().ok().map(|e| e.1),
+        .map(|((subject, p), estimate)| {
+            let (mean, covariance) = basis.whitened_of_moving(&p[..k], &family.covariance(k, p));
+            SubjectPosterior {
+                subject: subject.subject.clone(),
+                mean,
+                covariance,
+                objective: estimate.as_ref().ok().map(|e| e.0),
+                objective_standard_error: estimate.as_ref().ok().map(|e| e.1),
+            }
         })
         .collect::<Vec<_>>();
     let model = &point.plan;
     Ok(VariationalFitResult {
         held_zero_form: None,
+        single_level_form: None,
         objective_name,
         optimizer: OptimizerKind::Variational.name().into(),
         metric: match rules.posterior_optimizer {
@@ -1218,7 +1259,7 @@ fn close(
         finite_accepted_point: true,
         total_subjects: population.subjects.len(),
         prior_started_subjects,
-        parameters: theta_parameter_names(model),
+        parameters: coordinate_labels_of(model)?,
         coordinates: point.coordinates.clone(),
         iterations: trace,
         latent_seed: Some(crate::iterative_two_stage::IterativeTwoStageLatentSeed {

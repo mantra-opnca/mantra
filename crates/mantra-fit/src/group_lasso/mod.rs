@@ -10,10 +10,11 @@ pub mod catalog;
 pub mod fit;
 pub mod objective;
 pub mod solver;
+pub(crate) mod structured;
 
 pub use catalog::{
-    penalized_refusal, refuse_penalized, GroupLassoComponents, GroupLassoGroupRecord,
-    GroupLassoRecord, KKT_TOLERANCE,
+    penalized_refusal, refuse_penalized, refuse_penalized_record, GroupLassoComponents,
+    GroupLassoGroupRecord, GroupLassoRecord, KKT_TOLERANCE,
 };
 pub use fit::{
     fit_group_lasso, lasso_objective_name, GroupLassoGroup, GroupLassoGroupResult,

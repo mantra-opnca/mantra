@@ -137,6 +137,10 @@ pub fn bind_subject_covariates(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Result<Option<ExecutableModelPlan>> {
+    // A unit's members are each bound to their own covariates where they are scored (issue #494).
+    if crate::subject_unit::of(model).is_some() {
+        return Ok(None);
+    }
     crate::frem::check_trajectory_measurements(model, subject)?;
     // A time_to_event endpoint's records, and what would clear its cumulative hazard (issue #387).
     crate::time_to_event::check_subject(model, subject)?;

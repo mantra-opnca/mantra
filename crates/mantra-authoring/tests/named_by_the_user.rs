@@ -60,7 +60,8 @@ fn lumped_occasion_effects_take_the_names_given_in_occasion_order() {
         json!({
             "kind": "add_iov_lumped", "id": "IOV_CL", "individual_parameter": "CL_i",
             "block": "IIV", "max_groups": 2, "variance": 0.04, "effects": effects,
-            "rule": {"trigger": {"kind": "dose"}, "before_first_boundary": "own_occasion"},
+            "rule": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"},
         })
     };
     let written = model(&applied(operation(json!(["first_visit", "second_visit"]))).unwrap());

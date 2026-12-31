@@ -30,8 +30,8 @@ use crate::expectation_maximization::classes;
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::surrogate;
 use crate::expectation_maximization::{
-    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
-    SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
+    ClosedFormUpdate, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
+    SufficientStatistics, SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 use crate::held_zero_form::HeldAtZero;
 use crate::run_context::FitRunContext;
@@ -556,7 +556,8 @@ impl Driver<'_> {
         let score_pass = !burn_in
             && self.rules.stationarity_test
             && self.prior.is_none()
-            && model.population_mixture.is_none();
+            && model.population_mixture.is_none()
+            && !has_ordinal_covariates(&model);
         let swept = self.sweep(iteration, adapting, score_pass)?;
         let mut sweeps = Vec::with_capacity(swept.len());
         for outcome in swept {
@@ -590,7 +591,7 @@ impl Driver<'_> {
                     .collect()
             })
             .collect();
-        let of_class = self.class_probabilities(&model, &states)?;
+        let of_class = self.class_probabilities(&model, &sweeps, &states)?;
         // Each chain state is a point, or under a mixture a point of every class it may be of.
         let mut sets = Vec::with_capacity(sweeps.len());
         let mut classes_of_points = Vec::with_capacity(sweeps.len());
@@ -653,7 +654,8 @@ impl Driver<'_> {
                 }
             };
         record.population_moves = closed.moves.clone();
-        if let Some(annealing) = &annealing {
+        // Where the records read Omega the surrogate moves it, and its variances are raised after.
+        if let (Some(annealing), None) = (&annealing, &closed.omega_moments) {
             record.annealed_variances = Some(super::annealing::raise_variances(
                 annealing,
                 &model,
@@ -696,7 +698,7 @@ impl Driver<'_> {
         }
         retained.push(Retained {
             weight: gamma,
-            predictions: self.predictions(&model, &closed.values, &states)?,
+            predictions: self.predictions(&model, &closed, &states)?,
             eta: states,
             class_shift: of_class
                 .iter()
@@ -767,12 +769,26 @@ impl Driver<'_> {
         let refused = |record: &mut SaemIteration, detail: String| {
             record.refusal = Some(detail);
         };
+        if let Err(error) = crate::expectation_maximization::frem::move_thresholds(
+            &mut closed,
+            self.population,
+            || points.clone(),
+            order,
+            self.rules.conditional_maximization_steps,
+            self.config.gradient_tolerance,
+        ) {
+            refused(&mut record, crate::result::rejection_detail(&error));
+            self.statistics = Some(statistics);
+            self.trace.push(record);
+            return Ok(Some(SaemStop::MStepFailed));
+        }
         let maximized = match surrogate::conditional_maximization(
             closed.base.clone(),
             self.population,
             self.policy,
             points,
             &closed.values,
+            closed.omega_moments.as_ref(),
             self.prior.as_ref(),
             self.rules.conditional_maximization_steps,
             self.config.gradient_tolerance,
@@ -792,8 +808,28 @@ impl Driver<'_> {
                 return Ok(Some(SaemStop::MStepFailed));
             }
         };
+        let maximized = match (&annealing, &closed.omega_moments) {
+            (Some(annealing), Some(_)) => {
+                let mut factor = maximized.free_omega_lower()?.to_vec();
+                let floor = &mut factor;
+                record.annealed_variances = Some(super::annealing::raise_variances(
+                    annealing,
+                    &model,
+                    &lower,
+                    &[],
+                    floor,
+                ));
+                maximized.with_free_omega_factor(&factor)?
+            }
+            _ => maximized,
+        };
         let candidate = match closed.with_covariance(&maximized).and_then(|candidate| {
-            classes::with_weights(candidate, class_probabilities.as_deref().unwrap_or(&[]))
+            classes::with_weights(
+                candidate,
+                class_probabilities.as_deref().unwrap_or(&[]),
+                self.population.subjects.len(),
+                self.prior.as_ref(),
+            )
         }) {
             Ok(candidate) => candidate,
             Err(error) => {
@@ -859,7 +895,11 @@ impl Driver<'_> {
         }
         record.chart_change = Some(crate::chart::chart_change(&model, &candidate)?);
         record.accepted = true;
-        self.statistics = Some(statistics.shifted(&closed.shift, order)?);
+        let mut statistics = statistics.shifted(&closed.shift, order)?;
+        if let Some(frem) = &closed.frem {
+            frem.rescale(&model, &mut statistics);
+        }
+        self.statistics = Some(statistics);
         self.class_probabilities = class_probabilities;
         self.retained = retained;
         self.chains = chains;
@@ -868,45 +908,55 @@ impl Driver<'_> {
         Ok(None)
     }
 
-    /// Each class's posterior probability given the records and each of `states`, per subject and
-    /// chain, under `model`; empty without a mixture.
+    /// Each class's posterior probability given a subject's data and each of `states`, the latent
+    /// vectors of `sweeps`' chains, per subject and chain, under `model`; zero for a cell the
+    /// subject's observed categories exclude, and empty without a mixture.
     fn class_probabilities(
         &self,
         model: &ExecutableModelPlan,
+        sweeps: &[SubjectSweep],
         states: &[Vec<Vec<f64>>],
     ) -> Result<Vec<Vec<Vec<f64>>>> {
-        if model.population_mixture.is_none() {
+        let Some(mixture) = &model.population_mixture else {
             return Ok(Vec::new());
-        }
+        };
         let solver = self.policy.generic_ode_solver;
         let indices: Vec<usize> = (0..states.len()).collect();
         mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let subject = &self.population.subjects[i];
             let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
-            let plans = class_plans(bound.as_ref().unwrap_or(model))?;
+            let plans = class_plans(bound.as_ref().unwrap_or(model), subject)?;
             states[i]
                 .iter()
-                .map(|eta| {
-                    let terms = class_log_terms(&plans, subject, eta, solver)?;
+                .zip(&sweeps[i].chains)
+                .map(|(eta, chain)| {
+                    let terms = class_log_terms(&plans, subject, &chain.z, eta, solver)?;
                     let total = math::log_sum_exp(&terms);
-                    Ok(terms.iter().map(|term| math::exp(term - total)).collect())
+                    let mut of_class = vec![0.0; mixture.classes.len()];
+                    for (plan, term) in plans.iter().zip(&terms) {
+                        of_class[plan.class] = math::exp(term - total);
+                    }
+                    Ok(of_class)
                 })
                 .collect()
         })
     }
 
     /// Every record's prediction at `states`, per subject and chain, where the surrogate has
-    /// residual parameters alone to move after a closed form that moved `moved`; none elsewhere,
+    /// residual parameters alone to move after `closed`; none elsewhere,
     /// and none at a state whose pass fails, which the surrogate's own pass names.
     #[allow(clippy::type_complexity)]
     fn predictions(
         &self,
         model: &ExecutableModelPlan,
-        moved: &[(mantra_model::SemanticId, f64)],
+        closed: &ClosedFormUpdate,
         states: &[Vec<Vec<f64>>],
     ) -> Result<Vec<Vec<Option<Arc<[f64]>>>>> {
-        let coordinates = surrogate::coordinates_after(model, moved);
-        if model.population_mixture.is_some() || !surrogate::moves_residuals_alone(&coordinates) {
+        let coordinates = surrogate::coordinates_after(model, &closed.values);
+        if model.population_mixture.is_some()
+            || closed.omega_moments.is_some()
+            || !surrogate::moves_residuals_alone(&coordinates)
+        {
             return Ok(states.iter().map(|s| vec![None; s.len()]).collect());
         }
         let solver = self.policy.generic_ode_solver;
@@ -951,6 +1001,12 @@ impl Driver<'_> {
             return Ok(Some(undecided(
                 "a mixture's score is over the subject's class as well as its effects, and the \
                  test's complete data are the effects alone",
+            )));
+        }
+        if has_ordinal_covariates(&self.model) {
+            return Ok(Some(undecided(
+                "an ordinal covariate's interval is no Gaussian term of the effects, and the \
+                 test's score is derived for those alone",
             )));
         }
         let Some(average) = &self.score else {
@@ -1148,18 +1204,23 @@ pub fn fit_saem(
     }
     // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
-        let mut result = fit_saem(&form.plan, &form.population, policy, config)?;
+        let threads = policy.num_threads;
+        let mut result =
+            mantra_engine::prepared::region(&form.population.subjects, threads, || {
+                fit_in_region(Some(&bound), &form.plan, &form.population, policy, config)
+            })??;
         result.model = form.restored(&result.model)?;
         result.single_level_form = Some(form.note());
         return Ok(result);
     }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(initial, population, policy, config)
+        fit_in_region(None, initial, population, policy, config)
     })?
 }
 
 #[allow(clippy::too_many_lines)]
 fn fit_in_region(
+    named: Option<&ExecutableModelPlan>,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -1212,7 +1273,13 @@ fn fit_in_region(
     )?;
     let mut blocks = BlockEvaluations::default();
     let run = if rules.marginal_evaluation {
-        let run = FitRunContext::start(initial, population, &stage_policy, config)?;
+        let run = FitRunContext::start_of(
+            named.unwrap_or(initial),
+            initial,
+            population,
+            &stage_policy,
+            config,
+        )?;
         blocks.record(of_population_evaluation(&run.evaluation));
         Some(run)
     } else {
@@ -1222,11 +1289,16 @@ fn fit_in_region(
         Some(run) => run.prior.as_ref().map(|prior| prior.bound.clone()),
         None => crate::population_prior::bound_for(
             config,
-            initial,
-            read_coordinates(initial)?.layout(),
+            named.unwrap_or(initial),
+            &crate::geometric_uncertainty::layout_of(named.unwrap_or(initial))?,
             crate::population_prior::VectorOrder::Chart,
         )?,
     };
+    crate::expectation_maximization::frem::refuse_unsupported_prior(
+        initial,
+        prior.as_ref(),
+        "the SAEM reference stage (issue #54)",
+    )?;
 
     // Every chain starts at its subject's conditional mode at the start, or at the prior mean
     // where there is none: the start's evaluation has none for the subject, or was not made.
@@ -1446,4 +1518,10 @@ fn fit_in_region(
         population_prior: close.population_prior,
         population_prior_alone,
     })
+}
+
+/// Whether `model` has an ordinal FREM covariate.
+fn has_ordinal_covariates(model: &ExecutableModelPlan) -> bool {
+    let block = model.frem();
+    block.is_some_and(|block| (0..block.dimension()).any(|k| block.is_ordinal(k)))
 }

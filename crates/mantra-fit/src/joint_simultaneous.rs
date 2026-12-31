@@ -74,6 +74,12 @@
 //! worse-conditioned problem where the data are informative: up to about three times the
 //! iterations there (`validation/joint_simultaneous_step/README.md`, §3c).
 //!
+//! A FREM plan (issue #494) is always carried non-centered, whatever the request's default says,
+//! and its result names that: a subject's covariate term is a function of `w` and of the FREM
+//! coordinates alone, where in `eta` it would be a function of the response covariance too. A
+//! cell of its cell table a subject cannot be in is not evaluated: its responsibility is zero, and
+//! its state, which nothing reads, is given a unit curvature and no gradient.
+//!
 //! [`LatentBasis`] holds what differs between the two, each mixture class in its own basis:
 //! what a unit of the step's coordinates is in the state and in `eta`.
 //!
@@ -513,6 +519,27 @@ struct MixtureClassState {
     /// secant model, mirroring the non-mixture path's own `Excluded`-then-`assemble_model`-adds-
     /// secant shape.
     raw_blocks: ModelBlocks,
+    /// Whether the subject can be in this class (issue #494): always, except in a cell of a FREM
+    /// plan's cell table its observed categories exclude. Such a cell has no term, and every
+    /// block here is zero.
+    admissible: bool,
+}
+
+impl MixtureClassState {
+    fn inadmissible(weight: f64, theta_dim: usize, q: usize) -> Self {
+        Self {
+            weight,
+            responsibility: 0.0,
+            theta_gradient: vec![0.0; theta_dim],
+            eta_gradient: vec![0.0; q],
+            raw_blocks: ModelBlocks {
+                theta_hessian: vec![vec![0.0; theta_dim]; theta_dim],
+                cross: vec![vec![0.0; q]; theta_dim],
+                eta_hessian: vec![vec![0.0; q]; q],
+            },
+            admissible: false,
+        }
+    }
 }
 
 /// A trial point's evaluation: the merit, its exact joint gradient, and the model's curvature.
@@ -1455,6 +1482,14 @@ fn combine_mixture_classes(classes: &[MixtureClassState]) -> ModelBlocks {
     let mut eta_hessian = vec![vec![0.0; total_eta_dim]; total_eta_dim];
 
     for (k, class) in classes.iter().enumerate() {
+        if !class.admissible {
+            // Nothing reads this state: a unit curvature keeps the block solvable and, with a
+            // zero gradient, its step zero.
+            for m in 0..q {
+                eta_hessian[k * q + m][k * q + m] = 1.0;
+            }
+            continue;
+        }
         let p = class.responsibility;
         let theta_dev: Vec<f64> = class
             .theta_gradient
@@ -1713,6 +1748,8 @@ fn evaluate_mixture(
     };
     let (class_models, precomputed, basis) = latent_basis(model, coordinates)?;
     let state_ranges = basis.state_ranges();
+    let model_theta_dim = read_coordinates(model)?.to_theta_order_vec().len()
+        - chart.as_ref().map_or(0, |_| weights.len() - 1);
 
     let per_subject: Vec<Result<SubjectEvaluation>> = mantra_exec::map_indexed(
         mantra_exec::Axis::Subject,
@@ -1722,8 +1759,22 @@ fn evaluate_mixture(
             let mut classes = Vec::with_capacity(class_models.len());
             let mut theta_dim = 0usize;
             let mut logdet_damping_max = 0.0_f64;
+            let admissible = naming_subject(
+                &subject.subject,
+                mantra_engine::frem::admissible_classes(model, subject),
+            )?;
             for (k, (class_model, precomputed)) in class_models.iter().zip(&precomputed).enumerate()
             {
+                if !admissible.contains(&k) {
+                    let q = basis.classes[k].step_dimension();
+                    classes.push((
+                        f64::INFINITY,
+                        MixtureClassState::inadmissible(weights[k], model_theta_dim, q),
+                        vec![0.0; model_theta_dim + state_ranges[k].len()],
+                    ));
+                    theta_dim = model_theta_dim;
+                    continue;
+                }
                 let (mut blocks, mut raw_blocks, mut term) = naming_subject(
                     &subject.subject,
                     class_evaluation(
@@ -1773,6 +1824,7 @@ fn evaluate_mixture(
                             .map(|(a, b)| a + b)
                             .collect(),
                         raw_blocks,
+                        admissible: true,
                     },
                     term.logdet_gradient,
                 ));
@@ -2272,6 +2324,27 @@ fn without(
 }
 
 /// `subject (reason)` of each excluded subject.
+/// The subjects of `population` that can be in class `class` of `model`, or `None` where that is
+/// all of them.
+fn with_class(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    class: usize,
+) -> Result<Option<SegmentedPopulation>> {
+    if model.frem().is_none_or(|block| block.categories.is_none()) {
+        return Ok(None);
+    }
+    let mut members = population.clone();
+    let mut kept = Vec::with_capacity(members.subjects.len());
+    for subject in members.subjects {
+        if mantra_engine::frem::admissible_classes(model, &subject)?.contains(&class) {
+            kept.push(subject);
+        }
+    }
+    members.subjects = kept;
+    Ok(Some(members))
+}
+
 fn failure_list(excluded: &BTreeMap<SubjectId, mantra_engine::SubjectFailure>) -> String {
     excluded
         .values()
@@ -2290,16 +2363,27 @@ pub fn fit_joint_simultaneous_experimental(
     policy: &RuntimePolicy,
     config: &JointSimultaneousConfig,
 ) -> Result<JointSimultaneousResult> {
+    fit_named(initial, initial, population, policy, config)
+}
+
+/// Fits `initial`, `named` itself or the single-level form a structured plan runs in (issue #494,
+/// `joint_structured.rs`): the population prior is `named`'s, on coordinates the two share one for
+/// one, and the closing evaluation of a form reports the likelihood alone, its structure's own
+/// fitter reporting the fit.
+pub(crate) fn fit_named(
+    named: &ExecutableModelPlan,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &JointSimultaneousConfig,
+) -> Result<JointSimultaneousResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
     // So do the collectors `finalize_result` reads at the end (issue #276): without this the
     // result named the unconverged, damped and failed subjects of the fit before it.
     crate::clear_closure_cache();
-    // Issue #81 axis 1: `JointSimultaneous`'s existing hub-block structure (the mixture-weight
-    // simplex, issue #175) is the natural production home for a future group-level hub — see
-    // `validation/nested_random_effects/README.md`'s RQ2 spike — but that fitting path does not
-    // exist yet (Stage 2b), so a group-bearing plan is rejected here exactly like every other
-    // entry point.
+    // An occasion- or group-level plan reaches this function in its single-level form
+    // (`joint_structured.rs`, issue #494); as itself it is refused here.
     // Issue #81 axis 3 phase 6: `subject_whitened_joint_blocks_at` (the per-subject/per-class joint
     // `[theta; eta]` block this optimizer's Newton step is built from) calls
     // `conditional_nll_joint_gradient_hessian` directly — the same phase-4a-verified engine
@@ -2350,7 +2434,11 @@ pub fn fit_joint_simultaneous_experimental(
         ));
     }
     let fit = &config.fit;
-    let latent_coordinates = fit.latent_coordinates;
+    let latent_coordinates = if initial.frem().is_some() {
+        LatentCoordinates::NonCentered
+    } else {
+        fit.latent_coordinates
+    };
     let mut counters = JointSimultaneousCounters::default();
     let mut model = initial.clone();
     let mut coordinates = read_coordinates(&model)?;
@@ -2375,9 +2463,14 @@ pub fn fit_joint_simultaneous_experimental(
                 // No search is run for these states, so what fails is asked for by itself, and
                 // only where a failure is to be captured.
                 if policy.capture_subject_failures {
-                    for class_model in &class_models {
-                        let evaluation = evaluate_population(class_model, population, policy)?;
-                        counters.mode_searches += population.subjects.len();
+                    for (k, class_model) in class_models.iter().enumerate() {
+                        let members = with_class(&model, population, k)?;
+                        let members = members.as_ref().unwrap_or(population);
+                        if members.subjects.is_empty() {
+                            continue;
+                        }
+                        let evaluation = evaluate_population(class_model, members, policy)?;
+                        counters.mode_searches += members.subjects.len();
                         exclude_failures(&evaluation.failures, &mut excluded);
                     }
                 }
@@ -2394,9 +2487,18 @@ pub fn fit_joint_simultaneous_experimental(
             EtaInitialization::ConditionalModes => {
                 let mut per_class: Vec<BTreeMap<SubjectId, Vec<f64>>> =
                     Vec::with_capacity(class_models.len());
-                for (class_model, precomputed) in class_models.iter().zip(&precomputed) {
-                    let evaluation = evaluate_population(class_model, population, policy)?;
-                    counters.mode_searches += population.subjects.len();
+                for (k, (class_model, precomputed)) in
+                    class_models.iter().zip(&precomputed).enumerate()
+                {
+                    // Only the subjects that can be in the class (issue #494).
+                    let members = with_class(&model, population, k)?;
+                    let members = members.as_ref().unwrap_or(population);
+                    if members.subjects.is_empty() {
+                        per_class.push(BTreeMap::new());
+                        continue;
+                    }
+                    let evaluation = evaluate_population(class_model, members, policy)?;
+                    counters.mode_searches += members.subjects.len();
                     exclude_failures(&evaluation.failures, &mut excluded);
                     per_class.push(
                         evaluation
@@ -2441,11 +2543,11 @@ pub fn fit_joint_simultaneous_experimental(
     let population_prior = match &fit.population_prior {
         Some(document) => {
             let resolved = std::sync::Arc::new(
-                crate::population_prior::ResolvedPopulationPrior::resolve(document, &model)?,
+                crate::population_prior::ResolvedPopulationPrior::resolve(document, named)?,
             );
             let bound = crate::population_prior::BoundPopulationPrior::bind(
                 std::sync::Arc::clone(&resolved),
-                coordinates.layout(),
+                &crate::geometric_uncertainty::layout_of(named)?,
                 crate::population_prior::VectorOrder::Theta,
             )?;
             Some((resolved, bound))
@@ -2944,7 +3046,10 @@ pub fn fit_joint_simultaneous_experimental(
         &excluded,
         None,
         None,
-        population_prior.as_ref().map(|(resolved, _)| resolved),
+        population_prior
+            .as_ref()
+            .filter(|_| std::ptr::eq(named, initial))
+            .map(|(resolved, _)| resolved),
         None,
     )?;
     let marginal_objective = marginal_fit.objective;
@@ -4260,6 +4365,7 @@ mod tests {
                         cross: vec![vec![toy.e[0]], vec![toy.e[1]]],
                         eta_hessian: vec![vec![toy.b]],
                     },
+                    admissible: true,
                 }
             })
             .collect();
@@ -4532,6 +4638,7 @@ mod tests {
                         cross: vec![vec![toy.e[0]], vec![toy.e[1]]],
                         eta_hessian: vec![vec![toy.b]],
                     },
+                    admissible: true,
                 }
             })
             .collect();

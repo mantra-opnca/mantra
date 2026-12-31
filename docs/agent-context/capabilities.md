@@ -68,7 +68,13 @@ variance `Var(y | mu)`, its exact score and full same-law Fisher from one assemb
 whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`); on an occasion-level plan
 (issue #315) every kappa is linearized at zero with `eta`, `V = J blockdiag(Omega, Pi x K, Rho x M) J^T
 + R` read block by block (`linearization::linearized_covariance_blocks`), Pi's and Rho's log-Cholesky
-coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused. Issue #222 (`docs/lower-laplace.md`)
+coordinates after Omega's, the jets from the occasion-aware pass; on a group-level plan (issue #494)
+the root group is the unit of the law, its members' jets placed by `mantra_engine::subject_unit`.
+Issue #494 (`mantra-information`'s `first_order_extensions.rs`) gave the law at zero lumped occasion
+effects, free `omega`/`sigma` reads (a read is its own coordinate, folded `T' F T`), continuous FREM
+covariates (records of the joint law, a `frem` layout block after Omega's) and process noise with an
+exact Kalman law (a dense `R`); the conditional and prior-moment laws and the designs refuse all four.
+Issue #222 (`docs/lower-laplace.md`)
 added `FirstOrderConditionalGaussianContinuous`, the same law linearized at each subject's exact
 conditional mode and differentiated through it (residual variance at the population prediction),
 through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller
@@ -83,9 +89,14 @@ package; a project runs each stage as an attempt linked by `initialized_from`. O
 marginal-integral stage meeting its own convergence rule is authoritative. Issue #315 runs stages on
 every latent structure: a marginal stage on a structured plan is its structure's `rtr` fitter
 (`StagePayload::StructuredFit`, the tagged `AnyFitResult`, with the stage's own `latent_structure`
-settings), the first-order law runs on single-level and occasion-level plans, the iterative
-two-stage, conditional and prior-moment stages on single-level plans only, and a stage not defined
-for the plan's structure is refused by name before any stage runs (`PipelineRequest::validate_for`).
+settings), every other stage runs a structured plan in its single-level form (issue #494), a
+group-level plan's subjects its root groups; the conditional and prior-moment laws are single-level
+and `npag` has no meaning over groups, refused by name before any stage runs
+(`PipelineRequest::validate_for`). A population prior names the package's own blocks there too
+(`RunPopulationPrior::of`, `FitRunContext::start_of`), and a posterior predictive simulation draws a
+group's effects once and simulates each member at them (`subject_unit::simulated_members`).
+`joint-simultaneous` (`joint_structured.rs`) steps the same form of an occasion- or group-level plan,
+and a FREM plan in its non-centered state; its fixed point there is its own, near the marginal optimum.
 `validation/occasion_first_order` is the evidence.
 `IterativeTwoStageGaussian` (issue #307, `docs/iterative-two-stage.md`; optimizer
 `iterative-two-stage`) is a second recovery stage, an EM iteration over the shared run context:
@@ -105,7 +116,15 @@ mixture (issue #308, all three EM stages; `expectation_maximization/classes.rs`)
 every class weighted by `P(k | y_i)`, one regression unit per subject and class
 (`MuDesign::of_plan`, `mu_reference::by_mixture_class`: a typical value one class alone reads is
 mu-referenced within it) and class weights at the mean posterior probability; a class with its own
-covariance and FREM's categorical cells are refused. Its stops are
+covariance is refused. FREM's categorical cells are such classes (issue #494): only a subject's
+admissible ones have points, each lifted about its own cell's covariate means, and the level shifts
+are columns of the same regression (`MuDesign::shifts`, `mu_reference::within_frem_cells`); a class
+is found in an evaluation by its id, never by its place, because an evaluation lists the admissible
+ones alone. `tests/frem_categorical_em_stages.rs` holds the step to a dense EM step. An ordinal covariate
+(issue #494) enters by its latent coordinate's truncated moments (`frem.rs`'s `SubjectLift`), and the
+M-step moves the latent mean and scale freely and then restores their definition, which moves the
+thresholds (`restore_latent_scales`; a third gap by `move_thresholds`); the two-stage stage's fixed
+point is then near the exact optimum, not at it (`tests/frem_ordinal_em_stages.rs`). Its stops are
 named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_subject_update`,
 ...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
 latent seed that a following stage uses by default (`StageRequest::latent_seed`,
@@ -161,8 +180,11 @@ each family's written-out density. A custom likelihood's record derivatives are 
 (`mantra_model::binary_scale`, #356). Model-triggered events are taken where every free structural
 parameter is mu-referenced: any other moves a jump of the likelihood, whose boundary term an average
 over draws leaves out; value-only stages take events on any plan and `variational` refuses them. A
-free `omega` read is refused (`refuse_free_omega_reads`: the shared Laplace guard passes one, and
-these stages drop its term). Issue #308 gave the EM stages and the
+free `omega` read is taken by the three EM stages since #494 (`expectation_maximization/omega_read.rs`,
+`tests/omega_read_em_stages.rs`): the closed form's second moments are not the maximizer there, so the
+surrogate moves Omega's chart beside every other free coordinate, the effects' own term and the prior
+included, and `ClosedFormUpdate::omega_moments` says so. Refused beside FREM and under importance EM's
+`first_order` maximization. Issue #308 gave the EM stages and the
 importance evaluation two structures: a FREM block of continuous covariates
 (`expectation_maximization/frem.rs`, moments over the effects and covariates together) and occasion
 effects (`occasion_replicas.rs`: the plan's single-level form, one `same` copy of the occasion block
@@ -214,7 +236,9 @@ set of fresh draws that fails at the accepted point is counted and replaced whol
 closing draw that fails is replaced by nothing: the fit is kept with no bound and `closing_failures` names
 the subjects. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
-gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
+gradient's. FREM plans, population mixtures and plans whose records read Omega run (#494): the classes
+are summed out at each draw, and the closed-form Omega step is left out there (`has_closed_form`). The
+bound is never ranked against a Laplace value: one importance evaluation scores both. A
 population prior is added once, to `map(GaussianVariationalBound)`. `VariationalPolicy::step_check` =
 `next_draws` (#484, `--variational-step-check`, off by default) evaluates each joint-Adam step once, on the
 next iteration's fresh draws: the default's path to the bit while no evaluation fails, a failed one checked
@@ -259,13 +283,20 @@ NDJSON artifact under the digest the result records (moved out of the result by 
 `model` is its start unless `output_model` declares a posterior mean or median, named as a summary;
 every reader of a marginal fit refuses it by name. An occasion plan is sampled in its single-level
 form (#494, `PosteriorTarget::named_by` over `OccasionReplicas`) with the population coordinates, prior
-and summaries the package's own and the effects named by occasion. `mantra simulate --posterior-sample` simulates one
+and summaries the package's own and the effects named by occasion. FREM plans, mixtures (the class summed
+out, never sampled) and Omega reads run through `mantra-information`'s `subject_gradient.rs`, the one
+first-order joint pass that adds a FREM subject's covariate density, a mixture's classes and the fold of
+an Omega read; it is what `variational` reads too. The prior factors for their coordinates are
+`dirichlet`, `ordered_normal`, `latent_loadings` and an inverse-Wishart over a FREM block's joint unit
+(`docs/population-priors.md` section 19). `mantra simulate --posterior-sample` simulates one
 replicate per draw a declared thinning rule selects, of new subjects or of the sampled subjects at
 their retained effects (`posterior_sampling::posterior_predictive`,
 `mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;
 `validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). `DiscreteMixingContinuous` (issue #304, `docs/nonparametric.md`, `docs/extended-inference.md` section 6;
 optimizer `npag`, `--support-request`, `mantra-fit`'s `nonparametric/`, the matrix in `mantra-engine`'s
-`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects on a support in a
+`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects (on an occasion-level
+plan the subject-level ones, with each occasion's integrated under `N(0, Pi)` by a declared quadrature and `Pi`
+a shared parameter, #494: `nonparametric/occasions.rs`, `mantra-engine`'s `occasion_integral.rs`) on a support in a
 declared box (the package's Omega never read; each record scored by the package's residual error at the prediction, as Yamada et al. 2021 write the likelihood; a departure from Pmetrics's implementation, whose assay error is evaluated at the observation, stated as such in `docs/nonparametric.md`), by Burke's primal-dual interior point on each grid
 (`interior_point.rs`, the `N x N` system, rows scaled, a certificate on the grid and off-grid probes never
 called one) and Yamada et al.'s adaptive grid (`grid.rs`: condense, expand, the `eps` schedule, named stops),
@@ -596,14 +627,16 @@ shared density (`mantra-fit`'s `population_prior/shrinkage.rs`: `ShrinkagePrior`
 
 **The group LASSO as a catalog optimizer** (issue #368, `docs/group-lasso.md`): `mantra fit
 --optimizer group-lasso --group-lasso-request FILE` (`FitConfig::group_lasso`,
-`group_lasso/catalog.rs`) is proximal Newton on `LaplaceContinuous` plus the penalty, single-level
-plans only, converged on the proximal condition. Its result is a `FitResult` with a `group_lasso`
-record (`lasso(<objective>)`, likelihood and penalty apart, each group's norm and KKT residual).
+`group_lasso/catalog.rs`) is proximal Newton on `LaplaceContinuous` plus the penalty, converged on
+the proximal condition, on every latent structure and on mixtures (#494,
+`group_lasso/structured.rs`: the structured fitters' own problems, with their reopening of a
+collapsed variance). Its result is the structure's own with a `group_lasso` record (`lasso(<objective>)`, likelihood and penalty apart, each group's norm and KKT residual).
 `FitResult::penalized()` names it and every marginal-fit reader refuses it through
 `group_lasso::refuse_penalized` (uncertainty, SIR, the score screen's null, PostRe's banks,
 information criteria; `CheckRule::GroupLasso` in a project comparison); the default uncertainty
-step records `uncertainty_unavailable`. It refuses a population prior, model events, a mixture and
-a FREM plan. A catalog loop on a model with no real-domain coefficient skips it by
+step records `uncertainty_unavailable`. It refuses a population prior, a segmented
+plan and a penalty on a FREM covariate's own distribution (its level shifts are penalized as
+coefficients). A catalog loop on a model with no real-domain coefficient skips it by
 `OptimizerKind::is_penalized`.
 
 **Document authoring** (issue #384, `docs/document-authoring.md`, `mantra-document`, `mantra

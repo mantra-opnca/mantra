@@ -10,7 +10,7 @@
 
 use super::resolve::{ResolvedFactor, ResolvedPopulationPrior};
 pub(super) use super::roughness::Need;
-use crate::{CoordinateLayout, JointCoordinates};
+use crate::CoordinateLayout;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
 use std::sync::Arc;
@@ -20,7 +20,8 @@ use std::sync::Arc;
 pub(crate) enum VectorOrder {
     /// The layout's chart order (`JointCoordinates`'s flat values).
     Chart,
-    /// The closures' theta order (`CoordinateLayout::to_theta_order`): the uncertainty fields'.
+    /// The closures' theta order (`CoordinateLayout::to_theta_order`), a mixture's fitted weights
+    /// after theta: the uncertainty fields'.
     Theta,
 }
 
@@ -119,6 +120,24 @@ pub(super) fn local_term(factor: &ResolvedFactor, x: &[f64], need: Need) -> Resu
                 metric: density.metric(x),
             }
         }
+        ResolvedFactor::Dirichlet { density, .. } => {
+            let (value, gradient, hessian) = density.term(x);
+            LocalTerm {
+                value,
+                gradient,
+                hessian,
+                metric: density.metric(x),
+            }
+        }
+        ResolvedFactor::OrderedNormal { density, .. } => {
+            let (value, gradient, hessian, metric) = density.term(x);
+            LocalTerm {
+                value,
+                gradient,
+                hessian,
+                metric,
+            }
+        }
         ResolvedFactor::NetworkRoughness { roughness, .. } => {
             let term = roughness.term(x, need)?;
             LocalTerm {
@@ -154,7 +173,7 @@ impl BoundPopulationPrior {
                 let kind = address.block.kind();
                 let range = match order {
                     VectorOrder::Chart => layout.range(kind),
-                    VectorOrder::Theta => layout.theta_range(kind),
+                    VectorOrder::Theta => layout.theta_order_range(kind),
                 };
                 if address.offset >= range.len() {
                     return Err(MantraError::Validation(format!(
@@ -385,11 +404,22 @@ impl BoundPopulationPrior {
 }
 
 impl ResolvedPopulationPrior {
-    /// `-log pi` at a plan's own point, read through the single-level chart.
+    /// This prior on a plan's own coordinates, every tier of a group chain among them, and the
+    /// plan's point.
+    pub(crate) fn at_plan(
+        self: &Arc<Self>,
+        plan: &ExecutableModelPlan,
+    ) -> Result<(BoundPopulationPrior, Vec<f64>)> {
+        let layout = crate::geometric_uncertainty::layout_of(plan)?;
+        let point = crate::geometric_uncertainty::coordinates_of(plan)?;
+        let bound = BoundPopulationPrior::bind(Arc::clone(self), &layout, VectorOrder::Theta)?;
+        Ok((bound, point))
+    }
+
+    /// `-log pi` at a plan's own point.
     pub(crate) fn value_at_plan(self: &Arc<Self>, plan: &ExecutableModelPlan) -> Result<f64> {
-        let point: JointCoordinates = crate::read_coordinates(plan)?;
-        BoundPopulationPrior::bind(Arc::clone(self), point.layout(), VectorOrder::Chart)?
-            .value(&point.to_vec())
+        let (bound, point) = self.at_plan(plan)?;
+        bound.value(&point)
     }
 
     /// Each factor's `-log pi` at a plan's own point.
@@ -397,8 +427,7 @@ impl ResolvedPopulationPrior {
         self: &Arc<Self>,
         plan: &ExecutableModelPlan,
     ) -> Result<Vec<f64>> {
-        let point: JointCoordinates = crate::read_coordinates(plan)?;
-        BoundPopulationPrior::bind(Arc::clone(self), point.layout(), VectorOrder::Chart)?
-            .factor_values(&point.to_vec())
+        let (bound, point) = self.at_plan(plan)?;
+        bound.factor_values(&point)
     }
 }

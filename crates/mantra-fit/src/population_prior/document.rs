@@ -121,6 +121,31 @@ pub enum PopulationPriorFactor {
         effects: Vec<String>,
         measure: PriorMeasure,
     },
+    /// A Dirichlet over a population mixture's fitted class weights (issue #494,
+    /// `docs/population-priors.md` section 19): a density on the weights themselves, with one
+    /// concentration per class.
+    Dirichlet {
+        /// Each class's concentration, by its declared id: every class of the mixture, each `> 0`.
+        concentration: std::collections::BTreeMap<String, f64>,
+    },
+    /// Normals on an ordinal FREM covariate's thresholds, restricted to their order (issue #494,
+    /// `docs/population-priors.md` section 19): the density on the thresholds is proportional to
+    /// the product of the normals where `tau_1 < tau_2 < ...` and zero elsewhere.
+    OrderedNormal {
+        /// Every threshold of one covariate, in order.
+        parameters: Vec<String>,
+        mean: Vec<f64>,
+        sd: Vec<f64>,
+    },
+    /// Independent `normal(0, sd)` on the loadings of ordinal FREM covariates' latent coordinates
+    /// (issue #494, `docs/population-priors.md` section 19): the entries of each one's row of the
+    /// joint factor left of its diagonal, which is one. They are the latent coordinate's regression
+    /// coefficients on the standardized effects and the covariates before it.
+    LatentLoadings {
+        /// The ordinal covariates' effects in the FREM block.
+        effects: Vec<String>,
+        sd: f64,
+    },
     /// A roughness penalty on one network output (issue #103, `docs/population-priors.md`
     /// section 15): `(1 / (2 tau^2))` times the integral of `(d2t/du2)^2` along each declared
     /// line, `u` the network's own input coordinate `(x - center) / scale` and `t` the output's
@@ -474,9 +499,22 @@ impl PopulationPriorDocument {
                         });
                     }
                 }
+                PopulationPriorFactor::OrderedNormal { parameters, .. } => {
+                    let count = parameters.iter().filter(|name| is_held(name)).count();
+                    if count == 0 {
+                        factors.push(factor.clone());
+                    } else if count < parameters.len() {
+                        return Err(invalid(format!(
+                            "factor {index}: a covariate's thresholds are held together, not some \
+                             of them"
+                        )));
+                    }
+                }
                 // A held weight is read at its value by the resolved factor, which is then the
                 // roughness conditional on it.
                 PopulationPriorFactor::InverseWishart { .. }
+                | PopulationPriorFactor::Dirichlet { .. }
+                | PopulationPriorFactor::LatentLoadings { .. }
                 | PopulationPriorFactor::NetworkRoughness { .. } => factors.push(factor.clone()),
                 PopulationPriorFactor::RegularizedHorseshoe { groups, .. }
                 | PopulationPriorFactor::BayesianGroupLasso { groups, .. } => {
@@ -556,7 +594,11 @@ impl PopulationPriorFactor {
         match self {
             Self::Scalar { parameter, .. } => vec![parameter.clone()],
             Self::MultivariateNormal { parameters, .. } => parameters.clone(),
-            Self::InverseWishart { effects, .. } => effects.clone(),
+            Self::InverseWishart { effects, .. } | Self::LatentLoadings { effects, .. } => {
+                effects.clone()
+            }
+            Self::Dirichlet { concentration } => concentration.keys().cloned().collect(),
+            Self::OrderedNormal { parameters, .. } => parameters.clone(),
             Self::Flat {
                 parameters,
                 effects,
@@ -589,6 +631,9 @@ impl PopulationPriorFactor {
             Self::MultivariateNormal { .. } => "multivariate_normal",
             Self::InverseWishart { .. } => "inverse_wishart",
             Self::Flat { .. } => "flat",
+            Self::Dirichlet { .. } => "dirichlet",
+            Self::OrderedNormal { .. } => "ordered_normal",
+            Self::LatentLoadings { .. } => "latent_loadings",
             Self::NetworkRoughness { .. } => "network_roughness",
             Self::RegularizedHorseshoe { .. } => "regularized_horseshoe",
             Self::BayesianGroupLasso { .. } => "bayesian_group_lasso",
@@ -722,6 +767,44 @@ impl PopulationPriorFactor {
                     "a flat factor names either `parameters` or one unit's `effects`".into(),
                 )),
             },
+            Self::Dirichlet { concentration } => {
+                if concentration.len() < 2 {
+                    return Err(invalid(
+                        "a dirichlet names every class of the mixture, at least two".into(),
+                    ));
+                }
+                for (class, alpha) in concentration {
+                    positive_finite(&format!("class `{class}`'s concentration"), *alpha)?;
+                }
+                Ok(())
+            }
+            Self::OrderedNormal {
+                parameters,
+                mean,
+                sd,
+            } => {
+                let k = parameters.len();
+                if k == 0 {
+                    return Err(invalid(
+                        "an ordered normal names every threshold of one covariate, in order".into(),
+                    ));
+                }
+                if mean.len() != k || sd.len() != k || mean.iter().any(|m| !m.is_finite()) {
+                    return Err(invalid(format!(
+                        "an ordered normal over {k} thresholds has {k} finite means and {k} sds"
+                    )));
+                }
+                sd.iter()
+                    .try_for_each(|sd| positive_finite("ordered normal sd", *sd))
+            }
+            Self::LatentLoadings { effects, sd } => {
+                if effects.is_empty() {
+                    return Err(invalid(
+                        "latent loadings name at least one ordinal covariate's effect".into(),
+                    ));
+                }
+                positive_finite("latent loadings sd", *sd)
+            }
             Self::NetworkRoughness {
                 lines,
                 tau,

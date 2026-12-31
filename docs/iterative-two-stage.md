@@ -159,6 +159,26 @@ assembling `Omega_{k+1}` and refactoring it, and without the `Omega^-1` that los
 collapses (#280). It is handed to the plan through `with_free_omega_factor` and refused, by name,
 at or below `FitConfig::covariance_pivot_floor` (`chart::covariance_pivot_refusal`).
 
+### Omega read in an expression
+
+Where an expression reads a free cell of Omega (`docs/model-ir.md`, "Omega and sigma leaves"), the
+records still depend on Omega once the effects are given, and the average second moment is not the
+maximizer (issue #494, `expectation_maximization/omega_read.rs`). The GLS step runs first, as
+everywhere. Then the surrogate below moves every free coordinate together, Omega's log-Cholesky
+chart among them, on
+
+```text
+Q(psi, c) = sum_i sum_s w_is [nll_obs,i(eta_is; psi, Omega(c)) + 1/2 tr(C_is A_is)]
+            + N [ln|L(c)| + 1/2 tr(Omega(c)^-1 S)] + prior
+```
+
+with `S` the second moments about the GLS step's means, the matrix the closed form would have written.
+A population prior's factors on Omega are in it like every other. The mu-referenced means move again
+here because a read can shift them: with a mean held while Omega moves, the iteration takes many
+short steps to the same point. `tests/omega_read_em_stages.rs` is the evidence, on a linear model
+whose marginal law is an exact normal density: `Q` and its derivatives against the written-out sum,
+the exact optimum unmoved by a step of the stage, and the second moment alone 12% off it.
+
 ### Omega with structure
 
 The unconstrained average is not the constrained maximizer, and is never projected. The structures
@@ -343,14 +363,16 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 
 ## Capability and refusals
 
-The stage takes plans whose subjects are independent, with Gaussian effects, that the
-`LaplaceContinuous` evaluation supports: single-level ones, and since issue #308 occasion effects,
-`iov_lumped`, a FREM block of continuous covariates and population mixtures. It takes every record family that evaluation
+The stage takes plans with Gaussian effects that the `LaplaceContinuous` evaluation supports:
+single-level ones, since issue #308 occasion effects, since issue #494 group effects (a group is one
+unit, `docs/saem.md` "Scope"),
+`iov_lumped`, a FREM block of continuous, categorical or ordinal covariates (the last two since issue #494) and population mixtures. It takes every record family that evaluation
 scores, process noise with an exact Kalman law included (issue #494).
 
-Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with categorical or
-ordinal covariates, `same` replicas or held covariances; a right- or interval-censored record on a
-likelihood that defines no probability for one (the built-in normal errors); free `omega` cell reads;
+Refused by name: a population mixture in which a class has a covariance of its own; a held occasion, period or group covariance; a FREM block with
+`same` replicas or held covariances; a right- or interval-censored record on a
+likelihood that defines no probability for one (the built-in normal errors); a free `omega` cell read
+beside a FREM block;
 a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
 latent-coordinate and fixed-effect-metric requests; and the per-iteration
 `conditional_hessian_stop_below` (the audit runs at the reported point). A user-written `custom`
@@ -370,8 +392,51 @@ within the class, so a subject's weights still sum to one.
   (`mantra_model::mu_reference::by_mixture_class`). A parameter joins only where every class
   references it by the same effect or reads it nowhere; otherwise the surrogate moves it.
 - *Omega.* One update over every point, because the classes share the covariance. A class with its
-  own is refused, and so are FREM's categorical covariates, whose cells shift the joint mean.
+  own is refused.
 - *The surrogate* evaluates each point under its own class.
+
+**Categorical FREM covariates (issue #494, `docs/frem.md`).** The cells of the cell table are the
+classes of such a mixture, and the complete data are the cell, the effects and the covariates'
+coordinates.
+
+- *The E-step.* A subject has points of the cells its observed categories allow and of no other. A
+  point's missing covariates are completed by their conditional law **in its own cell**, about that
+  cell's means.
+- *Level shifts.* A shift is a column of the regression, one in the cells it applies to and zero in
+  the rest, beside the typical values and the covariate means, in one weighted least squares over
+  the joint block. Every read of a shifted effect is of `eta' + delta`, so moving `delta` with
+  `eta'` leaves the individual parameters where the E-step found them, however the effect enters.
+- *Typical values.* The compiled plan reads `CL = g(mu + eta' + delta)`, whose structure does not say
+  which of `mu` and `delta` is the mean on the identity chart. The analysis reads the model before
+  that change of variable (`mantra_model::mu_reference::within_frem_cells`), where it is plain, and
+  moving `mu` with `eta'` gives the same value in every cell.
+- *Cell probabilities* move as class weights do; held logits and held shifts stay.
+
+On a linear-Gaussian model the stage's step equals the exact EM step written out densely in the
+natural units (`crates/mantra-fit/tests/frem_categorical_em_stages.rs`), and differs from the step
+of an implementation that completes a missing covariate about the reference cell or counts a subject
+in its most probable cell alone.
+
+**Ordinal FREM covariates (issue #494, `docs/frem.md`, "The latent threshold model").** A recorded
+level says which interval a latent coordinate `u` is in. The complete data are the effects and every
+covariate coordinate, the latent ones included.
+
+- *The E-step.* Given the effects and the other covariates, `u` is normal, and given its interval
+  (or, for two ordinals, its rectangle) a truncated normal. Its mean and covariance come exactly from
+  the gradient and Hessian of the rectangle's log-probability. The two-stage stage's Gaussian point
+  is averaged over the interval by an 11-node Gauss-Hermite rule along each direction the latent mean
+  moves in.
+- *The M-step.* The latent threshold model fixes `u`'s mean at zero and its factor's diagonal at one.
+  The closed form moves both freely with the thresholds held, and then the same law is written with
+  the definition restored, which moves the thresholds: `tau' = (tau - m) / s`, the latent row over
+  `s`. That is parameter-expanded EM (Liu, Rubin and Wu 1998), and it raises the same likelihood. A
+  covariate with three thresholds or more has gaps this does not reach; a trust-region step on the
+  rectangles' own log-probability moves them. Held thresholds stay, and `u` then keeps its scale.
+
+The two-stage stage's Gaussian is an approximation here: the exact conditional law of the effects is
+a normal density times the interval's probability. On the linear-Gaussian fixture of
+`crates/mantra-fit/tests/frem_ordinal_em_stages.rs`, whose likelihood `mantra-reference` has exactly,
+the stage ends 1.6e-5 above the exact optimum. A fit that never reads the levels ends 23.6 above.
 
 The class-wise regression is what makes the stage usable here. On ten subjects with rich records
 (`validation/population_mixture`'s fixture), leaving the two clearances to the surrogate put the
@@ -420,9 +485,9 @@ occasion plan now runs in its single-level form, where the single-level Laplace 
 covariance and the `same`-replica update is the Pi update; `docs/saem.md` "Scope" states the form
 and the check it must pass. A FREM plan's moments are over the effects and the covariates together.
 On linear-Gaussian models, where the stage is exact EM, the exact maximum-likelihood estimate is a
-fixed point of its map (`tests/occasion_em_stages.rs`, `tests/frem_fit.rs`). A fit pipeline on a
-group-level plan refuses the stage by name before any stage runs: a group's subjects are
-independent only given its effects, and the statistics are sums over independent subjects.
+fixed point of its map (`tests/occasion_em_stages.rs`, `tests/frem_fit.rs`). On a
+group-level plan the statistics are sums over the groups, which are independent, and the group
+fitter's posterior mode is a fixed point of the map (`tests/group_units.rs`).
 
 ## Hand-off
 

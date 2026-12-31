@@ -46,6 +46,17 @@
         "kind": {
           "$ref": "#/$defs/AxisKind"
         },
+        "law": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChartLaw"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the coordinate stands to a natural value: its parameter's domain, with its limits, or\nits part of a covariance factor. None in a bank written before issue #511."
+        },
         "moves_with": {
           "description": "On a population mixture (issue #367): the other classes' population parameters of the same\nindividual parameter, which this axis moves by the same step on the chart. A covariate map\nmoves the individual parameter whichever class the subject is in.",
           "items": {
@@ -56,6 +67,17 @@
         "population": {
           "description": "The parameter (a shared Omega entry: its coordinate label).",
           "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoordinateTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the axis moves, by the id the model declares; none in a bank written before issue\n#507."
         }
       },
       "required": [
@@ -117,6 +139,154 @@
         "approximation"
       ],
       "type": "object"
+    },
+    "ChartLaw": {
+      "description": "The map between a coordinate and the number it stands for.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A parameter on its domain's chart.",
+          "properties": {
+            "domain": {
+              "$ref": "#/$defs/ParameterDomain"
+            }
+          },
+          "required": [
+            "domain"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "log_standard_deviation",
+          "description": "The log of the standard deviation of an effect that covaries with no earlier one: its\nnatural value is the variance.",
+          "type": "string"
+        },
+        {
+          "const": "log_factor_diagonal",
+          "description": "The log of a diagonal entry of a covariance's Cholesky factor whose row has other entries.",
+          "type": "string"
+        },
+        {
+          "const": "factor_entry",
+          "description": "A strict-lower entry of a covariance's Cholesky factor, as it is.",
+          "type": "string"
+        },
+        {
+          "const": "log_gap",
+          "description": "The log of the gap between an ordinal covariate's threshold and the one before it.",
+          "type": "string"
+        },
+        {
+          "const": "log_weight_ratio",
+          "description": "The log of a class weight's ratio to the last class's.",
+          "type": "string"
+        }
+      ]
+    },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "DrawChecks": {
       "additionalProperties": false,
@@ -286,6 +456,20 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "laws": {
+          "description": "How each stands to a natural value: a log standard deviation where the effect's row holds\nits diagonal alone, an entry of a factor elsewhere.",
+          "items": {
+            "$ref": "#/$defs/ChartLaw"
+          },
+          "type": "array"
+        },
+        "targets": {
+          "description": "What each coordinate is, by the random effects' ids; empty in a bank written before issue\n#507.",
+          "items": {
+            "$ref": "#/$defs/CoordinateTarget"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -294,6 +478,88 @@
         "base"
       ],
       "type": "object"
+    },
+    "ParameterDomain": {
+      "oneOf": [
+        {
+          "enum": [
+            "real",
+            "nonnegative",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bounded": {
+              "properties": {
+                "lower": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lower",
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "bounded"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The open half-line `(lower, ∞)`, charted by the shifted log `ln(value - lower)` (issue\n#190: e.g. a transform shape parameter whose admissible set is bounded below at a value\nother than `0`). `Positive` is the `lower = 0` case, kept as its own variant so existing\npackages keep their canonical form.",
+          "properties": {
+            "greater_than": {
+              "properties": {
+                "lower": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lower"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "greater_than"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The open half-line `(-∞, upper)`, charted by the reflected log `ln(upper - value)` (issue\n#109: an upper-only bounded parameter, the mirror image of `GreaterThan`).",
+          "properties": {
+            "less_than": {
+              "properties": {
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "less_than"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Redraw": {
       "additionalProperties": false,

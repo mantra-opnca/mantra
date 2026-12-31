@@ -146,8 +146,11 @@ chart coordinate.
 
 ### Fitting
 
-`mantra fit` fits a FREM package with every single-level optimizer: `rtr` (the default), `rbfgs`,
-`bfgs`, `lbfgs`, `natural-gradient`, `fisher` and `euclidean`.
+`mantra fit` fits a FREM package with every marginal optimizer: `rtr` (the default), `rbfgs`,
+`bfgs`, `lbfgs`, `natural-gradient`, `fisher`, `euclidean`, the population searches, and
+`joint-simultaneous`, which carries the effects in its non-centered state there. The EM, variational,
+sampling and first-order stages take one too, each in its own document;
+`validation/optimizer_capabilities` lists every pair.
 
 - **The chart.** The FREM block is the joint log-Cholesky chart's coordinates past the response
   block, plus the free means. Its units are each covariate coordinate's marginal standard
@@ -156,7 +159,8 @@ chart coordinate.
 - **The metric block.** The FREM block's metric is the complete-data Fisher information of
   `z | w` summed over the subjects' patterns (`mantra-fit`'s `frem_metric.rs`). It shapes a step
   and is reported as nothing.
-- **Refused.** `joint_simultaneous` and the adaptive Gauss-Hermite objective are refused by name.
+- **Refused.** The adaptive Gauss-Hermite objective, the group LASSO (a FREM block has no
+  coefficients to shrink) and `npag` are refused by name.
 - **What the fit reports.** The fit's evaluation carries a `frem` declaration: the objective is
   `joint_observed_data`, the covariates are listed with their transforms, and the summed covariate
   density is given. A subject's `covariate_density_nll` is the part of its term that does not
@@ -264,10 +268,17 @@ predictive.
   stochastically. A categorical cell table, an ordinal covariate and a `same` replica are refused
   by name;
 - the `iterative-two-stage`, `saem`, `importance-em` and `importance-sampling` stages (issue #308,
-  `docs/saem.md` "Scope"), for continuous baseline covariates: the complete data are the effects and
-  the covariates together, so a missing covariate enters by its conditional mean and covariance. The
-  EM stages refuse an ordinal covariate, a `same` replica and a held covariance, and a
-  categorical cell table; the importance evaluation takes both;
+  `docs/saem.md` "Scope"), for continuous baseline covariates and, since issue #494, categorical
+  ones under the general location model and ordinal ones under the latent threshold model: the
+  complete data are the effects, the covariates and the cell together, so a missing covariate enters
+  by its conditional mean and covariance, a missing category by its cells' probabilities, and a
+  recorded ordinal level by its interval's truncated moments (`docs/iterative-two-stage.md`,
+  "Categorical FREM covariates" and "Ordinal FREM covariates"). The EM stages refuse a `same`
+  replica and a held covariance;
+- the `full-fisher-rao-trust-region` stage under `FirstOrderGaussianContinuous` (issue #494,
+  `docs/first-order-recovery.md`), for continuous baseline covariates: the records and the observed
+  covariates as one Gaussian law linearized at zero effects. Categorical and ordinal covariates are
+  refused by name, and so is every covariate under the conditional and prior-moment laws;
 - `frem construct`, `report`, `simulate` and `predict`;
 - `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a `frem simulate` report only: uncorrected,
   under either experiment; under `joint` the drawn covariates are checked as their own variables, and a

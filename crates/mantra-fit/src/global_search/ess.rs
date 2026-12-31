@@ -44,6 +44,19 @@ pub struct LocalSolve {
     pub failure: Option<String>,
 }
 
+impl LocalSolve {
+    /// A fit that returned no point, with why.
+    pub(super) fn failed(failure: String) -> Self {
+        Self {
+            point: None,
+            objective: None,
+            converged: false,
+            iterations: 0,
+            failure: Some(super::objective::truncate(failure)),
+        }
+    }
+}
+
 /// A local optimizer the search runs from its points (`EssSpec::local`).
 pub trait LocalSolver: Sync {
     fn solve(&self, start: &[f64]) -> LocalSolve;

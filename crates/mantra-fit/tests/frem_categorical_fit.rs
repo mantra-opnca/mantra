@@ -307,6 +307,19 @@ fn oracle_objective(fitted: &mantra_model::ScientificModel, subjects: &[Subject]
         .sum::<f64>()
 }
 
+/// `parameters` as one group under the penalty `lambda` (issue #494).
+fn penalized(parameters: &[&str], lambda: f64) -> FitConfig {
+    FitConfig {
+        group_lasso: Some(Box::new(
+            serde_json::from_value(json!({
+                "groups": [{"id": "coefficients", "parameters": parameters}], "lambda": lambda
+            }))
+            .unwrap(),
+        )),
+        ..config()
+    }
+}
+
 #[test]
 fn the_default_fit_converges_to_the_exact_joint_likelihood_and_bfgs_agrees() {
     let subjects = subjects(150);
@@ -456,4 +469,105 @@ fn the_importance_evaluation_is_the_exact_sum_over_cells() {
     for threads in [2, 8] {
         assert_eq!(run(threads).subjects, found.subjects);
     }
+}
+
+/// Fails under: a refusal of every FREM plan, a penalized fit whose likelihood is not the exact
+/// joint one at the point it reports, or a penalty accepted on a covariate's own distribution. A
+/// level shift of a response effect is a coefficient: held out, the fit is `rtr`'s without it.
+#[test]
+fn a_level_shift_is_shrunk_and_a_covariates_own_distribution_is_not() {
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    let subjects = subjects(150);
+    let (plan, population) = setup(&subjects);
+    let shifts = ["D_B_E1", "D_A_E1"];
+    let lasso = |parameters: &[&str], lambda: f64| {
+        fit_with_optimizer(
+            OptimizerKind::GroupLasso,
+            &plan,
+            &population,
+            &policy(),
+            &penalized(parameters, lambda),
+        )
+    };
+    let rtr = |plan: &ExecutableModelPlan| {
+        let fit = fit_with_optimizer(OptimizerKind::Rtr, plan, &population, &policy(), &config())
+            .unwrap();
+        assert!(fit.converged, "{:?}", fit.boundary_diagnostics);
+        fit
+    };
+    let free = lasso(&shifts, 0.0).unwrap();
+    let reference = rtr(&plan);
+    assert!(free.converged, "{:?}", free.boundary_diagnostics);
+    assert!((free.objective - reference.objective).abs() < 1e-5);
+
+    let shrunk = lasso(&shifts, 2.0).unwrap();
+    let record = shrunk.group_lasso.as_deref().unwrap();
+    assert!(shrunk.converged, "{:?}", shrunk.boundary_diagnostics);
+    let exact = oracle_objective(&shrunk.model, &subjects);
+    assert!((record.components.likelihood - exact).abs() < 1e-8 * exact.abs());
+    let length = free.group_lasso.as_deref().unwrap().groups[0].norm;
+    assert!(record.groups[0].norm > 0.0 && record.groups[0].norm < length);
+
+    let out = lasso(&shifts, 1e3).unwrap();
+    let record = out.group_lasso.as_deref().unwrap();
+    assert!(out.converged && record.groups[0].zeroed);
+    let request = HeldParameterRequest::new(
+        shifts
+            .iter()
+            .map(|id| HeldTarget::Parameter {
+                id: mantra_types::SemanticId((*id).into()),
+            })
+            .collect(),
+    );
+    let held = plan
+        .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+        .unwrap();
+    let without = rtr(&held);
+    assert!((record.components.likelihood - without.objective).abs() < 1e-5);
+
+    for id in ["MU_WT", "L_B"] {
+        let error = lasso(&[id], 1.0).unwrap_err().to_string();
+        assert!(
+            error.contains(id) && error.contains("distribution of a FREM covariate"),
+            "{error}"
+        );
+    }
+}
+
+/// The joint step on a FREM cell table (issue #494). The model is linear in the effects, so the
+/// Laplace log-determinant does not depend on them and the step's own stationary point is the
+/// marginal optimum. Fails under a covariate term left out of the blocks or of the
+/// log-determinant, or a cell a subject cannot be in given a share.
+#[test]
+fn the_joint_step_reaches_the_exact_optimum() {
+    let subjects = subjects(150);
+    let (plan, population) = setup(&subjects);
+    let rtr =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    let joint = fit_with_optimizer(
+        OptimizerKind::JointSimultaneous,
+        &plan,
+        &population,
+        &policy(),
+        &config(),
+    )
+    .unwrap();
+    assert!(joint.converged, "{:?}", joint.iterations.last());
+    assert!(
+        joint.optimizer.contains("latent_coordinates=non-centered"),
+        "{}",
+        joint.optimizer
+    );
+    assert!(
+        (joint.objective - rtr.objective).abs() < 1e-5,
+        "{} against rtr's {}",
+        joint.objective,
+        rtr.objective
+    );
+    let oracle = oracle_objective(&joint.model, &subjects);
+    assert!(
+        (joint.objective - oracle).abs() < 1e-7 * oracle.abs(),
+        "{} against the dense elimination's {oracle}",
+        joint.objective
+    );
 }

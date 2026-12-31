@@ -32,6 +32,16 @@
 //!    the observation term reads the predictions alone
 //!    (`mantra_engine::residual_term::ResidualTerm::reads_predictions_alone`, issue #480).
 //!
+//! Where a subject's data are more than its records' term (a FREM plan's covariates, a population
+//! mixture's classes, records that read Omega; issue #494), steps 2 and 3 draw from conditionals
+//! that leave part of them out. Such a plan walks those coordinates in step 4 as well
+//! ([`LayerMove`]), each proposal scored by the whole target: the covariances' with the effects
+//! held, a mu-referenced coefficient's with the effects sheared against it, any other fixed
+//! effect's (one that a single class reads, one that the package corrects by a cell of Omega) with
+//! each subject's effects moved as its conditional mode moves with it at the start, the class
+//! weights' and FREM's own. A mixture whose classes share one covariance keeps step 2: its classes are given the
+//! effects, and Omega is not in their term.
+//!
 //! Every random walk's scale adapts during the warm-up only. A numerically failed proposal is a
 //! rejection that is counted and named, never a draw. A proposal of zero density is an ordinary
 //! rejection, counted as `zero_density`; that includes one refused for zero residual variance far
@@ -45,15 +55,21 @@
 
 use std::collections::BTreeMap;
 
+use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::conditional_sampler::{
-    adapt_scale, subject_whitening, sweep_together, ChainOfSubject, ConditionalChain, KernelCounts,
-    SweepKey, SweepSettings,
+    adapt_scale, data_term, subject_whitening, sweep_together, ChainOfSubject, ConditionalChain,
+    KernelCounts, SweepKey, SweepSettings,
 };
 use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_engine::residual_term::{HeldPredictions, ResidualTerm};
 use mantra_engine::{ode_batch, KeyedRng};
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
+use mantra_information::{
+    population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached as laplace_closure,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached as mixture_closure,
+    theta_parameter_names, SubjectSensitivityMap,
+};
 use mantra_model::{cholesky, ExecutableModelPlan, ParameterDomain, SemanticId};
 use mantra_types::{math, MantraError, Result};
 use schemars::JsonSchema;
@@ -321,6 +337,65 @@ struct Blocks {
     /// The walked coordinates that score held predictions: the residual parameters, where the plan
     /// allows it.
     rescored: Vec<usize>,
+    /// What each of `walk` moves beside its coordinate, where the walk scores the whole target;
+    /// empty on a plan whose subjects' data are their records alone.
+    layers: Vec<LayerMove>,
+}
+
+/// What a walked coordinate moves beside itself where a proposal is scored by the whole target.
+#[derive(Debug, Clone, Default)]
+struct LayerMove {
+    /// Each subject's displacement of its effects per unit of the coordinate's step. It is fixed
+    /// before the first draw, so the move keeps volume and is its own reverse under the opposite
+    /// step: a symmetric proposal whatever the displacement is, which decides only how far a
+    /// step can go. With the effects held, effects the records determine well would hold the
+    /// coordinate too.
+    shear: Option<Vec<Vec<f64>>>,
+    /// Whether the coordinate moves the effects' covariance, which re-expresses their state.
+    covariance: bool,
+}
+
+/// Each subject's `d eta_hat / d theta` at the target's own plan, `[subject][effect][theta]`, by the
+/// Laplace closures the fitters step with: over a mixture its classes' by their posterior shares
+/// there. A subject whose closure fails has zeros, which hold its effects.
+fn mode_sensitivities(target: &PosteriorTarget) -> Vec<Vec<Vec<f64>>> {
+    let plan = target.plan();
+    let (q, policy) = (plan.eta_dimension(), target.policy());
+    let dimension = theta_parameter_names(plan).len();
+    let population = target.population();
+    let of_subject = |subject: &SubjectEvents| -> Result<Vec<Vec<f64>>> {
+        let alone = SegmentedPopulation {
+            subjects: vec![subject.clone()],
+            total_records: subject.events.len(),
+            declarations: population.declarations.clone(),
+        };
+        let mut mean = vec![vec![0.0; dimension]; q];
+        let mut add = |share: f64, of: &SubjectSensitivityMap| {
+            for (row, by) in mean.iter_mut().zip(of.values().flatten()) {
+                for (value, s) in row.iter_mut().zip(by) {
+                    *value += share * s;
+                }
+            }
+        };
+        if plan.population_mixture.is_none() {
+            add(1.0, &laplace_closure(plan, &alone, policy, None)?.2);
+        } else {
+            let (closure, sensitivities, _) = mixture_closure(plan, &alone, policy, None)?;
+            // One subject's: `expected_subjects` is its posterior share of the class.
+            for class in &closure.class_contributions {
+                if let Some(of) = sensitivities.get(&class.class) {
+                    add(class.expected_subjects, of);
+                }
+            }
+        }
+        Ok(mean)
+    };
+    mantra_exec::map(Axis::Subject, &population.subjects, |subject| {
+        of_subject(subject)
+            .ok()
+            .filter(|rows| rows.iter().flatten().all(|v| v.is_finite()))
+            .unwrap_or_else(|| vec![vec![0.0; dimension]; q])
+    })
 }
 
 /// Whether moving `id`'s mu-reference value by `d` moves its fit chart coordinate by exactly `d`
@@ -357,6 +432,15 @@ impl Blocks {
         let fixed = layout.theta_range(ParameterBlockKind::Fixed);
         let residual = layout.theta_range(ParameterBlockKind::Residual);
         let omega = layout.theta_range(ParameterBlockKind::Omega);
+        let layered = target.has_layers();
+        let mixture = plan.population_mixture.as_ref();
+        // Whether a subject's data term moves with Omega while its effects are held.
+        let omega_in_data = plan.frem().is_some()
+            || !plan.free_omega_cell_reads().is_empty()
+            || mixture.is_some_and(|mixture| {
+                let mut classes = mixture.classes.iter();
+                classes.any(|class| !class.random_effect_covariance_overrides.is_empty())
+            });
         let factors = prior.resolved_factors();
         let read_by = |index: usize| -> usize {
             (0..factors.len())
@@ -378,7 +462,8 @@ impl Blocks {
                 continue;
             };
             let coordinates = prior.factor_indices(f).to_vec();
-            if !density.held.is_empty()
+            if omega_in_data
+                || !density.held.is_empty()
                 || !plan.omega_replicas.is_empty()
                 || coordinates.iter().any(|&c| read_by(c) != 1)
             {
@@ -393,7 +478,7 @@ impl Blocks {
         }
         let omega_walk: Vec<usize> = omega
             .clone()
-            .filter(|c| !exact.iter().any(|unit| unit.coordinates.contains(c)))
+            .filter(|c| !omega_in_data && !exact.iter().any(|u| u.coordinates.contains(c)))
             .collect();
 
         // 3. The mu-referenced coefficients whose fit chart moves with their mu-reference.
@@ -407,6 +492,9 @@ impl Blocks {
         let free_fixed = plan.free_fixed_parameter_ids();
         let mut columns = Vec::new();
         let mut coordinates = Vec::new();
+        let mut shears: BTreeMap<usize, Vec<Vec<f64>>> = BTreeMap::new();
+        let classes = design.classes();
+        let exact_shear = plan.frem().is_none() && mixture.is_none();
         for (index, column) in MeanRegression::columns(plan, &design)?.iter().enumerate() {
             let Some(position) = free_fixed.iter().position(|id| *id == column.coefficient) else {
                 continue;
@@ -422,9 +510,23 @@ impl Blocks {
             } else {
                 slope_one(plan, &column.coefficient, &|v| v, &|c| c)
             };
-            if keeps {
+            if keeps && exact_shear {
                 columns.push(index);
                 coordinates.push(fixed.start + position);
+            } else if keeps {
+                // Where every class reads the coefficient alike, one displacement holds every
+                // individual parameter.
+                let of_subject = column.values.chunks(classes);
+                if of_subject.clone().all(|v| v.iter().all(|x| *x == v[0])) {
+                    let displaced = |v: &[f64]| {
+                        let mut displacement = vec![0.0; plan.eta_dimension()];
+                        displacement[column.effect] = -v[0];
+                        displacement
+                    };
+                    shears
+                        .entry(fixed.start + position)
+                        .or_insert_with(|| of_subject.map(displaced).collect());
+                }
             }
         }
         let mean = (!columns.is_empty()).then_some(MeanBlock {
@@ -434,11 +536,38 @@ impl Blocks {
         });
 
         // 4. Everything else.
-        let walk: Vec<usize> = fixed
+        if layered && plan.eta_dimension() > 0 {
+            let others: Vec<usize> = (fixed.clone())
+                .filter(|c| !coordinates.contains(c) && !shears.contains_key(c))
+                .collect();
+            if !others.is_empty() {
+                let sensitivities = mode_sensitivities(target);
+                for c in others {
+                    let of_subject = sensitivities
+                        .iter()
+                        .map(|rows| rows.iter().map(|row| row[c]).collect());
+                    shears.insert(c, of_subject.collect());
+                }
+            }
+        }
+        let mut walk: Vec<usize> = fixed
             .chain(residual.clone())
             .filter(|c| !coordinates.contains(c))
             .collect();
-        let rescored = if ResidualTerm::reads_predictions_alone(plan) {
+        let mut layers = Vec::new();
+        if layered {
+            let covariances = if omega_in_data { omega } else { 0..0 };
+            let frem = layout.theta_order_range(ParameterBlockKind::Frem);
+            walk.extend(covariances.clone().chain(frem));
+            walk.extend(layout.theta_order_range(ParameterBlockKind::MixtureWeights));
+            layers = (walk.iter())
+                .map(|c| LayerMove {
+                    shear: shears.remove(c),
+                    covariance: covariances.contains(c),
+                })
+                .collect();
+        }
+        let rescored = if !layered && ResidualTerm::reads_predictions_alone(plan) {
             walk.iter()
                 .copied()
                 .filter(|c| residual.contains(c))
@@ -452,6 +581,7 @@ impl Blocks {
             mean,
             walk,
             rescored,
+            layers,
         })
     }
 
@@ -733,12 +863,17 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
 
     /// `sum_i 1/2 |L^-1 eta_i|^2 + (N/2) ln|Omega|` for the effects `eta` under `whitening`.
     fn latent_term(&self, whitening: &PriorWhitening, eta: &[Vec<f64>]) -> Result<f64> {
+        let z = eta.iter().map(|eta_i| whitening.coordinates(eta_i));
+        Ok(self.latent_term_of(whitening, &z.collect::<Result<Vec<_>>>()?))
+    }
+
+    /// [`Self::latent_term`] of the effects' whitened states.
+    fn latent_term_of(&self, whitening: &PriorWhitening, z: &[Vec<f64>]) -> f64 {
         let mut sum = Accumulator::scalar(self.order());
-        for eta_i in eta {
-            let z = whitening.coordinates(eta_i)?;
-            sum.add(&(0.5 * z.iter().map(|v| v * v).sum::<f64>()));
+        for z_i in z {
+            sum.add(&(0.5 * z_i.iter().map(|v| v * v).sum::<f64>()));
         }
-        Ok(sum.finish() + 0.5 * eta.len() as f64 * whitening.prior_log_determinant())
+        sum.finish() + 0.5 * z.len() as f64 * whitening.prior_log_determinant()
     }
 
     fn prior_term(&self, population: &[f64]) -> Result<f64> {
@@ -1258,6 +1393,96 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         self.adapt(walked, accepted, adapting);
     }
 
+    /// 4. The random walk where a proposal is scored by the whole target ([`LayerMove`]): the data
+    ///    term of every subject, the effects' law and the prior.
+    fn walk_layers(&mut self, iteration: usize, adapting: bool) -> Result<()> {
+        let (target, blocks) = (self.target, self.blocks);
+        let solver = target.policy().generic_ode_solver;
+        let subjects = &target.population().subjects;
+        let mut rng = self.stream(iteration, "walk");
+        let mut whitening = subject_whitening(&target.plan_at_population(&self.state.population)?)?;
+        let mut states: Vec<Vec<f64>> = self.state.chains.iter().map(|c| c.z.clone()).collect();
+        let mut current = self.observation_sum()
+            + self.latent_term_of(&whitening, &states)
+            + self.prior_term(&self.state.population)?;
+        for (w, (&index, layer)) in blocks.walk.iter().zip(&blocks.layers).enumerate() {
+            let walked = blocks.omega_walk.len() + w;
+            let step = self.state.walk_scales[walked] * rng.sample_standard_normal();
+            let uniform = rng.sample_uniform();
+            let mut population = self.state.population.clone();
+            population[index] += step;
+            self.state.counts.walk.proposed += 1;
+            let point = target.plan_at_population(&population).and_then(|plan| {
+                let to = if layer.covariance {
+                    subject_whitening(&plan)?
+                } else {
+                    whitening.clone()
+                };
+                let moved = if layer.covariance || layer.shear.is_some() {
+                    let moved = states.iter().enumerate().map(|(i, z)| {
+                        let mut eta = whitening.latent(z);
+                        if let Some(displacements) = &layer.shear {
+                            for (value, by) in eta.iter_mut().zip(&displacements[i]) {
+                                *value += by * step;
+                            }
+                        }
+                        to.coordinates(&eta)
+                    });
+                    moved.collect::<Result<Vec<_>>>()?
+                } else {
+                    states.clone()
+                };
+                Ok((plan, to, moved))
+            });
+            let evaluated = match point {
+                Ok((plan, to, moved)) => {
+                    let mut read = read_populations(target, &[&plan], |_, i, plan_i| {
+                        data_term(plan_i, &subjects[i], &to, &moved[i], solver)
+                    })?;
+                    let terms = read.pop().expect("one plan's terms");
+                    terms.and_then(|terms| {
+                        let mut sum = Accumulator::scalar(self.order());
+                        for term in &terms {
+                            sum.add(term);
+                        }
+                        let value = sum.finish()
+                            + self.latent_term_of(&to, &moved)
+                            + self.prior_term(&population)?;
+                        Ok((terms, to, moved, value))
+                    })
+                }
+                Err(error) => Err(error),
+            };
+            let accepted = match evaluated {
+                Ok((terms, to, moved, value))
+                    if value.is_finite() && math::ln(uniform) < current - value =>
+                {
+                    for ((chain, term), z) in self.state.chains.iter_mut().zip(terms).zip(&moved) {
+                        chain.observation_nll = term;
+                        chain.z.clone_from(z);
+                    }
+                    self.state.population = population;
+                    (whitening, states, current) = (to, moved, value);
+                    self.state.counts.walk.accepted += 1;
+                    true
+                }
+                Ok((_, _, _, value)) => {
+                    if value == f64::INFINITY {
+                        self.state.counts.walk.zero_density += 1;
+                    }
+                    false
+                }
+                Err(error) => {
+                    self.state.counts.walk.failed += 1;
+                    self.fail("walk", error.to_string());
+                    false
+                }
+            };
+            self.adapt(walked, accepted, adapting);
+        }
+        Ok(())
+    }
+
     /// Step 5: the hyperparameters of the prior's hierarchical factors (issue #379), given the
     /// coefficients alone (no data pass): drawn exactly where the conditional has a sampler (the
     /// Bayesian group LASSO's scales, and its rate under the conjugate gamma), walked one at a
@@ -1463,6 +1688,12 @@ fn sweep_walks(
         return Ok(());
     };
     if blocks.walk.is_empty() {
+        return Ok(());
+    }
+    if !blocks.layers.is_empty() {
+        of_each(chains, ended, |_, chain| {
+            chain.walk_layers(iteration, adapting).map(Some)
+        });
         return Ok(());
     }
     // Every subject's effects, which the walk holds.

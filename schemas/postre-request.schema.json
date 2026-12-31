@@ -551,6 +551,204 @@
         }
       ]
     },
+    "CoordinateRange": {
+      "description": "[`CoordinateRange`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]`, the parameter's own values, or variances. A `null` side is open.",
+          "properties": {
+            "natural": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "natural"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]`, natural values less the start's. A `null` side is open.",
+          "properties": {
+            "natural_offset": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "natural_offset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` on the coordinate's chart (a log, a logit, a factor entry). A `null` side is\nopen.",
+          "properties": {
+            "chart": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "chart"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]`, chart values less the start's. A `null` side is open.",
+          "properties": {
+            "chart_offset": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "chart_offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CovariateChart": {
       "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
       "oneOf": [
@@ -3017,17 +3215,11 @@
           "type": "number"
         },
         "limits": {
-          "additionalProperties": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "maxItems": 2,
-            "minItems": 2,
-            "type": "array"
+          "description": "Declared limits, each of a named shared axis, in place of both rules.",
+          "items": {
+            "$ref": "#/$defs/SharedLimit"
           },
-          "description": "Declared `[lower, upper]` chart limits by coordinate label, in place of both rules.",
-          "type": "object"
+          "type": "array"
         },
         "standard_errors": {
           "default": 4.0,
@@ -3038,6 +3230,23 @@
       },
       "required": [
         "coordinates"
+      ],
+      "type": "object"
+    },
+    "SharedLimit": {
+      "additionalProperties": false,
+      "description": "How far one shared axis reaches: a parameter or a random effect's variance, and a range that\nstates its scale.",
+      "properties": {
+        "range": {
+          "$ref": "#/$defs/CoordinateRange"
+        },
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget"
+        }
+      },
+      "required": [
+        "target",
+        "range"
       ],
       "type": "object"
     },
@@ -3060,22 +3269,22 @@
         },
         {
           "additionalProperties": false,
-          "description": "The coordinates with these labels (`log_Q`, `omega_log_cholesky_0_0`, ...).",
+          "description": "These parameters, and these random effects' variances or factor entries.",
           "properties": {
             "kind": {
               "const": "named",
               "type": "string"
             },
-            "labels": {
+            "targets": {
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/CoordinateTarget"
               },
               "type": "array"
             }
           },
           "required": [
             "kind",
-            "labels"
+            "targets"
           ],
           "type": "object"
         }

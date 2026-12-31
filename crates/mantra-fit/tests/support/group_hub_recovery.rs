@@ -591,6 +591,9 @@ pub struct GroupExactOracleResult {
     pub reference_nll: f64,
     pub laplace_nll: f64,
     pub design_matrix_max_abs_kernel_mismatch: f64,
+    /// The linear plan and the data the two values are of.
+    pub plan: ExecutableModelPlan,
+    pub population: SegmentedPopulation,
 }
 
 struct Rng(u64);
@@ -788,6 +791,8 @@ pub fn exact_group_reference(
         reference_nll,
         laplace_nll: closure.objective,
         design_matrix_max_abs_kernel_mismatch: max_design_check,
+        plan,
+        population,
     }
 }
 

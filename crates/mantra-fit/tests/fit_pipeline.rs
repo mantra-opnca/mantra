@@ -462,9 +462,40 @@ fn a_structured_stage_is_an_ordinary_structured_fit_from_the_transferred_package
     }
 }
 
+/// A recovery stage on a group-level plan hands its estimates to the structure's own fitter
+/// (issue #494): each stage ran on the groups as units, under the package's own parameters.
+#[test]
+fn recovery_stages_run_before_the_marginal_stage_of_a_group_level_plan() {
+    let group = package_at("fixtures/one_compartment_iv_bolus_group_only.model.json");
+    let population = population("fixtures/one_compartment_iv_bolus_group_iov.events.json");
+    for stage in [first_order_stage(3), iterative_two_stage_stage(2)] {
+        let mut stage = stage;
+        stage.continuation = ContinuationPolicy::AllowFiniteSeed;
+        stage.config.allow_fewer_subjects_than_omega_coordinates = true;
+        let id = stage.id.clone();
+        let mut laplace = laplace_stage("laplace", Some(&id));
+        laplace.config.max_iterations = 1;
+        laplace.config.allow_fewer_subjects_than_omega_coordinates = true;
+        let result = run_pipeline(
+            &group,
+            &population,
+            &RuntimePolicy::default(),
+            &request(vec![stage, laplace]),
+            &compile,
+        )
+        .unwrap_or_else(|error| panic!("{id}: {error}"));
+        assert_eq!((result.ran, result.failed), (2, 0), "{id}");
+        let ids = |stage: &str| -> Vec<_> {
+            let model = &result.stage(stage).unwrap().header.model;
+            model.random_effects.iter().map(|b| b.id.clone()).collect()
+        };
+        assert_eq!(ids(&id), ids("laplace"), "{id}");
+    }
+}
+
 /// A stage not defined for the plan's structure is refused by name before any stage runs
-/// (issue #315): the conditional and prior-moment laws are single-level, every recovery stage is refused on a group-level plan, and the structured
-/// settings are refused where nothing reads them.
+/// (issue #315): the conditional and prior-moment laws are single-level, NPAG has no meaning over
+/// groups, and the structured settings are refused where nothing reads them.
 #[test]
 fn a_stage_not_defined_for_the_structure_is_refused_before_any_stage_runs() {
     let occasion = package_at("fixtures/one_compartment_oral_iov_formulation.model.json");
@@ -484,20 +515,15 @@ fn a_stage_not_defined_for_the_structure_is_refused_before_any_stage_runs() {
             .to_string();
             assert!(error.contains(needle), "{needle}: {error}");
         };
+    let mut npag = first_order_stage(5);
+    npag.id = "npag".into();
+    npag.optimizer = OptimizerKind::Npag;
+    npag.config.population_objective = PopulationObjective::DiscreteMixingContinuous;
     refuse(
         &group,
         &group_population,
-        vec![
-            iterative_two_stage_stage(5),
-            laplace_stage("laplace", Some("its")),
-        ],
-        "iterative-two-stage is not defined for group-level plans",
-    );
-    refuse(
-        &group,
-        &group_population,
-        vec![first_order_stage(5), laplace_stage("laplace", Some("fo"))],
-        "full-fisher-rao-trust-region is not defined for group-level plans",
+        vec![npag, laplace_stage("laplace", Some("npag"))],
+        "npag is not defined for group-level plans",
     );
     let mut conditional = first_order_stage(5);
     conditional.config.population_objective =

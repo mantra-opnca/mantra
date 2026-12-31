@@ -5033,6 +5033,16 @@
       "additionalProperties": false,
       "description": "A population parameter split into one parameter per mixture class.",
       "properties": {
+        "ids": {
+          "description": "The class parameters' ids, in class order; `<parameter>_<class>` where left out.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "parameter": {
           "type": "string"
         },
@@ -9190,10 +9200,21 @@
         },
         {
           "additionalProperties": false,
-          "description": "Adds a peripheral compartment. A `one_compartment_linear` becomes the\n`mammillary_linear` with one peripheral that has the same central disposition and dose\nhandling; a `mammillary_linear` gains one more peripheral. Each new parameter is read\nthrough an individual parameter `<id>_i` with no random effect.",
+          "description": "Adds a peripheral compartment. A `one_compartment_linear` becomes the\n`mammillary_linear` with one peripheral that has the same central disposition and dose\nhandling; a `mammillary_linear` gains one more peripheral. Each new parameter is read\nthrough an individual parameter with no random effect: `individuals` names the clearance's\nand the volume's, which are `<id>_i` where it is left out.",
           "properties": {
             "clearance": {
               "$ref": "#/$defs/NewParameter"
+            },
+            "individuals": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": [
+                "array",
+                "null"
+              ]
             },
             "kind": {
               "const": "add_peripheral",
@@ -10070,10 +10091,19 @@
         },
         {
           "additionalProperties": false,
-          "description": "Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta\nper occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level\n`block` with `variance` and tied to the first by `same`, the parameter multiplied by\n`exp` of their sum, and the `iov_lumped` declaration that masks each record to its own\noccasion's eta under `rule`. Each eta is a group of its own in the block's covariance\nstructure, declared if the block has none, so it covaries with nothing (issue #506).",
+          "description": "Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta\nper occasion group, `effects` in occasion order or, where they are not named,\n`<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level\n`block` with `variance` and tied to the first by `same`, the parameter multiplied by\n`exp` of their sum, and the `iov_lumped` declaration that masks each record to its own\noccasion's eta under `rule`. Each eta is a group of its own in the block's covariance\nstructure, declared if the block has none, so it covaries with nothing (issue #506).",
           "properties": {
             "block": {
               "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
             },
             "id": {
               "type": "string"
@@ -10231,6 +10261,13 @@
               },
               "type": "array"
             },
+            "block": {
+              "description": "The subject-level block the effects start in a model that has none: `<curve>_IIV` where\nit is left out. A model with a subject-level block takes the effects into it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "clock": {
               "$ref": "#/$defs/Expression",
               "description": "A clock leaf (`{\"op\": \"time\", \"unit\": ...}`, `time_since`, ...)."
@@ -10313,7 +10350,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Introduces a population mixture (issue #176: a mixture's class count is a tuning axis):\nclasses `classes`, in order, with `weights`. Each parameter in `split` becomes one\nparameter per class, `<parameter>_<class>` with the class's value and the parameter's unit,\ndomain and role. Every read of the parameter becomes a `mixture_select` over the classes,\nthe last class the final branch, and the parameter itself is removed. A model that has a\nmixture, a parameter that no expression reads, or one a relation names is refused by name.",
+          "description": "Introduces a population mixture (issue #176: a mixture's class count is a tuning axis):\nclasses `classes`, in order, with `weights`. Each parameter in `split` becomes one\nparameter per class, by the ids it names or `<parameter>_<class>`, with the class's value and the parameter's unit,\ndomain and role. Every read of the parameter becomes a `mixture_select` over the classes,\nthe last class the final branch, and the parameter itself is removed. A model that has a\nmixture, a parameter that no expression reads, or one a relation names is refused by name.",
           "properties": {
             "classes": {
               "items": {

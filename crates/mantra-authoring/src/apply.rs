@@ -614,6 +614,7 @@ fn add_occasion_effect(
     typed::with_package(document, |_| Ok(()))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn add_iov_lumped(
     document: &mut Value,
     declaration: &str,

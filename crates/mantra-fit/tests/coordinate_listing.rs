@@ -4,6 +4,7 @@
 use mantra_fit::coordinate_listing::{model_coordinates, LimitsOf};
 use mantra_fit::{global_search::GlobalSearchRequest, ConventionalTrustRegion};
 use mantra_model::{ExecutableModelPlan, ModelPackage};
+use mantra_types::math::{exp, ln};
 use serde_json::{json, Value};
 
 /// The oral model with its declared ids replaced, so that nothing can be read from their spelling.
@@ -66,7 +67,7 @@ fn a_coordinate_is_listed_by_what_it_moves_whatever_it_is_called() {
     let clearance = row(&misleading, &json!({"kind": "parameter", "id": "log_CL"}));
     assert_eq!(clearance["scale"], "log scale");
     near(&clearance["natural_start"], 4.0);
-    near(&clearance["chart_start"], 4.0_f64.ln());
+    near(&clearance["chart_start"], ln(4.0));
     assert_eq!(clearance["unit"], 1.0);
     assert!(clearance.get("limits").is_none());
 }
@@ -87,7 +88,7 @@ fn a_box_is_shown_on_both_scales_low_side_first() {
     assert_eq!(listing["limits_of"], "conventional_trust_region");
     let clearance = &row(&listing, &json!({"kind": "parameter", "id": "CL"}))["limits"];
     near(&clearance["chart"][0], 0.0);
-    near(&clearance["chart"][1], 3.0_f64.ln());
+    near(&clearance["chart"][1], ln(3.0));
     near(&clearance["natural"][1], 3.0);
     assert_eq!(clearance["start_inside"], false, "4 is above 3");
     let volume = &row(&listing, &json!({"kind": "parameter", "id": "V"}))["limits"];
@@ -97,7 +98,7 @@ fn a_box_is_shown_on_both_scales_low_side_first() {
         volume["chart"][0].is_null(),
         "the low side in V is the high side on its chart"
     );
-    near(&volume["chart"][1], 90.0_f64.ln());
+    near(&volume["chart"][1], ln(90.0));
     assert_eq!(volume["start_inside"], true);
 }
 
@@ -121,8 +122,8 @@ fn a_search_s_box_is_listed_and_what_a_fit_refuses_is_refused() {
     let listing = listed(&plan, LimitsOf::Search(&request));
     assert_eq!(listing["limits_of"], "global_search");
     let limits = &row(&listing, &named)["limits"];
-    near(&limits["natural"][0], 4.0 * (-1.0_f64).exp());
-    near(&limits["natural"][1], 4.0 * 2.0_f64.exp());
+    near(&limits["natural"][0], 4.0 * exp(-1.0));
+    near(&limits["natural"][1], 4.0 * exp(2.0));
 
     let unknown = search(
         json!({"kind": "parameter", "id": "CLEARANCE"}),

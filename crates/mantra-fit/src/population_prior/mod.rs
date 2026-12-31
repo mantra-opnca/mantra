@@ -8,10 +8,12 @@
 
 pub(crate) mod bound;
 pub mod conversion;
+pub(crate) mod dirichlet;
 pub mod document;
 pub(crate) mod families;
 pub mod inverse_wishart;
 pub(crate) mod linear;
+pub(crate) mod ordered_normal;
 pub mod policy;
 pub mod posterior;
 pub mod predictive;

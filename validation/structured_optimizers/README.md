@@ -30,8 +30,13 @@ Computed at `e3c36d9ea3` (clean tree), 14 threads, a budget of 600 iterations, o
   every candidate scored cold by the structure's own objective, polished by a fit of the
   structure's fitter (`crates/mantra-fit/src/global_search/structured.rs`). Here each is polished
   by `rtr` over a box of the fixed effects and the structure's own variance coordinate.
-- `joint-simultaneous` is not built for a structured plan: the mode searches it would replace are
-  12% of an occasion fit's iteration at K = 181 (issue #193). Its refusal says so.
+- **`joint-simultaneous`** steps the plan's single-level form, a subject with an effect per occasion
+  and a group as one unit (`crates/mantra-fit/src/joint_structured.rs`, issue #494). The point it ends
+  at is reported by the structure's own fitter. Its stationary point is its own, near the marginal
+  optimum and not on it, as on a single-level plan.
+- **`ess`** runs the structure's own fitter as its local fit.
+- `group-lasso` runs on every structure too, but minimizes another objective, so it is not compared
+  here: `crates/mantra-fit/tests/group_lasso_structured.rs`.
 
 The cohorts are the synthetic cohorts the structured fitters' recovery tests use
 (`crates/mantra-fit/tests/support/structured_cohorts.rs`), every variance well inside its cone, and

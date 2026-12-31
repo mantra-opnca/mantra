@@ -281,6 +281,19 @@ fn oracle_objective(fitted: &mantra_model::ScientificModel, subjects: &[Subject]
         .sum()
 }
 
+/// `parameters` as one group under the penalty `lambda` (issue #494).
+fn penalized(parameters: &[&str], lambda: f64) -> FitConfig {
+    FitConfig {
+        group_lasso: Some(Box::new(
+            serde_json::from_value(json!({
+                "groups": [{"id": "coefficients", "parameters": parameters}], "lambda": lambda
+            }))
+            .unwrap(),
+        )),
+        ..config()
+    }
+}
+
 #[test]
 fn the_default_fit_converges_to_the_exact_joint_likelihood() {
     let subjects = subjects(120);
@@ -592,4 +605,125 @@ mod em_stages {
         assert_eq!(one, run(2));
         assert_eq!(one, run(8));
     }
+}
+
+/// Issue #494: a coefficient outside the FREM section is penalized as on any plan.
+#[test]
+fn a_coefficient_beside_the_frem_section_is_shrunk() {
+    let subjects = subjects(120);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let lasso = |id: &str, lambda: f64| {
+        fit_with_optimizer(
+            OptimizerKind::GroupLasso,
+            &plan,
+            &population,
+            &policy(),
+            &penalized(&[id], lambda),
+        )
+    };
+    let reference =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    let free = lasso("R2", 0.0).unwrap();
+    assert!(free.converged, "{:?}", free.boundary_diagnostics);
+    assert!((free.objective - reference.objective).abs() < 1e-5);
+    let shrunk = lasso("R2", 2.0).unwrap();
+    assert!(shrunk.converged, "{:?}", shrunk.boundary_diagnostics);
+    let norm = |fit: &mantra_fit::FitResult| fit.group_lasso.as_deref().unwrap().groups[0].norm;
+    assert!(norm(&shrunk) > 0.0 && norm(&shrunk) < norm(&free));
+    let exact = oracle_objective(&shrunk.model, &subjects);
+    let likelihood = shrunk.group_lasso.as_deref().unwrap().components.likelihood;
+    assert!((likelihood - exact).abs() < 1e-8 * exact.abs());
+    let error = lasso("MU_WT", 1.0).unwrap_err().to_string();
+    assert!(
+        error.contains("distribution of a FREM covariate"),
+        "{error}"
+    );
+}
+
+/// Issue #494: with a linear-Gaussian likelihood and Gaussian covariates each subject's posterior
+/// is Gaussian, so the structured bound is the joint marginal and its minimum the exact optimum.
+/// A bound that left out the covariates' density, or an Omega step from the effects' second moment
+/// alone (which the joint factor's covariate rows also read), would end elsewhere.
+#[test]
+fn the_variational_bound_reaches_the_exact_joint_optimum() {
+    use mantra_fit::variational::PopulationOptimizer;
+    use mantra_fit::{
+        fit_variational, PopulationObjective, VariationalPolicy, VariationalSchedule,
+    };
+    let subjects = subjects(24);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let rtr =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    for schedule in [
+        VariationalSchedule::Profiled { posterior_steps: 4 },
+        VariationalSchedule::Alternating {
+            posterior_steps: 4,
+            population_steps: 1,
+            population_optimizer: PopulationOptimizer::Lbfgs,
+            closed_form: true,
+        },
+    ] {
+        let request = FitConfig {
+            population_objective: PopulationObjective::GaussianVariationalBound,
+            variational: Some(VariationalPolicy {
+                schedule,
+                iterations: 250,
+                draws: 40,
+                gradient_tolerance: 1e-4,
+                ..VariationalPolicy::default()
+            }),
+            ..config()
+        };
+        let fit = fit_variational(&plan, &population, &policy(), &request).unwrap();
+        let exact = oracle_objective(&fit.model, &subjects);
+        let excess = exact - rtr.objective;
+        let gap = fit.training_objective.unwrap() - exact;
+        eprintln!(
+            "{:?}: {excess:.2e} above, gap {gap:.2e}, {:?}",
+            fit.rules.schedule, fit.stop
+        );
+        assert!((-1e-6..1e-2).contains(&excess), "{:?}: {excess}", fit.stop);
+        assert!(
+            gap.abs() < 1e-3,
+            "the bound is {gap} from the exact joint marginal"
+        );
+    }
+}
+
+/// The joint step on a FREM plan (issue #494). The model is linear in the effects, so the
+/// Laplace log-determinant does not depend on them and the step's own stationary point is the
+/// marginal optimum. Fails under a covariate term left out of the blocks or of the
+/// log-determinant.
+#[test]
+fn the_joint_step_reaches_the_exact_optimum() {
+    let subjects = subjects(120);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let rtr =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    let joint = fit_with_optimizer(
+        OptimizerKind::JointSimultaneous,
+        &plan,
+        &population,
+        &policy(),
+        &config(),
+    )
+    .unwrap();
+    assert!(joint.converged, "{:?}", joint.iterations.last());
+    assert!(
+        joint.optimizer.contains("latent_coordinates=non-centered"),
+        "{}",
+        joint.optimizer
+    );
+    assert!(
+        (joint.objective - rtr.objective).abs() < 1e-5,
+        "{} against rtr's {}",
+        joint.objective,
+        rtr.objective
+    );
+    let oracle = oracle_objective(&joint.model, &subjects);
+    assert!(
+        (joint.objective - oracle).abs() < 1e-7 * oracle.abs(),
+        "{} against the dense elimination's {oracle}",
+        joint.objective
+    );
 }

@@ -500,15 +500,15 @@
           "additionalProperties": false,
           "description": "An explicit contrast in the criterion chart.",
           "properties": {
-            "labels": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
             "source": {
               "const": "explicit",
               "type": "string"
+            },
+            "targets": {
+              "items": {
+                "$ref": "#/$defs/CoordinateTarget"
+              },
+              "type": "array"
             },
             "values": {
               "items": {
@@ -520,7 +520,7 @@
           },
           "required": [
             "source",
-            "labels",
+            "targets",
             "values"
           ],
           "type": "object"
@@ -540,6 +540,111 @@
           "required": [
             "source",
             "estimand"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
           ],
           "type": "object"
         }
@@ -708,19 +813,19 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "One fixed-effect chart coordinate (`log_CL`, or a real coefficient itself).",
+          "description": "One estimated structural parameter on the scale it is estimated on: the log of a positive\nparameter, a real coefficient itself.",
           "properties": {
             "kind": {
               "const": "coordinate",
               "type": "string"
             },
-            "label": {
-              "type": "string"
+            "target": {
+              "$ref": "#/$defs/CoordinateTarget"
             }
           },
           "required": [
             "kind",
-            "label"
+            "target"
           ],
           "type": "object"
         },
@@ -1081,13 +1186,13 @@
               "const": "parameter",
               "type": "string"
             },
-            "label": {
-              "type": "string"
+            "target": {
+              "$ref": "#/$defs/CoordinateTarget"
             }
           },
           "required": [
             "kind",
-            "label"
+            "target"
           ],
           "type": "object"
         },
@@ -1594,7 +1699,7 @@
         },
         "local_point": {
           "$ref": "#/$defs/LocalPoint",
-          "description": "The parameter point the information is evaluated at, declared by the request. It must equal\nthe point the model package compiles to (labels in the operator's order and natural values);\na disagreement is an explicit error, never a silent override of either side. A Bayesian or\nrobust criterion's worlds are declared relative to it."
+          "description": "The parameter point the information is evaluated at, declared by the request. It must equal\nthe point the model package compiles to (every coordinate of the operator, by natural value);\na disagreement is an explicit error, never a silent override of either side. A Bayesian or\nrobust criterion's worlds are declared relative to it."
         },
         "operator": {
           "$ref": "#/$defs/OperatorSpec",
@@ -1744,10 +1849,10 @@
     "LabelledMatrix": {
       "additionalProperties": false,
       "properties": {
-        "labels": {
-          "description": "Row and column labels, the criterion chart's coordinate labels, in any order.",
+        "targets": {
+          "description": "What each row and column is about: coordinates of the criterion chart, in any order.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/CoordinateTarget"
           },
           "type": "array"
         },
@@ -1763,7 +1868,7 @@
         }
       },
       "required": [
-        "labels",
+        "targets",
         "values"
       ],
       "type": "object"
@@ -1885,16 +1990,17 @@
     "LocalCoordinate": {
       "additionalProperties": false,
       "properties": {
-        "label": {
-          "type": "string"
-        },
         "natural_value": {
           "format": "double",
           "type": "number"
+        },
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "A parameter, the variance of a random effect, or the covariance of two."
         }
       },
       "required": [
-        "label",
+        "target",
         "natural_value"
       ],
       "type": "object"
@@ -1903,7 +2009,7 @@
       "additionalProperties": false,
       "properties": {
         "coordinates": {
-          "description": "The coordinates in the operator's order: their labels (`log_CL`, `log_SIGMA_ADD`,\n`omega_log_cholesky_1_0`, ...) and the natural value each stands for (the parameter value,\nor for an Omega coordinate the covariance cell `Omega[a][b]` of its row and column).",
+          "description": "Every quantity the operator's information is about, in any order: a parameter's own value,\na random effect's variance, or the covariance of two effects.",
           "items": {
             "$ref": "#/$defs/LocalCoordinate"
           },
@@ -3444,7 +3550,7 @@
           "properties": {
             "interest": {
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/CoordinateTarget"
               },
               "type": "array"
             },
@@ -3465,7 +3571,7 @@
           "properties": {
             "interest": {
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/CoordinateTarget"
               },
               "type": "array"
             },
@@ -3755,6 +3861,94 @@
           "required": [
             "kind",
             "measure"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Dirichlet over a population mixture's fitted class weights (issue #494,\n`docs/population-priors.md` section 19): a density on the weights themselves, with one\nconcentration per class.",
+          "properties": {
+            "concentration": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "Each class's concentration, by its declared id: every class of the mixture, each `> 0`.",
+              "type": "object"
+            },
+            "kind": {
+              "const": "dirichlet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "concentration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Normals on an ordinal FREM covariate's thresholds, restricted to their order (issue #494,\n`docs/population-priors.md` section 19): the density on the thresholds is proportional to\nthe product of the normals where `tau_1 < tau_2 < ...` and zero elsewhere.",
+          "properties": {
+            "kind": {
+              "const": "ordered_normal",
+              "type": "string"
+            },
+            "mean": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "parameters": {
+              "description": "Every threshold of one covariate, in order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "sd": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "mean",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Independent `normal(0, sd)` on the loadings of ordinal FREM covariates' latent coordinates\n(issue #494, `docs/population-priors.md` section 19): the entries of each one's row of the\njoint factor left of its diagonal, which is one. They are the latent coordinate's regression\ncoefficients on the standardized effects and the covariates before it.",
+          "properties": {
+            "effects": {
+              "description": "The ordinal covariates' effects in the FREM block.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "latent_loadings",
+              "type": "string"
+            },
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "effects",
+            "sd"
           ],
           "type": "object"
         },
@@ -6821,7 +7015,7 @@
       ]
     }
   },
-  "$id": "mantra.experimental-design-request/v1alpha2",
+  "$id": "mantra.experimental-design-request/v1alpha3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -6868,7 +7062,11 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.experimental-design-request/v1alpha2"
+      "description": "The last listed version is the one to write; an earlier one is read.",
+      "enum": [
+        "mantra.experimental-design-request/v1alpha2",
+        "mantra.experimental-design-request/v1alpha3"
+      ]
     },
     "search": {
       "$ref": "#/$defs/SearchSpec",

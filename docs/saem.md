@@ -206,7 +206,7 @@ The stage is never authoritative in a pipeline; a marginal-integral stage after 
 ### Scope
 
 Plans whose subjects are independent: single-level ones, and since issue #308 ones with occasion
-effects, with `iov_lumped` and with a FREM block of continuous covariates.
+effects, with `iov_lumped` and with a FREM block of continuous or categorical covariates.
 
 - **Occasion effects.** The stage runs on the plan's single-level form
   (`expectation_maximization/occasion_replicas.rs`): with $G$ the most occasions any subject has,
@@ -216,22 +216,42 @@ effects, with `iov_lumped` and with a FREM block of continuous covariates.
   every subject's records are scored by the occasion evaluator and by this form at latent vectors
   that tell the occasions apart, and a plan the two score differently is refused by name. The
   result's `model` is in the package's own form (Omega and Pi); `single_level_form` says that its
-  trace and effects are not. Period effects and a held Pi are refused.
+  trace and effects are not. Period effects inside the occasions are carried the same way, a copy for
+  each of the most periods of any subject (issue #494); a held Pi or Rho is refused.
 - **FREM.** The complete data are the effects and the covariates' coordinates together
   (`expectation_maximization/frem.rs`). A draw of the effects, whose target holds the observed
   covariates' density, is completed by the missing covariates' exact conditional normal law, mean
   and covariance both, and the shared M-step updates the joint covariance and the covariate means.
-  Refused: a categorical cell table (the cells are a mixture), an ordinal covariate (its latent
-  coordinate is observed as an interval, whose conditional moments have no closed form), `same`
-  replicas and held covariances beside covariates.
+  Categorical covariates (issue #494) are a mixture over the cells: the chains sample the effects
+  with the cell summed out, over the cells the subject's observed categories allow, each with its own
+  density of the observed covariates; every state is then a point of each such cell, weighted by its
+  probability (`docs/iterative-two-stage.md`, "Categorical FREM covariates"). The stationarity test
+  is undecided there, as on any mixture. Ordinal covariates under the latent threshold model (issue
+  #494) are seen as intervals of their latent coordinates: a state is completed by those coordinates'
+  mean and covariance given the effects and the intervals, a truncated normal law's, and the M-step
+  moves the thresholds too (`docs/iterative-two-stage.md`, "Ordinal FREM covariates"). The
+  stationarity test is undecided there as well. Refused: `same` replicas and held covariances beside
+  covariates.
 
-Group effects are refused because the subjects of a group are independent only given the group's
-effects: the chains, the statistics and the standard errors are per subject. The other structural
+- **Group effects (issue #494).** The subjects of a group are independent only given its effects, so
+  the group is the unit: one subject of the single-level form, whose latent vector holds each member's
+  effects, each of its occasions' and each tier's, with every level's covariance shared by `same`
+  replicas (`expectation_maximization/group_units.rs`). Each member's records are scored by the
+  package's own model at its part of that vector (`mantra_engine::subject_unit`). Before any work the
+  form is held to the group evaluator as an occasion plan's is. A group with fewer members, occasions
+  or instances than the largest draws the spare effects from their prior. Chains and streams are keyed
+  by the group's label, a failed subject fails its group by name, and each level's covariance needs as
+  many draws of its effects as it has free coordinates.
+
+A population prior names the package's own effects and blocks on every structure, and an
+inverse-Wishart on a level counts each of its copies as a draw. The other structural
 refusals are the iterative two-stage stage's, in the same words
 (`expectation_maximization::refuse_unsupported_for`): a mixture class with a covariance of its own, residual-effect bindings above the subject
-level and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). A free `omega` cell read by an expression (issue #97) is refused with its reason: the records
-then depend on Omega once the effects are given, and the closed-form Omega step would leave that out.
-Before issue #308 the stage's guard let such a plan through and dropped the term without saying so.
+level and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). A free `omega` cell read by an expression
+(issue #97) is taken since issue #494: the surrogate then moves Omega with every other free
+coordinate (`docs/iterative-two-stage.md`, "Omega read in an expression"), and a declared annealing
+raises the variances it returns. It is refused beside a FREM block, whose covariate rows the
+surrogate does not move.
 
 **Population mixtures** (issue #308). The chains sample the effects' distribution with the class
 summed out, so no label switches and no chain is stuck in one. Each state is then a point of every
@@ -343,8 +363,8 @@ In a pipeline the stage starts from its source's model, as any stage does, so `s
 stage is an evaluation, not a fit: it is never converged and never authoritative, and a pipeline
 of the two names no authoritative fit. Its scope is wider than the EM stages': it also takes mixture
 classes with their own covariances and FREM's categorical and ordinal covariates (one integral per class), a free `omega` read
-and model-triggered events on any plan, because it reads values alone. Group and period effects,
-and residual-effect bindings above the subject level are refused by name; an effect held at zero is taken out of the model first (issue #494). Its records are whatever the observation term scores,
+and model-triggered events on any plan, because it reads values alone. Residual-effect
+bindings above the subject level are refused by name; an effect held at zero is taken out of the model first (issue #494). Its records are whatever the observation term scores,
 censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
 agrees with an independent quadrature of the exact marginal likelihood within its standard error
 (issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate

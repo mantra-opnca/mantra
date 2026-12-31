@@ -74,21 +74,28 @@ pub(crate) struct RunPopulationPrior {
 }
 
 impl RunPopulationPrior {
-    /// The fit's prior, when it declares one.
+    /// The fit's prior, when it declares one. `initial` is the package's own plan: a stage that
+    /// runs a structured plan in its single-level form (issue #494) resolves the prior's effects
+    /// and blocks on the package, whose chart coordinates are the form's, in the form's order.
     pub(crate) fn of(config: &FitConfig, initial: &ExecutableModelPlan) -> Result<Option<Self>> {
         let Some(document) = &config.population_prior else {
             return Ok(None);
         };
         let resolved = Arc::new(ResolvedPopulationPrior::resolve(document, initial)?);
-        let layout = crate::read_coordinates(initial)?;
-        let bound =
-            BoundPopulationPrior::bind(Arc::clone(&resolved), layout.layout(), VectorOrder::Chart)?;
+        let layout = crate::geometric_uncertainty::layout_of(initial)?;
+        let bound = BoundPopulationPrior::bind(Arc::clone(&resolved), &layout, VectorOrder::Chart)?;
         Ok(Some(Self { resolved, bound }))
     }
 
     /// `-log pi` at a plan.
     pub(crate) fn value_at(&self, model: &ExecutableModelPlan) -> Result<f64> {
         self.bound.value(&crate::read_coordinates(model)?.to_vec())
+    }
+
+    /// Each factor's `-log pi` at a plan.
+    pub(crate) fn factor_values_at(&self, model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+        self.bound
+            .factor_values(&crate::read_coordinates(model)?.to_vec())
     }
 }
 
@@ -156,15 +163,39 @@ pub fn validate_population_size(
     population: &SegmentedPopulation,
     config: &FitConfig,
 ) -> Result<()> {
+    validate_size_of(initial, initial, population, config)
+}
+
+/// [`validate_population_size`] of `initial`, the single-level form of the package's plan `named`.
+fn validate_size_of(
+    named: &ExecutableModelPlan,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: &FitConfig,
+) -> Result<()> {
     let omega_dimension = initial.omega_coordinate_dimension();
-    let prior = RunPopulationPrior::of(config, initial)?;
+    let prior = RunPopulationPrior::of(config, named)?;
     let omega_held_by_prior = prior
         .as_ref()
         .is_some_and(|prior| prior.resolved.covers_omega_properly(omega_dimension));
-    if population.subjects.len() < omega_dimension
-        && !omega_held_by_prior
-        && !config.allow_fewer_subjects_than_omega_coordinates
-    {
+    let refuses = !omega_held_by_prior && !config.allow_fewer_subjects_than_omega_coordinates;
+    // Issue #494: where a subject is a group, each level's covariance is held against that level's
+    // own draws.
+    if let Some(form) = mantra_engine::subject_unit::of(initial) {
+        let short = (form.levels().iter()).find(|level| level.draws < level.coordinates);
+        return match short.filter(|_| refuses) {
+            None => Ok(()),
+            Some(level) => Err(MantraError::Validation(format!(
+                "the {} level's covariance has {} free log-Cholesky coordinates and the \
+                 population only {} draws of its effects; its estimation is not well-posed with \
+                 fewer draws than free parameters (declare \
+                 `allow_fewer_subjects_than_omega_coordinates`, \
+                 `--allow-fewer-subjects-than-omega-coordinates`, to fit it all the same)",
+                level.level, level.coordinates, level.draws
+            ))),
+        };
+    }
+    if population.subjects.len() < omega_dimension && refuses {
         return Err(MantraError::Validation(format!(
             "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
              population has only {} subjects; population Omega/residual estimation is not \
@@ -251,22 +282,36 @@ impl<'a> FitRunContext<'a> {
         policy: &'a RuntimePolicy,
         config: &'a FitConfig,
     ) -> Result<Self> {
-        validate_population_size(initial, population, config)?;
-        Self::begin(initial, population, policy, config, true)
+        Self::start_of(initial, initial, population, policy, config)
     }
 
-    /// [`Self::start`] for a stage that moves no parameter: any number of subjects has a value at
-    /// the point given, so a held-out sample smaller than Omega's coordinates is scored.
-    pub(crate) fn start_evaluation(
+    /// [`Self::start`] on `initial`, the single-level form of the package's plan `named` (or that
+    /// plan itself), which a population prior is resolved on.
+    pub(crate) fn start_of(
+        named: &ExecutableModelPlan,
         initial: &ExecutableModelPlan,
         population: &'a SegmentedPopulation,
         policy: &'a RuntimePolicy,
         config: &'a FitConfig,
     ) -> Result<Self> {
-        Self::begin(initial, population, policy, config, false)
+        validate_size_of(named, initial, population, config)?;
+        Self::begin(named, initial, population, policy, config, true)
+    }
+
+    /// [`Self::start`] for a stage that moves no parameter: any number of subjects has a value at
+    /// the point given, so a held-out sample smaller than Omega's coordinates is scored.
+    pub(crate) fn start_evaluation(
+        named: &ExecutableModelPlan,
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a FitConfig,
+    ) -> Result<Self> {
+        Self::begin(named, initial, population, policy, config, false)
     }
 
     fn begin(
+        named: &ExecutableModelPlan,
         initial: &ExecutableModelPlan,
         population: &'a SegmentedPopulation,
         policy: &'a RuntimePolicy,
@@ -287,7 +332,7 @@ impl<'a> FitRunContext<'a> {
         }
 
         let omega_dimension = initial.omega_coordinate_dimension();
-        let prior = RunPopulationPrior::of(config, initial)?;
+        let prior = RunPopulationPrior::of(config, named)?;
         let selection = crate::entry_selection::RunEntrySelection::of(config);
         let omega_held_by_prior = prior
             .as_ref()
@@ -426,7 +471,7 @@ impl<'a> FitRunContext<'a> {
             Some(prior) => Some(Box::new(prior.resolved.record(
                 &self.evaluation.objective_name,
                 self.likelihood_objective(),
-                &prior.resolved.factor_values_at_plan(&self.model)?,
+                &prior.factor_values_at(&self.model)?,
             ))),
             None => None,
         };

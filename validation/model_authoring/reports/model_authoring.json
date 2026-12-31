@@ -704,6 +704,73 @@
     "review": {
       "claims": [
         {
+          "claim": "each parameter says the scale a fit steps it on and its start there",
+          "holds": true,
+          "evidence": {
+            "parameters": [
+              {
+                "id": "CL",
+                "estimated_on": "log scale",
+                "start_on_that_scale": 1.3862943611198906
+              },
+              {
+                "id": "V",
+                "estimated_on": "log scale",
+                "start_on_that_scale": 2.995732273553991
+              },
+              {
+                "id": "Ka",
+                "estimated_on": "log scale",
+                "start_on_that_scale": 0.1823215567939546
+              },
+              {
+                "id": "SIGMA_ADD",
+                "estimated_on": "square-root scale",
+                "start_on_that_scale": 0.22360679774997896
+              },
+              {
+                "id": "SIGMA_PROP",
+                "estimated_on": "square-root scale",
+                "start_on_that_scale": 0.31622776601683794
+              }
+            ]
+          }
+        },
+        {
+          "claim": "a box in the model's units is shown on both scales, an open side as open",
+          "holds": true,
+          "evidence": {
+            "limits": {
+              "CL": {
+                "chart": [
+                  0.0,
+                  1.5040773967762742
+                ],
+                "natural": [
+                  1.0,
+                  4.5
+                ],
+                "start_inside": true
+              },
+              "V": {
+                "chart": [
+                  null,
+                  3.2188758248682006
+                ],
+                "natural": [
+                  null,
+                  24.999999999999996
+                ],
+                "start_inside": true
+              },
+              "Ka": null,
+              "SIGMA_ADD": null,
+              "SIGMA_PROP": null,
+              "null": null
+            }
+          }
+        },
+        {
           "claim": "every variance is reported as a variance with its standard deviation, every covariance with its correlation",
           "holds": true,
           "evidence": {
@@ -876,7 +943,7 @@
       "examples_that_compile": 30,
       "holds": true
     },
-    "claims_total": 45,
+    "claims_total": 47,
     "claims_failed": 0
   }
 }

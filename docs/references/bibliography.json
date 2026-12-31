@@ -8212,6 +8212,37 @@
         "checked_on": "2026-12-30",
         "pending_reason": "paywalled: Elsevier (Comput Methods Programs Biomed); no abstract in the Crossref record; need PDF"
       }
+    },
+    {
+      "key": "liu1998",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Liu",
+          "given": "C."
+        },
+        {
+          "family": "Rubin",
+          "given": "D. B."
+        },
+        {
+          "family": "Wu",
+          "given": "Y. N."
+        }
+      ],
+      "title": "Parameter expansion to accelerate EM: the PX-EM algorithm",
+      "container": "Biometrika",
+      "year": 1998,
+      "volume": "85",
+      "issue": "4",
+      "pages": "755-770",
+      "doi": "10.1093/biomet/85.4.755",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-31",
+        "pending_reason": "text not read: Oxford University Press; need PDF. Crossref lists the first author alone."
+      }
     }
   ]
 }

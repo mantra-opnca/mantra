@@ -203,6 +203,68 @@ fn optimum(
     }
 }
 
+fn variational(schedule: mantra_fit::VariationalSchedule) -> FitConfig {
+    FitConfig {
+        variational: Some(mantra_fit::VariationalPolicy {
+            schedule,
+            iterations: 400,
+            draws: 40,
+            gradient_tolerance: 1e-4,
+            ..mantra_fit::VariationalPolicy::default()
+        }),
+        ..config(PopulationObjective::GaussianVariationalBound)
+    }
+}
+
+/// Issue #494: with a linear-Gaussian likelihood each subject's posterior is Gaussian, so the
+/// structured bound is the marginal and its minimum the exact optimum, on an occasion plan and
+/// under either way of moving the population. A start or an Omega step that took the replicas'
+/// basis for the plan's lower factor would leave the posteriors of the later occasions wrong and
+/// the bound above the marginal.
+#[test]
+fn the_variational_bound_reaches_the_exact_optimum_with_occasion_effects() {
+    use mantra_fit::variational::PopulationOptimizer;
+    use mantra_fit::{fit_variational, VariationalSchedule};
+    let (subjects, population) = data(24);
+    let plan = plan();
+    let best = exact(&optimum(&plan, &population), &subjects);
+    for schedule in [
+        VariationalSchedule::Profiled { posterior_steps: 4 },
+        VariationalSchedule::Alternating {
+            posterior_steps: 4,
+            population_steps: 1,
+            population_optimizer: PopulationOptimizer::Lbfgs,
+            closed_form: true,
+        },
+    ] {
+        let fit = fit_variational(&plan, &population, &policy(4), &variational(schedule)).unwrap();
+        let excess = exact(&fit.model, &subjects) - best;
+        // The run's own draws have the noise's first two moments, so this one has no Monte Carlo
+        // error where the observation term is quadratic.
+        let gap = fit.training_objective.unwrap() - exact(&fit.model, &subjects);
+        let closing = fit.objective.unwrap() - exact(&fit.model, &subjects);
+        assert!(closing.abs() < 4.0 * fit.objective_standard_error.unwrap());
+        eprintln!(
+            "{:?}: {excess:.2e} above, bound gap {gap:.2e}, {:?}",
+            fit.rules.schedule, fit.stop
+        );
+        assert!((-1e-6..1e-3).contains(&excess), "{:?}: {excess}", fit.stop);
+        assert!(gap.abs() < 1e-4, "the bound is {gap} from the marginal");
+        // The package's own form, coordinates and names.
+        assert_eq!(fit.model.random_effects.len(), 2);
+        assert!(fit.single_level_form.is_some());
+        assert_eq!(
+            fit.parameters,
+            mantra_information::theta_parameter_names(&plan)
+        );
+        // A subject without a third occasion keeps the prior of the effect it does not have.
+        let last = &fit.posteriors.last().unwrap();
+        let absent = last.mean.len() - 1;
+        assert!(last.mean[absent].abs() < 1e-3, "{:?}", last.mean);
+        assert!((last.covariance[absent][absent] - 1.0).abs() < 1e-3);
+    }
+}
+
 /// The marginal optimum is a fixed point of the stage's exact M-step only where the copies of one
 /// occasion block share their covariance and a subject's absent occasion adds its prior alone.
 #[test]
@@ -248,6 +310,77 @@ fn the_importance_evaluation_is_the_exact_likelihood() {
         "{value} (se {error}) against {direct}"
     );
     assert_eq!(found.model, plan.model);
+}
+
+/// Issue #494: a prior names the package's blocks, which the single-level form does not have. With an
+/// inverse-Wishart on each level and a scalar prior the exact M-step's fixed point is the structured
+/// fitter's posterior mode. Fails if the occasion block's prior is dropped or counted once per
+/// occasion, if its copies are not all counted as draws, or if a level reads the other's prior.
+#[test]
+fn a_prior_on_each_level_has_the_structured_fitters_mode_as_its_fixed_point() {
+    let (_, population) = data(24);
+    let plan = plan();
+    let prior: mantra_fit::population_prior::PopulationPriorDocument =
+        serde_json::from_value(json!({
+            "schema_version": "mantra.population-prior/v1alpha1",
+            "factors": [
+                {"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_A", "ETA_B"],
+                 "input": {"convention": "mode", "matrix": [[0.4, 0.0], [0.0, 0.05]], "df": 20.0}},
+                {"kind": "inverse_wishart", "block": "IOV", "effects": ["KAPPA_B"],
+                 "input": {"convention": "mode", "matrix": [[0.4]], "df": 30.0}},
+                {"kind": "scalar", "parameter": "A", "measure": "natural",
+                 "family": {"kind": "normal", "mean": 9.0, "dispersion": {"sd": 0.05}}}
+            ]
+        }))
+        .unwrap();
+    let with = |config: FitConfig| FitConfig {
+        population_prior: Some(Box::new(prior.clone())),
+        ..config
+    };
+    let marginal = with(FitConfig {
+        max_iterations: 100,
+        gradient_tolerance: 1e-7,
+        ..FitConfig::default()
+    });
+    let fit = |config: &FitConfig| {
+        let settings = &Default::default();
+        match mantra_fit::fit_any(
+            OptimizerKind::Rtr,
+            &plan,
+            &population,
+            &policy(4),
+            config,
+            settings,
+        ) {
+            Ok(mantra_fit::AnyFitResult::Occasion(fit)) => fit.model.clone(),
+            other => panic!("an occasion fit: {:?}", other.err()),
+        }
+    };
+    let mode = fit(&marginal);
+    let start = plan.with_model_values(mode.clone()).unwrap();
+    let step = |config: &FitConfig| {
+        let moved = fit_iterative_two_stage(&start, &population, &policy(4), config).unwrap();
+        moved.iterations[0].chart_change.expect("an iteration")
+    };
+    let change = step(&with(two_stage(1)));
+    assert!(change < 1e-4, "the posterior mode moved by {change}");
+    // The prior is what holds it there: the likelihood's own step leaves it.
+    assert!(step(&two_stage(1)) > 1e-2);
+    // Every evaluator of the form reads the same prior value.
+    let evaluated = mantra_fit::evaluate_importance_sampling(
+        &start,
+        &population,
+        &policy(4),
+        &with(config(PopulationObjective::ImportanceSamplingContinuous)),
+    )
+    .unwrap();
+    let record = evaluated.population_prior.unwrap();
+    let direct =
+        mantra_fit::population_prior::population_prior_term_at_plan(&prior, &start).unwrap();
+    assert!(
+        (record.components.population_prior - direct.value).abs()
+            < 1e-10 * direct.value.abs().max(1.0)
+    );
 }
 
 #[test]

@@ -14,6 +14,7 @@
 //! only after both points are scored by one evaluation (`importance-sampling`).
 
 mod amortized;
+mod basis;
 mod encoder;
 mod encoder_tape;
 pub mod family;

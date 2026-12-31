@@ -174,6 +174,10 @@ pub struct SupportDistributionResult {
     /// the moments are in the package's own form.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_zero_form: Option<String>,
+    /// How a plan's occasion effects were integrated (issue #494): they are no coordinate of the
+    /// support, and their covariance in `model` is a shared parameter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion_integral: Option<super::occasions::OccasionIntegralReport>,
 }
 
 impl SupportDistributionResult {

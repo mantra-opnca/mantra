@@ -170,6 +170,35 @@ fn plan_chart_order(
     Ok(same(&order).then_some(order))
 }
 
+/// What each coordinate of a problem's `point` moves, in the problem's own order: `structure`'s
+/// chart of `plan`, whose coordinates `point` must be.
+pub(crate) fn plan_chart_coordinates(
+    structure: mantra_engine::LatentStructure,
+    plan: &ExecutableModelPlan,
+    point: &[f64],
+) -> Result<Vec<mantra_model::chart_coordinate::ChartCoordinate>> {
+    use crate::global_search::SearchChart;
+    let chart = crate::global_search::structured::StructuredChart {
+        structure,
+        base: plan,
+    };
+    let coordinates = chart.chart_coordinates()?;
+    let order = plan_chart_order(&chart, point)?.filter(|order| order.len() == coordinates.len());
+    let Some(order) = order else {
+        return Err(MantraError::Validation(format!(
+            "this fit steps {} coordinates that are not the plan's {} chart coordinates",
+            point.len(),
+            coordinates.len()
+        )));
+    };
+    let mut placed: Vec<_> = order.into_iter().zip(coordinates).collect();
+    placed.sort_by_key(|(at, _)| *at);
+    Ok(placed
+        .into_iter()
+        .map(|(_, coordinate)| coordinate)
+        .collect())
+}
+
 /// What `structure`'s chart of `plan` calls coordinate `index` of a problem's `point`, or its
 /// place where the point is not that chart's coordinates.
 pub(crate) fn plan_coordinate_name(
@@ -1259,6 +1288,12 @@ impl<S: LatentClosure> crate::structured_line_search::StructuredLineSearchProble
         match self.latent_structure() {
             Some(structure) => plan_coordinate_name(structure, &self.model, &self.point, index),
             None => format!("chart coordinate {index}"),
+        }
+    }
+    fn chart_coordinates(&self) -> Result<Vec<mantra_model::chart_coordinate::ChartCoordinate>> {
+        match self.latent_structure() {
+            Some(structure) => plan_chart_coordinates(structure, &self.model, &self.point),
+            None => Err(crate::structured_line_search::no_plan_chart()),
         }
     }
 }

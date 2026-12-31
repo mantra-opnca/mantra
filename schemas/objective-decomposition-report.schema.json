@@ -978,7 +978,7 @@
         },
         {
           "const": "penalized_proximal",
-          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\npath is the declared objective at the initial and at the final point.",
+          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\ndeclared objective may rise along the path. A single-level fit records the initial and the\nfinal point; a structured one every point it adopted.",
           "type": "string"
         }
       ]

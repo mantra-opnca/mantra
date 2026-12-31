@@ -16,7 +16,7 @@ use crate::variational::posterior_search::{slack, ARMIJO};
 use crate::{FitConfig, OptimizerKind};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::KeyedRng;
-use mantra_information::{theta_parameter_names, MovingBasis};
+use mantra_information::MovingBasis;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{math, MantraError, Result};
 use serde::{Deserialize, Serialize};
@@ -571,7 +571,7 @@ fn fit_in_region(
     let evidence = (request.evidence_draws > 0)
         .then(|| evidence(&objective, &psi, &last.state, request))
         .transpose()?;
-    let names = theta_parameter_names(initial);
+    let names = crate::geometric_uncertainty::coordinate_labels_of(initial)?;
     let mean = &last.state.global[..objective.field_dimension()];
     Ok(FieldFit {
         objective: request.prior.objective().into(),

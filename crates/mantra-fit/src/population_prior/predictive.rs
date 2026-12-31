@@ -10,6 +10,7 @@
 
 use super::bound::{BoundPopulationPrior, VectorOrder};
 use super::families::ScalarKind;
+use super::ordered_normal::OrderedNormalDensity;
 use super::resolve::{PriorVariable, ResolvedFactor, ResolvedPopulationPrior};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::rng::KeyedRng;
@@ -326,6 +327,28 @@ fn draw_one(
             }
             ResolvedFactor::InverseWishart { density, .. } => {
                 draw_inverse_wishart(density, &mut rng)?
+            }
+            ResolvedFactor::Dirichlet { density, .. } => {
+                density.draw(|alpha| rng.sample_gamma(alpha))
+            }
+            ResolvedFactor::OrderedNormal { density, .. } => {
+                let mut tries = 0;
+                loop {
+                    let thresholds: Vec<f64> = (density.mean.iter().zip(&density.sd))
+                        .map(|(mean, sd)| mean + sd * normal(&mut rng))
+                        .collect();
+                    if let Some(chart) = OrderedNormalDensity::chart(&thresholds) {
+                        break chart;
+                    }
+                    tries += 1;
+                    *rejections += 1;
+                    if tries >= MAX_REJECTIONS {
+                        return Err(MantraError::Validation(format!(
+                            "population prior: {MAX_REJECTIONS} draws of factor {index} all had \
+                             thresholds out of order"
+                        )));
+                    }
+                }
             }
             ResolvedFactor::Shrinkage { prior, .. } => {
                 let (beta, a) = prior.draw(&mut rng)?;

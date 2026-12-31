@@ -19,6 +19,8 @@
       "value": 4.0,
       "unit": "L/h",
       "domain": "positive",
+      "estimated_on": "log scale",
+      "start_on_that_scale": 1.3862943611198906,
       "role": "structural",
       "readers": {
         "complete": true,
@@ -46,6 +48,8 @@
       "value": 20.0,
       "unit": "L",
       "domain": "positive",
+      "estimated_on": "log scale",
+      "start_on_that_scale": 2.995732273553991,
       "role": "structural",
       "readers": {
         "complete": true,
@@ -73,6 +77,8 @@
       "value": 1.2,
       "unit": "1/h",
       "domain": "positive",
+      "estimated_on": "log scale",
+      "start_on_that_scale": 0.1823215567939546,
       "role": "structural",
       "readers": {
         "complete": true,
@@ -100,6 +106,8 @@
       "value": 0.05,
       "unit": "mg/L",
       "domain": "nonnegative",
+      "estimated_on": "square-root scale",
+      "start_on_that_scale": 0.22360679774997896,
       "role": "residual",
       "readers": {
         "complete": true,
@@ -118,6 +126,8 @@
       "value": 0.1,
       "unit": "1",
       "domain": "nonnegative",
+      "estimated_on": "square-root scale",
+      "start_on_that_scale": 0.31622776601683794,
       "role": "residual",
       "readers": {
         "complete": true,

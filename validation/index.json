@@ -870,6 +870,12 @@
     "runs": "`just on-demand model-reduction` (about a minute and a half); `cargo test -p mantra-qsp --test reduction`, `-p mantra-manifolds --test second_order_path` and `-p mantra-cli --test reduce_cli` every commit"
   },
   {
+    "dir": "model_text",
+    "evidence": "Models as text (issue #503): every example library package and the golden run bundles' packages written as `.mantra` text by `mantra dsl export`, laid out twice by `mantra dsl fmt`, built back by `mantra dsl build` and compared value by value and by semantic hash, with wrong implementations that must fail.",
+    "tier": "every commit",
+    "runs": "`just model-text` (run by `just validation`; needs the release binary); tests in `cargo test -p mantra-model-text`"
+  },
+  {
     "dir": "multi_endpoint",
     "evidence": "Several continuous endpoints on one structural component (issue #46): each record scored on its own endpoint's error model, exact factorization vs single-endpoint objectives and information, joint derivatives vs finite differences, `generic_ode` vs `matrix_exponential` through third order, CSV binding, per-endpoint diagnostics and attribution, every optimizer and the uncertainty report, occasion paths, the adjoint, the PharmPy adapter and fit recovery.",
     "tier": "every commit",

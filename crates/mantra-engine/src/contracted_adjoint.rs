@@ -156,6 +156,8 @@ fn sweep_refusal(
         "the component has algebraic variables"
     } else if model.has_delays() {
         "the component has delayed states"
+    } else if crate::subject_unit::of(model).is_some() {
+        "each subject is a group whose members are scored one by one"
     } else if model.process_noise().is_some() {
         "the plan has process noise"
     } else if !model.spatial_fields.is_empty() {

@@ -90,21 +90,125 @@
         }
       ]
     },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CoordinateValue": {
       "additionalProperties": false,
       "properties": {
-        "coordinate": {
-          "description": "A chart-coordinate label such as `log_CL`, in the report's `coordinate_labels` order.",
-          "type": "string"
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "The estimated parameter."
         },
         "value": {
-          "description": "The value in that chart coordinate, not the natural scale.",
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/ScaledValue",
+          "description": "Its value, on the scale it states."
         }
       },
       "required": [
-        "coordinate",
+        "target",
         "value"
       ],
       "type": "object"
@@ -151,7 +255,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "The anchor with the listed chart coordinates replaced. Every override names a coordinate of\nthe model's own free fixed-effect chart; nothing else is changed.",
+          "description": "The anchor with the listed parameters replaced. Every override names an estimated fixed\neffect by its id and states the scale of its value; nothing else is changed.",
           "properties": {
             "coordinates": {
               "items": {
@@ -571,6 +675,39 @@
       },
       "type": "object"
     },
+    "ScaledValue": {
+      "description": "[`ScaledValue`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The parameter's own value, or a variance.",
+          "properties": {
+            "natural": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "natural"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The coordinate's value on its chart: a log, a logit, a factor entry.",
+          "properties": {
+            "chart": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "chart"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Threshold": {
       "additionalProperties": false,
       "description": "A threshold is resolved as `max(absolute, relative * lambda_max)`.",
@@ -630,7 +767,7 @@
       "type": "object"
     }
   },
-  "$id": "mantra.identifiability-request/v1alpha1",
+  "$id": "mantra.identifiability-request/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -699,7 +836,11 @@
       "description": "How null/weak subspaces are compared across evaluation points."
     },
     "schema_version": {
-      "const": "mantra.identifiability-request/v1alpha1"
+      "description": "The last listed version is the one to write; an earlier one is read.",
+      "enum": [
+        "mantra.identifiability-request/v1alpha1",
+        "mantra.identifiability-request/v1alpha2"
+      ]
     },
     "thresholds": {
       "$ref": "#/$defs/ThresholdSpec",

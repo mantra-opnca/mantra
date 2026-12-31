@@ -39,7 +39,8 @@ pub enum TraceKind {
     /// objective.
     JointMerit,
     /// A penalized fit (issue #368): its iterations step the objective plus a penalty, so the
-    /// path is the declared objective at the initial and at the final point.
+    /// declared objective may rise along the path. A single-level fit records the initial and the
+    /// final point; a structured one every point it adopted.
     PenalizedProximal,
 }
 

@@ -43,7 +43,7 @@ this page is a **population prior**, and the code says `population_prior` throug
 | Jacobian | never added because of the optimizer's chart; only a `chart`-measure factor is a density on the chart |
 | Where a prior lives | its own analysis-request document `mantra.population-prior/v1alpha1`, referenced by `FitConfig::population_prior` and recorded by digest; never in the model package |
 | Scalar families | `normal`, `lognormal`, `student_t`, `beta`, `inverse_gamma` |
-| Block families | `multivariate_normal` (fixed effects and residual parameters), `inverse_wishart` (a random-effect covariance unit), `network_roughness` (a network output's curvature over its weights, section 15) |
+| Block families | `multivariate_normal` (fixed effects and residual parameters), `inverse_wishart` (a random-effect covariance unit), `network_roughness` (a network output's curvature over its weights, section 15), `dirichlet` (a mixture's class weights), `ordered_normal` and `latent_loadings` (an ordinal FREM covariate; section 19) |
 | Improper | an explicit `flat` factor, recorded; distinct from omission, a broad proper prior and a held parameter |
 | Dispersion | exactly one per factor, family-native; a historical SE is a prior SD only by an explicit, recorded choice |
 | Common strength control | `precision_multiplier` on Gaussian factors only; no tempering, no power prior |
@@ -447,8 +447,10 @@ carry no information on is not refused when a prior informs it: the MAP is defin
 | `rtr` on an occasion-level plan (the occasion fitter) | value, gradient, Hessian and metric over `[fixed; Omega; Pi; Rho; residual]` |
 | `rtr` on a group-, group-chain or group- and occasion-level plan | value, gradient and Hessian of the trust region |
 | `FirstOrderGaussianContinuous`, the conditional and prior-moment laws | the law's score and Fisher information gain the prior's gradient and metric |
-| `iterative-two-stage` | a MAP-EM: the M-step is the conjugate update of each covered Omega group, `(N S + Psi)/(N + nu + q + 1)`, a penalized GLS for the mu-referenced coefficients (Newton on the GLS quadratic plus the prior, one exact step for a Gaussian on their charts), and the prior in the surrogate `Q`; acceptance compares `LaplaceContinuous` plus the prior. An inverse-Wishart on an Omega with `same` replicas has no conjugate update and is refused by name there |
-| `saem` | the same MAP M-step on the averaged statistics (issue #54) |
+| `iterative-two-stage` | a MAP-EM: the M-step is the conjugate update of each covered Omega group, `(N S + Psi)/(N + nu + q + 1)`, a penalized GLS for the mu-referenced coefficients (Newton on the GLS quadratic plus the prior, one exact step for a Gaussian on their charts), and the prior in the surrogate `Q`; acceptance compares `LaplaceContinuous` plus the prior. An inverse-Wishart on a unit repeated by `R` `same` replicas is `(N sum_r S_r + Psi)/(N(1 + R) + nu + q + 1)`, each copy a draw; one on a unit of which only a part is repeated has no conjugate update and is refused by name |
+| `saem`, `importance-em` | the same MAP M-step on their statistics (issues #54, #304) |
+| any of the three on a mixture or a FREM plan (issue #494) | a mixture's weights go to `(n p_k + alpha_k - 1) / (n + sum_k (alpha_k - 1))` under a Dirichlet, `p_k` the subjects' mean class probability, and cell logits to the same term's maximizer under their own factors; an inverse-Wishart over a joint unit takes the conjugate update above. With ordinal covariates, a factor on a covariance, the thresholds or the latent loadings is refused by name: the M-step moves those together by a change of scale the data cannot see and the density can |
+| any of these stages on an occasion- or group-level plan (issue #494) | the prior names the package's own effects and blocks, and is read on the coordinates the plan shares with its single-level form |
 | `variational` (issue #55) | value and gradient added once to the bound, `map(GaussianVariationalBound)` |
 | `importance-sampling` (an evaluation, issue #304) | the prior's value at the point evaluated, added to the estimate and recorded as `map(ImportanceSamplingContinuous)`; nothing moves, so there is no gradient or metric to add |
 
@@ -688,6 +690,57 @@ in every row. The tests named in the last column hold each cell. Unless a path i
 | Prior policies (`mantra prior policy`, section 17) | retain, weaken, release, proper weak target, skeptical deviation, hold, recenter on the chart measure | weakening or releasing a parameter no factor covers, or a factor that is not an untruncated Gaussian; a multiplier outside (0, 1); an added factor on a covered parameter; recentering a typical value whose coefficient has no factor, or a prior on the natural measure; a parameter held twice; `--held-output` without a hold step, and a hold without it | `prior_policy.rs`, `prior_policy_derives_a_recorded_prior_...` |
 | Information share (section 6) | a positive-definite `I_D` and prior curvature | an indefinite either: the share is unavailable by name, never clipped | `information_share.rs` |
 
+
+## 19. FREM blocks and mixture weights (issue #494)
+
+A FREM plan and a population mixture have population coordinates that are neither fixed effects nor a
+response covariance. Each has a factor:
+
+| Coordinates | Factor |
+|---|---|
+| A continuous covariate's mean; a level shift; an ordinal covariate's **first** threshold; a cell logit | `scalar` or `multivariate_normal` on the declared parameter |
+| The joint covariance of response effects and continuous covariates | `inverse_wishart` or `flat` whose `effects` name both, as the FREM block does |
+| All thresholds of one ordinal covariate | `ordered_normal` |
+| An ordinal covariate's latent row of the joint factor | `latent_loadings` |
+| A mixture's fitted class weights | `dirichlet` |
+
+**The joint covariance.** An inverse-Wishart covers a whole unit: every response effect and continuous
+covariate the block's structure puts together. A part of one is refused, because the inverse-Wishart
+on a part of a dense unit is another prior. The unit's log-Cholesky coordinates are Omega's for the
+response rows and the FREM block's for the covariates'; the density is section 8's, unchanged.
+
+**`ordered_normal`** names every threshold of one covariate in order, with a mean and an SD each:
+
+$$
+p(\tau) \propto \prod_t \mathrm{N}(\tau_t \mid m_t, s_t^2) \quad \text{where } \tau_1 < \tau_2 < \cdots .
+$$
+
+It is a density on the thresholds. A sampler adds the Jacobian of the chart they are fitted on,
+$\tau_1$ and the logs of the gaps. The constant of the ordering is not computed for two thresholds or
+more: it moves no estimate and no draw, and the factor is recorded as not normalized.
+
+**`latent_loadings`** puts `normal(0, sd)` on the entries of each named latent row left of its diagonal,
+which is one. An entry is the latent coordinate's regression coefficient on a standardized effect or
+covariate before it, so `sd` is in units of the latent residual SD, and the implied correlation
+$\ell / \sqrt{1 + \ell' \ell}$ stays inside $(-1, 1)$ at any value.
+
+**`dirichlet`** gives one concentration to each class by its id:
+
+$$
+p(\pi) = \frac{\Gamma(\sum_k \alpha_k)}{\prod_k \Gamma(\alpha_k)} \prod_k \pi_k^{\alpha_k - 1} .
+$$
+
+It is a density on the weights. It is refused where the weights are declared rather than fitted, and for
+a FREM block's cell table, whose probabilities have declared logits that take a `scalar` factor each.
+
+```json
+{"kind": "dirichlet", "concentration": {"SLOW": 2, "FAST": 2}}
+{"kind": "ordered_normal", "parameters": ["TAU_1", "TAU_2"], "mean": [-0.5, 0.5], "sd": [1, 1]}
+{"kind": "latent_loadings", "effects": ["L_SEVERITY"], "sd": 1}
+```
+
+`crates/mantra-fit/src/population_prior/ordered_normal.rs` holds the derivatives of the two new
+densities to differences, and `crates/mantra-fit/tests/posterior_layers.rs` the whole posterior's.
 
 ## References
 

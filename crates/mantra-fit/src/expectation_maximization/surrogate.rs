@@ -26,11 +26,13 @@ use mantra_engine::ode_batch::{self, OdeBatchOrder};
 use mantra_engine::residual_term::ResidualTerm;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
+use mantra_manifolds::CovarianceChart;
 use mantra_model::{ExecutableModelPlan, GradingPolicy, RuntimePolicy, SemanticId};
 use mantra_types::{MantraError, Result};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::omega_read::{OmegaMoments, OmegaRead};
 use crate::rtr_core::{ManifoldObjective, ObjectiveEvaluation};
 
 /// The surrogate's name, as a trace or result reports it.
@@ -51,21 +53,37 @@ pub struct SurrogatePoint {
     pub predictions: Option<Arc<[f64]>>,
 }
 
-/// Whether every coordinate the surrogate moves is a residual parameter.
-pub(crate) fn moves_residuals_alone(coordinates: &[SurrogateCoordinate]) -> bool {
-    !coordinates.is_empty() && coordinates.iter().all(|c| c.residual)
+/// The chart block a surrogate coordinate is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurrogateBlock {
+    /// A free fixed effect, on its domain chart.
+    Fixed,
+    /// A free residual parameter, on its log chart.
+    Residual,
+    /// A free coordinate of Omega's log-Cholesky chart, moved here only where the records read
+    /// Omega ([`super::omega_read`]).
+    Omega,
 }
 
-/// A coordinate the surrogate moves: a free fixed effect on its domain chart or a free residual
-/// parameter on its log chart, by its position in the joint derivative's `[fixed; residual]`.
+/// Whether every coordinate the surrogate moves is a residual parameter.
+pub(crate) fn moves_residuals_alone(coordinates: &[SurrogateCoordinate]) -> bool {
+    !coordinates.is_empty()
+        && coordinates
+            .iter()
+            .all(|c| c.block == SurrogateBlock::Residual)
+}
+
+/// A coordinate the surrogate moves, by its position among its block's free coordinates and in the
+/// joint derivative's `[fixed; residual]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurrogateCoordinate {
     pub id: SemanticId,
-    pub residual: bool,
-    /// Index into the free fixed (or free residual) coordinate vector.
+    pub block: SurrogateBlock,
+    /// Index into the block's free coordinate vector.
     pub free_position: usize,
-    /// Index into the joint derivative's theta.
-    pub joint: usize,
+    /// Index into the joint derivative's theta; none for an Omega coordinate, which the records
+    /// are not differentiated in directly.
+    pub joint: Option<usize>,
 }
 
 /// The surrogate at one base plan (the closed form's population values, the E-step's Omega).
@@ -84,6 +102,8 @@ pub struct ConditionalSurrogate<'a> {
     /// A fit's population prior (issue #202), in the chart order of the plan: `Q` gains its value,
     /// gradient and Hessian over the surrogate's coordinates, every other coordinate held.
     prior: Option<crate::population_prior::BoundPopulationPrior>,
+    /// The effects' second moments, where the surrogate moves Omega.
+    omega: Option<OmegaMoments>,
     /// The last point evaluated and what was found there: the maximization starts where
     /// [`Self::leave_zero`] ended.
     last: Option<(Vec<f64>, SurrogateValue)>,
@@ -140,6 +160,7 @@ impl<'a> ConditionalSurrogate<'a> {
             residual_terms,
             evaluations: 0,
             prior: None,
+            omega: None,
             last: None,
         })
     }
@@ -193,24 +214,38 @@ impl<'a> ConditionalSurrogate<'a> {
         self
     }
 
+    /// This surrogate over every free coordinate, Omega's among them, with the effects' own term
+    /// (issue #494): for a plan whose records read a free Omega cell.
+    pub fn over_omega(mut self, moments: OmegaMoments) -> Self {
+        self.coordinates = coordinates_after(&self.base, &[]);
+        self.coordinates
+            .extend(super::omega_read::coordinates(&self.base));
+        self.residual_terms = vec![None; self.points.len()];
+        self.omega = Some(moments);
+        self
+    }
+
     pub fn coordinates(&self) -> &[SurrogateCoordinate] {
         &self.coordinates
     }
 
     /// The surrogate's coordinates at its base plan.
-    pub fn start(&self) -> Vec<f64> {
+    pub fn start(&self) -> Result<Vec<f64>> {
         let fixed = self.base.free_fixed_coordinates();
         let residual = self.base.free_residual_log_coordinates();
-        self.coordinates
+        let omega = match self.omega {
+            Some(_) => crate::read_coordinates(&self.base)?.omega().to_vec(),
+            None => Vec::new(),
+        };
+        Ok(self
+            .coordinates
             .iter()
-            .map(|c| {
-                if c.residual {
-                    residual[c.free_position]
-                } else {
-                    fixed[c.free_position]
-                }
+            .map(|c| match c.block {
+                SurrogateBlock::Fixed => fixed[c.free_position],
+                SurrogateBlock::Residual => residual[c.free_position],
+                SurrogateBlock::Omega => omega[c.free_position],
             })
-            .collect()
+            .collect())
     }
 
     /// The base plan with the surrogate's coordinates at `x`.
@@ -219,13 +254,19 @@ impl<'a> ConditionalSurrogate<'a> {
         let mut residual = self.base.free_residual_log_coordinates();
         let mut fixed_moved = false;
         let mut residual_moved = false;
+        // Omega's coordinates are moved all together, in the chart's order.
+        let mut omega = Vec::new();
         for (c, value) in self.coordinates.iter().zip(x) {
-            if c.residual {
-                residual[c.free_position] = *value;
-                residual_moved = true;
-            } else {
-                fixed[c.free_position] = *value;
-                fixed_moved = true;
+            match c.block {
+                SurrogateBlock::Residual => {
+                    residual[c.free_position] = *value;
+                    residual_moved = true;
+                }
+                SurrogateBlock::Fixed => {
+                    fixed[c.free_position] = *value;
+                    fixed_moved = true;
+                }
+                SurrogateBlock::Omega => omega.push(*value),
             }
         }
         let mut plan = self.base.clone();
@@ -234,6 +275,9 @@ impl<'a> ConditionalSurrogate<'a> {
         }
         if residual_moved {
             plan = plan.with_free_residual_log_coordinates(&residual)?;
+        }
+        if !omega.is_empty() {
+            plan = plan.with_free_omega_coordinates(&omega)?;
         }
         Ok(plan)
     }
@@ -257,10 +301,10 @@ impl<'a> ConditionalSurrogate<'a> {
             .coordinates
             .iter()
             .map(|c| {
-                let block = if c.residual {
-                    crate::ParameterBlockKind::Residual
-                } else {
-                    crate::ParameterBlockKind::Fixed
+                let block = match c.block {
+                    SurrogateBlock::Residual => crate::ParameterBlockKind::Residual,
+                    SurrogateBlock::Fixed => crate::ParameterBlockKind::Fixed,
+                    SurrogateBlock::Omega => crate::ParameterBlockKind::Omega,
                 };
                 layout.range(block).start + c.free_position
             })
@@ -301,7 +345,7 @@ impl<'a> ConditionalSurrogate<'a> {
         let mut at = x.clone();
         let mut here = start.clone();
         for k in 0..self.coordinates.len() {
-            if !self.coordinates[k].residual {
+            if self.coordinates[k].block != SurrogateBlock::Residual {
                 continue;
             }
             let mut step = std::f64::consts::LN_2;
@@ -328,10 +372,13 @@ impl<'a> ConditionalSurrogate<'a> {
     /// The second-order passes of [`Self::evaluate_new`]'s draws at `plan`, by subject and draw,
     /// where the run has a back end with a form of them (issue #480); none otherwise. A draw whose
     /// predictions answer for it needs no pass.
-    fn batched_joint_passes(&self, plan: &ExecutableModelPlan) -> Result<JointPasses> {
+    fn batched_joint_passes(
+        &self,
+        plan: &ExecutableModelPlan,
+        joint: &[usize],
+    ) -> Result<JointPasses> {
         let solver = self.policy.generic_ode_solver;
-        let joint: Vec<usize> = self.coordinates.iter().map(|c| c.joint).collect();
-        let order = OdeBatchOrder::over(plan, &solver, &joint);
+        let order = OdeBatchOrder::over(plan, &solver, joint);
         if plan.population_mixture.is_some() || !ode_batch::takes(plan, &solver, order) {
             return Ok(JointPasses::new());
         }
@@ -365,7 +412,7 @@ impl<'a> ConditionalSurrogate<'a> {
                     plans[i].1,
                     &self.points[i][at].eta,
                     solver,
-                    &joint,
+                    joint,
                 )
             })?;
         Ok(draws.into_iter().zip(passes).collect())
@@ -373,15 +420,25 @@ impl<'a> ConditionalSurrogate<'a> {
 
     fn evaluate_new(&mut self, x: &[f64]) -> Result<SurrogateValue> {
         self.evaluations += 1;
-        let plan = self.plan_at(x)?;
+        let at = self.plan_at(x)?;
+        let omega = (self.omega.as_ref())
+            .map(|moments| OmegaRead::at(&at, moments))
+            .transpose()?;
+        // The plan the records are differentiated on, and the joint positions `Q` moves there.
+        let (plan, joint) = match &omega {
+            Some(read) => (read.fold.plan.clone(), read.joint(&at)),
+            None => (
+                at.clone(),
+                self.coordinates.iter().filter_map(|c| c.joint).collect(),
+            ),
+        };
         let q = plan.omega_lower()?.len();
         let p = plan.fixed_parameter_ids.len();
         let r = plan.residual_parameter_count();
-        let joint: Vec<usize> = self.coordinates.iter().map(|c| c.joint).collect();
         let k = joint.len();
         let solver = self.policy.generic_ode_solver;
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
-        let batched = self.batched_joint_passes(&plan)?;
+        let batched = self.batched_joint_passes(&plan, &joint)?;
         let class_plans = super::classes::class_plans(&plan)?;
         let terms =
             mantra_exec::try_map(Axis::Subject, &indices, |&i| -> Result<SurrogateValue> {
@@ -513,30 +570,62 @@ impl<'a> ConditionalSurrogate<'a> {
             gradient.add(&term.gradient);
             hessian.add(&term.hessian);
         }
-        let mut hessian = hessian.finish();
+        let mut found = SurrogateValue {
+            value: value.finish(),
+            gradient: gradient.finish(),
+            hessian: hessian.finish(),
+        };
+        if let Some(read) = &omega {
+            found = read.finish(found)?;
+        }
+        let k = found.gradient.len();
         for a in 0..k {
             for b in 0..a {
-                let mean = 0.5 * (hessian[a][b] + hessian[b][a]);
-                hessian[a][b] = mean;
-                hessian[b][a] = mean;
+                let mean = 0.5 * (found.hessian[a][b] + found.hessian[b][a]);
+                found.hessian[a][b] = mean;
+                found.hessian[b][a] = mean;
             }
         }
-        let mut value = value.finish();
-        let mut gradient = gradient.finish();
-        if let Some((term, index)) = self.prior_term(&plan)? {
-            value += term.value;
+        if let Some((term, index)) = self.prior_term(&at)? {
+            found.value += term.value;
             for a in 0..k {
-                gradient[a] += term.gradient[index[a]];
+                found.gradient[a] += term.gradient[index[a]];
                 for b in 0..k {
-                    hessian[a][b] += term.hessian[index[a]][index[b]];
+                    found.hessian[a][b] += term.hessian[index[a]][index[b]];
                 }
             }
         }
-        Ok(SurrogateValue {
-            value,
-            gradient,
-            hessian,
-        })
+        Ok(found)
+    }
+}
+
+/// An M-step's numeric objective as the trust region reads it: one with no finite value is
+/// infeasible, with why.
+pub(crate) fn as_evaluation(found: Result<SurrogateValue>) -> ObjectiveEvaluation {
+    let infeasible = |note: String| ObjectiveEvaluation {
+        value: None,
+        feasible: false,
+        gradient: Vec::new(),
+        hessian: None,
+        metric: None,
+        note: Some(note),
+    };
+    match found {
+        Ok(found) if found.value.is_finite() => {
+            let metric = mantra_model::cholesky(&found.hessian)
+                .is_ok()
+                .then(|| found.hessian.clone());
+            ObjectiveEvaluation {
+                value: Some(found.value),
+                feasible: true,
+                gradient: found.gradient,
+                hessian: Some(found.hessian),
+                metric,
+                note: None,
+            }
+        }
+        Ok(_) => infeasible("the surrogate is not finite here".into()),
+        Err(err) => infeasible(err.to_string()),
     }
 }
 
@@ -545,37 +634,7 @@ impl ManifoldObjective for ConditionalSurrogate<'_> {
     /// chart coincide. The metric is the exact Hessian where it is positive definite (the step is
     /// then a Newton step in a trust region of its own norm), the identity otherwise.
     fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation> {
-        match self.evaluate_at(natural) {
-            Ok(found) if found.value.is_finite() => {
-                let metric = mantra_model::cholesky(&found.hessian)
-                    .is_ok()
-                    .then(|| found.hessian.clone());
-                Ok(ObjectiveEvaluation {
-                    value: Some(found.value),
-                    feasible: true,
-                    gradient: found.gradient,
-                    hessian: Some(found.hessian),
-                    metric,
-                    note: None,
-                })
-            }
-            Ok(_) => Ok(ObjectiveEvaluation {
-                value: None,
-                feasible: false,
-                gradient: Vec::new(),
-                hessian: None,
-                metric: None,
-                note: Some("the surrogate is not finite here".into()),
-            }),
-            Err(err) => Ok(ObjectiveEvaluation {
-                value: None,
-                feasible: false,
-                gradient: Vec::new(),
-                hessian: None,
-                metric: None,
-                note: Some(err.to_string()),
-            }),
-        }
+        Ok(as_evaluation(self.evaluate_at(natural)))
     }
 }
 
@@ -598,18 +657,18 @@ pub(crate) fn coordinates_after(
             .expect("a free fixed effect is a fixed effect");
         coordinates.push(SurrogateCoordinate {
             id,
-            residual: false,
+            block: SurrogateBlock::Fixed,
             free_position: position,
-            joint,
+            joint: Some(joint),
         });
     }
     let residual_ids = plan.residual_parameter_ids();
     for (position, index) in plan.free_residual_indices().into_iter().enumerate() {
         coordinates.push(SurrogateCoordinate {
             id: residual_ids[index].clone(),
-            residual: true,
+            block: SurrogateBlock::Residual,
             free_position: position,
-            joint: p + index,
+            joint: Some(p + index),
         });
     }
     coordinates
@@ -631,8 +690,11 @@ pub(crate) struct ConditionalMaximization {
 
 /// The conditional-maximization step every EM driver takes (issue #307; SAEM, issue #54, calls it
 /// unchanged): at most `steps` trust-region iterations of the surrogate over `points` from
-/// `base`, in the surrogate's exact Hessian. The inner `Err` is a refusal of the M-step, in the
-/// words a trace records.
+/// `base`, in the surrogate's exact Hessian. With `omega`, the closed form's moments on a plan whose
+/// records read Omega, it moves every free coordinate, those of `moved` too: a mean moved with
+/// Omega keeps the individual parameters where a mean the read shifts would not, and an EM that
+/// held the one while moving the other would take many more steps to the same point. The inner
+/// `Err` is a refusal of the M-step, in the words a trace records.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn conditional_maximization(
     base: ExecutableModelPlan,
@@ -640,6 +702,7 @@ pub(crate) fn conditional_maximization(
     policy: &RuntimePolicy,
     points: Vec<Vec<SurrogatePoint>>,
     moved: &[(SemanticId, f64)],
+    omega: Option<&OmegaMoments>,
     prior: Option<&crate::population_prior::BoundPopulationPrior>,
     steps: usize,
     gradient_tolerance: f64,
@@ -648,7 +711,7 @@ pub(crate) fn conditional_maximization(
     use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
 
     let coordinates = coordinates_after(&base, moved);
-    if coordinates.is_empty() {
+    if coordinates.is_empty() && omega.is_none() {
         return Ok(Ok(ConditionalMaximization {
             plan: base,
             before: None,
@@ -660,7 +723,10 @@ pub(crate) fn conditional_maximization(
     }
     let mut surrogate = ConditionalSurrogate::new(base, population, policy, points, coordinates)?
         .with_population_prior(prior);
-    let declared = surrogate.start();
+    if let Some(moments) = omega {
+        surrogate = surrogate.over_omega(moments.clone());
+    }
+    let declared = surrogate.start()?;
     let start = surrogate.leave_zero(declared.clone());
     // `Q` where the step began, where a scale was moved out of zero first.
     let before = if start == declared {

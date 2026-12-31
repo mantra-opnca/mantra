@@ -14,6 +14,11 @@
 //! fixed. `-ln pi_c` is the population prior written on the chart as a distribution
 //! (`population_prior::sampling`): each natural-measure factor with its Jacobian.
 //!
+//! `obs_i` is the subject's data given `w_i` (issue #494): on a FREM plan with the density of its
+//! observed covariates, and under a population mixture the classes together, `-ln sum_k pi_k
+//! exp(-obs_ik)`, the class summed out rather than sampled. The fitted class weights' coordinates end
+//! `c`.
+//!
 //! A subject refused for zero residual variance where its density is zero (a proportional or power
 //! error far in the tail; `mantra_engine::zero_variance::is_zero_density`, gate GB) gives an
 //! infinite potential, not a failure. Every other evaluation failure stays one.
@@ -96,6 +101,10 @@ pub struct PosteriorTarget<'a> {
     /// The length of the prior's auxiliary block, which ends the state.
     auxiliary_dimension: usize,
     auxiliary_labels: Vec<String>,
+    /// Whether a subject's data are more than its records' term at `B(c) w` through the plan's own
+    /// pass (issue #494): a mixture's classes together, or records that read a free cell of Omega.
+    /// Every evaluation then goes through [`PopulationPoint`].
+    layered: bool,
     /// The lane count the runtime policy asks for (issue #362): every subject's first-order
     /// engine pass at a state is then taken in one batch, those that can share a lane pass in
     /// one. One asks for none.
@@ -195,9 +204,9 @@ impl<'a> PosteriorTarget<'a> {
         }
         let resolved = Arc::new(ResolvedPopulationPrior::resolve(prior, named)?);
         resolved.refuse_for_sampling(what)?;
-        let layout = crate::read_coordinates(named)?.layout().clone();
+        let layout = crate::geometric_uncertainty::layout_of(named)?;
         let bound = BoundPopulationPrior::bind(resolved, &layout, VectorOrder::Theta)?;
-        let labels = mantra_information::theta_parameter_names(named);
+        let labels = crate::geometric_uncertainty::coordinate_labels_of(named)?;
         let coordinates = coordinates_of(plan)?;
         let own = coordinates_of(named)?;
         let one_chart = own.len() == coordinates.len()
@@ -240,6 +249,7 @@ impl<'a> PosteriorTarget<'a> {
             labels,
             population_dimension,
             latent_dimension,
+            layered: plan.population_mixture.is_some() || !plan.free_omega_cell_reads().is_empty(),
             lanes: mantra_engine::lane_passes::requested(policy)?,
             lane_passes: Default::default(),
             programs: SubjectPrograms::new(population.subjects.len()),
@@ -255,6 +265,12 @@ impl<'a> PosteriorTarget<'a> {
             passes_offered: self.lane_passes[0].load(std::sync::atomic::Ordering::Relaxed),
             passes_in_lanes: self.lane_passes[1].load(std::sync::atomic::Ordering::Relaxed),
         })
+    }
+
+    /// Whether a subject's data are more than its records' own term: a mixture's classes, an Omega
+    /// read or a FREM block's covariates.
+    pub(crate) fn has_layers(&self) -> bool {
+        self.layered || self.plan.frem().is_some()
     }
 
     /// The population coordinates' labels, in the state's order.
@@ -481,7 +497,9 @@ impl<'a> PosteriorTarget<'a> {
         ))
     }
 
-    /// Every subject's random effects `eta_i = B(c) w_i` at `state`.
+    /// Every subject's random effects `eta_i = B(c) w_i` at `state`, by the plan's own Omega: a
+    /// mixture class with a covariance of its own has others, and a stage that keeps the effects
+    /// refuses such a plan.
     pub fn effects_at(&self, state: &[f64]) -> Result<Vec<Vec<f64>>> {
         let plan = self.plan_at(state)?;
         let basis = MovingBasis::for_omega(&plan)?;
@@ -494,19 +512,33 @@ impl<'a> PosteriorTarget<'a> {
     pub fn potential(&self, state: &[f64]) -> Result<PotentialParts> {
         let population = self.population_at(state)?;
         let plan = apply_coordinates_of(self.plan, &population)?;
-        let basis = MovingBasis::for_omega(&plan)?;
         let indices: Vec<usize> = (0..self.subjects()).collect();
         let solver = self.policy.generic_ode_solver;
-        let terms = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
-            let eta = basis.eta(self.latent(state, i));
-            observation_nll_at_eta_or_zero_density(
-                &plan,
-                &self.population.subjects[i],
-                &eta,
-                solver,
-            )
-            .map_err(|error| self.failed(i, error))
-        })?;
+        let terms = if self.has_layers() {
+            let point = PopulationPoint::new(&plan, Some(SubjectGradientRoute::Forward), solver)?;
+            mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+                let w = self.latent(state, i);
+                point
+                    .subject(&self.population.subjects[i])
+                    .and_then(|at| match at.observation_value(w) {
+                        Err(error) if at.is_zero_density(w, &error) => Ok(f64::INFINITY),
+                        other => other,
+                    })
+                    .map_err(|error| self.failed(i, error))
+            })?
+        } else {
+            let basis = MovingBasis::for_omega(&plan)?;
+            mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+                let eta = basis.eta(self.latent(state, i));
+                observation_nll_at_eta_or_zero_density(
+                    &plan,
+                    &self.population.subjects[i],
+                    &eta,
+                    solver,
+                )
+                .map_err(|error| self.failed(i, error))
+            })?
+        };
         let order = self.policy.execution.reduction();
         let mut likelihood = Accumulator::scalar(order);
         for term in &terms {
@@ -555,12 +587,8 @@ impl<'a> PosteriorTarget<'a> {
                 Err(error) => Err(self.failed(i, error)),
             }
         };
-        let terms = if adjoint {
-            self.adjoint_terms(state, &plan)?
-                .into_iter()
-                .enumerate()
-                .map(|(i, result)| term(i, result))
-                .collect::<Result<Vec<_>>>()?
+        let terms = if adjoint || self.layered {
+            self.point_terms(state, &plan, adjoint)?
         } else if self.lanes == 1 {
             mantra_exec::try_map(Axis::Subject, &indices, |&i| {
                 let subject = &self.population.subjects[i];
@@ -670,25 +698,32 @@ impl PosteriorTarget<'_> {
         PopulationPoint::new(self.plan, route, solver)?.check_batches()
     }
 
-    /// Every subject's joint term and gradient at `state` by the checkpointed adjoint (issue
-    /// #480): one backward sweep per subject whatever the number of coordinates, on the threads
-    /// or, where a back end is installed, there with the other chains' subjects. The forward
-    /// pass's to the solver's tolerance, not its bits, so it is taken only where it is declared.
-    fn adjoint_terms(
+    /// Every subject's joint term and gradient at `state` through a [`PopulationPoint`], `None`
+    /// where its data have no density there: a layered plan's, or, with `adjoint`, any plan's by the
+    /// checkpointed adjoint (issue #480), one backward sweep per subject whatever the number of
+    /// coordinates, on the threads or, where a back end is installed, there with the other chains'
+    /// subjects. The adjoint's is the forward pass's to the solver's tolerance, not its bits, so it
+    /// is taken only where it is declared.
+    fn point_terms(
         &self,
         state: &[f64],
         plan: &ExecutableModelPlan,
-    ) -> Result<Vec<Result<SubjectJointGradient>>> {
+        adjoint: bool,
+    ) -> Result<Vec<Option<SubjectJointGradient>>> {
         let solver = self.policy.generic_ode_solver;
-        let route = Some(SubjectGradientRoute::CheckpointedAdjoint);
-        let point = PopulationPoint::new(plan, route, solver)?;
+        let route = if adjoint {
+            SubjectGradientRoute::CheckpointedAdjoint
+        } else {
+            SubjectGradientRoute::Forward
+        };
+        let point = PopulationPoint::new(plan, Some(route), solver)?;
         let indices: Vec<usize> = (0..self.subjects()).collect();
         let subjects = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             point
                 .subject(&self.population.subjects[i])
                 .map_err(|error| self.failed(i, error))
         })?;
-        if mantra_engine::ode_batch::is_installed() {
+        let results = if mantra_engine::ode_batch::is_installed() {
             let items: Vec<_> = indices
                 .iter()
                 .map(|&i| {
@@ -696,12 +731,26 @@ impl PosteriorTarget<'_> {
                     (&subjects[i], subject, self.latent(state, i))
                 })
                 .collect();
-            return point.gradients_among(&self.shared, &items);
-        }
-        Ok(mantra_exec::map(Axis::Subject, &indices, |&i| {
-            // The route reads no kernel program.
-            subjects[i].joint_gradient(self.latent(state, i), &mut Default::default())
-        }))
+            point.gradients_among(&self.shared, &items)?
+        } else {
+            mantra_exec::map(Axis::Subject, &indices, |&i| {
+                // The forward route alone reads the kernel program.
+                let mut program = self.programs.0[i].lock().expect("a subject's program");
+                subjects[i].joint_gradient(self.latent(state, i), &mut program)
+            })
+        };
+        // As the plan's own pass: the first failing subject's error, in population order.
+        results
+            .into_iter()
+            .enumerate()
+            .map(|(i, result)| match result {
+                Ok(term) => Ok(Some(term)),
+                Err(error) if subjects[i].is_zero_density(self.latent(state, i), &error) => {
+                    Ok(None)
+                }
+                Err(error) => Err(self.failed(i, error)),
+            })
+            .collect()
     }
 
     /// The potential of a plan with no random effect, its value from [`Self::potential`] and its

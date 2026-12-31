@@ -455,6 +455,9 @@ pub fn is_zero_density(
     if !error.to_string().contains(ZERO_RESIDUAL_VARIANCE) {
         return false;
     }
+    if let Some(form) = crate::subject_unit::of(plan) {
+        return crate::subject_unit::is_zero_density(form, plan, subject, eta, solver);
+    }
     let Ok(predictions) = crate::simulate_subject_predictions(plan, subject, eta, solver) else {
         return false;
     };

@@ -519,30 +519,54 @@ pub(crate) fn require_first_order_information(
     require_first_order_law(model, entry_point, false)
 }
 
-/// [`require_first_order_information`], admitting an occasion-level (and period-level) block
-/// where `occasions` (issue #315): the first-order Gaussian law at `eta = 0` linearizes every
-/// occasion's kappa at zero too. A group level stays refused: its law couples the subjects of a
-/// group.
+/// [`require_first_order_information`], admitting where `at_zero` what the first-order Gaussian law
+/// at `eta = 0` covers beyond it: an occasion-level (and period-level) block (issue #315), every
+/// kappa linearized at zero too, and (issue #494) lumped occasion effects, continuous FREM
+/// covariates, free `omega` and `sigma` reads and an exact process-noise law
+/// (`first_order_extensions`). A group level is read in the plan's single-level form alone, whose
+/// subjects are its groups: its law couples the subjects of a group.
 pub(crate) fn require_first_order_law(
     model: &ExecutableModelPlan,
     entry_point: &str,
-    occasions: bool,
+    at_zero: bool,
 ) -> Result<()> {
-    mantra_engine::reject_population_mixture_for_information(model, entry_point)?;
-    if !occasions {
+    if at_zero && !model.free_omega_sigma_reads().is_empty() {
+        // Refused beside a mixture, another level or lumped effects, whose passes hold a read.
+        mantra_engine::reject_free_omega_sigma_reads(model, entry_point)?;
+    } else {
+        mantra_engine::reject_population_mixture_for_information(model, entry_point)?;
+    }
+    if !at_zero {
         mantra_engine::reject_occasion_level_random_effects(model, entry_point)?;
+        mantra_engine::reject_iov_lumped(model, entry_point)?;
+        // A FREM plan's covariate density is no term of these laws, and its covariate coordinates
+        // are no rows of their layout (issue #305).
+        mantra_engine::reject_frem_covariate_density(model, entry_point)?;
     }
     mantra_engine::reject_group_level_random_effects(model, entry_point)?;
     mantra_engine::reject_residual_effect_bindings(model, entry_point)?;
-    mantra_engine::reject_iov_lumped(model, entry_point)?;
-    // A FREM plan's covariate density is no term of the first-order law, and its covariate
-    // coordinates are no rows of its layout (issue #305).
-    mantra_engine::reject_frem_covariate_density(model, entry_point)?;
     if model.uses_observed_lag() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point}: an observed-lag likelihood conditions each record on the previous \
              observation, which the first-order Gaussian law of the records does not"
         )));
+    }
+    if let (true, Some(noise)) = (at_zero, model.process_noise()) {
+        noise.require_exact(entry_point)?;
+        let beside = if model.occasion_block.is_some() || !model.iov_lumped.is_empty() {
+            Some("occasion effects")
+        } else if !model.free_omega_sigma_reads().is_empty() {
+            Some("a free omega or sigma read")
+        } else {
+            None
+        };
+        return match beside {
+            None => Ok(()),
+            Some(feature) => Err(MantraError::Unsupported(format!(
+                "{entry_point} does not take process noise beside {feature}: the records' \
+                 covariance given the effects is not differentiated through it"
+            ))),
+        };
     }
     for endpoint in 0..model.endpoint_count() {
         if law_scale(model.endpoint_residual(endpoint)).is_none() {
@@ -572,6 +596,13 @@ pub(crate) struct RecordJets<S> {
     hessian: Vec<Vec<S>>,
 }
 
+impl RecordJets<f64> {
+    /// `d2 f / d fixed_i d eta`, the fixed parameter by its position in the whole declared list.
+    pub(crate) fn fixed_eta_row(&self, i: usize, p_full: usize) -> Vec<f64> {
+        self.hessian[i][p_full..].to_vec()
+    }
+}
+
 /// One record's contribution to a linearized law and its derivatives over
 /// `[fixed; residual; omega]`.
 pub(crate) struct RecordTerms<S> {
@@ -579,14 +610,14 @@ pub(crate) struct RecordTerms<S> {
     /// for a law linearized at the conditional mode.
     pub(crate) mean: S,
     /// `d mean / d theta_a` over every coordinate (only the fixed effects at `eta = 0`).
-    dmu: Vec<S>,
-    j: Vec<S>,
+    pub(crate) dmu: Vec<S>,
+    pub(crate) j: Vec<S>,
     /// `d J / d theta_a` per coordinate, `None` where it is identically zero (every coordinate but
     /// the fixed effects at `eta = 0`).
-    dj: Vec<Option<Vec<S>>>,
-    var: S,
+    pub(crate) dj: Vec<Option<Vec<S>>>,
+    pub(crate) var: S,
     /// `d Var / d theta_a` over every coordinate.
-    dvar: Vec<S>,
+    pub(crate) dvar: Vec<S>,
 }
 
 /// Where a record's law is linearized when that is the subject's conditional mode (issue #222):
@@ -602,15 +633,20 @@ pub(crate) struct ModeLinearization<'a, S> {
 /// The coordinate layout of the FO information on one plan.
 pub(crate) struct Layout {
     p_full: usize,
-    q: usize,
+    /// The width of `omega`: the random effects, and a FREM plan's covariate coordinates after them.
+    pub(crate) q: usize,
     pub(crate) free_fixed: Vec<usize>,
     pub(crate) free_residual: Vec<usize>,
     /// Each residual slot's row over the free residual coordinates where the plan relates residual
     /// parameters (issue #98); empty otherwise, and every slot then reads its own chart.
     pub(crate) slot_rows: Vec<Vec<(usize, f64)>>,
     chart: Vec<(f64, f64, f64, f64)>,
+    /// Omega, or a FREM plan's joint covariance of effects and covariate coordinates (issue #494).
     omega: Vec<Vec<f64>>,
+    /// Per Omega coordinate, then per FREM coordinate.
     omega_derivatives: Vec<Vec<Vec<f64>>>,
+    /// The free FREM covariate means' coordinates.
+    pub(crate) covariate_means: std::ops::Range<usize>,
     /// The occasion tier (issue #315): Pi, and `d Pi / d c` per Pi log-Cholesky coordinate,
     /// after Omega's in the layout; empty on a plan without an occasion block.
     pi: Vec<Vec<f64>>,
@@ -634,7 +670,18 @@ impl Layout {
     pub(crate) fn of(plan: &ExecutableModelPlan) -> Result<Self> {
         let free_fixed = plan.free_fixed_indices();
         let free_residual = plan.free_residual_indices();
-        let omega_derivatives = crate::omega_log_cholesky_natural_derivatives(plan)?;
+        let mut omega_derivatives = crate::omega_log_cholesky_natural_derivatives(plan)?;
+        let (mut omega, mut q, mut covariate_means) =
+            (plan.omega.clone(), plan.eta_dimension(), 0..0);
+        if let Some(block) = plan.frem() {
+            let first = free_fixed.len() + free_residual.len() + omega_derivatives.len();
+            covariate_means = first..first + block.free_means().len();
+            q += block.dimension();
+            let joint =
+                crate::first_order_extensions::joint_prior(plan, block, &omega_derivatives)?;
+            omega = joint.covariance;
+            omega_derivatives = joint.derivatives;
+        }
         let (pi, pi_derivatives) = match &plan.occasion_block {
             Some(block) => (
                 block.pi.clone(),
@@ -656,7 +703,7 @@ impl Layout {
             + rho_derivatives.len();
         Ok(Self {
             p_full: plan.fixed_parameter_ids.len(),
-            q: plan.eta_dimension(),
+            q,
             free_fixed,
             free_residual,
             chart: plan.residual_chart_derivatives(),
@@ -665,8 +712,9 @@ impl Layout {
             } else {
                 plan.residual_slot_rows()
             },
-            omega: plan.omega.clone(),
+            omega,
             omega_derivatives,
+            covariate_means,
             pi,
             pi_derivatives,
             rho,
@@ -677,6 +725,11 @@ impl Layout {
 
     pub(crate) fn p(&self) -> usize {
         self.free_fixed.len()
+    }
+
+    /// `d sigma / d c` of a residual slot on its own chart.
+    pub(crate) fn chart_rate(&self, slot: usize) -> f64 {
+        self.chart[slot].0
     }
 }
 
@@ -965,13 +1018,21 @@ pub(crate) fn subject_law<S: Real>(
     subject: &SubjectId,
     derivatives: bool,
 ) -> Result<SubjectLaw<S>> {
-    subject_law_tiered(layout, terms, subject, derivatives, LatentTiers::default())
+    subject_law_tiered(
+        layout,
+        terms,
+        subject,
+        derivatives,
+        LatentTiers::default(),
+        None,
+    )
 }
 
 /// [`subject_law`] over a latent vector `[eta; kappa_0..kappa_{K-1}; rho_0..rho_{M-1}]`
 /// (issue #315): `V = J blockdiag(Omega, Pi x K, Rho x M) J^T + diag(Var)`, every block read in
 /// place, so a dense prior of the whole latent width is never formed. With no occasion or period
-/// group it is `subject_law`'s arithmetic, bit for bit.
+/// group it is `subject_law`'s arithmetic, bit for bit. `records`, where the records are correlated
+/// given the random effects (issue #494), is their covariance, which each `Var` then leaves out.
 #[allow(clippy::needless_range_loop)]
 pub(crate) fn subject_law_tiered<S: Real>(
     layout: &Layout,
@@ -979,6 +1040,7 @@ pub(crate) fn subject_law_tiered<S: Real>(
     subject: &SubjectId,
     derivatives: bool,
     tiers: LatentTiers,
+    records: Option<&crate::first_order_extensions::RecordsCovariance>,
 ) -> Result<SubjectLaw<S>> {
     let (p, q, d) = (layout.p(), layout.q, layout.dimension);
     let (r, s) = (layout.pi.len(), layout.rho.len());
@@ -1013,8 +1075,18 @@ pub(crate) fn subject_law_tiered<S: Real>(
         )));
     }
     let variances: Vec<S> = terms.iter().map(|t| t.var).collect();
-    let covariance =
+    let mut covariance =
         crate::linearization::linearized_covariance_blocks(&jacobian, &blocks, &variances);
+    let add = |to: &mut [Vec<S>], from: &[Vec<f64>]| {
+        for (row, given) in to.iter_mut().zip(from) {
+            for (cell, &value) in row.iter_mut().zip(given) {
+                *cell = *cell + S::constant(value);
+            }
+        }
+    };
+    if let Some(records) = records {
+        add(&mut covariance, &records.covariance);
+    }
     let lower = cholesky_of(&covariance).ok_or_else(|| {
         MantraError::Numerical(format!(
             "{FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE}: {}",
@@ -1104,6 +1176,9 @@ pub(crate) fn subject_law_tiered<S: Real>(
         for i in 0..n {
             dv[i][i] = dv[i][i] + terms[i].dvar[a];
         }
+        if let Some(records) = records {
+            add(&mut dv, &records.derivatives[a]);
+        }
         derivatives.push(dv);
     }
     // V^-1 dV_a, column by column.
@@ -1150,7 +1225,9 @@ pub(crate) fn law_information<S: Real>(
         return information;
     }
     let (scored, dmu_columns, solved_dmu) = (&law.scored, &law.dmu_columns, &law.solved_dmu);
-    let fixed = |a: usize| a < p;
+    // The coordinates that move the mean alone or beside the covariance: the fixed effects and a FREM
+    // plan's covariate means.
+    let fixed = |a: usize| a < p || layout.covariate_means.contains(&a);
     for a in 0..d {
         for b in 0..=a {
             if variant == FirstOrderInformationVariant::BlockDiagonal && fixed(a) != fixed(b) {

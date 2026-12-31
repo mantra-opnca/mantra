@@ -7,27 +7,43 @@
 pub(crate) mod classes;
 pub(crate) mod first_order_maximization;
 pub mod frem;
+mod group_units;
 pub mod held_cell;
 pub mod m_step;
 pub(crate) mod occasion_replicas;
+pub mod omega_read;
 pub mod statistics;
 pub mod surrogate;
 
 pub use m_step::{
     closed_form_m_step, latent_centering, ClosedFormUpdate, MuDesign, PopulationMove,
 };
+pub use omega_read::OmegaMoments;
 pub use statistics::{
     BlockStatistics, LatentPoint, PointClasses, SubjectLatentSet, SubjectUpdateFailure,
     SufficientStatistics,
 };
 pub use surrogate::{
-    ConditionalSurrogate, SurrogateCoordinate, SurrogatePoint, SurrogateValue,
+    ConditionalSurrogate, SurrogateBlock, SurrogateCoordinate, SurrogatePoint, SurrogateValue,
     CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 
 use mantra_data::{EventKind, SegmentedPopulation};
 use mantra_model::{ExecutableModelPlan, LikelihoodFamily, ResidualError};
 use mantra_types::{MantraError, Result};
+
+/// The single-level plan and population a stage runs `plan` on where it has occasion or group
+/// effects (issues #308 and #494), or `None` where it is one already: what a stage's result calls
+/// its single-level form.
+pub fn single_level_form(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &mantra_model::RuntimePolicy,
+) -> Result<Option<(ExecutableModelPlan, SegmentedPopulation)>> {
+    let form =
+        occasion_replicas::OccasionReplicas::of(plan, population, policy, "single_level_form")?;
+    Ok(form.map(|form| (form.plan, form.population)))
+}
 
 /// What a refusal of [`refuse_unsupported_for`] is for: the iterative two-stage stage's moment
 /// M-step, the M-step over draws (SAEM and importance-sampling EM, issue #355), a posterior
@@ -150,10 +166,12 @@ fn censoring_refusal(
     }
 }
 
-/// Refuses, by name, a plan whose expressions read a free Omega cell (issues #97, #308). The
-/// guard shared with the Laplace chain passes such a plan, because that chain folds the read onto
-/// the covariance chart; nothing here does. A `sigma` read is folded inside the engine's joint
-/// passes, which every stage here differentiates through.
+/// Refuses, by name, a plan whose expressions read a free Omega cell (issues #97, #308) where the
+/// consumer does not differentiate the read. The guard shared with the Laplace chain passes such a
+/// plan, because that chain folds the read onto the covariance chart, and so does the EM M-step's
+/// surrogate (issue #494, [`omega_read`]); a FREM plan's M-step updates Omega with the covariate
+/// rows of the joint factor, which that surrogate does not move. A `sigma` read is folded inside
+/// the engine's joint passes, which every stage here differentiates through.
 fn refuse_free_omega_reads(
     plan: &ExecutableModelPlan,
     what: &str,
@@ -174,13 +192,14 @@ fn refuse_free_omega_reads(
     }
     let why = match consumer {
         Consumer::MomentMStep | Consumer::DrawMStep => {
-            "its Omega update is the effects' second moment, which leaves out how the records \
-             depend on Omega once the effects are given"
+            if plan.frem().is_none() {
+                return Ok(());
+            }
+            "a FREM plan's M-step updates Omega with the covariates' joint second moments, which \
+             leave out how the records depend on Omega once the effects are given"
         }
-        Consumer::PosteriorSampling | Consumer::Variational => {
-            "its gradient and its Omega step take the records to depend on Omega through the \
-             effects alone"
-        }
+        // Issue #494: `subject_gradient` folds the read onto Omega's chart.
+        Consumer::PosteriorSampling | Consumer::Variational => return Ok(()),
         Consumer::Nonparametric => {
             "the stage estimates a discrete distribution of the effects and has no Omega to read"
         }
@@ -205,9 +224,11 @@ pub(crate) fn refuse_unsupported_for(
         Consumer::MomentMStep | Consumer::DrawMStep => {
             classes::refuse_unsupported_mixture(plan, what)?;
         }
-        Consumer::PosteriorSampling | Consumer::Nonparametric | Consumer::Variational => {
+        Consumer::Nonparametric => {
             mantra_engine::reject_population_mixture_for_fitting(plan, what)?;
         }
+        // Issue #494: a subject's term is its classes' together (`subject_gradient`).
+        Consumer::PosteriorSampling | Consumer::Variational => {}
     }
     mantra_engine::sde_kalman::refuse_without_exact_law(plan, what)?;
     mantra_engine::reject_occasion_level_random_effects(plan, what)?;
@@ -220,9 +241,9 @@ pub(crate) fn refuse_unsupported_for(
         // it.
         Consumer::MomentMStep | Consumer::DrawMStep => frem::refuse_unsupported_block(plan, what)?,
         // These read the same schedule through the observation term's value and first-order pass.
-        Consumer::PosteriorSampling | Consumer::Nonparametric | Consumer::Variational => {
-            mantra_engine::reject_frem_covariate_density(plan, what)?;
-        }
+        Consumer::Nonparametric => mantra_engine::reject_frem_covariate_density(plan, what)?,
+        // Issue #494: the covariates' density is part of the subject's term.
+        Consumer::PosteriorSampling | Consumer::Variational => {}
     }
     mantra_engine::reject_non_subject_residual_effect_bindings(plan, what)?;
     mantra_engine::reject_free_omega_sigma_reads(plan, what)?;

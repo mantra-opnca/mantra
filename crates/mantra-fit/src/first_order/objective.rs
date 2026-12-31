@@ -525,12 +525,9 @@ impl FisherRaoTrustRegionPolicy {
     }
 }
 
-/// Refuses, by name, an optimizer and objective that do not belong together, and every request
-/// the first-order fitter would ignore. Called by every marginal fitter's dispatcher and by the
-/// first-order fitter.
-/// [`validate_population_objective`] on a plan of `structure` (issue #315): on an occasion-level
-/// plan only the first-order law at `eta = 0` is a recovery objective; the conditional law's
-/// mode differentiation and the prior-moment rule are single-level.
+/// [`validate_population_objective`] on a plan of `structure` (issue #315): the conditional law's
+/// mode differentiation and the prior-moment rule are single-level. Every other objective is
+/// defined wherever its optimizer lists the structure.
 pub(crate) fn validate_population_objective_for(
     optimizer: OptimizerKind,
     config: &FitConfig,
@@ -538,10 +535,10 @@ pub(crate) fn validate_population_objective_for(
 ) -> Result<()> {
     validate_population_objective(optimizer, config)?;
     if structure != mantra_engine::LatentStructure::SingleLevel
-        && !matches!(
+        && matches!(
             config.population_objective,
-            PopulationObjective::MarginalIntegral
-                | PopulationObjective::FirstOrderGaussianContinuous { .. }
+            PopulationObjective::FirstOrderConditionalGaussianContinuous { .. }
+                | PopulationObjective::PriorMomentGaussianContinuous { .. }
         )
     {
         return Err(MantraError::Unsupported(format!(
@@ -553,6 +550,9 @@ pub(crate) fn validate_population_objective_for(
     Ok(())
 }
 
+/// Refuses, by name, an optimizer and objective that do not belong together, and every request
+/// the first-order fitter would ignore. Called by every marginal fitter's dispatcher and by the
+/// first-order fitter.
 pub(crate) fn validate_population_objective(
     optimizer: OptimizerKind,
     config: &FitConfig,

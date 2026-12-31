@@ -184,6 +184,26 @@ impl CoordinateLayout {
         Self::new(&chart, &JOINT_THETA_ORDER)
     }
 
+    /// This layout with the group chain's tiers past the first, each `lengths` coordinates long,
+    /// after the blocks of theta and before those outside it.
+    pub(crate) fn with_deeper_tiers(&self, lengths: &[usize]) -> Result<Self> {
+        let deeper: Vec<(ParameterBlockKind, usize)> = lengths
+            .iter()
+            .enumerate()
+            .map(|(k, length)| (ParameterBlockKind::GroupSigma { tier: k + 1 }, *length))
+            .collect();
+        let mut chart = Vec::with_capacity(self.blocks.len() + deeper.len());
+        for block in &self.blocks {
+            chart.push((block.kind, block.chart.len()));
+            if block.kind == (ParameterBlockKind::GroupSigma { tier: 0 }) {
+                chart.extend(deeper.iter().copied());
+            }
+        }
+        let mut theta = JOINT_THETA_ORDER.to_vec();
+        theta.extend(deeper.iter().map(|(kind, _)| *kind));
+        Self::new(&chart, &theta)
+    }
+
     /// Total number of coordinates.
     pub(crate) fn dimension(&self) -> usize {
         self.chart_to_theta.len()
@@ -218,6 +238,21 @@ impl CoordinateLayout {
             .find(|block| block.kind == kind)
             .and_then(|block| block.theta.clone())
             .unwrap_or(0..0)
+    }
+
+    /// Where `kind` sits in a [`Self::to_theta_order`] vector: [`Self::theta_range`], or, for a
+    /// block outside theta, its place after it.
+    pub(crate) fn theta_order_range(&self, kind: ParameterBlockKind) -> Range<usize> {
+        let Some(block) = (self.blocks.iter()).find(|block| block.kind == kind) else {
+            return 0..0;
+        };
+        block.theta.clone().unwrap_or_else(|| {
+            let before = (self.outside_theta())
+                .take_while(|index| !block.chart.contains(index))
+                .count();
+            let start = self.theta_dimension() + before;
+            start..start + block.chart.len()
+        })
     }
 
     /// The block chart coordinate `index` belongs to.

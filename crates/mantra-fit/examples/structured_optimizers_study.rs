@@ -2,7 +2,7 @@
 //! structure's acceptance cohort, against `rtr`'s fit of the same cohort.
 //!
 //! For each structure (`tests/support/structured_cohorts.rs`) this fits `rtr`, every line-search
-//! optimizer and every population search (polished by `rtr` over a box of the fixed effects and the
+//! optimizer, `joint-simultaneous` and every population search (polished by `rtr` over a box of the fixed effects and the
 //! structure's own variance coordinate), from one start, and records for each: whether the catalog
 //! lists it, whether it converged, its objective less `rtr`'s, the largest difference of a chart
 //! coordinate from `rtr`'s, its iterations, the gradient norm it stopped at, what it said of a
@@ -139,7 +139,8 @@ fn main() {
         for optimizer in OptimizerKind::ALL.into_iter().filter(|kind| {
             kind.fits_marginal_objective()
                 && *kind != OptimizerKind::Rtr
-                && *kind != OptimizerKind::JointSimultaneous
+                // Another objective, `lasso(LaplaceContinuous)`: `tests/group_lasso_structured.rs`.
+                && *kind != OptimizerKind::GroupLasso
         }) {
             let listed = optimizer.spec().latent_structures.contains(&structure);
             let start = Instant::now();

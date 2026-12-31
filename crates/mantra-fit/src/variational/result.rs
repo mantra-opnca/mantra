@@ -91,7 +91,8 @@ fn is_zero(count: &usize) -> bool {
     *count == 0
 }
 
-/// A subject's Gaussian posterior on the latent vector `w` with prior `N(0, I)`.
+/// A subject's Gaussian posterior on the whitened effects `z = L^-1 eta`, `L` the lower Cholesky
+/// factor of the fitted Omega (`latent_seed.covariance_factor`), with prior `N(0, I)`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SubjectPosterior {
@@ -175,4 +176,9 @@ pub struct VariationalFitResult {
     /// without them: `model`, `posteriors` and `latent_seed` are in the package's own form.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_zero_form: Option<String>,
+    /// Where the plan has occasion effects (issue #494), the single-level form the stage ran on:
+    /// `model`, `parameters` and `coordinates` are the package's own; `posteriors` and
+    /// `latent_seed` name an effect per occasion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_level_form: Option<String>,
 }

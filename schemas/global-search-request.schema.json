@@ -209,12 +209,9 @@
       "additionalProperties": false,
       "description": "One searched coordinate.",
       "properties": {
-        "label": {
-          "description": "The model's own chart label (`log_CL`, `omega_log_cholesky_1_0`, ...), as `mantra explore`\nnames it.",
-          "type": "string"
-        },
         "range": {
-          "$ref": "#/$defs/CoordinateRange"
+          "$ref": "#/$defs/CoordinateRange",
+          "description": "The box, on the scale it states. A search needs both sides."
         },
         "scale": {
           "description": "The unit this coordinate is searched in, for a coordinate with no unit of its own (the\nidentity chart of a `real`-domain fixed effect), which is refused without one. Refused on\na coordinate whose chart already has a unit.",
@@ -223,25 +220,32 @@
             "number",
             "null"
           ]
+        },
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "The declared parameter or random effect the coordinate moves."
         }
       },
       "required": [
-        "label",
+        "target",
         "range"
       ],
       "type": "object"
     },
     "CoordinateRange": {
-      "description": "A box side pair in chart coordinates.",
+      "description": "[`CoordinateRange`] as a document writes it.",
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "`[low, high]` in chart coordinates.",
+          "description": "`[low, high]`, the parameter's own values, or variances. A `null` side is open.",
           "properties": {
-            "absolute": {
+            "natural": {
               "items": {
                 "format": "double",
-                "type": "number"
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "maxItems": 2,
               "minItems": 2,
@@ -249,18 +253,21 @@
             }
           },
           "required": [
-            "absolute"
+            "natural"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "`[low, high]` added to the package's value of the coordinate.",
+          "description": "`[low, high]`, natural values less the start's. A `null` side is open.",
           "properties": {
-            "offset": {
+            "natural_offset": {
               "items": {
                 "format": "double",
-                "type": "number"
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "maxItems": 2,
               "minItems": 2,
@@ -268,7 +275,156 @@
             }
           },
           "required": [
-            "offset"
+            "natural_offset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` on the coordinate's chart (a log, a logit, a factor entry). A `null` side is\nopen.",
+          "properties": {
+            "chart": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "chart"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]`, chart values less the start's. A `null` side is open.",
+          "properties": {
+            "chart_offset": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "chart_offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoordinateTarget": {
+      "description": "[`CoordinateTarget`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A population parameter, by its declared id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The variance of a random effect that covaries with no earlier effect of its block.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "variance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An entry of a random-effect block's lower Cholesky factor, by the two effects it is for;\nthe same effect twice is a diagonal entry.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_factor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance of two random effects of one block (the same effect twice is its variance):\ntaken where a request states its question in the natural parameters.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A mixture class's weight, on the log of its ratio to the last class's.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_weight",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
           ],
           "type": "object"
         }
@@ -933,19 +1089,52 @@
       "additionalProperties": false,
       "description": "The coordinate proven scale profiling replaces.",
       "properties": {
-        "coordinate": {
-          "description": "A searched coordinate on the log chart of a positive fixed parameter (`log_V`).",
-          "type": "string"
-        },
         "rule": {
           "$ref": "#/$defs/ScaleProfileRule"
+        },
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget",
+          "description": "A searched positive fixed parameter."
         }
       },
       "required": [
-        "coordinate",
+        "target",
         "rule"
       ],
       "type": "object"
+    },
+    "ScaledValue": {
+      "description": "[`ScaledValue`] as a document writes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The parameter's own value, or a variance.",
+          "properties": {
+            "natural": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "natural"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The coordinate's value on its chart: a log, a logit, a factor entry.",
+          "properties": {
+            "chart": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "chart"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "SearchAlgorithm": {
       "description": "The search algorithms, on equal footing (none is a default).",
@@ -1252,7 +1441,7 @@
           "$ref": "#/$defs/SeedProvenance"
         },
         "values": {
-          "description": "One value per searched coordinate, in chart coordinates. A seed outside the box is\nrefused, never clipped.",
+          "description": "One value per searched coordinate, each with the scale it is on. A seed outside the box is\nrefused, never clipped.",
           "items": {
             "$ref": "#/$defs/SeedValue"
           },
@@ -1312,16 +1501,15 @@
     "SeedValue": {
       "additionalProperties": false,
       "properties": {
-        "label": {
-          "type": "string"
+        "target": {
+          "$ref": "#/$defs/CoordinateTarget"
         },
         "value": {
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/ScaledValue"
         }
       },
       "required": [
-        "label",
+        "target",
         "value"
       ],
       "type": "object"
@@ -1348,7 +1536,7 @@
       "type": "object"
     }
   },
-  "$id": "mantra.global-search-request/v1alpha1",
+  "$id": "mantra.global-search-request/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "A population search over the chart coordinates of a population model.",
@@ -1365,7 +1553,7 @@
       "$ref": "#/$defs/SearchBudget"
     },
     "coordinates": {
-      "description": "The searched coordinates, each with its box in chart coordinates. Every coordinate the\nmodel has and this list does not name is held at the package's value.",
+      "description": "The searched coordinates, each with its box. Every coordinate the\nmodel has and this list does not name is held at the package's value.",
       "items": {
         "$ref": "#/$defs/CoordinateBox"
       },
@@ -1398,7 +1586,11 @@
       "description": "Local fits from the inventory's basin representatives. Without it the search is the fit."
     },
     "schema_version": {
-      "const": "mantra.global-search-request/v1alpha1"
+      "description": "The last listed version is the one to write; an earlier one is read.",
+      "enum": [
+        "mantra.global-search-request/v1alpha1",
+        "mantra.global-search-request/v1alpha2"
+      ]
     },
     "seed": {
       "description": "The seed every stream of the search is keyed by.",

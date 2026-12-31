@@ -339,8 +339,7 @@ zero to take a percentage of. The paper offers "too many evaluations since the l
 a process that "is not improving while it is receiving"; here both must hold. The evaluations limit
 is declared, where the paper uses 5000 per parameter. A result of this search is never called saCeSS.
 
-It keeps `ess`'s contract: no stop test, no convergence claim of its own, always polished, refused
-on a structured plan. Every draw is keyed by the worker, the archived generation and the slot,
+It keeps `ess`'s contract: no stop test, no convergence claim of its own, always polished. Every draw is keyed by the worker, the archived generation and the slot,
 so a worker's search up to the first exchange does not depend on which workers run beside it.
 Results are bitwise thread-invariant. In the archive and in `local_searches` each entry names its
 `worker`, every failure stays in the denominator, and `exchanges` lists every exchange: the offers
@@ -392,8 +391,7 @@ candidate (`search-archive.ndjson`, header first, hashed in the report).
   polish, with a budget other than its number of starts, or with more representatives than starts;
 - on an unpolished search, any local-step knob (`stopping`, `saddle_audit`, `latent_coordinates`,
   `fixed_effect_metric`), which it would drop;
-- on an occasion- or group-level plan (issue #314), a polish optimizer that is not built for the structure
-  (`joint-simultaneous`; `mantra optimizers`, `latent_structures`) and `gage`'s `scale_profile`, whose closed-form
+- on an occasion- or group-level plan (issue #314), `gage`'s `scale_profile`, whose closed-form
   profile is an `eta = 0` construction of a single-level plan;
 - `gage`'s `scale_profile` on a population mixture, whose records have one prediction for each class.
 

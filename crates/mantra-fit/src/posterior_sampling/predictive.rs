@@ -146,7 +146,7 @@ pub fn posterior_predictive(
     let bound = crate::dispatch::bind_for_fit(plan, population)?;
     let plan = bound.as_ref();
     let header = &sample.draws_artifact.header;
-    let labels = mantra_information::theta_parameter_names(plan);
+    let labels = crate::geometric_uncertainty::coordinate_labels_of(plan)?;
     if labels != header.parameters {
         return Err(MantraError::Validation(format!(
             "the posterior draws are of the chart coordinates {:?}, and the model's are {labels:?}: \
@@ -198,6 +198,14 @@ pub fn posterior_predictive(
             mantra_engine::simulate_population_stochastic_with_replicate_models(
                 &models, population, &config, policy, model_hash,
             )?
+        }
+        PredictiveSubjects::Sampled if plan.population_mixture.is_some() => {
+            return Err(MantraError::Unsupported(
+                "a posterior predictive simulation of the sampled subjects reads each one's class \
+                 in every draw, and the posterior of a population mixture sums the class out; \
+                 simulate new subjects"
+                    .into(),
+            ))
         }
         PredictiveSubjects::Sampled => {
             let supplied = sampled_effects(simulated, population, header, &selected, &config)?;

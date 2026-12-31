@@ -105,6 +105,7 @@ fn whitened(lower: &[Vec<f64>], covariance: &[Vec<f64>]) -> Result<Vec<Vec<f64>>
 /// latent vector; none where a mode or covariance was not kept.
 #[allow(clippy::type_complexity)]
 fn gaussians(
+    plan: &ExecutableModelPlan,
     found: &mantra_engine::SubjectEvaluation,
 ) -> Option<Vec<(Option<usize>, LatentPoint, Vec<f64>)>> {
     let gaussian = |s: &mantra_engine::SubjectEvaluation, class, weight| {
@@ -120,8 +121,10 @@ fn gaussians(
         Some(mixture) => mixture
             .classes
             .iter()
-            .enumerate()
-            .map(|(k, class)| gaussian(&class.evaluation, Some(k), class.posterior_probability))
+            .map(|class| {
+                let k = classes::class_position(plan, &class.class)?;
+                gaussian(&class.evaluation, Some(k), class.posterior_probability)
+            })
             .collect(),
     }
 }
@@ -165,7 +168,9 @@ impl Driver<'_> {
         let mut carried = Vec::new();
         for subject in &self.population.subjects {
             let id = &subject.subject;
-            let found = by_subject.get(id).and_then(|s| gaussians(s));
+            let found = by_subject
+                .get(id)
+                .and_then(|s| gaussians(&self.run.model, s));
             match found {
                 Some(gaussians) => {
                     self.carried.insert(
@@ -258,7 +263,7 @@ impl Driver<'_> {
             return Ok(Some(IterativeTwoStageStop::FailedSubjectUpdate));
         }
         let order = self.policy.execution.reduction();
-        let closed = match crate::expectation_maximization::frem::statistics(
+        let mut closed = match crate::expectation_maximization::frem::statistics(
             &model,
             self.population,
             &sets,
@@ -314,12 +319,25 @@ impl Driver<'_> {
                 SubjectLatentSet::Failed(_) => Vec::new(),
             })
             .collect();
+        if let Err(error) = crate::expectation_maximization::frem::move_thresholds(
+            &mut closed,
+            self.population,
+            || points.clone(),
+            order,
+            self.rules.conditional_maximization_steps,
+            self.config.gradient_tolerance,
+        ) {
+            record.refusal = Some(crate::result::rejection_detail(&error));
+            self.trace.push(record);
+            return Ok(Some(IterativeTwoStageStop::MStepFailed));
+        }
         let maximized = match crate::expectation_maximization::surrogate::conditional_maximization(
             closed.base.clone(),
             self.population,
             self.policy,
             points,
             &closed.values,
+            closed.omega_moments.as_ref(),
             self.run.prior.as_ref().map(|prior| &prior.bound),
             self.rules.conditional_maximization_steps,
             self.config.gradient_tolerance,
@@ -357,6 +375,8 @@ impl Driver<'_> {
             classes::with_weights(
                 candidate,
                 &classes::mean_probabilities(&probabilities, order),
+                self.population.subjects.len(),
+                self.run.prior.as_ref().map(|prior| &prior.bound),
             )
         }) {
             Ok(candidate) => candidate,
@@ -476,18 +496,23 @@ pub fn fit_iterative_two_stage(
     }
     // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
-        let mut result = fit_iterative_two_stage(&form.plan, &form.population, policy, config)?;
+        let threads = policy.num_threads;
+        let mut result =
+            mantra_engine::prepared::region(&form.population.subjects, threads, || {
+                fit_in_region(Some(&bound), &form.plan, &form.population, policy, config)
+            })??;
         result.model = form.restored(&result.model)?;
         result.single_level_form = Some(form.note());
         return Ok(result);
     }
     // The policy's thread count and the population's prepared streams, as every fitter runs in.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(initial, population, policy, config)
+        fit_in_region(None, initial, population, policy, config)
     })?
 }
 
 fn fit_in_region(
+    named: Option<&ExecutableModelPlan>,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -518,7 +543,18 @@ fn fit_in_region(
             .map(mantra_engine::covariates::resolve_subject_covariates)
             .collect(),
     )?;
-    let run = FitRunContext::start(initial, population, &stage_policy, config)?;
+    let run = FitRunContext::start_of(
+        named.unwrap_or(initial),
+        initial,
+        population,
+        &stage_policy,
+        config,
+    )?;
+    crate::expectation_maximization::frem::refuse_unsupported_prior(
+        initial,
+        run.prior.as_ref().map(|prior| &prior.bound),
+        "the iterative two-stage stage (issue #307)",
+    )?;
     let mut driver = Driver {
         run,
         population,

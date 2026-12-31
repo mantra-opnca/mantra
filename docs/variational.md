@@ -200,10 +200,43 @@ standard deviation, as in EM. On the linear-Gaussian test model (12 subjects) `p
 stationary in under 30 iterations and `alternating` with the closed form in 57, while `joint` with
 L-BFGS took 903 and `alternating` by gradient alone 1380. All reach the same point.
 
+## Occasion effects
+
+A plan with occasion effects, or with lumped ones (`iov_lumped`), is taken since issue #494. An
+occasion plan runs in its single-level form, an effect per occasion with one shared covariance, as
+the EM stages run it (`docs/saem.md`), and `single_level_form` in the result says so. The model, the
+population coordinates and their names, and a population prior on the occasion covariance are the
+package's own; the posteriors name an effect per occasion, and one a subject does not have keeps its
+prior. Where effects share a covariance by `same`, `B(c)` is not the plan's lower factor `L`. The
+result still gives every posterior on `z = L^-1 eta`. On a linear-Gaussian model with occasion slopes
+the structured bound is the exact marginal and both schedules tested reach its maximum
+(`crates/mantra-fit/tests/occasion_em_stages.rs`).
+
+A plan with group effects is taken in the same way, a group as one unit with one joint posterior over
+its members' effects and its own (`docs/saem.md` "Scope").
+
+## FREM, mixtures and records that read Omega (issue #494)
+
+These plans are taken too. A subject's data at `w` are then more than its records' term:
+- on a FREM plan, the density of its observed covariates given `w` is added;
+- under a population mixture, the classes are summed out at each draw,
+  $-\ln \sum_k \pi_k \exp(-\mathrm{obs}_k(w))$, over the classes the subject can be of. The posterior is
+  one Gaussian for the whole subject, not one a class, so the bound is looser where two classes read a
+  subject differently. The fitted class weights are coordinates like any other;
+- where an expression reads a free `omega` cell, the read's derivative is part of Omega's gradient.
+
+The closed-form Omega step takes Omega to act through the effects' second moment alone, which none of
+these plans does. The `alternating` schedule leaves it out there, whatever `closed_form` says, and its
+population steps move Omega. That is slower, and with few `posterior_steps` it can move the
+population away from an optimum before the posteriors catch up; `profiled` is the better choice.
+
+On a linear-Gaussian model with Gaussian covariates the structured bound is the exact joint marginal
+and both schedules reach its maximum (`crates/mantra-fit/tests/frem_fit.rs`). On the other plans the
+two schedules are held to one point (`crates/mantra-fit/tests/variational_layers.rs`).
+
 ## Refused
 
-Population mixtures, occasion, group and period effects, covariance blocks shared by `same` (an
-`iov_lumped` plan without them is taken), FREM, a plan
+A held occasion, period or group covariance, a plan
 with no random effect, and uncertainty options. Each is refused by name. So are model-triggered
 events: the step follows the derivative of the likelihood at the draws, which leaves out what the
 bound gains or loses where an event decision changes between draws.

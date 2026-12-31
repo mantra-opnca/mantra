@@ -4,8 +4,9 @@
 //! #315, `first_order_occasion.rs`), every likelihood but the built-in
 //! normal family and the log-normal residual (custom, transform-both-sides and sample-size-scaled
 //! desugar to custom; mixed, hidden-Markov and library distributions are custom too), residual-
-//! effect bindings, observed lags, FREM covariate densities, and free omega/sigma leaf reads. An
-//! aggregate record only reaches a plan with an aggregate likelihood, which is refused here. A
+//! effect bindings and observed lags. Lumped occasion effects, free omega/sigma reads, continuous FREM
+//! covariates and process noise are `first_order_extensions.rs`'s, with what stays refused beside
+//! them. An aggregate record only reaches a plan with an aggregate likelihood, which is refused here. A
 //! censored record (in each direction) fails its subject by name instead, with its rows.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
@@ -76,11 +77,6 @@ fn every_unsupported_plan_feature_is_refused_by_name() {
             "group-level",
         ),
         (
-            "iov_lumped",
-            "fixtures/one_compartment_oral_iov_lumped.model.json",
-            "iov_lumped",
-        ),
-        (
             "observed lag",
             "validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json",
             "observed-lag likelihood",
@@ -114,21 +110,6 @@ fn every_unsupported_plan_feature_is_refused_by_name() {
             "aggregate likelihood",
             "validation/mbma/fixtures/one_compartment_mbma_truncated_summary.model.json",
             "custom likelihood",
-        ),
-        (
-            "FREM",
-            "fixtures/frem/one_compartment_oral_frem.model.json",
-            "FREM covariates",
-        ),
-        (
-            "omega leaf read",
-            "validation/linear_algebra/fixtures/solve_initial.model.json",
-            "omega/sigma leaves",
-        ),
-        (
-            "sigma leaf read",
-            "validation/omega_sigma_leaves/fixtures/sigma_mean_scale_variance_form.model.json",
-            "omega/sigma leaves",
         ),
     ];
     for (case, path, needle) in cases {

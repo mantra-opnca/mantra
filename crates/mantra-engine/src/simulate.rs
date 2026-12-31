@@ -664,6 +664,7 @@ fn simulate_subject_stochastic_shared(
 ) -> Result<Vec<SimulatedRecord>> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
+    crate::subject_unit::refuse(model, "simulate_subject_stochastic")?;
     // A plan with process noise is simulated on its declared grid (issue #22).
     if model.process_noise().is_some() {
         return Err(MantraError::Unsupported(
@@ -1940,28 +1941,46 @@ fn simulate_population_stochastic_replicates_drawn(
         }
         _ => None,
     };
+    // Record what the subject's rules generated and decided in this replicate (issue #326; every
+    // stochastic simulation since issue #399, where the CLI once wrote counts at the package's
+    // values under this key instead).
+    let with_events =
+        |model: &ExecutableModelPlan,
+         subject: &SubjectEvents,
+         replicate: usize,
+         draws: Option<&crate::simulation_draws::DrawsRequest>| {
+            let (records, captured) = crate::model_events::capturing(|| {
+                simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
+            });
+            if let Some((events, guards)) = captured {
+                recorded.lock().expect("a recording lock").push(
+                    crate::model_events::SimulatedModelEvents {
+                        replicate,
+                        subject: subject.subject.0.clone(),
+                        events,
+                        guards,
+                    },
+                );
+            }
+            records
+        };
     let simulate_one =
         |replicate: usize, index: usize, subject: &SubjectEvents| -> Result<Vec<SimulatedRecord>> {
             let model = model_for(replicate);
             let draws = replicate_draws.of(replicate);
-            if model.group_chain.is_empty() && !model.model_events.is_empty() {
-                // Record what the subject's rules generated and decided in this replicate (issue
-                // #326; every stochastic simulation since issue #399, where the CLI once wrote
-                // counts at the package's values under this key instead).
-                let (records, captured) = crate::model_events::capturing(|| {
-                    simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
-                });
-                if let Some((events, guards)) = captured {
-                    recorded.lock().expect("a recording lock").push(
-                        crate::model_events::SimulatedModelEvents {
-                            replicate,
-                            subject: subject.subject.0.clone(),
-                            events,
-                            guards,
-                        },
-                    );
-                }
-                records
+            if let Some(form) = crate::subject_unit::of(model) {
+                // The subject is a group (issue #494): its records are its members'.
+                crate::subject_unit::simulated_members(
+                    form,
+                    model,
+                    subject,
+                    replicate,
+                    config,
+                    draws,
+                    |plan, member, own| with_events(plan, member, replicate, Some(own)),
+                )
+            } else if model.group_chain.is_empty() && !model.model_events.is_empty() {
+                with_events(model, subject, replicate, draws)
             } else if model.group_chain.is_empty() {
                 let shared = shared.as_ref().map(|shared| SharedSubject {
                     shared,
@@ -1997,7 +2016,10 @@ fn simulate_population_stochastic_replicates_drawn(
         Some(tasks.len()),
     );
 
-    // At an installed back end a task's solve is part of a batch over all of them.
+    // At an installed back end a task's solve is part of a batch over all of them. A unit of
+    // subjects has a solve for each member, made one by one.
+    let in_batches =
+        crate::ode_batch::is_installed() && crate::subject_unit::of(model_for(0)).is_none();
     let batched = |work: &(dyn Fn(usize) -> Result<Vec<SimulatedRecord>> + Sync)| {
         let subjects: Vec<_> = tasks
             .iter()
@@ -2032,7 +2054,7 @@ fn simulate_population_stochastic_replicates_drawn(
             };
         type Outcomes = Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>>;
         let execute_simulation = || -> Result<Outcomes> {
-            if crate::ode_batch::is_installed() {
+            if in_batches {
                 let outcomes = batched(&|at| simulate_one(tasks[at].0, tasks[at].1, tasks[at].2))?;
                 return Ok(tasks
                     .iter()
@@ -2072,7 +2094,7 @@ fn simulate_population_stochastic_replicates_drawn(
             ))
         };
         let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
-            if crate::ode_batch::is_installed() {
+            if in_batches {
                 let outcomes = batched(&|at| simulate_one(tasks[at].0, tasks[at].1, tasks[at].2))?;
                 return tasks
                     .iter()

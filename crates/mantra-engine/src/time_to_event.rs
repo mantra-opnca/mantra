@@ -1367,6 +1367,13 @@ pub(crate) enum PlacedEvents {
     NeverEntered,
 }
 
+/// Whether a simulation of `subject` redraws it from the origin population until it enters.
+pub(crate) fn enters_from_origin(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> bool {
+    has_time_to_event(plan)
+        && has_entry(plan)
+        && EntryTreatment::of(subject) == Some(EntryTreatment::FromStateStart)
+}
+
 /// The subject with each `time_to_event` endpoint's records replaced by drawn ones (see the module
 /// documentation); as designed for a plan with no such endpoint or a simulation without residual
 /// noise, which draws no event.
@@ -1381,8 +1388,7 @@ pub(crate) fn place_event_times(
     if !has_time_to_event(plan) {
         return Ok(PlacedEvents::AsDesigned);
     }
-    let from_origin =
-        has_entry(plan) && EntryTreatment::of(subject) == Some(EntryTreatment::FromStateStart);
+    let from_origin = enters_from_origin(plan, subject);
     if !config.with_residual_noise {
         if from_origin && config.with_random_effects {
             return Err(MantraError::Unsupported(format!(

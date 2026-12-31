@@ -3318,6 +3318,8 @@ struct StructuredFit<'a> {
     population_prior: Option<&'a [u8]>,
     /// A population search's request as given (issue #314).
     search_request: Option<&'a [u8]>,
+    /// A penalized fit's request as given (issue #368).
+    group_lasso_request: Option<&'a [u8]>,
     output: Option<&'a Path>,
     bundle: Option<&'a Path>,
     overwrite: bool,
@@ -3507,6 +3509,14 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                 "population-prior",
                 "population-prior.json",
                 "population_prior",
+                bytes.to_vec(),
+            );
+        }
+        if let (Some(bytes), Some(_)) = (run.group_lasso_request, result.group_lasso()) {
+            builder = builder.with_artifact(
+                "group-lasso-request",
+                "group-lasso-request.json",
+                "group_lasso_request",
                 bytes.to_vec(),
             );
         }
@@ -9801,6 +9811,7 @@ fn run(
                             .as_ref()
                             .map(|(bytes, _)| bytes.as_slice()),
                         search_request: search_request_bytes.as_deref(),
+                        group_lasso_request: group_lasso_bytes.as_deref(),
                         output: output.as_deref(),
                         bundle: bundle.as_deref(),
                         overwrite,

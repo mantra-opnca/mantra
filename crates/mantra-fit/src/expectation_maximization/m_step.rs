@@ -9,10 +9,13 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use crate::population_prior::inverse_wishart::InverseWishartDensity;
+use crate::population_prior::resolve::ResolvedFactor;
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_engine::solve_cholesky_forward_substitution;
 use mantra_exec::reduce::Accumulator;
+use mantra_model::frem_categorical::ShiftTarget;
 use mantra_model::mu_reference::{MuChart, MuReferenceAnalysis};
 use mantra_model::{cholesky, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, ReductionOrder, Result};
@@ -57,6 +60,10 @@ pub struct ClosedFormUpdate {
     pub free_factor: Vec<Vec<f64>>,
     /// A FREM plan's new covariate means and covariate rows of the joint factor (issue #308).
     pub frem: Option<super::frem::FremUpdate>,
+    /// The effects' centred second moments where the records read a free Omega cell (issue #494).
+    /// `free_factor` is then no maximizer and is written nowhere: the surrogate moves Omega, and
+    /// `plan` keeps the E-step's.
+    pub omega_moments: Option<super::omega_read::OmegaMoments>,
 }
 
 impl ClosedFormUpdate {
@@ -65,11 +72,15 @@ impl ClosedFormUpdate {
         &self.shift[subject * self.classes + class.unwrap_or(0)]
     }
 
-    /// `plan` with the new covariance: Omega's free factor, and a FREM plan's covariate block.
+    /// `plan` with the new covariance: Omega's free factor, and a FREM plan's covariate block. A
+    /// plan whose records read Omega comes from the surrogate with its own.
     pub(crate) fn with_covariance(
         &self,
         plan: &ExecutableModelPlan,
     ) -> Result<ExecutableModelPlan> {
+        if self.omega_moments.is_some() {
+            return Ok(plan.clone());
+        }
         let moved = plan.with_free_omega_factor(&self.free_factor)?;
         match &self.frem {
             Some(frem) => frem.apply_to(&moved),
@@ -89,7 +100,7 @@ fn product_lower(left: &[Vec<f64>], right: &[Vec<f64>]) -> Vec<Vec<f64>> {
     out
 }
 
-fn congruence(factor: &[Vec<f64>], middle: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub(super) fn congruence(factor: &[Vec<f64>], middle: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let n = factor.len();
     let mut out = vec![vec![0.0; n]; n];
     for i in 0..n {
@@ -153,8 +164,13 @@ pub struct MuDesign {
     /// The coefficients left to the surrogate, each with why.
     pub not_regressed: Vec<(SemanticId, String)>,
     /// Each mixture class's mu-references, in the classes' order; empty without a population
-    /// mixture (issue #308, [`mantra_model::mu_reference::by_mixture_class`]).
+    /// mixture (issue #308, [`mantra_model::mu_reference::by_mixture_class`]). The classes of a
+    /// categorical FREM plan are its cells, which share one analysis
+    /// ([`mantra_model::mu_reference::within_frem_cells`]).
     pub by_class: Vec<MuReferenceAnalysis>,
+    /// The categorical FREM level shifts the regression moves, as positions in the cell table's
+    /// shifts (issue #494): every free one.
+    pub shifts: Vec<usize>,
 }
 
 impl MuDesign {
@@ -168,8 +184,26 @@ impl MuDesign {
         plan: &ExecutableModelPlan,
         covariates: Vec<BTreeMap<SemanticId, f64>>,
     ) -> Result<Self> {
-        let by_class = mantra_model::mu_reference::by_mixture_class(&plan.model)?;
-        Ok(Self::with_classes(plan, covariates, by_class))
+        let Some(categories) = plan.frem().and_then(|block| block.categories.as_ref()) else {
+            let by_class = mantra_model::mu_reference::by_mixture_class(&plan.model)?;
+            return Ok(Self::with_classes(plan, covariates, by_class));
+        };
+        let within = mantra_model::mu_reference::within_frem_cells(&plan.model)?
+            .ok_or_else(|| MantraError::Validation("a cell table with no model of it".into()))?;
+        let by_class = vec![within; categories.cells.len()];
+        let mut design = Self::with_classes(plan, covariates, by_class);
+        let free_fixed = plan.free_fixed_parameter_ids();
+        let free_coordinates = categories.free_coordinate_shifts();
+        design.shifts = (0..categories.shifts.len())
+            .filter(|&index| {
+                let shift = &categories.shifts[index];
+                match shift.target {
+                    ShiftTarget::Response(_) => free_fixed.contains(&shift.parameter),
+                    ShiftTarget::Coordinate(_) => free_coordinates.contains(&index),
+                }
+            })
+            .collect();
+        Ok(design)
     }
 
     /// The regression's units per subject: the mixture's classes, or one.
@@ -196,6 +230,9 @@ impl MuDesign {
             .keys()
             .chain(plan.series_backed_categorical_covariates.keys())
             .collect();
+        // A group's members each have covariates of their own, and the group's effect takes one
+        // shift for them all (issue #494).
+        let of_groups = mantra_engine::subject_unit::of(plan).is_some();
         let mut regressed = BTreeSet::new();
         let mut not_regressed = Vec::new();
         let analyses = if by_class.is_empty() {
@@ -215,6 +252,8 @@ impl MuDesign {
                 let read = mantra_model::mu_reference::covariates_read(&term.regressor);
                 let why = if plan.held_fixed_parameter_ids.contains(coefficient) {
                     Some("it is held".to_string())
+                } else if of_groups {
+                    Some("its regressor may differ between the members of a group".to_string())
                 } else if domain != Some(mantra_model::ParameterDomain::Real) {
                     Some("its domain is not real, so a linear move could leave it".to_string())
                 } else if let Some(varying) = read.iter().find(|c| series.contains(c)) {
@@ -251,6 +290,7 @@ impl MuDesign {
             regressed,
             not_regressed,
             by_class,
+            shifts: Vec::new(),
         }
     }
 }
@@ -263,6 +303,10 @@ pub(crate) struct Column {
     /// The FREM covariate whose mean this is, where it is one: `effect` is then the covariate's
     /// position in the joint block.
     pub(crate) covariate_mean: Option<usize>,
+    /// The categorical FREM level shift of a covariate's mean this is, where it is one, as its
+    /// position in the cell table's shifts: a coordinate of the FREM block. A shift of a response
+    /// effect is a fixed effect of the plan and has none.
+    pub(crate) covariate_shift: Option<usize>,
     /// An intercept's mu-reference chart.
     chart: Option<MuChart>,
     /// The regressor per subject (one for an intercept); under a population mixture per subject
@@ -314,9 +358,22 @@ impl MeanRegression {
                 coefficient: block.covariates[k].mean.clone(),
                 intercept: true,
                 covariate_mean: Some(k),
+                covariate_shift: None,
                 chart: None,
                 values: vec![1.0; subject_first.len()],
             }));
+            // So is the latent mean of an ordinal covariate with free thresholds, which take it over
+            // (`super::frem::restore_latent_scales`).
+            columns.extend(block.free_thresholds().into_iter().map(|k| Column {
+                effect: block.response_dimension + k,
+                coefficient: block.covariates[k].effect.clone(),
+                intercept: true,
+                covariate_mean: Some(k),
+                covariate_shift: None,
+                chart: None,
+                values: vec![1.0; subject_first.len()],
+            }));
+            columns.extend(shift_columns(block, design, subject_first.len()));
         }
         let moved: BTreeSet<usize> = mu_referenced_effects(plan)
             .iter()
@@ -403,6 +460,43 @@ impl MeanRegression {
     }
 }
 
+/// A categorical FREM plan's level shifts as columns over the joint block: one for each moved shift,
+/// one in the units whose cell it applies to and zero in the others (issue #494).
+fn shift_columns(
+    block: &mantra_model::frem::CompiledFremBlock,
+    design: &MuDesign,
+    units: usize,
+) -> Vec<Column> {
+    let Some(categories) = &block.categories else {
+        return Vec::new();
+    };
+    let classes = design.classes();
+    design
+        .shifts
+        .iter()
+        .map(|&index| {
+            let shift = &categories.shifts[index];
+            let (effect, covariate_shift) = match shift.target {
+                ShiftTarget::Response(effect) => (effect, None),
+                ShiftTarget::Coordinate(row) => (block.response_dimension + row, Some(index)),
+            };
+            Column {
+                effect,
+                coefficient: shift.parameter.clone(),
+                intercept: false,
+                covariate_mean: None,
+                covariate_shift,
+                chart: None,
+                values: (0..units)
+                    .map(|unit| {
+                        f64::from(u8::from(categories.matches(&shift.term, unit % classes)))
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
 /// The mean regression's columns: each moved effect's intercept, then its regressed terms. A
 /// coefficient several mixture classes read is one column over all of them.
 fn mean_columns(plan: &ExecutableModelPlan, design: &MuDesign) -> Result<Vec<Column>> {
@@ -428,6 +522,7 @@ fn mean_columns(plan: &ExecutableModelPlan, design: &MuDesign) -> Result<Vec<Col
                 coefficient: coefficient.clone(),
                 intercept: chart.is_some(),
                 covariate_mean: None,
+                covariate_shift: None,
                 chart,
                 values: vec![0.0; subjects * classes],
             };
@@ -515,7 +610,8 @@ pub fn closed_form_m_step(
 /// maximization of a MAP-EM step. A prior on a mu-referenced coefficient joins its GLS (exactly,
 /// for a Gaussian on its chart coordinate, by Newton otherwise), each other coefficient held
 /// where it is; an inverse-Wishart on a group of Omega's free effects gives that group's moments
-/// the conjugate update `(N S + Psi) / (N + nu + q + 1)`.
+/// the conjugate update `(N S + Psi) / (N + nu + q + 1)`, and a group repeated by `R` `same`
+/// replicas `(N sum_r S_r + Psi) / (N (1 + R) + nu + q + 1)`, every copy being a draw.
 ///
 /// `unmoved_share` is a caller's declared floor under how far a variance may fall in one step
 /// (SAEM's annealing): a whitened coordinate whose second moment is exactly zero, because no chain
@@ -589,29 +685,16 @@ pub(crate) fn closed_form_m_step_with_prior(
 
     // Over a FREM plan's joint block every coordinate is free: a held one is refused by name.
     let joint = plan.frem().filter(|_| q > plan.eta_ids.len());
-    if let (Some(_), Some(prior)) = (joint, prior) {
-        use crate::population_prior::resolve::ResolvedFactor;
-        if prior
-            .resolved_factors()
-            .iter()
-            .any(|factor| matches!(factor, ResolvedFactor::InverseWishart { .. }))
-        {
-            return Err(MantraError::Unsupported(
-                "an inverse-Wishart prior on the response effects' covariance has no conjugate \
-                 M-step on a FREM plan: they share the joint block with the covariates"
-                    .into(),
-            ));
-        }
-    }
     let free = match joint {
         Some(_) => (0..q).collect(),
         None => plan.omega_free_indices(),
     };
     let free_basis = sub(basis, &free, &free);
     let mut free_moments = sub(&centered, &free, &free);
-    if let Some(prior) = prior {
-        conjugate_inverse_wishart(plan, &free_basis, &mut free_moments, n, prior)?;
-    }
+    let on_replicated = match prior {
+        Some(prior) => conjugate_inverse_wishart(plan, &free_basis, &mut free_moments, n, prior)?,
+        None => Vec::new(),
+    };
     let mut unmoved = Vec::new();
     if let Some(share) = unmoved_share {
         for i in 0..free.len() {
@@ -688,7 +771,15 @@ pub(crate) fn closed_form_m_step_with_prior(
         let root = cholesky(&free_moments).map_err(|e| no_factor("second-moment matrix", e))?;
         product_lower(&free_basis, &root)
     } else {
-        replica_free_factor(plan, basis, &centered, &free, &free_basis, &free_moments)?
+        let moments = ReplicaMoments {
+            basis,
+            centered: &centered,
+            free: &free,
+            free_basis: &free_basis,
+            free_moments: &free_moments,
+            subjects: n,
+        };
+        replica_free_factor(plan, &moments, &on_replicated)?
     };
 
     // The new population values: an intercept on its population parameter's chart, a regressed
@@ -698,14 +789,34 @@ pub(crate) fn closed_form_m_step_with_prior(
     let mut frem = joint.map(|block| super::frem::FremUpdate {
         means: block.means.clone(),
         rows: free_factor[block.response_dimension..].to_vec(),
+        shifts: Vec::new(),
+        latents: Vec::new(),
     });
+    let mut latent_means = vec![0.0; joint.map_or(0, |block| block.dimension())];
     for (column, d) in columns.iter().zip(&delta) {
         if let (Some(k), Some(frem), Some(block)) = (column.covariate_mean, &mut frem, joint) {
+            if block.is_ordinal(k) {
+                latent_means[k] = *d;
+                continue;
+            }
             let from = block.means[k];
             frem.means[k] = from + d;
             moves.push(PopulationMove {
                 population: column.coefficient.clone(),
                 effect: block.covariates[k].effect.clone(),
+                from,
+                to: from + d,
+            });
+            continue;
+        }
+        if let (Some(index), Some(frem), Some(block)) = (column.covariate_shift, &mut frem, joint) {
+            let from = parameter_value(plan, &column.coefficient)?;
+            frem.shifts.push((index, from + d));
+            moves.push(PopulationMove {
+                population: column.coefficient.clone(),
+                effect: block.covariates[column.effect - block.response_dimension]
+                    .effect
+                    .clone(),
                 from,
                 to: from + d,
             });
@@ -730,6 +841,9 @@ pub(crate) fn closed_form_m_step_with_prior(
         });
         values.push((column.coefficient.clone(), to));
     }
+    if let (Some(block), Some(frem)) = (joint, &mut frem) {
+        frem.latents = super::frem::restore_latent_scales(block, &mut frem.rows, &latent_means);
+    }
     let with_values = with_fixed_values(plan, &values)?;
     let free_factor = match joint {
         Some(block) => {
@@ -751,9 +865,21 @@ pub(crate) fn closed_form_m_step_with_prior(
         values,
         free_factor,
         frem,
+        omega_moments: super::omega_read::moments_of(plan, basis, &centered, n),
     };
     update.plan = update.with_covariance(&update.base)?;
     Ok(update)
+}
+
+/// What [`replica_free_factor`] reads: the whitened moments about the new means, over the whole
+/// Omega and over its free effects, and the number of subjects they average.
+struct ReplicaMoments<'a> {
+    basis: &'a [Vec<f64>],
+    centered: &'a [Vec<f64>],
+    free: &'a [usize],
+    free_basis: &'a [Vec<f64>],
+    free_moments: &'a [Vec<f64>],
+    subjects: f64,
 }
 
 /// Omega's free factor where `same` replicas tie a principal sub-block of the free effects to
@@ -761,15 +887,21 @@ pub(crate) fn closed_form_m_step_with_prior(
 /// `p(eta_s) p(eta_o | eta_s)` separates the complete-data likelihood into
 /// `Omega_ss = (S_ss + sum_r S_rr) / (1 + R)`, `B = S_os S_ss^-1` and
 /// `Omega_o|s = S_oo - S_os S_ss^-1 S_so`, all in latent units; the new free matrix is assembled
-/// from them and factored once (the free block's structure kept).
+/// from them and factored once (the free block's structure kept). An inverse-Wishart
+/// (`on_replicated`) on exactly a source block joins that block's pooled update.
 fn replica_free_factor(
     plan: &ExecutableModelPlan,
-    basis: &[Vec<f64>],
-    centered: &[Vec<f64>],
-    free: &[usize],
-    free_basis: &[Vec<f64>],
-    free_moments: &[Vec<f64>],
+    moments: &ReplicaMoments,
+    on_replicated: &[(Vec<usize>, InverseWishartDensity)],
 ) -> Result<Vec<Vec<f64>>> {
+    let &ReplicaMoments {
+        basis,
+        centered,
+        free,
+        free_basis,
+        free_moments,
+        subjects,
+    } = moments;
     let latent_free = congruence(free_basis, free_moments);
     let m = free.len();
     let groups: Vec<Vec<usize>> = plan
@@ -831,9 +963,35 @@ fn replica_free_factor(
             }
         }
         let count = 1.0 + replicas.len() as f64;
-        for row in pooled.iter_mut() {
-            for cell in row.iter_mut() {
-                *cell /= count;
+        let prior = on_replicated
+            .iter()
+            .find(|(positions, _)| positions.iter().any(|p| groups[g].contains(p)));
+        match prior {
+            None => {
+                for cell in pooled.iter_mut().flatten() {
+                    *cell /= count;
+                }
+            }
+            Some((positions, density)) => {
+                if positions.len() != source.len() {
+                    return Err(MantraError::Unsupported(
+                        "an inverse-Wishart on a covariance group of which only a part is \
+                         repeated by `same` replicas has no conjugate M-step: the replicas are \
+                         further draws of that part alone; fit it with a marginal optimizer"
+                            .into(),
+                    ));
+                }
+                // The density is in its unit's own order, ascending; so are `positions`.
+                let at: Vec<usize> = source
+                    .iter()
+                    .map(|p| positions.iter().take_while(|q| *q != p).count())
+                    .collect();
+                let total = subjects * count + density.nu + source.len() as f64 + 1.0;
+                for (row, &i) in pooled.iter_mut().zip(&at) {
+                    for (cell, &j) in row.iter_mut().zip(&at) {
+                        *cell = (subjects * *cell + density.scale[i][j]) / total;
+                    }
+                }
             }
         }
         let s_ss = sub(&latent_free, &source, &source);
@@ -934,24 +1092,41 @@ fn penalized_regression(
     let point = crate::read_coordinates(plan)?;
     let fixed = point.layout().range(crate::ParameterBlockKind::Fixed);
     let free_ids = plan.free_fixed_parameter_ids();
-    let index: Vec<usize> = columns
+    // None for an ordinal covariate's latent mean, which is no coordinate of the fit's.
+    let index: Vec<Option<usize>> = columns
         .iter()
         .map(|column| {
             if let (Some(k), Some(block)) = (column.covariate_mean, plan.frem()) {
+                if block.is_ordinal(k) {
+                    return Ok(None);
+                }
                 // The FREM chart's first coordinates are the free covariate means.
                 let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
                 let position = block.free_means().iter().position(|&free| free == k);
-                return position.map(|offset| start + offset).ok_or_else(|| {
+                return position.map(|offset| Some(start + offset)).ok_or_else(|| {
                     MantraError::Numerical(format!(
                         "the covariate mean {} has no free coordinate",
                         column.coefficient.0
                     ))
                 });
             }
+            if let (Some(shift), Some(block)) = (column.covariate_shift, plan.frem()) {
+                // Then the free level shifts of the covariates' means (issue #302).
+                let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
+                let position = block.free_shifts().iter().position(|&free| free == shift);
+                return position
+                    .map(|offset| Some(start + block.free_means().len() + offset))
+                    .ok_or_else(|| {
+                        MantraError::Numerical(format!(
+                            "the level shift {} has no free coordinate",
+                            column.coefficient.0
+                        ))
+                    });
+            }
             free_ids
                 .iter()
                 .position(|id| *id == column.coefficient)
-                .map(|offset| fixed.start + offset)
+                .map(|offset| Some(fixed.start + offset))
                 .ok_or_else(|| {
                     MantraError::Numerical(format!(
                         "the mu-referenced coefficient {} has no free coordinate",
@@ -964,8 +1139,10 @@ fn penalized_regression(
     let k = columns.len();
     let at = |delta: &[f64]| -> Vec<f64> {
         let mut x = x0.clone();
-        for (c, &i) in index.iter().enumerate() {
-            x[i] += delta[c];
+        for (at, d) in index.iter().zip(delta) {
+            if let Some(i) = *at {
+                x[i] += d;
+            }
         }
         x
     };
@@ -978,22 +1155,23 @@ fn penalized_regression(
             .sum();
         Ok(quadratic + prior.value(&at(delta))?)
     };
-    let mut delta = vec![0.0; k];
-    let mut value = objective(&delta)?;
-    for _ in 0..100 {
-        let x = at(&delta);
+    damped_newton(k, objective, |delta| {
+        let x = at(delta);
         let term = prior.term(&x)?;
         let gradient: Vec<f64> = (0..k)
             .map(|c| {
                 (0..k).map(|d| gram[c][d] * delta[d]).sum::<f64>() - rhs[c]
-                    + term.gradient[index[c]]
+                    + index[c].map_or(0.0, |i| term.gradient[i])
             })
             .collect();
         let with = |matrix: &[Vec<f64>]| -> Vec<Vec<f64>> {
             (0..k)
                 .map(|c| {
                     (0..k)
-                        .map(|d| gram[c][d] + matrix[index[c]][index[d]])
+                        .map(|d| {
+                            let prior = index[c].zip(index[d]).map_or(0.0, |(i, j)| matrix[i][j]);
+                            gram[c][d] + prior
+                        })
                         .collect()
                 })
                 .collect()
@@ -1006,6 +1184,21 @@ fn penalized_regression(
                 cholesky(&with(&metric)).map_err(|e| no_factor("penalized mean regression", e))?
             }
         };
+        Ok((gradient, factor))
+    })
+}
+
+/// Newton on `objective` from zero over `k` coordinates, each step halved until it does not raise
+/// it: `system` gives the gradient and a Cholesky factor of the curvature at a point.
+pub(super) fn damped_newton(
+    k: usize,
+    objective: impl Fn(&[f64]) -> Result<f64>,
+    system: impl Fn(&[f64]) -> Result<(Vec<f64>, Vec<Vec<f64>>)>,
+) -> Result<Vec<f64>> {
+    let mut delta = vec![0.0; k];
+    let mut value = objective(&delta)?;
+    for _ in 0..100 {
+        let (gradient, factor) = system(&delta)?;
         let step: Vec<f64> = mantra_engine::solve_cholesky(&factor, &gradient)?
             .into_iter()
             .map(|g| -g)
@@ -1043,38 +1236,55 @@ fn penalized_regression(
 /// The conjugate update of each Omega group an inverse-Wishart covers: its whitened moments
 /// `S_w` become `(N S_w + B^-1 Psi B^-T) / (N + nu + q + 1)`, `B` the group's block of the free
 /// factor the statistics are whitened by, which is `(N S + Psi) / (N + nu + q + 1)` in latent
-/// units.
+/// units. A group with replicas is left for [`replica_free_factor`], which pools them, and its
+/// positions and density are returned. A factor's positions are read from the chart coordinates it
+/// is bound to, because a single-level form's Omega holds every level of the package's (issue #494).
 fn conjugate_inverse_wishart(
     plan: &ExecutableModelPlan,
     free_basis: &[Vec<f64>],
     free_moments: &mut [Vec<f64>],
     n: f64,
     prior: &crate::population_prior::BoundPopulationPrior,
-) -> Result<()> {
-    use crate::population_prior::resolve::{BlockKey, ResolvedFactor};
-    for factor in &prior.resolved_factors() {
-        let ResolvedFactor::InverseWishart {
-            level,
-            positions,
-            density,
-            ..
-        } = factor
-        else {
+) -> Result<Vec<(Vec<usize>, InverseWishartDensity)>> {
+    let point = crate::read_coordinates(plan)?;
+    let omega = point.layout().range(crate::ParameterBlockKind::Omega);
+    let entries = plan.omega_free_coordinate_entries();
+    // A FREM plan's joint block is Omega's rows, then the covariates' (issue #494).
+    let joint = plan.frem().map(|block| {
+        let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
+        let factor = start + block.coordinate_dimension() - block.factor_entries.len();
+        (factor, &block.factor_entries)
+    });
+    let free = plan.omega_free_indices();
+    let mut on_replicated = Vec::new();
+    for (f, factor) in prior.resolved_factors().iter().enumerate() {
+        let ResolvedFactor::InverseWishart { density, .. } = factor else {
             continue;
         };
-        if *level != BlockKey::Omega {
+        let mut positions = Vec::with_capacity(density.q);
+        for index in prior.factor_indices(f) {
+            let entry = match &joint {
+                Some((start, rows)) if index >= start => rows.get(index - start),
+                _ => index.checked_sub(omega.start).and_then(|i| entries.get(i)),
+            };
+            let &(row, column) = entry.ok_or_else(|| {
+                MantraError::Validation(
+                    "an inverse-Wishart factor reads a coordinate outside Omega's chart".into(),
+                )
+            })?;
+            if row == column {
+                positions.push(row);
+            }
+        }
+        let replicated = (plan.omega_replicas.iter())
+            .flat_map(|replica| &replica.source_indices)
+            .any(|index| positions.iter().any(|&p| free[p] == *index));
+        if replicated {
+            on_replicated.push((positions, density.clone()));
             continue;
         }
-        if !plan.omega_replicas.is_empty() {
-            return Err(MantraError::Validation(
-                "iterative-two-stage: an inverse-Wishart on Omega with `same` replicas has no \
-                 conjugate M-step (the replicas are further observations of a sub-block of the \
-                 unit); fit it with a marginal optimizer"
-                    .into(),
-            ));
-        }
         let q = positions.len();
-        let block = sub(free_basis, positions, positions);
+        let block = sub(free_basis, &positions, &positions);
         // B^-1 Psi B^-T, column by column through triangular solves.
         let scale = &density.scale;
         let mut half = vec![vec![0.0; q]; q];
@@ -1100,5 +1310,5 @@ fn conjugate_inverse_wishart(
             }
         }
     }
-    Ok(())
+    Ok(on_replicated)
 }

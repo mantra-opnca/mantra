@@ -425,10 +425,9 @@ fn gradients_asked_of_a_back_end_that_is_not_there_are_refused_to_every_caller()
     assert!(point.gradients_together(&[(&at, w)]).unwrap().is_none());
 }
 
-/// A route is reported under the name a request gives it, and a model whose covariates have a law
-/// of their own is refused: its gradient here would leave that law's term out.
+/// A route is reported under the name a request gives it.
 #[test]
-fn a_route_is_named_as_it_is_written_and_a_frem_plan_is_refused() {
+fn a_route_is_named_as_it_is_written() {
     for route in [
         SubjectGradientRoute::Forward,
         SubjectGradientRoute::NetworkReverse,
@@ -436,10 +435,43 @@ fn a_route_is_named_as_it_is_written_and_a_frem_plan_is_refused() {
     ] {
         assert_eq!(serde_json::to_value(route).unwrap(), json!(route.name()));
     }
+}
+
+/// Issue #494: a FREM subject's gradient has its covariates' density whichever pass the records'
+/// term comes from, and its value is the value pass's. A route that left the term out would lose
+/// the FREM block's coordinates, or their gradient.
+#[test]
+fn every_route_carries_a_frem_plan_s_covariates() {
     let plan = plan_of(&document("frem/one_compartment_oral_frem.model.json"));
-    let error = PopulationPoint::new(&plan, None, GenericOdeSolverPolicy::default())
-        .map(drop)
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("no FREM covariate term"), "{error}");
+    let population = population("frem/one_compartment_oral_frem.events.json");
+    let plan =
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+            .unwrap();
+    let solver = GenericOdeSolverPolicy::default();
+    let forward = PopulationPoint::new(&plan, Some(SubjectGradientRoute::Forward), solver).unwrap();
+    let w = vec![0.2; forward.basis().latent_dimension()];
+    let block = plan.frem().unwrap().coordinate_dimension();
+    for subject in &population.subjects {
+        let at = forward.subject(subject).unwrap();
+        let joint = at.joint_gradient(&w, &mut Default::default()).unwrap();
+        let prior: f64 = 0.5 * w.iter().map(|w| w * w).sum::<f64>();
+        let value = at.observation_value(&w).unwrap() + prior;
+        assert!((joint.conditional_nll - value).abs() < 1e-10 * value.abs().max(1.0));
+        let records = plan.fixed_parameter_ids.len()
+            + plan.residual_parameter_count()
+            + plan.omega_free_coordinate_entries().len();
+        assert_eq!(joint.theta_gradient.len(), records + block);
+        // S05 has neither covariate recorded, so the block has nothing to say of it.
+        let of_block = &joint.theta_gradient[records..];
+        if subject.subject.0 == "S05" {
+            assert!(of_block.iter().all(|g| *g == 0.0), "{of_block:?}");
+        } else {
+            assert!(of_block.iter().any(|g| g.abs() > 1e-3), "{of_block:?}");
+        }
+        let (of_w, by_w) = at.latent_gradient(&w).unwrap();
+        assert!((of_w - value).abs() < 1e-10 * value.abs().max(1.0));
+        for (a, b) in by_w.iter().zip(&joint.latent_gradient) {
+            assert!((a - b).abs() < 1e-9 * (1.0 + b.abs()), "{a} {b}");
+        }
+    }
 }

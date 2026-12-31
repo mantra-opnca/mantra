@@ -124,6 +124,15 @@ struct Streams {
 }
 
 impl Streams {
+    fn of(subjects: &[SubjectEvents]) -> Self {
+        Self {
+            first: subjects.as_ptr() as usize,
+            stride: std::mem::size_of::<SubjectEvents>(),
+            built: subjects.iter().map(|_| Default::default()).collect(),
+            columns: OnceLock::new(),
+        }
+    }
+
     /// The index of `subject` among the prepared subjects, if its address is one of theirs.
     fn index_of(&self, subject: &SubjectEvents) -> Option<usize> {
         let offset = (std::ptr::from_ref(subject) as usize).checked_sub(self.first)?;
@@ -141,16 +150,37 @@ pub struct PreparedPopulation<'a> {
     streams: Arc<Streams>,
 }
 
+/// Subjects held with their streams for as long as their owner lives: a unit's members (issue
+/// #494), which are in no population a region was opened over.
+#[derive(Debug)]
+pub(crate) struct OwnedPopulation {
+    /// Never changed or moved, so the addresses the streams are kept by stay these subjects'.
+    subjects: Box<[SubjectEvents]>,
+    streams: Arc<Streams>,
+}
+
+impl OwnedPopulation {
+    pub(crate) fn new(subjects: Vec<SubjectEvents>) -> Self {
+        let subjects = subjects.into_boxed_slice();
+        let streams = Arc::new(Streams::of(&subjects));
+        Self { subjects, streams }
+    }
+
+    pub(crate) fn subjects(&self) -> &[SubjectEvents] {
+        &self.subjects
+    }
+
+    /// Runs `work` with these subjects' streams available, as [`PreparedPopulation::enter`] does.
+    pub(crate) fn enter<R>(&self, work: impl FnOnce() -> R) -> R {
+        mantra_exec::with_context(Arc::clone(&self.streams), work)
+    }
+}
+
 impl<'a> PreparedPopulation<'a> {
     pub fn new(subjects: &'a [SubjectEvents]) -> Self {
         Self {
             subjects,
-            streams: Arc::new(Streams {
-                first: subjects.as_ptr() as usize,
-                stride: std::mem::size_of::<SubjectEvents>(),
-                built: subjects.iter().map(|_| Default::default()).collect(),
-                columns: OnceLock::new(),
-            }),
+            streams: Arc::new(Streams::of(subjects)),
         }
     }
 
@@ -302,6 +332,17 @@ unlowered; compile its event document (mantra_data::compile_event_document), whi
 an observation of its covariate",
                 subject.subject.0, record.source_row
             )));
+        }
+        // A unit's record list is its own record and then its members' (issue #494): no kernel runs
+        // it as one subject.
+        if let (Some(first), Some(last)) = (subject.events.first(), subject.events.last()) {
+            if first.subject != last.subject {
+                return Err(mantra_types::MantraError::Unsupported(format!(
+                    "{} has the records of several subjects ({} and {} among them), which are \
+scored one by one, and this pass runs the records of one",
+                    subject.subject.0, first.subject.0, last.subject.0
+                )));
+            }
         }
         Ok(Arc::new(Kept::new(subject, build()?)))
     };

@@ -58,6 +58,7 @@ impl ResidualTerm {
             && model.iov_lumped.is_empty()
             && model.clocks.is_empty()
             && !sde_kalman::applies(model)
+            && crate::subject_unit::of(model).is_none()
             && !hidden_markov::has_units(model)
             && SecondOrderJoint::for_passes(model)
                 .is_ok_and(|joint| std::ptr::eq(joint.structural_model(), model))

@@ -1088,6 +1088,35 @@ pub fn by_mixture_class(model: &ScientificModel) -> mantra_types::Result<Vec<MuR
     Ok(kept)
 }
 
+/// The mu-references that hold within every cell of a categorical FREM model's cell table (issue
+/// #494), or none without a cell table.
+///
+/// The compiled plan reads a shifted effect as `eta' + delta_k` ([`crate::frem_categorical`]). On
+/// the identity chart that is a sum of two population parameters and an effect, whose structure
+/// does not say which of the two is the mean. Before that change of variable the parameter is
+/// `g(mu + eta)`, and `mu + d` with `eta' - d` gives the same value in every cell, so the analysis
+/// of the model as authored is each cell's. So is a level shift's: every read of the effect is of
+/// `eta' + delta_k`, whatever the read, and `delta_k + d` with `eta' - d` leaves it in place within
+/// the cells the shift applies to. No expression reads a shift by name
+/// (`refuse_reads_of_categorical_parameters`).
+pub fn within_frem_cells(
+    model: &ScientificModel,
+) -> mantra_types::Result<Option<MuReferenceAnalysis>> {
+    let (split, block) = model.desugar_frem()?;
+    if block.is_none_or(|block| block.categories.is_none()) {
+        return Ok(None);
+    }
+    let relations = crate::parameter_relations::resolve_parameter_relations(model)?;
+    let dependents = crate::parameter_relations::relation_dependents(model);
+    let (bounded, declared) = split
+        .desugar_condition_sugar()?
+        .desugar_bounded_variability()?;
+    let lowered = bounded.desugar_random_effect_transforms()?;
+    let lowered = crate::parameter_relations::lower_structural_relations(&lowered, &relations)?;
+    let lowered = crate::parameter_relations::lower_effect_relations(&lowered, &relations)?;
+    Ok(Some(analyze(&lowered, &declared, &dependents)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

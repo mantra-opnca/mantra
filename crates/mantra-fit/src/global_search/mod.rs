@@ -921,16 +921,9 @@ impl LocalSolver for FitLocalSolver<'_> {
     }
 
     fn solve(&self, start: &[f64]) -> LocalSolve {
-        let failed = |failure: String| LocalSolve {
-            point: None,
-            objective: None,
-            converged: false,
-            iterations: 0,
-            failure: Some(objective::truncate(failure)),
-        };
         let plan = match self.field.apply_coordinates(&self.space.full(start)) {
             Ok(plan) => plan,
-            Err(error) => return failed(error.to_string()),
+            Err(error) => return LocalSolve::failed(error.to_string()),
         };
         let fit = match crate::fit_with_optimizer(
             self.optimizer,
@@ -940,7 +933,7 @@ impl LocalSolver for FitLocalSolver<'_> {
             &self.config,
         ) {
             Ok(fit) => fit,
-            Err(error) => return failed(error.to_string()),
+            Err(error) => return LocalSolve::failed(error.to_string()),
         };
         let point = fit
             .model
@@ -954,7 +947,7 @@ impl LocalSolver for FitLocalSolver<'_> {
                 iterations: fit.iterations.len(),
                 failure: None,
             },
-            Err(error) => failed(error.to_string()),
+            Err(error) => LocalSolve::failed(error.to_string()),
         }
     }
 }
