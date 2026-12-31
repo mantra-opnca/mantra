@@ -207,7 +207,7 @@ fn a_latent_start_is_refused_by_name_before_timing() {
 }
 
 #[test]
-fn an_optimizer_a_group_plan_does_not_list_is_refused_naming_the_group_structure() {
+fn an_occasion_setting_on_a_group_plan_is_refused_naming_the_group_structure() {
     let fixture = fixture_with(
         &std::fs::read(format!(
             "{ROOT_FIXTURES}/one_compartment_iv_bolus_group_only.model.json"
@@ -216,7 +216,8 @@ fn an_optimizer_a_group_plan_does_not_list_is_refused_naming_the_group_structure
         &format!("{ROOT_FIXTURES}/one_compartment_iv_bolus_group_iov.events.json"),
     );
     let mut request = request(json!({"threads": [1]}));
-    request.fit.optimizer = "joint-simultaneous".parse().unwrap();
+    request.fit.optimizer = "rtr".parse().unwrap();
+    request.fit.latent_structure.occasion_logdet = Some(mantra_fit::OccasionLogdet::Exact);
     let report = run(&request, &prepared(&fixture, 2));
     assert_eq!(report.status, ReportStatus::Refused);
     assert!(report.arms.is_empty());
@@ -225,7 +226,7 @@ fn an_optimizer_a_group_plan_does_not_list_is_refused_naming_the_group_structure
     assert!(
         report.refusals[0]
             .message
-            .starts_with("joint-simultaneous cannot fit a group plan"),
+            .starts_with("rtr cannot fit a group plan"),
         "{}",
         report.refusals[0].message
     );

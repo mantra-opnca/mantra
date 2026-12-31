@@ -207,12 +207,7 @@ fn what_a_structured_fit_would_not_read_is_refused_by_name() {
     let occasion = [OCCASION_MODEL, OCCASION_EVENTS];
     let group = [GROUP_MODEL, GROUP_EVENTS];
     let single = [SINGLE_MODEL, SINGLE_EVENTS];
-    let cases: [(&[&str; 2], &[&str], &str); 8] = [
-        (
-            &occasion,
-            &["--optimizer", "joint-simultaneous"],
-            "joint-simultaneous fits single-level plans only",
-        ),
+    let cases: [(&[&str; 2], &[&str], &str); 7] = [
         (
             &occasion,
             &["--eta-predictor", "accepted-step"],

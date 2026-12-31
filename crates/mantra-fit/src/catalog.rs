@@ -643,6 +643,11 @@ impl OptimizerKind {
         self.spec().family == OptimizerFamily::PopulationSearch
     }
 
+    /// Whether the random effects are a state of the fit beside the population coordinates.
+    pub fn is_joint(self) -> bool {
+        self == Self::JointSimultaneous
+    }
+
     /// Whether this optimizer's estimate is a penalized one (issue #368): it needs a group-LASSO
     /// request over real-domain fixed effects, so a plan without one has no such fit, and its
     /// result is refused by every reader of a marginal fit.

@@ -420,8 +420,8 @@ if they drift from this table):
 | Regions that inherited the enclosing one | 37 | 228 | 24 |
 | Outer axes | 0 | 1 | 1 |
 | Outer-axis workers | 0 | 3 | 3 |
-| Leaf axes mapped | 38 | 228 | 32 |
-| Subject tasks | 1,824 | 10,944 | 1,536 |
+| Leaf axes mapped | 39 | 234 | 32 |
+| Subject tasks | 1,872 | 11,232 | 1,536 |
 | Regions opened inside a leaf task | 0 | 0 | 0 |
 | Leaf axes mapped outside every region | 0 | 0 | 0 |
 | Thread requests not honoured | 0 | 0 | 0 |

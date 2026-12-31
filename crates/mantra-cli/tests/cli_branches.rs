@@ -221,32 +221,27 @@ fn single_level_diagnostics_take_the_shash_flags_as_the_toggle_they_name() {
 }
 
 #[test]
-fn diagnostics_on_occasion_and_group_models_refuse_to_capture_failures_by_name() {
-    let message = refusal(&["diagnostics", IOV_MODEL, IOV_EVENTS, "--capture-failures"]);
-    assert!(
-        message.contains("--capture-failures is not yet supported for occasion-level diagnostics"),
-        "{message}"
-    );
-    let message = refusal(&[
-        "diagnostics",
-        GROUP_ONLY_MODEL,
-        GROUP_OCCASION_EVENTS,
-        "--capture-failures",
-    ]);
-    assert!(
-        message.contains("--capture-failures is not yet supported for group-level"),
-        "{message}"
-    );
-    let message = refusal(&[
-        "diagnostics",
-        GROUP_OCCASION_MODEL,
-        GROUP_OCCASION_EVENTS,
-        "--capture-failures",
-    ]);
-    assert!(
-        message.contains("--capture-failures is not yet supported for group+occasion"),
-        "{message}"
-    );
+fn capturing_failures_on_occasion_and_group_models_changes_no_healthy_report() {
+    for (model, events) in [
+        (IOV_MODEL, IOV_EVENTS),
+        (GROUP_ONLY_MODEL, GROUP_OCCASION_EVENTS),
+        (GROUP_OCCASION_MODEL, GROUP_OCCASION_EVENTS),
+    ] {
+        let plain = json(&["diagnostics", model, events]);
+        let captured = json(&["diagnostics", model, events, "--capture-failures"]);
+        assert!(
+            !captured["residuals"].as_array().unwrap().is_empty(),
+            "{model}"
+        );
+        for section in [
+            "residuals",
+            "subjects",
+            "eta_shrinkage",
+            "epsilon_shrinkage",
+        ] {
+            assert_eq!(captured[section], plain[section], "{model}: {section}");
+        }
+    }
 }
 
 #[test]

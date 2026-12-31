@@ -441,10 +441,6 @@
    "sites": 1,
    "reason": "refuses by name every optimizer that is not one of the six line-search directions (#347)"
   },
-  "crates/mantra-fit/src/structured_line_search.rs::structure_refusal::OptimizerKind": {
-   "sites": 1,
-   "reason": "the general wording of a refusal; measured reasons are named arms before it (#347)"
-  },
   "crates/mantra-model/src/quadrature.rs::resolve::MarginalApproximation": {
    "sites": 1,
    "reason": "identity on every approximation but AGQ at one node (#347)"

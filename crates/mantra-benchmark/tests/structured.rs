@@ -61,7 +61,7 @@ fn a_group_and_occasion_fit_is_timed() {
 }
 
 #[test]
-fn an_optimizer_a_structure_does_not_list_is_refused_by_name_before_timing() {
+fn joint_simultaneous_is_timed_on_an_occasion_plan() {
     let fixture = structured(
         "one_compartment_oral_iov_formulation.model.json",
         "one_compartment_oral_iov.events.json",
@@ -70,6 +70,19 @@ fn an_optimizer_a_structure_does_not_list_is_refused_by_name_before_timing() {
         &with_optimizer("joint-simultaneous"),
         &prepared(&fixture, 4),
     );
+    assert_eq!(report.status, ReportStatus::Completed);
+    assert_eq!(report.arms.len(), 2);
+}
+
+#[test]
+fn a_setting_a_structure_cannot_take_is_refused_by_name_before_timing() {
+    let fixture = structured(
+        "one_compartment_oral_iov_formulation.model.json",
+        "one_compartment_oral_iov.events.json",
+    );
+    let mut request = with_optimizer("rtr");
+    request.fit.latent_structure.logdet_step = Some(-1.0);
+    let report = run(&request, &prepared(&fixture, 4));
     assert_eq!(report.status, ReportStatus::Refused);
     assert_eq!(report.refusals[0].code, "unsupported_for_structure");
     assert!(report.refusals[0].message.contains("occasion"));

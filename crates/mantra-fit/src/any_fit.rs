@@ -648,7 +648,7 @@ pub fn fit_resolved(
         structured if structured.optimizer().is_population_search() => {
             crate::global_search::structured::run_structured(structured, plan, population, policy)?
         }
-        structured if structured.optimizer() == OptimizerKind::JointSimultaneous => {
+        structured if structured.optimizer().is_joint() => {
             crate::joint_structured::fit(plan, population, policy, structured)?
         }
         AnyFitConfig::Occasion { optimizer, config } => AnyFitResult::Occasion(Box::new(

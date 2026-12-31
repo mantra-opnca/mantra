@@ -138,7 +138,7 @@ fn cli_fixed_effect_kinds_reject_a_plain_eta_only_fixture() {
         assert!(!result.status.success(), "{kind} should be rejected");
         let stderr = String::from_utf8_lossy(&result.stderr);
         assert!(
-            stderr.contains("IndividualExpectedFimAtEtaZero"),
+            stderr.contains("individual_expected_fim_at_eta_zero"),
             "{kind}: {stderr}"
         );
     }
