@@ -18,10 +18,12 @@ refusals, named invariants and past defects that the entry does not state.
 | A QSP protocol, measurement set, calibration request or `mantra qsp` command (#329) | `docs/qsp.md` |
 
 A project hook enforces the first, second and fourth rows (`.claude/settings.json`,
-`.claude/hooks/agent_context.py`): an edit under `crates/`, `schemas/` or `fixtures/` is denied
-until the area's file was read in full in this session, and a compaction resets it. So is a shell
-command that writes files and names a path there: an edit made by a script is an edit. The third row
-has no path to key on, so it is yours to keep.
+`.claude/hooks/agent_context.py`): an edit under `crates/`, `schemas/` or `fixtures/`, in this
+checkout or a worktree, is denied until the area's file was read in full in this session. Each agent
+reads for itself, and its own compaction resets it. So is a shell command that would write there, by
+itself or by a script it runs from outside the repository: an edit made by a script is an edit. A
+command it could not read is answered afterwards, with the files that changed; then do what it asks.
+The third row has no path to key on, so it is yours to keep.
 
 Rules for using them:
 
