@@ -27,7 +27,8 @@ import time
 from pathlib import Path
 
 import numpy as np
-from request_targets import omega_point, parameter
+from request_targets import omega_point
+from request_targets import parameter as target_of
 
 SAMPLES = {"sparse": [0.5, 6.0], "rich": [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0], "rare": [0.5, 4.0, 12.0]}
 TM50, HILL, TM50_MISSPECIFIED = 47.7, 3.4, 60.0
@@ -231,7 +232,7 @@ def local_point(model):
     coords = []
     for p in sm["parameters"]:
         coords.append((p["role"] == "residual",
-                       {"target": parameter(p["id"]), "natural_value": p["value"]}))
+                       {"target": target_of(p["id"]), "natural_value": p["value"]}))
     ordered = [c for r, c in coords if not r] + [c for r, c in coords if r]
     ordered += omega_point(sm["random_effects"][0])
     return {"coordinates": ordered}
@@ -259,8 +260,8 @@ def request(model, groups, analysis_prior, truth, decision, replicates, seed, sa
             "simulation_estimation": sim}
 
 
-def decision(label, margin, probability=0.9, draws=400):
-    return {"id": f"{label.lower()}_beyond_{margin:g}", "target": {"kind": "coordinate", "label": label},
+def decision(name, margin, probability=0.9, draws=400):
+    return {"id": f"{name.lower()}_beyond_{margin:g}", "target": {"kind": "coordinate", "target": target_of(name)},
             "null_value": 0.0, "margin": margin, "probability": probability, "draws": draws}
 
 
