@@ -75,6 +75,9 @@ it is exactly zero. They are explicit rejections on occasion, period, group and 
 which that evaluator does not execute. The model carries no time unit, so no unit is inferred for
 the result.
 
+A `population_mixture` model is refused by name (issue #512): a subject has a curve in each class and
+none of its own.
+
 Units follow the source: a residual SD carries the endpoint's unit and a variance its square, a
 residual parameter its declared unit (squared for `variance`), and a covariance cell none.
 

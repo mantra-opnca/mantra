@@ -620,6 +620,18 @@ pub fn decode_subject(
     seed: u64,
 ) -> Result<Vec<(usize, SubjectDecoding)>> {
     let predictions = crate::simulate_subject(model, subject, eta, generic_ode_solver)?;
+    decode_predictions(model, subject, &predictions, eta, seed)
+}
+
+/// [`decode_subject`] on predictions already made, which is how a plan whose predictions also
+/// depend on occasion or group effects is decoded.
+pub(crate) fn decode_predictions(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    predictions: &[Prediction],
+    eta: &[f64],
+    seed: u64,
+) -> Result<Vec<(usize, SubjectDecoding)>> {
     let mut out = Vec::new();
     for unit in crate::hidden_markov::units(model)
         .into_iter()
@@ -631,7 +643,7 @@ pub fn decode_subject(
         };
         out.push((
             key,
-            decode_unit(model, &unit, &predictions, &subject.subject, eta, seed)?,
+            decode_unit(model, &unit, predictions, &subject.subject, eta, seed)?,
         ));
     }
     Ok(out)
@@ -691,39 +703,15 @@ fn summarise(states: usize, subjects: &[SubjectDecoding]) -> DecodingSummary {
     }
 }
 
-/// Decodes a whole population at the conditional modes of a population evaluation at the model's
-/// current parameters (a fitted model, for a fit result).
-pub fn decode_population(
+/// Several subjects' decodings, as [`decode_subject`] keys them, grouped into each chain's and
+/// summarised.
+pub(crate) fn assemble_decodings(
     model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    model_hash: &str,
-    seed: u64,
-) -> Result<StateDecodingReport> {
-    if !model
-        .endpoints
-        .iter()
-        .any(|e| crate::hidden_markov::is_hidden_markov(&e.residual))
-    {
-        return Err(MantraError::Validation(
-            "decode needs a model with a hidden_markov_likelihood endpoint".into(),
-        ));
-    }
-    let evaluation = crate::evaluate_population(model, population, policy)?;
+    decodings: Vec<(usize, SubjectDecoding)>,
+) -> (Vec<EndpointDecoding>, Vec<ChainDecoding>) {
     let mut per_endpoint: BTreeMap<usize, Vec<SubjectDecoding>> = BTreeMap::new();
-    for subject in &evaluation.subjects {
-        let events = population
-            .subjects
-            .iter()
-            .find(|s| s.subject == subject.subject)
-            .ok_or_else(|| {
-                MantraError::Validation("evaluated subject missing from the population".into())
-            })?;
-        for (index, decoding) in
-            decode_subject(model, events, &subject.eta, policy.generic_ode_solver, seed)?
-        {
-            per_endpoint.entry(index).or_default().push(decoding);
-        }
+    for (key, decoding) in decodings {
+        per_endpoint.entry(key).or_default().push(decoding);
     }
     let state_ids = |chain: &CompiledCustomLikelihood| -> Vec<SemanticId> {
         chain
@@ -765,6 +753,54 @@ pub fn decode_population(
             });
         }
     }
+    (endpoints, chains)
+}
+
+/// Decodes a whole population at the conditional modes of a population evaluation at the model's
+/// current parameters (a fitted model, for a fit result).
+pub fn decode_population(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    seed: u64,
+) -> Result<StateDecodingReport> {
+    if !model
+        .endpoints
+        .iter()
+        .any(|e| crate::hidden_markov::is_hidden_markov(&e.residual))
+    {
+        return Err(MantraError::Validation(
+            "decode needs a model with a hidden_markov_likelihood endpoint".into(),
+        ));
+    }
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(
+            "decode reads a subject's chain at one set of random effects, and a population_mixture \
+             subject has one in each class it can belong to: `mantra diagnostics MODEL EVENTS` \
+             gives the decoding in each class, beside the class probabilities"
+                .into(),
+        ));
+    }
+    let evaluation = crate::evaluate_population(model, population, policy)?;
+    let mut decodings = Vec::new();
+    for subject in &evaluation.subjects {
+        let events = population
+            .subjects
+            .iter()
+            .find(|s| s.subject == subject.subject)
+            .ok_or_else(|| {
+                MantraError::Validation("evaluated subject missing from the population".into())
+            })?;
+        decodings.extend(decode_subject(
+            model,
+            events,
+            &subject.eta,
+            policy.generic_ode_solver,
+            seed,
+        )?);
+    }
+    let (endpoints, chains) = assemble_decodings(model, decodings);
     Ok(StateDecodingReport {
         schema_version: STATE_DECODING_SCHEMA.into(),
         model_id: model.model.id.0.clone(),

@@ -98,7 +98,7 @@ segment boundaries.
   (`weighted_jacobian_decomposition`, feeding `expected_fim_eta_zero`, hence `rtr`'s trust-region
   metric and `ExpectedBlockProductInformation`'s fixed-effect block; and `subject_linearization`,
   feeding the Omega and residual expected-information blocks) and `matrix_free.rs`'s
-  `collect_weighted_jacobian_records`; `mantra-engine/src/diagnostics.rs` mirrors it locally for
+  `collect_weighted_jacobian_records`; `mantra-engine/src/diagnostics/` mirrors it locally for
   `ipred_sens`/CWRES.
 
 **The masked-eta derivative contract.** An inactive group's eta must contribute *zero derivative*,
@@ -162,7 +162,7 @@ All in `just check`.
 - **Optimizers**: `fit_with_optimizer_dispatches_all_variants_for_an_iov_lumped_model` (`mantra-fit`)
   and `fit_every_optimizer_reaches_an_iov_lumped_model_via_cli` (`iov_lumped_cli.rs`).
 - **Diagnostics**: `compute_population_diagnostics_reaches_an_iov_lumped_model_with_grouped_reporting`
-  (`crates/mantra-engine/src/diagnostics.rs`; RQ-d below).
+  (`crates/mantra-engine/src/diagnostics/`; RQ-d below).
 
 ## Research questions
 

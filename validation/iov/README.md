@@ -1347,11 +1347,10 @@ model has no occasion-level block at all (structurally inapplicable, the field i
 JSON, never serialized as `null`); `Some(report)` with an empty inner `kappa_shrinkage` list means
 an occasion block exists but the request's candidate list was empty. `compute_population_diagnostics`
 rejects an occasion-block model explicitly; its sibling
-`compute_population_diagnostics_for_occasion_block` computes the occasion-block report and leaves
-`eta_shrinkage`/`residuals`/`subjects`/`variability`/`epsilon_shrinkage` empty/placeholder
-(`eta_level_diagnostics_computed: false` states this explicitly, never a fabricated zero) — building
-the real joint eta+kappa CWRES/leverage/NPDE formulas is a new diagnostics algorithm, not schema/CLI
-wiring, and is out of scope (the same judgment as for `fit_rtr`'s Π metric).
+`compute_population_diagnostics_for_occasion_block` computes the occasion-block report. Since issue
+#512 that report has every section: the effects, residuals, CWRES, leverage and NPDE are read at the
+subject's joint mode over its own and its occasions' effects. A report written before it holds
+placeholders there and says so (`eta_level_diagnostics_computed: false`).
 
 ### `RuntimePolicy.occasion_latent_treatment`
 

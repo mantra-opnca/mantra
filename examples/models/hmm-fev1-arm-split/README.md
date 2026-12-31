@@ -71,7 +71,7 @@ realized log-odds contrast of -0.62 against the generating -1.
 
 Each endpoint is a `hidden_markov_likelihood` (forward algorithm per subject and endpoint; see
 `hmm-fev1`). It has no per-record Fisher weight (`MonteCarloScore`): `rtr` would fit on the Monte
-Carlo score outer product, and per-record diagnostics are refused in favour of `mantra decode`.
+Carlo score outer product, and `mantra diagnostics` gives the chains' decoding in place of per-record residuals.
 
 `evaluate` reports `LaplaceContinuous`. The fit is `AdaptiveGaussHermiteContinuous` with 11 nodes:
 `laplace-adequacy` at the package's values measures an 11-node gain of 7.77 nats over Laplace, 7.17 of

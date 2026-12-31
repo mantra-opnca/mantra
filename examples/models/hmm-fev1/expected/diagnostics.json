@@ -1,0 +1,86 @@
+{
+ "eta_shrinkage": [
+  {
+   "empirical_mean": 0.016085335014437707,
+   "empirical_sd": 0.11346957081701749,
+   "mean_individual_shrinkage_percent": 99.42741266131058,
+   "name": "ETA_FEV1R",
+   "population_sd": 0.17320508075688773,
+   "sample_excess_kurtosis": -0.8434036441937027,
+   "sample_skewness": -0.6186286497868239,
+   "sd_shrinkage_fraction": 0.34488312743963645,
+   "sd_shrinkage_percent": 34.48831274396365,
+   "shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
+   "shash_decision_test": "rao_score",
+   "shash_delta": 1.0,
+   "shash_deviance": 0.0,
+   "shash_epsilon": 0.0,
+   "shash_optimization_status": "score_screened_gaussian",
+   "shash_optimizer_evaluations": 0,
+   "shash_optimizer_iterations": 0,
+   "shash_p_value": 1.0,
+   "shash_score_p_value": 0.19403627183000371,
+   "shash_score_rejects_gaussian": false,
+   "shash_score_statistic": 3.2794203383985767,
+   "var_shrinkage_fraction": 0.5708218832867284,
+   "var_shrinkage_percent": 57.08218832867284
+  },
+  {
+   "empirical_mean": 0.006316376628332759,
+   "empirical_sd": 0.04331702177239587,
+   "mean_individual_shrinkage_percent": 3.4075987324492796,
+   "name": "ETA_RE",
+   "population_sd": 0.2449489742783178,
+   "sample_excess_kurtosis": -0.6412193858551465,
+   "sample_skewness": -0.20392943357638812,
+   "sd_shrinkage_fraction": 0.8231589991343345,
+   "sd_shrinkage_percent": 82.31589991343346,
+   "shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
+   "shash_decision_test": "rao_score",
+   "shash_delta": 1.0,
+   "shash_deviance": 0.0,
+   "shash_epsilon": 0.0,
+   "shash_optimization_status": "score_screened_gaussian",
+   "shash_optimizer_evaluations": 0,
+   "shash_optimizer_iterations": 0,
+   "shash_p_value": 1.0,
+   "shash_score_p_value": 0.7951316659960506,
+   "shash_score_rejects_gaussian": false,
+   "shash_score_statistic": 0.4584951208715831,
+   "var_shrinkage_fraction": 0.9687272604128297,
+   "var_shrinkage_percent": 96.87272604128297
+  }
+ ],
+ "hidden_chains.endpoints[0].summary": {
+  "expected_occupancy": [
+   475.3792123501468,
+   124.62078764985323
+  ],
+  "ks_statistic": 0.028807904674860718,
+  "mean_decoding_certainty": 0.9631279990635467,
+  "pseudo_residual_mean": -0.0004302086587136446,
+  "pseudo_residual_sd": 1.0425412714491846,
+  "pseudo_residuals": 600,
+  "scored_records": 600
+ },
+ "unavailable_sections": [
+  {
+   "reason": "the endpoint is scored by a hidden chain, whose records are not independent given the random effects: a record's law depends on the state probabilities, which the subject's other records inform, so it has no residual against one prediction; `hidden_chains` gives its forward pseudo-residual and state probabilities",
+   "section": "residuals",
+   "supported_command": "mantra decode MODEL EVENTS"
+  },
+  {
+   "reason": "the endpoint is scored by a hidden chain, whose records are not independent given the random effects: a record's law depends on the state probabilities, which the subject's other records inform, so it has no residual against one prediction; `hidden_chains` gives its forward pseudo-residual and state probabilities",
+   "section": "epsilon_shrinkage",
+   "supported_command": "mantra decode MODEL EVENTS"
+  },
+  {
+   "reason": "it is summed over a subject's records from the information each has through the prediction at its own time, and an endpoint of this model is not scored by that prediction",
+   "section": "information_distance"
+  },
+  {
+   "reason": "it is summed over a subject's records from the information each has through the prediction at its own time, and an endpoint of this model is not scored by that prediction",
+   "section": "geometric_leverage"
+  }
+ ]
+}

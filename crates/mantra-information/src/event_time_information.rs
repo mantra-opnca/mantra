@@ -383,6 +383,19 @@ fn add_outer(total: &mut [Vec<f64>], weight: f64, gradient: &[f64]) {
     }
 }
 
+/// Refuses a model with no `time_to_event` endpoint: it has no event time to inform.
+pub(crate) fn require_event_time(model: &ExecutableModelPlan) -> Result<()> {
+    if mantra_engine::time_to_event::has_time_to_event(model) {
+        return Ok(());
+    }
+    Err(MantraError::Unsupported(
+        "event_time_expected_information_at_eta_zero is the information of an event time \
+         along a solve, and this model has no time_to_event endpoint; \
+         `individual_expected_fim_at_eta_zero` reads the records' Fisher weights (issue #57)"
+            .into(),
+    ))
+}
+
 /// [`InformationKind::EventTimeExpectedInformationAtEtaZero`]: the free fixed effects' expected
 /// information at a zero random effect, every `time_to_event` endpoint by
 /// [`subject_event_time_information`] and every other endpoint's records by their own Fisher
@@ -396,14 +409,7 @@ pub fn event_time_expected_information_decomposition(
         model,
         "event_time_expected_information",
     )?;
-    if !mantra_engine::time_to_event::has_time_to_event(model) {
-        return Err(MantraError::Unsupported(
-            "event_time_expected_information_at_eta_zero is the information of an event time \
-             along a solve, and this model has no time_to_event endpoint; \
-             `individual_expected_fim_at_eta_zero` reads the records' Fisher weights (issue #57)"
-                .into(),
-        ));
-    }
+    require_event_time(model)?;
     let name = "event_time_expected_information_at_eta_zero";
     mantra_engine::reject_occasion_level_random_effects(model, name)?;
     mantra_engine::reject_group_level_random_effects(model, name)?;

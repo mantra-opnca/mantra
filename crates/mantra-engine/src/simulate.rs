@@ -804,7 +804,7 @@ fn simulate_drawn_subject(
 /// `simulate_subject_stochastic`, this sibling passes its resolved `group` vector through to
 /// `add_residual_noise` too, so a `Group`-level residual-effect binding (issue #81 axis 3 phase
 /// 3) is honored, not just a `Subject`-level one.
-fn simulate_subject_stochastic_with_group(
+pub(crate) fn simulate_subject_stochastic_with_group(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     replicate: usize,
@@ -869,7 +869,8 @@ fn simulate_subject_stochastic_with_group(
 /// `(seed, run_id, replicate, label, "group_random_effects")` — the group-level analogue of
 /// `sample_eta`'s own per-subject stream, but keyed by the resolved group *label* rather than a
 /// subject id, so every subject sharing a label deterministically shares the identical draw (issue
-/// #81 axis 1, phase 4b-i). Index-aligned with `model.group_chain`.
+/// #81 axis 1, phase 4b-i). Index-aligned with `model.group_chain`. A label two tiers both use names
+/// two groups, and each has its own stream ([`group_stream`]).
 fn draw_group_values(
     model: &ExecutableModelPlan,
     membership: &GroupMembership,
@@ -881,23 +882,72 @@ fn draw_group_values(
         .iter()
         .zip(&membership.tier_labels)
         .enumerate()
-        .map(|(tier_index, (_tier, labels))| {
-            let lower = model.sigma_group_lower(tier_index)?;
-            Ok(labels
+        .map(|(tier, (_, labels))| {
+            labels
                 .iter()
                 .map(|label| {
-                    let mut rng = KeyedRng::new(
-                        config.seed,
-                        config.run_id.as_deref(),
-                        replicate,
-                        label,
-                        "group_random_effects",
-                    );
-                    (label.clone(), sample_eta(lower, &mut rng))
+                    let stream = group_stream(&membership.tier_labels, tier, label);
+                    let drawn = group_effects_of(model, tier, label, &stream, replicate, config)?;
+                    Ok((label.clone(), drawn))
                 })
-                .collect())
+                .collect()
         })
         .collect()
+}
+
+/// The stream a plan of one group tier draws its groups on.
+pub(crate) const GROUP_STREAM: &str = "group_random_effects";
+
+/// The stream of the group `label` of one tier. Site "1" and study "1" are two groups with
+/// independent effects, so a label an earlier tier has too draws on its tier's own stream.
+fn group_stream(tier_labels: &[Vec<String>], tier: usize, label: &str) -> String {
+    let repeated = tier_labels[..tier]
+        .iter()
+        .any(|labels| labels.iter().any(|other| other == label));
+    if repeated {
+        format!("{GROUP_STREAM}/{tier}")
+    } else {
+        GROUP_STREAM.to_string()
+    }
+}
+
+/// A subject's group effects in one replicate, in `group_chain` order: those of
+/// [`draw_group_values`], drawn for its own groups alone.
+pub(crate) fn subject_group_effects(
+    model: &ExecutableModelPlan,
+    membership: &GroupMembership,
+    subject: &SubjectId,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<Vec<f64>> {
+    let mut effects = Vec::with_capacity(model.group_dimension());
+    for (tier, label) in membership.subject_group_path[subject].iter().enumerate() {
+        let stream = group_stream(&membership.tier_labels, tier, label);
+        effects.extend(group_effects_of(
+            model, tier, label, &stream, replicate, config,
+        )?);
+    }
+    Ok(effects)
+}
+
+/// The effects of the group `label` of one tier in one replicate, on the stream keyed by the
+/// label: the same draw for every subject of the group, whoever asks for it.
+pub(crate) fn group_effects_of(
+    model: &ExecutableModelPlan,
+    tier: usize,
+    label: &str,
+    stream: &str,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<Vec<f64>> {
+    let mut rng = KeyedRng::new(
+        config.seed,
+        config.run_id.as_deref(),
+        replicate,
+        label,
+        stream,
+    );
+    Ok(sample_eta(model.sigma_group_lower(tier)?, &mut rng))
 }
 
 /// Concatenates a subject's own resolved group vector across every tier of `group_chain`, in
@@ -2546,6 +2596,19 @@ pub fn inverse_cdf_index(weights: &[f64], u: f64) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Site "A" and study "A" are two groups. On one stream their standard normal draws would be
+    /// the same number, and the two effects perfectly correlated.
+    #[test]
+    fn a_label_two_tiers_share_names_two_independent_draws() {
+        let labels = [
+            vec!["A".to_string(), "B".to_string()],
+            vec!["A".to_string(), "C".to_string()],
+        ];
+        assert_eq!(group_stream(&labels, 0, "A"), GROUP_STREAM);
+        assert_eq!(group_stream(&labels, 1, "C"), GROUP_STREAM);
+        assert_ne!(group_stream(&labels, 1, "A"), GROUP_STREAM);
+    }
     use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord};
     use mantra_model::{
         AdministrationRoute, Endpoint, IndividualParameter, ObservationLikelihood, ParameterDomain,

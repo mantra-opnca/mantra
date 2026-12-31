@@ -485,6 +485,24 @@ impl CompiledModelEvents {
             rule.guard.is_some() || matches!(rule.trigger, CompiledTrigger::Threshold { .. })
         })
     }
+
+    /// Whether some event happens, or when it happens, depends on the parameters. The density of a
+    /// subject's records then jumps in the parameters and random effects where an event crosses a
+    /// record.
+    pub fn schedule_moves(&self) -> bool {
+        self.needs_decisions()
+            || !self.conditions.is_empty()
+            || self
+                .rules
+                .iter()
+                .flat_map(|rule| &rule.events)
+                .any(|event| {
+                    event
+                        .delay
+                        .iter()
+                        .any(|term| !matches!(term.source, DelaySource::Literal { .. }))
+                })
+    }
 }
 
 /// Operations whose value moves with the solve (the state, the event time, a processed value, a

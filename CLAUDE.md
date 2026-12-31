@@ -146,6 +146,8 @@ Analysis requests and research capabilities:
   `Build` sections select held parameters, a prior and recipes, by name or a declared default, never by order.
 - **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
   request expanded into an ordinary binding; states by one table; conformance never evaluated.
+- **A diagnostics report for every model** (#512, `validation/diagnostics/README.md`): what a model does
+  not define is named in `unavailable_sections` with a command that supplies it, never an error for the rest.
 - **Virtual population events** (#470, `docs/virtual-population-events.md`, `mantra generate-events`):
   arms, dosing, sampling and covariate sources to an ordinary event document; draws keyed per subject.
 - **Method credits** (#427, `docs/references/README.md`, `mantra references`): a new or changed

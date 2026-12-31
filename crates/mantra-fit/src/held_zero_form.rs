@@ -9,7 +9,9 @@
 //! first-order fit mask the effect in the engine (`mantra_engine`'s `held_zero_eta`) and do not
 //! come here.
 
-use mantra_engine::diagnostics::{EtaShrinkage, PopulationDiagnostics, SubjectTransformedEta};
+use mantra_engine::diagnostics::{
+    EtaShrinkage, PopulationDiagnostics, SubjectDiagnostic, SubjectTransformedEta,
+};
 use mantra_engine::{PopulationEvaluation, SubjectEvaluation};
 use mantra_model::held_zero_form::HeldZeroForm;
 use mantra_model::{ExecutableModelPlan, RandomEffectTransformLevel, ScientificModel};
@@ -159,7 +161,24 @@ impl HeldAtZero {
         fitted: &ExecutableModelPlan,
     ) -> Result<()> {
         report.model_hash = mantra_model::scientific_model_semantic_hash(&fitted.model)?;
-        let mut found = std::mem::take(&mut report.eta_shrinkage).into_iter();
+        self.diagnosed_effects(&mut report.eta_shrinkage, &mut report.subjects, fitted)?;
+        for class in report.mixture.iter_mut().flat_map(|m| &mut m.classes) {
+            self.diagnosed_effects(&mut class.eta_shrinkage, &mut class.subjects, fitted)?;
+        }
+        let spread = mantra_engine::effect_variability::extract_parameter_variabilities(fitted);
+        report.variability = spread.reported;
+        report.unavailable_variability = spread.unavailable;
+        Ok(())
+    }
+
+    /// One set of shrinkages and modes over the package's effects.
+    fn diagnosed_effects(
+        &self,
+        shrinkage: &mut Vec<EtaShrinkage>,
+        subjects: &mut [SubjectDiagnostic],
+        fitted: &ExecutableModelPlan,
+    ) -> Result<()> {
+        let mut found = std::mem::take(shrinkage).into_iter();
         let held = self.form.held_at_zero();
         for effect in &fitted.eta_ids {
             let entry = if held.contains(&effect) {
@@ -167,7 +186,7 @@ impl HeldAtZero {
             } else {
                 found.next()
             };
-            report.eta_shrinkage.extend(entry);
+            shrinkage.extend(entry);
         }
         let values = fitted
             .model
@@ -175,7 +194,7 @@ impl HeldAtZero {
             .iter()
             .map(|p| (p.id.clone(), p.value))
             .collect();
-        for subject in &mut report.subjects {
+        for subject in subjects {
             self.expand(&mut subject.eta);
             self.expand(&mut subject.eta_standard_errors);
             self.expand(&mut subject.individual_shrinkage_percent);
@@ -198,9 +217,6 @@ impl HeldAtZero {
                 })
                 .collect::<Result<Vec<_>>>()?;
         }
-        let spread = mantra_engine::effect_variability::extract_parameter_variabilities(fitted);
-        report.variability = spread.reported;
-        report.unavailable_variability = spread.unavailable;
         Ok(())
     }
 

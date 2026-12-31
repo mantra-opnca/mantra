@@ -1,5 +1,141 @@
 {
   "$defs": {
+    "ChainDecoding": {
+      "additionalProperties": false,
+      "description": "The decoding of a chain several endpoints share (issue #386): one step per visit, every record\nof a visit carrying the visit's state probabilities and its own pseudo-residual.",
+      "properties": {
+        "chain": {
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "states": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectDecoding"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/DecodingSummary"
+        }
+      },
+      "required": [
+        "chain",
+        "members",
+        "states",
+        "summary",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "DecisionDifference": {
+      "description": "A subject whose model-event decisions differ between two traces of the same population\n(issue #326, decision gate 6): which rules' crossings, guard outcomes or applied events differ.",
+      "properties": {
+        "applied": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "crossings": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "rules": {
+          "description": "The rules whose decisions differ, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "rules",
+        "crossings",
+        "applied"
+      ],
+      "type": "object"
+    },
+    "DecodingSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_occupancy": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "ks_statistic": {
+          "description": "Kolmogorov-Smirnov distance of the pseudo-residual uniforms from `U(0, 1)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean_decoding_certainty": {
+          "description": "The mean over records of the largest smoothed state probability: 1 is a certain decoding.",
+          "format": "double",
+          "type": "number"
+        },
+        "pseudo_residual_mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pseudo_residual_sd": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pseudo_residuals": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scored_records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scored_records",
+        "pseudo_residuals",
+        "mean_decoding_certainty",
+        "expected_occupancy"
+      ],
+      "type": "object"
+    },
     "DiagnosticsProvenance": {
       "additionalProperties": false,
       "description": "Declares the statistical formulas, linearization points, NPDE simulation settings,\nand geometric metric definitions behind a diagnostics report.",
@@ -44,6 +180,76 @@
       ],
       "type": "object"
     },
+    "DiagnosticsSection": {
+      "description": "A part of the diagnostics report that a model may not define.",
+      "oneOf": [
+        {
+          "const": "eta_shrinkage",
+          "description": "`eta_shrinkage`: the subject-level random effects' spread against the prior.",
+          "type": "string"
+        },
+        {
+          "const": "epsilon_shrinkage",
+          "description": "`epsilon_shrinkage`: the spread of the individually weighted residuals.",
+          "type": "string"
+        },
+        {
+          "const": "individual_parameters",
+          "description": "`subjects[].individual_parameters`.",
+          "type": "string"
+        },
+        {
+          "const": "information_distance",
+          "description": "`subjects[].information_distance`.",
+          "type": "string"
+        },
+        {
+          "const": "geometric_leverage",
+          "description": "`residuals[].geometric_leverage` and `subjects[].mean_leverage`.",
+          "type": "string"
+        },
+        {
+          "const": "residuals",
+          "description": "`residuals[]`: PRED, IPRED and every residual taken from them.",
+          "type": "string"
+        },
+        {
+          "const": "npde",
+          "description": "`residuals[].npde`.",
+          "type": "string"
+        }
+      ]
+    },
+    "EndpointDecoding": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "states": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectDecoding"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/DecodingSummary"
+        }
+      },
+      "required": [
+        "endpoint",
+        "states",
+        "summary",
+        "subjects"
+      ],
+      "type": "object"
+    },
     "EndpointEpsilonShrinkage": {
       "additionalProperties": false,
       "description": "One endpoint's residual ($\\epsilon$) shrinkage diagnostic (issue #46).",
@@ -58,24 +264,28 @@
         },
         "sd_iwres": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "sd_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
         "endpoint",
-        "sd_shrinkage_percent",
-        "sd_iwres",
         "observation_count"
       ],
       "type": "object"
     },
     "EpsilonShrinkage": {
       "additionalProperties": false,
-      "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic. The three spreads are `NaN`\n(`null` in JSON) where no residual pass ran (`observation_count: 0`).",
+      "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic. The three spreads are `NaN`\n(`null` in JSON) where fewer than two weighted residuals exist to take a spread of.",
       "properties": {
         "by_endpoint": {
           "description": "Per-endpoint IWRES spread and shrinkage; empty for single-endpoint models (issue #46). The\npooled fields above mix endpoints with different error models, so multi-endpoint reports\nshould be read through this breakdown.",
@@ -125,19 +335,28 @@
     },
     "EtaShrinkage": {
       "additionalProperties": false,
-      "description": "Per-parameter $\\eta$-shrinkage diagnostic for a random effect.",
+      "description": "Per-parameter $\\eta$-shrinkage diagnostic for a random effect. A spread needs two evaluated\nsubjects and a mean one: with fewer, the number is `NaN` (`null` in JSON), never a shrinkage of\n100% that no data showed (issue #512).",
       "properties": {
         "empirical_mean": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "empirical_sd": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "mean_individual_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "name": {
           "type": "string"
@@ -162,11 +381,17 @@
         },
         "sd_shrinkage_fraction": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "sd_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "shash_classification": {
           "type": [
@@ -296,23 +521,383 @@
         },
         "var_shrinkage_fraction": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "var_shrinkage_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "population_sd"
+      ],
+      "type": "object"
+    },
+    "EvaluationFailures": {
+      "additionalProperties": false,
+      "description": "The subjects no section of the report covers, because their evaluation failed.",
+      "properties": {
+        "evaluated_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectEvaluationFailure"
+          },
+          "type": "array"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_subjects",
+        "evaluated_subjects",
+        "failed_subjects",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "EvaluationStage": {
+      "oneOf": [
+        {
+          "enum": [
+            "identifiability_check",
+            "conditional_mode_search",
+            "final_hessian",
+            "laplace_log_determinant",
+            "predictions"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "quadrature_node",
+          "description": "One node of an adaptive Gauss-Hermite grid (issue #252). The failure's `partial_state`\ncarries the node's ordinal in `iteration` and its random-effect coordinates in `eta`.",
+          "type": "string"
+        }
+      ]
+    },
+    "FootPoint": {
+      "additionalProperties": false,
+      "description": "A nearest point of the curve.",
+      "properties": {
+        "response": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
           "format": "double",
           "type": "number"
         }
       },
       "required": [
-        "name",
-        "sd_shrinkage_fraction",
-        "sd_shrinkage_percent",
-        "var_shrinkage_fraction",
-        "var_shrinkage_percent",
-        "empirical_mean",
-        "empirical_sd",
-        "population_sd",
-        "mean_individual_shrinkage_percent"
+        "time",
+        "response"
+      ],
+      "type": "object"
+    },
+    "FremConditionalPrior": {
+      "additionalProperties": false,
+      "description": "The Gaussian law of the subject's random effects given its recorded covariates, in the order of\n`subjects[].eta`.",
+      "properties": {
+        "individual_shrinkage_percent": {
+          "description": "What the response records left of this prior's variance, `1 - Var(eta | data) / Var(eta |\ncovariates)`, in percent. `subjects[].individual_shrinkage_percent` is against Omega.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "mean": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "sd": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "mean",
+        "sd",
+        "individual_shrinkage_percent"
+      ],
+      "type": "object"
+    },
+    "FremDiagnostics": {
+      "additionalProperties": false,
+      "description": "The prior each subject's rows were taken against.",
+      "properties": {
+        "conditioning": {
+          "type": "string"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/FremSubjectDiagnostic"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "conditioning",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "FremSubjectDiagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "conditional_prior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremConditionalPrior"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent where an ordinal covariate is observed: the prior given its level is not Gaussian."
+        },
+        "missing_covariates": {
+          "description": "The ones it has no value of, which condition nothing.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "observed_covariates": {
+          "description": "The modelled covariates the subject's prior is conditional on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "observed_covariates"
+      ],
+      "type": "object"
+    },
+    "GeometricDistanceDiagnostics": {
+      "additionalProperties": false,
+      "description": "One `geometric_distance` endpoint's records against each subject's curve at its conditional\nmode: what `mantra geometric-residuals` reports for it under the model's own geometry.",
+      "properties": {
+        "conditioning": {
+          "type": "string"
+        },
+        "counts": {
+          "$ref": "#/$defs/RecordCounts"
+        },
+        "dispersion": {
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "failures": {
+          "description": "Subjects whose curve could not be resolved, and records whose law failed.",
+          "items": {
+            "$ref": "#/$defs/GeometricFailure"
+          },
+          "type": "array"
+        },
+        "interval_end": {
+          "format": "double",
+          "type": "number"
+        },
+        "interval_start": {
+          "format": "double",
+          "type": "number"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/GeometricRecord"
+          },
+          "type": "array"
+        },
+        "response_scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "time_scale": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "endpoint",
+        "conditioning",
+        "time_scale",
+        "response_scale",
+        "interval_start",
+        "interval_end",
+        "dispersion",
+        "counts",
+        "records"
+      ],
+      "type": "object"
+    },
+    "GeometricFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "source_row": {
+          "description": "The record, or none where the subject's whole curve failed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "GeometricRecord": {
+      "additionalProperties": false,
+      "description": "One observed record against its subject's curve.",
+      "properties": {
+        "distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "feet": {
+          "description": "Every nearest point, in time order: one unless `status` is `tie`.",
+          "items": {
+            "$ref": "#/$defs/FootPoint"
+          },
+          "type": "array"
+        },
+        "law": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordLaw"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observation": {
+          "format": "double",
+          "type": "number"
+        },
+        "prediction": {
+          "description": "The curve at the recorded time, and the ordinary residual there.",
+          "format": "double",
+          "type": "number"
+        },
+        "scaled_vector": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "signed_distance": {
+          "description": "The distance with the sign of the vertical residual.",
+          "format": "double",
+          "type": "number"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "squared_distance_gap": {
+          "description": "How far below the squared distance the search leaves the true one able to lie.",
+          "format": "double",
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/ProjectionStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "tangential_cosine": {
+          "description": "The scaled vector along the scaled tangent, over the distance: the cosine of their angle,\nzero at a perpendicular foot. Absent at a tie and at a distance of zero.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "vector": {
+          "description": "Observation minus foot, in time and response units and in the metric's; absent at a tie.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "vertical_residual": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "time",
+        "observation",
+        "prediction",
+        "vertical_residual",
+        "status",
+        "feet",
+        "distance",
+        "signed_distance",
+        "squared_distance_gap"
       ],
       "type": "object"
     },
@@ -675,6 +1260,100 @@
         "kappa_group",
         "kappa_group_posterior_variance",
         "converged"
+      ],
+      "type": "object"
+    },
+    "GroupTierShrinkage": {
+      "additionalProperties": false,
+      "description": "The shrinkage of one group tier's effects, of a plan with several tiers.",
+      "properties": {
+        "covariate": {
+          "description": "The covariate that names the tier's groups.",
+          "type": "string"
+        },
+        "shrinkage": {
+          "$ref": "#/$defs/GroupPopulationDiagnostics"
+        }
+      },
+      "required": [
+        "covariate",
+        "shrinkage"
+      ],
+      "type": "object"
+    },
+    "HiddenChainDiagnostics": {
+      "additionalProperties": false,
+      "description": "The hidden chains decoded at each subject's conditional mode: what `mantra decode` reports.",
+      "properties": {
+        "chains": {
+          "description": "The chains several endpoints share.",
+          "items": {
+            "$ref": "#/$defs/ChainDecoding"
+          },
+          "type": "array"
+        },
+        "conditioning": {
+          "description": "What the state probabilities and the forward pseudo-residuals are conditional on.",
+          "type": "string"
+        },
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/EndpointDecoding"
+          },
+          "type": "array"
+        },
+        "seed": {
+          "description": "The seed of the draw that randomises a discrete record's pseudo-residual within its jump.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "conditioning",
+        "seed",
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "InnovationDiagnostics": {
+      "additionalProperties": false,
+      "description": "The one-step prediction errors of a model with process noise, from its Kalman filter.",
+      "properties": {
+        "conditioning": {
+          "type": "string"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/SubjectInnovation"
+          },
+          "type": "array"
+        },
+        "scored_records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standardized_mean": {
+          "description": "The mean and spread of the standardized innovations, 0 and 1 in expectation under the law;\nabsent with fewer than two.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "standardized_sd": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "conditioning",
+        "scored_records",
+        "records"
       ],
       "type": "object"
     },
@@ -1171,6 +1850,261 @@
         "relation",
         "read_scale",
         "variance_scale"
+      ],
+      "type": "object"
+    },
+    "MixtureClassDiagnostics": {
+      "additionalProperties": false,
+      "description": "The report of one class: every subject that can belong to it, as a member of it.",
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "conditioning": {
+          "type": "string"
+        },
+        "epsilon_shrinkage": {
+          "$ref": "#/$defs/EpsilonShrinkage"
+        },
+        "eta_shrinkage": {
+          "description": "The spread of the class's estimates, each subject weighted by its posterior probability of\nthe class.",
+          "items": {
+            "$ref": "#/$defs/EtaShrinkage"
+          },
+          "type": "array"
+        },
+        "frem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremDiagnostics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "geometric_distance": {
+          "items": {
+            "$ref": "#/$defs/GeometricDistanceDiagnostics"
+          },
+          "type": "array"
+        },
+        "hidden_chains": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HiddenChainDiagnostics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "residuals": {
+          "items": {
+            "$ref": "#/$defs/ResidualRecord"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectDiagnostic"
+          },
+          "type": "array"
+        },
+        "unavailable_residuals": {
+          "items": {
+            "$ref": "#/$defs/UnavailableResidual"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "class",
+        "conditioning",
+        "eta_shrinkage",
+        "epsilon_shrinkage",
+        "subjects",
+        "residuals"
+      ],
+      "type": "object"
+    },
+    "MixtureClassificationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "class_counts": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Number of subjects whose MAP class is each declared class — the paper's Fig. 5 histogram.",
+          "type": "object"
+        },
+        "classes": {
+          "description": "Declared class ids, in model order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mixture": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectClassification"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "mixture",
+        "classes",
+        "subjects",
+        "class_counts"
+      ],
+      "type": "object"
+    },
+    "MixtureDiagnostics": {
+      "additionalProperties": false,
+      "properties": {
+        "classes": {
+          "description": "One block per class, in model order. Empty where every subject's class is recorded, so that\nthe report's own sections are each subject's in its class.",
+          "items": {
+            "$ref": "#/$defs/MixtureClassDiagnostics"
+          },
+          "type": "array"
+        },
+        "classification": {
+          "$ref": "#/$defs/MixtureClassificationReport",
+          "description": "Each subject's posterior class probabilities: what `mantra classify` reports."
+        }
+      },
+      "required": [
+        "classification"
+      ],
+      "type": "object"
+    },
+    "ModelEventCounts": {
+      "description": "Counts over the population, failed subjects included.",
+      "properties": {
+        "applied": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "beyond_horizon": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cancelled": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "emitted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "refused": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resolved": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subjects",
+        "resolved",
+        "refused",
+        "emitted",
+        "applied",
+        "beyond_horizon"
+      ],
+      "type": "object"
+    },
+    "ModelEventSummary": {
+      "additionalProperties": false,
+      "description": "The events the rules generated in the run a result is of (issue #194): a [`ModelEventTrace`]'s\ncounts, without its events.",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/ModelEventCounts"
+        },
+        "decision_differences": {
+          "items": {
+            "$ref": "#/$defs/DecisionDifference"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "decisions": {
+          "description": "At which random effects a law that linearizes made its decisions.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluated_at": {
+          "description": "Whose fixed effects the events were resolved at.",
+          "type": "string"
+        },
+        "min_guard_margin": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_transversality": {
+          "default": null,
+          "description": "The smallest crossing transversality and decisive guard margin over the subjects: how far\nthe decisions at this point are from the refusal bands (issue #326).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "objective_name": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "random_effects": {
+          "description": "The random effects they were resolved at.",
+          "type": "string"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectModelEventSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "evaluated_at",
+        "random_effects",
+        "counts",
+        "subjects"
       ],
       "type": "object"
     },
@@ -1741,6 +2675,31 @@
       ],
       "type": "string"
     },
+    "ProjectionStatus": {
+      "oneOf": [
+        {
+          "enum": [
+            "at_end"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "interior",
+          "description": "One nearest point inside the interval, where the scaled vector is perpendicular to the\nscaled tangent.",
+          "type": "string"
+        },
+        {
+          "const": "at_start",
+          "description": "The nearest point is an end of the interval and need not be perpendicular.",
+          "type": "string"
+        },
+        {
+          "const": "tie",
+          "description": "Several points of the curve are equally near: `feet` lists them and no direction is given.",
+          "type": "string"
+        }
+      ]
+    },
     "ProvenanceSummary": {
       "additionalProperties": false,
       "description": "Total kappa-coordinate counts by provenance, across every subject and dimension.",
@@ -1765,6 +2724,185 @@
         "estimated",
         "pinned",
         "marginalized"
+      ],
+      "type": "object"
+    },
+    "RecordCounts": {
+      "additionalProperties": false,
+      "description": "The endpoint's records by state; only observed ones are measured.",
+      "properties": {
+        "excluded": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "measured": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ties": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observed",
+        "measured",
+        "missing",
+        "excluded",
+        "ties"
+      ],
+      "type": "object"
+    },
+    "RecordDecoding": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "description": "The member endpoint the record belongs to, for a shared chain (issue #386); its state\nprobabilities are the visit's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filtered": {
+          "description": "`P(s_t | y_1..y_t)`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "observation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "predicted": {
+          "description": "`P(s_t | y_1..y_(t-1))`, in declared state order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "prediction": {
+          "description": "The structural prediction at the subject's conditional mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "pseudo_residual": {
+          "description": "`Phi^-1` of the forward predictive CDF; `None` for a censored record.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "record_state": {
+          "description": "`observed` or `censored`.",
+          "type": "string"
+        },
+        "smoothed": {
+          "description": "`P(s_t | y_1..y_T)`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "viterbi": {
+          "description": "The state on the most probable whole path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_row",
+        "time",
+        "record_state",
+        "prediction",
+        "predicted",
+        "filtered",
+        "smoothed",
+        "viterbi"
+      ],
+      "type": "object"
+    },
+    "RecordLaw": {
+      "additionalProperties": false,
+      "description": "The normalized law `exp(-d^2 / (2 s^2)) / Z(t)` of the response at the record's time.",
+      "properties": {
+        "log_normalizer": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "negative_log_density": {
+          "format": "double",
+          "type": "number"
+        },
+        "normal_score": {
+          "description": "Its standard normal quantile; absent where the probability is 0 or 1 to the last bit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "probability": {
+          "description": "The probability of a response at or below the observation: uniform under the law.",
+          "format": "double",
+          "type": "number"
+        },
+        "quadrature_error": {
+          "description": "What the last refinement moved the normalizer by, relative to it.",
+          "format": "double",
+          "type": "number"
+        },
+        "searches": {
+          "description": "The nearest-point searches the normalizer took.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standard_deviation": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "negative_log_density",
+        "log_normalizer",
+        "mean",
+        "standard_deviation",
+        "probability",
+        "quadrature_error",
+        "searches"
       ],
       "type": "object"
     },
@@ -2261,6 +3399,80 @@
       ],
       "type": "object"
     },
+    "SubjectClassification": {
+      "additionalProperties": false,
+      "properties": {
+        "map_class": {
+          "description": "The class with the highest posterior probability.",
+          "type": "string"
+        },
+        "posterior_probabilities": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "`P(k | y_i)` for every declared class, keyed by class id.",
+          "type": "object"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "posterior_probabilities",
+        "map_class"
+      ],
+      "type": "object"
+    },
+    "SubjectDecoding": {
+      "additionalProperties": false,
+      "properties": {
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "expected_occupancy": {
+          "description": "The expected number of scored records in each state, `sum_t smoothed_t`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "negative_log_likelihood": {
+          "description": "`-ln p(y_1..y_T)` of the chain at this eta (the data term).",
+          "format": "double",
+          "type": "number"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/RecordDecoding"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "viterbi_log_probability": {
+          "description": "`ln` of the probability of the Viterbi path together with the data.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "eta",
+        "negative_log_likelihood",
+        "viterbi_log_probability",
+        "expected_occupancy",
+        "records"
+      ],
+      "type": "object"
+    },
     "SubjectDiagnostic": {
       "additionalProperties": false,
       "description": "Subject-level empirical Bayes estimates and geometry diagnostics.",
@@ -2293,8 +3505,12 @@
           "type": "array"
         },
         "information_distance": {
+          "description": "`None` where no observed record informs the random effects, so there is no information to\nmeasure a distance in.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "mean_leverage": {
           "format": "double",
@@ -2319,8 +3535,41 @@
         "eta",
         "eta_standard_errors",
         "individual_parameters",
-        "individual_shrinkage_percent",
-        "information_distance"
+        "individual_shrinkage_percent"
+      ],
+      "type": "object"
+    },
+    "SubjectEvaluationFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "description": "The group whose joint evaluation failed, for a plan with a group-level random effect: every\nmember of it is lost together.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvaluationStage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the evaluation failed, where the evaluation says. Absent where the subject was\nevaluated and this report's own computation failed."
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "reason"
       ],
       "type": "object"
     },
@@ -2339,6 +3588,113 @@
       "required": [
         "name",
         "value"
+      ],
+      "type": "object"
+    },
+    "SubjectInnovation": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "description": "Present where the model has several endpoints.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "innovation": {
+          "description": "`y - E[y | the subject's earlier records]`.",
+          "format": "double",
+          "type": "number"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standardized": {
+          "description": "`innovation / sqrt(variance)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "variance": {
+          "description": "`Var[y | the subject's earlier records]`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "time",
+        "innovation",
+        "variance",
+        "standardized"
+      ],
+      "type": "object"
+    },
+    "SubjectModelEventSummary": {
+      "additionalProperties": false,
+      "description": "One subject of a [`ModelEventSummary`].",
+      "properties": {
+        "applied": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "beyond_horizon": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "emitted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_guard_margin": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_transversality": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "refusal": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "`resolved`, or `refused` with the reason in `refusal`.",
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "status",
+        "emitted",
+        "applied",
+        "beyond_horizon"
       ],
       "type": "object"
     },
@@ -2456,6 +3812,37 @@
       ],
       "type": "object"
     },
+    "UnavailableSection": {
+      "additionalProperties": false,
+      "description": "A section the model does not define, or that has nothing to compute it from.",
+      "properties": {
+        "endpoint": {
+          "description": "The endpoint it is unavailable for. Absent where it is unavailable for the whole model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "section": {
+          "$ref": "#/$defs/DiagnosticsSection"
+        },
+        "supported_command": {
+          "description": "A command that reports this quantity, or what stands in its place for such a model, with\n`MODEL` and `EVENTS` for the two files. Absent where there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "section",
+        "reason"
+      ],
+      "type": "object"
+    },
     "VariabilityBasis": {
       "description": "What a row's law is read from (issue #508).",
       "oneOf": [
@@ -2502,6 +3889,83 @@
         "literature_reference"
       ],
       "type": "object"
+    },
+    "ZeroVarianceExclusion": {
+      "additionalProperties": false,
+      "description": "What the declared exclusion did: the point it decided the set at and the records it excluded.",
+      "properties": {
+        "decided_at": {
+          "description": "Where the set was decided: the population parameters given (the analysis's starting\npoint) with every random effect at zero.",
+          "type": "string"
+        },
+        "excluded": {
+          "description": "The excluded records, in subject and source-row order. Each is now an `excluded` record\nwith the reason `zero_residual_variance`.",
+          "items": {
+            "$ref": "#/$defs/ZeroVarianceRecord"
+          },
+          "type": "array"
+        },
+        "record_states": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The analysed population's records by state after the exclusion: `observed`, `censored`,\n`aggregate`, `missing` and `excluded` (which counts records excluded in the data as well\nas these), each kept distinct.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "decided_at",
+        "excluded",
+        "record_states"
+      ],
+      "type": "object"
+    },
+    "ZeroVarianceRecord": {
+      "additionalProperties": false,
+      "description": "One record whose residual variance is zero where it was evaluated.",
+      "properties": {
+        "endpoint": {
+          "description": "Index into the plan's endpoints; omitted for the first.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "residual": {
+          "description": "The residual kind of the record's endpoint.",
+          "type": "string"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "variance": {
+          "description": "The residual variance there (zero, below the floor, or not finite), as a string so a\nnon-finite value serializes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "time",
+        "prediction",
+        "variance",
+        "residual"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.diagnostics-report/v1alpha2",
@@ -2514,7 +3978,7 @@
     },
     "eta_level_diagnostics_computed": {
       "default": true,
-      "description": "`false` only for an occasion-level model (issue #52 Stage 4):\n`eta_shrinkage`/`residuals`/`subjects`/`variability`/`epsilon_shrinkage` are not computed\n(empty/placeholder), never fabricated as real zeros. Defaults to `true` so every historical\n(pre-Stage-4) report — always eta-only — deserializes as \"computed\", matching what it\nalways was.",
+      "description": "Whether the sections of the subject's own effects and of the records were computed. `true`\nin every report written since issue #512; `false` in an older one of an occasion-level model,\nwhose `eta_shrinkage`, `residuals`, `subjects`, `variability` and `epsilon_shrinkage` are\nplaceholders. A report without the field is an older one of a plan that has only\nsubject-level effects, where they were always computed.",
       "type": "boolean"
     },
     "eta_shrinkage": {
@@ -2522,6 +3986,64 @@
         "$ref": "#/$defs/EtaShrinkage"
       },
       "type": "array"
+    },
+    "evaluation_failures": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvaluationFailures"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The subjects the evaluation or this report could not compute, in the denominator. Every\nother section is over the evaluated subjects. Absent where none failed."
+    },
+    "frem": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremDiagnostics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What each subject's covariates say of its random effects, for a baseline FREM model."
+    },
+    "geometric_distance": {
+      "description": "One entry per `geometric_distance` endpoint: distances and probability transforms.",
+      "items": {
+        "$ref": "#/$defs/GeometricDistanceDiagnostics"
+      },
+      "type": "array"
+    },
+    "group_tier_shrinkage": {
+      "description": "For a plan with nested group tiers (issue #512), the report `kappa_group_shrinkage` gives a\nplan with one, for each tier in the model's order; empty for every other plan.",
+      "items": {
+        "$ref": "#/$defs/GroupTierShrinkage"
+      },
+      "type": "array"
+    },
+    "hidden_chains": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HiddenChainDiagnostics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The hidden chains' decodings and forward pseudo-residuals, for a model with a\n`hidden_markov_likelihood` endpoint (issue #512)."
+    },
+    "innovations": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InnovationDiagnostics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The Kalman filter's one-step prediction errors, for a model with process noise."
     },
     "iov_lumped_groups": {
       "description": "Presentational-only grouping of `iov_lumped` (issue #183) group etas by declaration\n(issue #183 round 3, RQ-d light approach): each entry names one declaration's ordered\ngroup eta names, so a caller can present \"occasion group 1/2/3 of CL_i\" instead of N\nunrelated named etas. Empty for a model with no `iov_lumped` declarations. Every named eta\nalready has its own ordinary entry in `eta_shrinkage`/`subjects[].etas` — this adds no new\nstatistics or provenance concept: a never-realized group's eta simply shows high shrinkage\ntoward its prior there, exactly like any other uninformed eta.",
@@ -2559,6 +4081,28 @@
       },
       "type": "array"
     },
+    "mixture": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MixtureDiagnostics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The posterior class probabilities and each class's report, for a population mixture."
+    },
+    "model_events": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelEventSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The events the model's own rules generated at the modes `subjects` lists (issue #194).\nWritten by `mantra diagnostics`; absent for a model without `model_events`."
+    },
     "model_hash": {
       "type": "string"
     },
@@ -2590,6 +4134,13 @@
       },
       "type": "array"
     },
+    "unavailable_sections": {
+      "description": "Whole sections this model does not define, each with the reason and, where one exists, the\ncommand that reports the quantity (issue #512). Absent where every section was computed.",
+      "items": {
+        "$ref": "#/$defs/UnavailableSection"
+      },
+      "type": "array"
+    },
     "unavailable_variability": {
       "description": "Effects whose spread on a parameter's natural scale is not reported, and why (issue #508).",
       "items": {
@@ -2602,6 +4153,17 @@
         "$ref": "#/$defs/ParameterVariabilityDiagnostic"
       },
       "type": "array"
+    },
+    "zero_variance_exclusion": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ZeroVarianceExclusion"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The records a declared exclusion took out before the evaluation (issue #312). Written by\n`mantra diagnostics --exclude-zero-variance-records`."
     }
   },
   "required": [

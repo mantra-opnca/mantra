@@ -137,6 +137,7 @@ pub use matrix_exponential::{
 
 pub use diagnostics::{
     compute_population_diagnostics, compute_population_diagnostics_for_group_block,
+    compute_population_diagnostics_for_group_chain,
     compute_population_diagnostics_for_group_occasion_block,
     compute_population_diagnostics_for_occasion_block, DiagnosticsConfig, DiagnosticsProvenance,
     EpsilonShrinkage, EtaShrinkage, PopulationDiagnostics, ResidualRecord, SubjectDiagnostic,
@@ -1283,6 +1284,23 @@ pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Resul
         )));
     }
     Ok(structure)
+}
+
+/// Rejects a population mixture where a subject is run once: its class is not observed, so it has a
+/// typical curve, and a mode, in each class and none of its own (issue #512).
+pub(crate) fn reject_unassigned_mixture_class(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point}: a subject of a population_mixture model has a curve in each class and \
+             none of its own, because its class is not observed; `mantra simulate \
+             --with-variability` draws a class for each subject, and `mantra diagnostics` reports \
+             the subjects within each class"
+        )));
+    }
+    Ok(())
 }
 
 pub fn reject_occasion_level_random_effects(
@@ -19305,7 +19323,7 @@ quality: got {:?}, expected {:?}",
     }
 
     #[test]
-    fn compute_population_diagnostics_rejects_a_mixture_bearing_plan() {
+    fn an_ambiguous_subject_is_reported_in_each_class_and_assigned_to_none() {
         let model = mixture_fixture();
         let population = SegmentedPopulation {
             total_records: mixture_fixture_subject().events.len(),
@@ -19316,7 +19334,7 @@ quality: got {:?}, expected {:?}",
         let evaluation =
             evaluate_population_with_predicted_seed(&model, &population, &policy, None, None, None)
                 .unwrap();
-        let error = diagnostics::compute_population_diagnostics(
+        let report = diagnostics::compute_population_diagnostics(
             &model,
             &population,
             "hash",
@@ -19324,9 +19342,17 @@ quality: got {:?}, expected {:?}",
             &evaluation,
             &diagnostics::DiagnosticsConfig::default(),
         )
-        .unwrap_err();
-        assert!(error
-            .to_string()
-            .contains("does not support a population_mixture model"));
+        .unwrap();
+        let mixture = report.mixture.unwrap();
+        assert_eq!(
+            mixture.classes.len(),
+            model.population_mixture.as_ref().unwrap().classes.len()
+        );
+        assert!(report.eta_shrinkage.is_empty());
+        assert!(report.residuals.iter().all(|row| row.ipred.is_none()));
+        assert!(report
+            .unavailable_sections
+            .iter()
+            .any(|entry| entry.section == diagnostics::DiagnosticsSection::Residuals));
     }
 }

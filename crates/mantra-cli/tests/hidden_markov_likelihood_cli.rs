@@ -1,7 +1,8 @@
 //! Issue #82, stage 7: the CLI runs the seizure hidden-Markov cohort end to end. The objective is
 //! evaluated, the default optimizer fits it with the Monte Carlo metric (reported), the information
-//! command names the kind that works and the Monte Carlo kind runs, and the per-record weighted
-//! information and the diagnostics fail by name instead of returning a wrong number.
+//! command names the kinds that work and the Monte Carlo kind runs, the per-record weighted
+//! information fails by name instead of returning a wrong number, and the diagnostics report the
+//! chain by its own decoding (issue #512).
 
 use serde_json::Value;
 use std::fs;
@@ -73,16 +74,85 @@ fn the_monte_carlo_information_kind_runs_and_the_weighted_kind_names_it() {
         message.contains("monte_carlo_expected_fim") && message.contains("per-record"),
         "{message}"
     );
+    // Every kind the model has is listed, and none it has not (issue #512).
+    let listed = message
+        .split("each a different quantity, are ")
+        .nth(1)
+        .unwrap();
+    for kind in ["population_observed_hessian", "subject_score_outer_product"] {
+        assert!(listed.contains(kind), "{message}");
+    }
+    assert!(!listed.contains("conditional_gauss_newton"), "{message}");
 }
 
+/// Issue #512: one statistic the chain has none of does not take the report away. Its sections are
+/// the ones `mantra decode` gives at the same parameters and seed.
 #[test]
-fn diagnostics_are_rejected_by_name() {
-    let (result, _) = run(&["diagnostics"], "hmm-diagnostics");
-    assert!(!result.status.success());
+fn diagnostics_report_the_chain_and_name_what_it_has_no_residual_of() {
+    let (result, output) = run(&["diagnostics"], "hmm-diagnostics");
+    assert!(result.status.success(), "{}", stderr(&result));
+    let value = report(&output);
+    let chains = &value["hidden_chains"];
+    let seed = chains["seed"].as_u64().unwrap().to_string();
+    let (decoded, decoded_output) = run(&["decode", "--seed", &seed], "hmm-decode");
+    assert!(decoded.status.success(), "{}", stderr(&decoded));
+    let decoded = report(&decoded_output);
+    assert_eq!(chains["endpoints"], decoded["endpoints"]);
+    assert_eq!(chains["endpoints"][0]["summary"]["scored_records"], 500);
+    assert_eq!(value["subjects"].as_array().unwrap().len(), 20);
+
+    // A row a record, the 20 missing counts included; 500 are scored.
+    let rows = value["residuals"].as_array().unwrap();
+    assert_eq!(rows.len(), 520);
+    let rows: Vec<Value> = rows
+        .iter()
+        .filter(|row| !row["observation"].is_null())
+        .cloned()
+        .collect();
+    assert_eq!(rows.len(), 500);
+    let recorded = |rows: &[Value]| -> Vec<(u64, f64)> {
+        rows.iter()
+            .map(|row| {
+                (
+                    row["source_row"].as_u64().unwrap(),
+                    row["observation"].as_f64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    let decoded_rows: Vec<Value> = chains["endpoints"][0]["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|subject| subject["records"].as_array().unwrap().clone())
+        .collect();
+    assert_eq!(recorded(&rows), recorded(&decoded_rows));
+    assert!(rows.iter().all(|row| row["cwres"].is_null()));
+
+    let unavailable: Vec<(&str, &str)> = value["unavailable_sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["section"].as_str().unwrap(),
+                entry["supported_command"].as_str().unwrap_or(""),
+            )
+        })
+        .collect();
     assert!(
-        stderr(&result).contains("hidden_markov_likelihood"),
+        unavailable.contains(&("residuals", "mantra decode MODEL EVENTS")),
+        "{unavailable:?}"
+    );
+    assert!(!value["eta_shrinkage"].as_array().unwrap().is_empty());
+
+    // Asked for by name, a statistic the model has none of is an error and not an empty column.
+    let (refused, _) = run(&["diagnostics", "--npde-replicates", "20"], "hmm-npde");
+    assert!(!refused.status.success());
+    assert!(
+        stderr(&refused).contains("npde_replicates") && stderr(&refused).contains("hidden chain"),
         "{}",
-        stderr(&result)
+        stderr(&refused)
     );
 }
 

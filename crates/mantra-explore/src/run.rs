@@ -213,6 +213,13 @@ pub(crate) fn with_surface_context<R>(
                 ..
             },
         ) => *metric,
+        // A FREM plan has no expected blocks (issue #212), so a field that reads no metric is built
+        // with the one it has; a radial design still says which it wants (issue #512).
+        (_, _, design)
+            if plan.frem().is_some() && !matches!(design, DesignSpec::FisherRadial { .. }) =>
+        {
+            RadialMetric::ObservedLaplaceHessian
+        }
         _ => RadialMetric::ExpectedBlockProduct,
     };
     let approximation = request.marginal_approximation.resolve();

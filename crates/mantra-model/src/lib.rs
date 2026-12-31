@@ -10211,6 +10211,39 @@ changes within the subject, so the instant would move with it (issue #303)",
 
     /// Evaluates all declared individual parameter expressions in the model graph for a given eta vector.
     pub fn evaluate_all_individual_parameters(&self, eta: &[f64]) -> Result<Vec<(String, f64)>> {
+        self.evaluate_all_individual_parameters_with(eta, &BTreeMap::new())
+    }
+
+    /// [`Self::evaluate_all_individual_parameters`] of a subject whose groups have the effects
+    /// `group`, one contiguous slice per tier in `group_chain` order. A plan with an occasion-level
+    /// effect has no such value for a subject, only one in each occasion.
+    pub fn evaluate_all_individual_parameters_in_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<(String, f64)>> {
+        let ids: Vec<&SemanticId> = self
+            .group_chain
+            .iter()
+            .flat_map(|tier| &tier.group_effect_ids)
+            .collect();
+        if group.len() != ids.len() {
+            return Err(MantraError::Validation(format!(
+                "group effect dimension {} does not match model dimension {}",
+                group.len(),
+                ids.len()
+            )));
+        }
+        let effects = ids.into_iter().cloned().zip(group.iter().copied());
+        self.evaluate_all_individual_parameters_with(eta, &effects.collect())
+    }
+
+    /// The individual parameters at `eta` and `above`, the effects of the levels above the subject.
+    fn evaluate_all_individual_parameters_with(
+        &self,
+        eta: &[f64],
+        above: &BTreeMap<SemanticId, f64>,
+    ) -> Result<Vec<(String, f64)>> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -10224,12 +10257,14 @@ changes within the subject, so the instant would move with it (issue #303)",
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
-        // An `omega` leaf (issue #97) resolves through this map like a covariate; without it a
-        // model that reads one had no individual parameters, and so no diagnostics.
+        // An `omega` leaf (issue #97) and the class a mixture's plan is bound to (issue #175)
+        // resolve through this map like a covariate; without them a model that reads one had no
+        // individual parameters, and so no diagnostics.
         fixed.extend(
             self.binding
                 .resolved_covariates
                 .iter()
+                .chain(&self.binding.resolved_mixture_class)
                 .chain(&self.omega_leaf_values)
                 .map(|(id, value)| (id.clone(), *value)),
         );
@@ -10238,6 +10273,7 @@ changes within the subject, so the instant would move with it (issue #303)",
             .iter()
             .cloned()
             .zip(eta.iter().copied())
+            .chain(above.iter().map(|(id, value)| (id.clone(), *value)))
             .collect();
         let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();

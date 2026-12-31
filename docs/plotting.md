@@ -676,7 +676,7 @@ pinned or marginalized one counted), or each group-level effect with one value p
 group`, a group whose mode search did not converge counted). The per-occasion and per-group values are
 the report's detail arrays, which `mantra diagnostics` keeps only when its occasion or group diagnostics
 request sets `include_subject_detail` or `include_group_detail`; a report of the rollups alone is
-refused with that name. Period-level effects have no diagnostics report, so no view. `--view distribution` draws each effect's density histogram with the prior `N(0, omega)`
+refused with that name. A report gives the effects of an occasion and of a group, so a period-level effect has no view. `--view distribution` draws each effect's density histogram with the prior `N(0, omega)`
 density over it and, where the report's SHASH diagnostic (issue #80, `validation/random_effect_transforms/README.md`)
 fitted one, the fitted SHASH density, read from the report's location, scale, epsilon and delta;
 `qq` the estimates over their prior SD against standard-normal quantiles with the identity line; and

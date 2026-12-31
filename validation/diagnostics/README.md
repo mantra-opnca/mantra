@@ -265,4 +265,34 @@ cargo run --release -p mantra-cli -- diagnostics \
 python3 validation/scripts/plot_diagnostics.py .
 ```
 
-All diagnostic outputs conform strictly to JSON Schema `mantra.diagnostics-report/v1alpha1`.
+Every report conforms to JSON Schema `mantra.diagnostics-report/v1alpha2`.
+
+---
+
+## 7. A report for every model (issue #512)
+
+`mantra diagnostics` gives every section a model defines. A statistic that the model does not define
+takes only itself out of the report: `unavailable_sections` names it, with the endpoint, the reason and,
+where one exists, a command that supplies it. [`../diagnostics_capabilities/`](../diagnostics_capabilities/)
+lists every model kind.
+
+| Model | In place of the residuals | Still reported |
+|:---|:---|:---|
+| hidden chain | `hidden_chains`: state probabilities, occupancy, forward pseudo-residuals (`mantra decode`) | effects and their shrinkage; every residual of another endpoint |
+| `geometric_distance` | `geometric_distance`: nearest point, distance and probability transform of each record | effects and their shrinkage |
+| `time_to_event` | none: an event time less a hazard is no residual; `mantra vpc` compares the event times with simulated ones | effects and their shrinkage; every residual of another endpoint |
+| process noise | `innovations`: each record's standardized one-step prediction error | effects and their shrinkage |
+| population mixture | `mixture`: posterior class probabilities, and one report per class, each subject weighted by its probability of that class | NPDE, whose simulations draw the class |
+| FREM | none needed: PRED, CWRES and NPDE are given the subject's recorded covariates (`frem`) | all, except where an ordinal covariate is recorded |
+| occasion, group and nested group effects | none needed: read at the joint mode of the unit's effects, and whitened over the unit (a subject, or a whole group in member order) | all; an individual parameter with an occasion effect has no one value |
+
+A subject that only one class admits (a FREM cell its recorded covariates give) is reported under that
+class. No subject is assigned to its likeliest class.
+
+Three things stay apart:
+
+- A quantity the model does not define is named in `unavailable_sections` or `unavailable_residuals`.
+- A subject whose evaluation failed is, under `--capture-failures`, in `evaluation_failures` with its
+  stage and reason, and in the denominator. A failure in a group takes the group's members with it.
+- Invalid input, and a request for a statistic no record can have (`--npde-replicates` on a hidden
+  chain, `--enable-shash` where a subject has no single estimate), are errors.

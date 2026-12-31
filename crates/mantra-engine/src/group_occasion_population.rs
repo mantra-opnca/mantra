@@ -25,8 +25,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::group_chain_execution::group_chain_joint_mode_search;
 use crate::group_execution::{group_joint_mode_search, GroupModeCache};
-use crate::group_membership::{require_single_group_tier, resolve_group_membership};
+use crate::group_membership::{
+    group_chain_units, require_connected_group_tree, require_single_group_tier,
+    resolve_group_membership, GroupChainUnit, GroupMembership,
+};
 use crate::group_occasion_execution::{
     group_occasion_joint_mode_search, GroupOccasionModeCache, MemberSchedule,
 };
@@ -37,6 +41,48 @@ pub struct GroupOccasionPopulationSettings {
     pub tolerance: f64,
     pub max_iterations: usize,
     pub generic_ode_solver: GenericOdeSolverPolicy,
+    /// Keeps a group whose joint mode search fails as a counted failure (issue #512), where the
+    /// default ends the evaluation at the first one.
+    pub capture_failures: bool,
+}
+
+/// A group whose joint evaluation failed: no member of it has a mode.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupFailure {
+    pub group_label: String,
+    pub members: Vec<SubjectId>,
+    pub message: String,
+}
+
+/// Splits per-group outcomes, in label order, into the evaluated groups and the captured
+/// failures; without `capture`, the first failure is the error, whatever order the workers ran in.
+fn settle<T>(
+    groups: &[(&String, &Vec<SubjectId>)],
+    outcomes: Vec<Result<T>>,
+    capture: bool,
+) -> Result<(Vec<T>, Vec<GroupFailure>)> {
+    let mut evaluated = Vec::with_capacity(outcomes.len());
+    let mut failures = Vec::new();
+    for ((label, members), outcome) in groups.iter().zip(outcomes) {
+        match outcome {
+            Ok(group) => evaluated.push(group),
+            Err(error) if capture => failures.push(GroupFailure {
+                group_label: (*label).clone(),
+                members: (*members).clone(),
+                message: error.to_string(),
+            }),
+            Err(error) => return Err(error),
+        }
+    }
+    if evaluated.is_empty() {
+        if let Some(first) = failures.first() {
+            return Err(MantraError::Numerical(format!(
+                "every group's joint evaluation failed; the first is group {}: {}",
+                first.group_label, first.message
+            )));
+        }
+    }
+    Ok((evaluated, failures))
 }
 
 /// One group's own joint mode-search result (group-only case): `mode`/`posterior_variance` are
@@ -57,6 +103,8 @@ pub struct GroupEvaluation {
 
 pub struct GroupPopulationEvaluation {
     pub groups: Vec<GroupEvaluation>,
+    /// Empty unless the settings capture failures.
+    pub failures: Vec<GroupFailure>,
 }
 
 /// One group's own joint mode-search result (group+occasion/period case): `mode`/
@@ -81,6 +129,85 @@ pub struct GroupOccasionEvaluation {
 
 pub struct GroupOccasionPopulationEvaluation {
     pub groups: Vec<GroupOccasionEvaluation>,
+    /// Empty unless the settings capture failures.
+    pub failures: Vec<GroupFailure>,
+}
+
+/// One top-level unit of a plan with several group tiers: `mode`/`posterior_variance` are
+/// `[hub; eta_1; ...; eta_m]` in the layout of `unit`, index-aligned with `members`.
+pub struct GroupChainEvaluation {
+    pub unit: GroupChainUnit,
+    pub members: Vec<SubjectEvents>,
+    pub mode: Vec<f64>,
+    pub posterior_variance: Vec<f64>,
+    pub converged: bool,
+}
+
+pub struct GroupChainPopulationEvaluation {
+    pub units: Vec<GroupChainEvaluation>,
+    /// The groups each subject belongs to, one per tier.
+    pub membership: GroupMembership,
+    /// Empty unless the settings capture failures.
+    pub failures: Vec<GroupFailure>,
+}
+
+/// [`evaluate_population_group_aware`] of a plan with nested group tiers (issue #512): each
+/// top-level unit's joint mode, by the search its fit makes ([`group_chain_joint_mode_search`]).
+pub fn evaluate_population_group_chain_aware(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    settings: &GroupOccasionPopulationSettings,
+) -> Result<GroupChainPopulationEvaluation> {
+    require_connected_group_tree(model, "evaluate_population_group_chain_aware")?;
+    if model.group_chain.is_empty() || model.occasion_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "evaluate_population_group_chain_aware reads a plan with group tiers and no occasion \
+             effect: no joint mode search joins nested group tiers with occasion effects"
+                .into(),
+        ));
+    }
+    let membership = resolve_group_membership(model, population)?;
+    let units = group_chain_units(model, &membership);
+    let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+    let outcomes = mantra_exec::map(mantra_exec::Axis::Group, &units, |unit| {
+        let members: Vec<&SubjectEvents> = unit
+            .subject_ids
+            .iter()
+            .map(|id| subjects_by_id[id])
+            .collect();
+        let result = group_chain_joint_mode_search(
+            model,
+            unit,
+            &membership.subject_group_path,
+            &members,
+            settings.tolerance,
+            settings.max_iterations,
+            settings.generic_ode_solver,
+            None,
+        )
+        .map_err(|error| crate::occasion_execution::in_block("group", &unit.root_label, error))?;
+        Ok(GroupChainEvaluation {
+            unit: unit.clone(),
+            members: members.into_iter().cloned().collect(),
+            mode: result.mode,
+            posterior_variance: result.posterior_variance,
+            converged: result.converged,
+        })
+    });
+    let named: Vec<(&String, &Vec<SubjectId>)> = units
+        .iter()
+        .map(|unit| (&unit.root_label, &unit.subject_ids))
+        .collect();
+    let (evaluated, failures) = settle(&named, outcomes, settings.capture_failures)?;
+    Ok(GroupChainPopulationEvaluation {
+        units: evaluated,
+        membership,
+        failures,
+    })
 }
 
 fn group_membership_by_label(
@@ -101,8 +228,8 @@ fn group_membership_by_label(
 /// Evaluates a group-only model's population objective, cheaply, for diagnostics (issue #81 axis 1
 /// item C, phase C-xv). Errs when the plan has no group-level block, or a chained/parented one
 /// ([`require_single_group_tier`] — the same scope boundary every other item-C module uses); a
-/// group's own mode-search failure aborts the whole call, mirroring
-/// `mantra_information::population_group_laplace_nll_closure`'s own fail-fast choice.
+/// group's own mode-search failure ends the call, as in
+/// `mantra_information::population_group_laplace_nll_closure`, unless the settings capture it.
 ///
 /// `warm_start`/`record_into` (issue #81 axis 1) mirror the cache parameters
 /// `mantra_information::population_group_laplace_nll_closure` already accepts: each group's own
@@ -168,13 +295,13 @@ pub fn evaluate_population_group_aware(
             })
         },
     );
-    let groups = outcomes.into_iter().collect::<Result<Vec<_>>>()?;
+    let (groups, failures) = settle(&ordered, outcomes, settings.capture_failures)?;
     if let Some(cache) = record_into {
         for group in &groups {
             cache.record(group.group_label.clone(), group.mode.clone());
         }
     }
-    Ok(GroupPopulationEvaluation { groups })
+    Ok(GroupPopulationEvaluation { groups, failures })
 }
 
 /// [`evaluate_population_group_aware`]'s group+occasion(+period) sibling. Errs when the plan has no
@@ -246,13 +373,13 @@ pub fn evaluate_population_group_occasion_aware(
             })
         },
     );
-    let groups = outcomes.into_iter().collect::<Result<Vec<_>>>()?;
+    let (groups, failures) = settle(&ordered, outcomes, settings.capture_failures)?;
     if let Some(cache) = record_into {
         for group in &groups {
             cache.record(group.group_label.clone(), group.mode.clone());
         }
     }
-    Ok(GroupOccasionPopulationEvaluation { groups })
+    Ok(GroupOccasionPopulationEvaluation { groups, failures })
 }
 
 /// The conditional modes of a group-bearing population evaluation, in a serializable form (issue
@@ -480,6 +607,7 @@ mod tests {
             tolerance: 1e-8,
             max_iterations: 500,
             generic_ode_solver: GenericOdeSolverPolicy::default(),
+            capture_failures: false,
         }
     }
 

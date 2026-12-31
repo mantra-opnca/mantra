@@ -181,7 +181,7 @@ numbers. `dQ` is maximized on the sample it is evaluated on, so it is biased up.
 ## Scope
 
 Single-level plans, and since issue #308 ones with occasion effects, since issue #494 ones with
-group effects (a group is one unit), `iov_lumped`, FREM blocks of continuous, categorical or ordinal covariates and population mixtures, each as SAEM
+period effects and with group effects (a group is one unit), `iov_lumped`, FREM blocks of continuous, categorical or ordinal covariates and population mixtures, each as SAEM
 takes it (`docs/saem.md` "Scope"). On a mixture both importance stages sample one integral per class
 a subject can be in, each at that class's own mode, and sum them under the class weights,
 $L_i = \sum_k w_k L_{ik}$. The EM stage's points carry each class's share, and its ascent test

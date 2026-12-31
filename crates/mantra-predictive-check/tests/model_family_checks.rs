@@ -123,6 +123,19 @@ fn likelihood(model: &mut Value, endpoint: usize) -> &mut Value {
     &mut model["scientific_model"]["endpoints"][endpoint]["likelihood"]
 }
 
+/// The observed-lag fixture with every branch drawn from a continuous law.
+fn fitted_with_continuous_branches() -> support::Fitted {
+    edited(OBSERVED_LAG, |m| {
+        let normal = json!({
+            "kind": "distribution", "family": "normal",
+            "parameters": {"mu": {"prediction": {}}, "sigma": {"constant": {"value": 0.5}}}
+        });
+        likelihood(m, 0)["initial"] = normal.clone();
+        likelihood(m, 0)["transitions"][0]["to"] = normal.clone();
+        likelihood(m, 0)["transitions"][1]["to"] = normal;
+    })
+}
+
 fn events_of(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).unwrap()
 }
@@ -444,7 +457,8 @@ fn a_continuous_check_names_the_check_each_other_family_needs() {
     let error = design(&fitted(OBSERVED_LAG), None).unwrap_err();
     assert!(
         error.contains("(conditional on the previous observation)")
-            && error.ends_with("needs a check of its own, not built yet"),
+            && error
+                .ends_with("needs a categorical check, `mantra.categorical-vpc-request/v1alpha1`"),
         "{error}"
     );
     let error = design(&fitted(JOINT_TTE), Some("PFS")).unwrap_err();
@@ -489,6 +503,23 @@ fn a_continuous_check_names_the_check_each_other_family_needs() {
                 .ends_with("needs a categorical check, `mantra.categorical-vpc-request/v1alpha1`"),
         "{error}"
     );
+    // Issue #512: a chain of observed values whose every transition is discrete is a check of its
+    // categories, and one whose branches are continuous is not.
+    let categorical = |model: &support::Fitted| {
+        check_design(
+            &model.plan,
+            &population,
+            DesignRequest::Categorical(&categorical_request()),
+        )
+    };
+    let refused = |error: Result<_, String>| match error {
+        Err(message) => message.contains("which is not discrete"),
+        Ok(()) => false,
+    };
+    assert!(!refused(categorical(&fitted(OBSERVED_LAG)).map(drop)));
+    assert!(refused(
+        categorical(&fitted_with_continuous_branches()).map(drop)
+    ));
     // A continuous library distribution is compared with no note.
     let normal = edited(support::CONTINUOUS, |m| {
         *likelihood(m, 0) = json!({
@@ -593,7 +624,7 @@ fn the_design_check_refuses_what_the_request_cannot_read_of_the_model() {
         "{error}"
     );
     let error = check_design(
-        &fitted(OBSERVED_LAG).plan,
+        &fitted_with_continuous_branches().plan,
         &population,
         DesignRequest::Derived(&derived_request("Y")),
     )

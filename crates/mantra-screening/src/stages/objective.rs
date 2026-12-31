@@ -563,16 +563,16 @@ pub fn run(
             fit,
             settings.npde,
         ),
-        // The population diagnostics' simulated NPDE is defined for subject-level plans; the
-        // occasion-aware diagnostics carry kappa shrinkage and empirical Bayes estimates only.
+        // The screen reads the NPDE of subject-level plans alone; an occasion plan's own is what
+        // `mantra diagnostics --npde-replicates` gives (issue #512).
         AnyFitResult::Occasion(_) => (
             StageRecord::unsupported(
                 candidate,
                 Stage::Objective,
                 "in_sample_npde",
                 "npde_not_defined_for_occasion_plans",
-                "the in-sample NPDE simulates subject-level plans; an occasion-level plan's \
-                 diagnostics carry kappa shrinkage and empirical Bayes estimates, not NPDE",
+                "the screen reads the in-sample NPDE of subject-level plans; `mantra diagnostics \
+                 --npde-replicates` gives an occasion-level plan's",
             ),
             None,
         ),

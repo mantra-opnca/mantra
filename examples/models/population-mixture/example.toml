@@ -76,12 +76,13 @@ rtol = 1e-4
 atol = 1e-7
 
 [[workflows]]
-name = "diagnostics-refused"
+name = "diagnostics"
 tier = "quick"
-description = "Residual diagnostics (IWRES, CWRES, NPDE) assume one continuous eta per subject and refuse a mixture by name; `classify` is the per-subject report instead."
-args = ["diagnostics", "{model}", "{events}"]
-expect_exit = 1
-expect_stderr = "does not support a population_mixture model"
+description = "The posterior class probabilities and, for each class, the effects' and residuals' shrinkage given that a subject belongs to it."
+args = ["diagnostics", "{model}", "{events}", "--output", "{out}"]
+summary = ["mixture.classification.class_counts", "mixture.classes[0].eta_shrinkage", "mixture.classes[1].eta_shrinkage"]
+rtol = 1e-6
+atol = 1e-8
 
 [[workflows]]
 name = "vpc-simulation"

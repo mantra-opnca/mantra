@@ -895,6 +895,94 @@
         },
         {
           "additionalProperties": false,
+          "description": "A Dirichlet over a population mixture's fitted class weights (issue #494,\n`docs/population-priors.md` section 19): a density on the weights themselves, with one\nconcentration per class.",
+          "properties": {
+            "concentration": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "Each class's concentration, by its declared id: every class of the mixture, each `> 0`.",
+              "type": "object"
+            },
+            "kind": {
+              "const": "dirichlet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "concentration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Normals on an ordinal FREM covariate's thresholds, restricted to their order (issue #494,\n`docs/population-priors.md` section 19): the density on the thresholds is proportional to\nthe product of the normals where `tau_1 < tau_2 < ...` and zero elsewhere.",
+          "properties": {
+            "kind": {
+              "const": "ordered_normal",
+              "type": "string"
+            },
+            "mean": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "parameters": {
+              "description": "Every threshold of one covariate, in order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "sd": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "mean",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Independent `normal(0, sd)` on the loadings of ordinal FREM covariates' latent coordinates\n(issue #494, `docs/population-priors.md` section 19): the entries of each one's row of the\njoint factor left of its diagonal, which is one. They are the latent coordinate's regression\ncoefficients on the standardized effects and the covariates before it.",
+          "properties": {
+            "effects": {
+              "description": "The ordinal covariates' effects in the FREM block.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "latent_loadings",
+              "type": "string"
+            },
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "effects",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A roughness penalty on one network output (issue #103, `docs/population-priors.md`\nsection 15): `(1 / (2 tau^2))` times the integral of `(d2t/du2)^2` along each declared\nline, `u` the network's own input coordinate `(x - center) / scale` and `t` the output's\ntransform value (the output is `offset + scale * t`), so `tau` is dimensionless. Its\ncoordinates are the network's free weights (identity charts, where the natural and chart\nmeasures coincide). A roughness has no known normalizer: the factor is a value up to a\nconstant. `weight_sd` adds `normal(0, weight_sd)` on every free weight inside the same\nfactor; without it the prior is improper (a saturated unit has no roughness).",
           "properties": {
             "kind": {

@@ -167,7 +167,9 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 * **Metric.** `expected_block_product` (the fitters' metric, default) or `observed_laplace_hessian` (exact IFT
   Hessian of the objective). `held_at_anchor` restricts it to the axes' sub-block; `profiled` uses the Schur
   complement over the profiled coordinates (the report also carries the plain block). Other metric kinds do not
-  qualify and are not offered; `population_mixture` plans are rejected by the metric.
+  qualify and are not offered; `population_mixture` plans are rejected by the metric. A FREM plan has no expected
+  blocks: its surfaces, which read no metric, are explored as any plan's, and a radial design declares
+  `observed_laplace_hessian` (issue #512).
 * **Reading.** `q = 2 (f(x(r)) - f0) / r^2`, `q_even = (f(+r) + f(-r) - 2 f0) / r^2` (slope-free),
   `odd_slope = (f(+r) - f(-r)) / (2r)` and `odd_to_even`. `q = 1` where the metric is the surface's curvature. An anchor
   that is not stationary puts a slope term into `q(+-r)`; `q_even` is the number to compare with 1.

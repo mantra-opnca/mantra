@@ -73,7 +73,7 @@ each visit (the PRO from its normal law given the FEV1 drawn).
 
 Each subject's likelihood is the forward-algorithm marginal over the chain's state paths, one step per
 visit. It has no per-record Fisher weight, so `rtr` fits on the Monte Carlo score outer product, and
-per-record residual diagnostics are refused; `mantra decode` reports the chain once, every record with
+`mantra diagnostics` has no per-record residual to give; `mantra decode` reports the chain once, every record with
 its visit's state probabilities and its own forward pseudo-residual. The objective decomposition is
 unavailable by name (workflow `decomposition-unavailable`): the forward marginal over the members'
 visits does not factorize by endpoint, so there is no FEV1 term apart from a PRO term.

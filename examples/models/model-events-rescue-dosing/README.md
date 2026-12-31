@@ -122,9 +122,9 @@ result's `model_events` states, at the estimates and modes, 16 crossings resolve
 smallest transversality of 1.51, far from the refusal band. At the fitted typical values the
 crossing moves to 7.59 h and the rescue to 8.59 h (the `model-events-fitted` workflow).
 
-`mantra diagnostics` refuses the model by name: it would run the model without the events its
-rules generate. The commands that take a model with rules are `simulate`, `evaluate-population`,
-`model-events`, `fit`, `fit-pipeline` and `uncertainty`.
+`mantra diagnostics` reads the residuals of the model with its generated doses and counts them. The
+commands that take a model with rules are `simulate`, `evaluate-population`, `diagnostics`,
+`information`, `model-events`, `fit`, `fit-pipeline`, `uncertainty` and `vpc`.
 
 ## Predictive check
 
@@ -144,7 +144,7 @@ Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each
   fails by name). This version gives one rescue per subject and keeps the samples away from it.
 - A crossing that is tangential, a touch within `1e-8` of the threshold, or a jump across the
   threshold at a record is refused by name (`docs/model-events.md`).
-- `diagnostics`, `information` and the other commands not listed above refuse a model with rules.
+- A command not listed above refuses a model with rules.
 - No NONMEM, mrgsolve or other tool's behaviour is claimed.
 
 ## References

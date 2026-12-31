@@ -124,8 +124,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `generic_ode` state the chain reads from its first scored record), and the subject likelihood is a
   forward-algorithm marginal evaluated at subject level (`mantra-engine/src/hidden_markov.rs`), not a sum of per-record terms; it has no per-record
   Fisher weight (`ExpectedInformationSupport::MonteCarloScore`), so the fitters' metric is a Monte Carlo score
-  outer product, and the block-eliminated occasion carrier, diagnostics and censored records are explicit
-  errors. A chain may also be the model's (#386): `scientific_model.hidden_markov_chains` declares its
+  outer product, and the block-eliminated occasion carrier and censored records are explicit
+  errors (`diagnostics` reports the decoded chain in place of residuals, #512). A chain may also be the model's (#386): `scientific_model.hidden_markov_chains` declares its
   states and logits, each member endpoint `hidden_markov_member` its emissions, a visit (the members'
   scored records at one time) is one step whose density is the product of the present members' emissions,
   and a declared `correlations` entry makes two `normal` members' visit a bivariate normal (a `residual`
@@ -464,7 +464,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   a chain reads the effects of its root's group and an event acts in the group in force,
   `OccasionFeed::for_lumped`), an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
-  every command but `simulate`, `evaluate-population`,
+  every command but `simulate`, `evaluate-population`, `classify`, `diagnostics`, `information` (#512, each with the events' counts),
   `fit`, `fit-pipeline`, `uncertainty`, `model-events`, `vpc` and the leaves of `mantra qsp` (#479;
   every marginal optimizer, approximation and population objective on a
   single-level plan; the stages that read values alone, importance evaluation, both posterior samplers and NPAG, too; the

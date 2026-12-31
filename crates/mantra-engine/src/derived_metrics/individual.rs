@@ -61,6 +61,7 @@ pub fn individual_effects_from_diagnostics(
         )));
     }
     check_hash(&report.model_hash, model_hash, "the diagnostics report")?;
+    crate::reject_unassigned_mixture_class(model, "derived metrics")?;
     let recorded: Vec<String> = report
         .eta_shrinkage
         .iter()

@@ -268,6 +268,9 @@ impl<'d> Assembler<'d> {
             "network roughness",
             "regularized horseshoe",
             "bayesian group lasso",
+            "dirichlet",
+            "ordered normal",
+            "latent loadings",
         ];
         let unwritten = key == "distribution" && laws.contains(&value.as_str());
         if unwritten {

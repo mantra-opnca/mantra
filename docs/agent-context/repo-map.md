@@ -84,7 +84,15 @@ crates/
                        `geometric.rs` (#501): a curve from its knots with its own error, the nearest
                        point by branch and bound with a stated gap, and the law `exp(-d^2 / 2 s^2) / Z`
                        with moving panel edges on every carrier; `geometric/records.rs` adds the knots
-                       to a subject and scores its records;
+                       to a subject and scores its records; `geometric/measure.rs` (#512) gives a
+                       record's distance and probability, for `diagnostics` and
+                       `mantra-geometric-residuals` alike;
+                       `diagnostics/` (#512): one report for every model. `availability.rs` says from the
+                       plan what a model does not define, `units.rs` what is independent (a subject, a
+                       group), `residuals.rs` PRED to CWRES and NPDE over a unit, `single_level.rs` and
+                       `structured.rs` the two evaluations it reads, `joined.rs` the one builder, and
+                       `scored_together.rs`, `mixture.rs` and `frem.rs` the sections of the models
+                       whose records have no residual of their own;
                        `effect_variability.rs` (#508): an effect's variability on the natural scale, read
                        from the model's declarations and never from an effect's id, else unavailable with why;
                        `steady_state.rs` (#495): the periodic state a steady-state reset sets, on every
@@ -198,7 +206,8 @@ crates/
                        subjects or adaptive Gauss-Hermite quadrature (designs) or a batched score outer
                        product (every fit's report), with the shift its scores' mean gives an estimate;
                        `event_time_information.rs` (#57): the expected information of an event time given
-                       the random effects, by quadrature along the solve
+                       the random effects, by quadrature along the solve; `kind_support.rs` (#512): which
+                       kinds a model has a value of, decided before a solve and listed by a refusal
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
@@ -283,7 +292,13 @@ crates/
                        without them (`mantra-model`'s `held_zero_form.rs`) and its result put back;
                        `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the
                        unchanged objective; `expectation_maximization/`: the M-step that ITS, SAEM,
-                       importance EM and the variational stage share
+                       importance EM and the variational stage share, and (#494) the single-level form
+                       the stages and samplers run a structured plan in: `occasion_replicas.rs` (a copy of
+                       the block for each occasion or period), `group_units.rs` (a root group as one
+                       subject, scored by `mantra-engine`'s `subject_unit.rs`); `joint_structured.rs`:
+                       `joint-simultaneous` stepping that form, its end point reported by the
+                       structure's own fitter; `population_prior/dirichlet.rs` and `ordered_normal.rs`:
+                       the priors of class weights and of an ordinal covariate's thresholds
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-jobs          the job contract (#189, docs/job-contract.md): the three records of a job directory, the
                        state as a function of the files present, the bounded progress tail, the jobs root rule,
@@ -566,7 +581,7 @@ crates/
   mantra-geometric-residuals  shortest-distance residuals of one endpoint (#501, research,
                        docs/geometric-residuals.md, `mantra geometric-residuals`): the request
                        (`request.rs`), each record's nearest point, distance, scaled vector and, with a
-                       dispersion, its law (`residuals.rs`), the minimum-distance fit of one
+                       dispersion, its law (`residuals.rs`, measured by the engine's `geometric/measure.rs`), the minimum-distance fit of one
                        deterministic curve per subject (`fit.rs`), its own objective and never a
                        likelihood, and the report (`report.rs`). The curve, the search and the law are
                        `mantra-engine`'s `geometric.rs`; `mantra-reference`'s `geometric_distance.rs` is

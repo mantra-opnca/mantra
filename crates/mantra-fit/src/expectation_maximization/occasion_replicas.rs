@@ -114,7 +114,7 @@ fn rewrite(value: &mut Value, level: Nested, kappas: &[SemanticId], groups: usiz
         _ => None,
     };
     if let Some(kappa) = kappa {
-        let terms: Vec<Value> = (0..groups)
+        let mut terms: Vec<Value> = (0..groups)
             .map(|group| {
                 let copy = json!({"op": "random_effect", "id": level.copy(kappa, group)});
                 if lumped {
@@ -126,7 +126,12 @@ fn rewrite(value: &mut Value, level: Nested, kappas: &[SemanticId], groups: usiz
                 }
             })
             .collect();
-        *value = json!({"op": "add", "args": terms});
+        // The grammar's sum has at least two terms, and a population may have one occasion each.
+        *value = if terms.len() == 1 {
+            terms.remove(0)
+        } else {
+            json!({"op": "add", "args": terms})
+        };
         return;
     }
     match value {

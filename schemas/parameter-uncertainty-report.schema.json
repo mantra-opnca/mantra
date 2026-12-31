@@ -1407,7 +1407,8 @@
             "fixed_less_than",
             "residual_scale",
             "omega_variance",
-            "omega_covariance"
+            "omega_covariance",
+            "group_covariance"
           ],
           "type": "string"
         },
@@ -1469,6 +1470,11 @@
         {
           "const": "rho_covariance",
           "description": "An off-diagonal cell of Rho (issue #319).",
+          "type": "string"
+        },
+        {
+          "const": "group_variance",
+          "description": "A variance of one tier of the group chain, in a stage that reports groups on the shared\ncoordinate list (issue #494); a group fit's own report has its own kinds.",
           "type": "string"
         }
       ]

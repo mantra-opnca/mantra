@@ -1234,10 +1234,45 @@ fn diagnostics_lines(
             ));
             out.push(kv(
                 "info. distance",
-                fmt_num(s.information_distance),
+                fmt_num(s.information_distance.unwrap_or(f64::NAN)),
                 KEY,
                 theme,
             ));
+        }
+    }
+    if let Some(failures) = &report.evaluation_failures {
+        out.push(heading(
+            &format!(
+                "Failed subjects ({} of {})",
+                failures.failed_subjects, failures.total_subjects
+            ),
+            theme,
+        ));
+        for failure in &failures.subjects {
+            out.push(Line::from(Span::styled(
+                format!(
+                    "{} {}: {}",
+                    theme.state_glyph(StateKind::Warn),
+                    failure.subject.0,
+                    failure.reason
+                ),
+                theme.state(StateKind::Warn),
+            )));
+        }
+    }
+    if !report.unavailable_sections.is_empty() {
+        out.push(heading("Not defined for this model", theme));
+        for section in &report.unavailable_sections {
+            let command = section
+                .supported_command
+                .as_ref()
+                .map(|command| format!(" ({command})"))
+                .unwrap_or_default();
+            out.push(Line::from(format!(
+                "{}: {}{command}",
+                section.section.name(),
+                section.reason
+            )));
         }
     }
     if !report.unavailable_residuals.is_empty() {

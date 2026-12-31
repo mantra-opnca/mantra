@@ -83,12 +83,13 @@ rtol = 1e-4
 atol = 1e-7
 
 [[workflows]]
-name = "diagnostics-refused"
+name = "diagnostics"
 tier = "quick"
-description = "Residual diagnostics would run the model without the events its rules generate, so `mantra diagnostics` refuses a model with model_events by name."
-args = ["diagnostics", "{model}", "{events}"]
-expect_exit = 1
-expect_stderr = "does not support a model with `model_events` rules"
+description = "Shrinkage and residuals of the model with the doses its rule gives, and the events' counts."
+args = ["diagnostics", "{model}", "{events}", "--output", "{out}"]
+summary = ["eta_shrinkage", "epsilon_shrinkage", "model_events.counts"]
+rtol = 1e-6
+atol = 1e-8
 
 [[workflows]]
 name = "vpc-simulation"

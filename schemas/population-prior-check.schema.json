@@ -240,6 +240,62 @@
         },
         {
           "additionalProperties": false,
+          "description": "A Dirichlet over class weights (issue #494): the concentrations by class.",
+          "properties": {
+            "concentration": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "kind": {
+              "const": "dirichlet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "concentration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Normals on an ordinal covariate's thresholds restricted to their order (issue #494);\nnormalized for one threshold alone.",
+          "properties": {
+            "kind": {
+              "const": "ordered_normal",
+              "type": "string"
+            },
+            "mean": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "normalized": {
+              "type": "boolean"
+            },
+            "sd": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "mean",
+            "sd",
+            "normalized"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A network roughness (issue #103): its `tau`, ridge, line and node counts, and how many of\nthe network's weights are held (read at their values). Never normalized.",
           "properties": {
             "held_weights": {

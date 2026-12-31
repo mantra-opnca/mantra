@@ -55,6 +55,7 @@ fn evaluate(layout: Layout, steps: usize) -> Blocks {
         tolerance: policy.eta_tolerance,
         max_iterations: policy.eta_max_iterations,
         generic_ode_solver: policy.generic_ode_solver,
+        capture_failures: false,
     };
     let summed = |mode: &[f64]| mode.iter().sum::<f64>();
     let grouped = |population: &mantra_data::SegmentedPopulation| -> Result<Blocks, String> {
