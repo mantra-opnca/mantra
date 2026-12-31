@@ -144,9 +144,9 @@ parity_cases <- function() {
   )
   child_flags <- c("--child", paste0("pk=", children[["pk"]]), "--child", paste0("pd=", children[["pd"]]))
   case <- function(id, command, r, cli, report = "output", files = character(), bundle = FALSE,
-                   volatile = NULL) {
+                   volatile = NULL, binary_only = NULL) {
     list(id = id, command = command, r = r, cli = cli, report = report, files = files, bundle = bundle,
-      volatile = volatile)
+      volatile = volatile, binary_only = binary_only)
   }
   list(
     case("bind-data", "bind-data",
@@ -2014,7 +2014,9 @@ parity_cases <- function() {
       function(out) c("commands"),
       # Issue #465: the build's optional features. The binary links the kernel compiler and the R
       # library does not, so this one key of the build record differs; the commit and tree do not.
-      report = "stdout", volatile = "features"),
+      # Issue #503: the R library is built without `mantra dsl`, so the binary lists its leaves
+      # beside the ones both have. They are taken out of its listing and named in the result.
+      report = "stdout", volatile = "features", binary_only = "^dsl "),
     # Issue #427: the credited methods, one by name and the whole list as JSON.
     case("references", "references",
       function(out) mantra::mantra_references("npag"),
@@ -2121,6 +2123,13 @@ run_case <- function(case, cli, scratch) {
     stdout = paste(stdout, collapse = "\n"),
     mantra:::read_text(file.path(cli_out, case$report))
   )
+  if (!is.null(case$binary_only)) {
+    listing <- jsonlite::fromJSON(cli_text, simplifyVector = FALSE)
+    own <- grepl(case$binary_only, vapply(listing$commands, function(entry) entry$name, ""))
+    result$binary_only_commands <- lapply(listing$commands[own], function(entry) entry$name)
+    listing$commands <- listing$commands[!own]
+    cli_text <- as.character(jsonlite::toJSON(listing, auto_unbox = TRUE, digits = NA, null = "null"))
+  }
   result$report_identical <- same_text(r_text, cli_text, case$volatile, removed)
   result$report_bytes <- nchar(cli_text, type = "bytes")
   if (!case$report %in% c("output", "stdout")) {
@@ -2201,6 +2210,7 @@ run_parity <- function(root, cli) {
       "project stale", "project extract", "project find", "project starter-kinds")
   )
   stateful_jobs <- setdiff(commands[startsWith(commands, "job ")], c("job list", "job status"))
+  # `mantra dsl` (issue #503) is in the binary alone, so R's own listing never names it.
   left_out <- c("schema", commands[interactive], stateful_project, stateful_jobs,
     commands[startsWith(commands, "site ")])
   list(

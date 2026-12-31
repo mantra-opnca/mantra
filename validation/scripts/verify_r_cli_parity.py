@@ -103,6 +103,9 @@ def main():
           all(wall_clock_key(case["command"], key) or key in own_path_keys(case["command"])
               or (case["command"], key) == ("commands", "features")
               for case in cases for key in case["volatile_keys_removed"]))
+    claim("the only commands the binary has and R lacks are those of `mantra dsl`",
+          all(case["command"] == "commands" and name.split(" ")[0] == "dsl"
+              for case in cases for name in case.get("binary_only_commands", [])))
     if failures:
         raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))
     print(f"r_cli_parity: {len(cases)} cases, all claims hold")
