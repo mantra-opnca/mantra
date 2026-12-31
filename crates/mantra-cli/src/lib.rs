@@ -11872,6 +11872,7 @@ mod tests {
             assert_eq!(kind(leaf), "model", "{leaf}");
         }
         assert_eq!(kind("model show"), "text");
+        assert_eq!(kind("update-check"), "text");
         assert_eq!(kind("plot render"), "file");
         assert_eq!(kind("project export-figure"), "file");
         assert_eq!(kind("project artifact"), "artifact");

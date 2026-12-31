@@ -1074,8 +1074,8 @@ pub fn result_kind(command: &str) -> &'static str {
         // #384); `schemas` and `show` print text unless `--format json`.
         "document export" | "document migrate" | "document build" => "file",
         "document schemas" | "document show" => "text",
-        // `references` prints text unless `--format json` (issue #427).
-        "references" => "text",
+        // `references` and `update-check` print text unless `--format json` (issues #427, #513).
+        "references" | "update-check" => "text",
         // The exchange commands write the package, SBML document or COMBINE archive `--output`
         // names and print their certificate (issue #329).
         "exchange sbml-import" | "exchange sbml-export" | "exchange omex-export" => "file",
