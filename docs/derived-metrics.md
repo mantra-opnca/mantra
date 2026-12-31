@@ -299,6 +299,7 @@ These are refused by name, never approximated:
 - `observed_outcome` endpoints whose draw needs record history or state;
 - occasion and group latent structures in the population report (an occasion plan is read at a
   supplied latent, above);
+- a `population_mixture` model: a subject has a curve in each class and none of its own (issue #512);
 - dose values that move an event time;
 - on a composite-score target (`docs/composite-scores.md`): a `continuous_prediction`, a periodic
   regimen, decision seeds, an item whose law is a hidden Markov chain, an observed lag, an

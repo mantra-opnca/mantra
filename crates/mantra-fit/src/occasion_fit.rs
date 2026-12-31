@@ -390,6 +390,9 @@ pub struct OccasionFitResult {
     /// itself errors — a diagnostics failure never fails the fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<mantra_engine::PopulationDiagnostics>,
+    /// Why `diagnostics` is absent, as [`crate::FitResult::diagnostics_unavailable`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics_unavailable: Option<String>,
     /// Populated by an uncertainty orchestration layer, mirroring [`crate::FitResult::uncertainty`]
     /// — `mantra fit` adds this by calling
     /// [`crate::occasion_uncertainty::estimate_occasion_parameter_uncertainty`] unless
@@ -1588,9 +1591,13 @@ default; omega/pi fallback step {fallback_step:e})"
         &fitted_hash,
         &current_eval,
         &mantra_engine::OccasionDiagnosticsRequest::default(),
-        policy.generic_ode_solver,
-    )
-    .ok();
+        policy,
+        &mantra_engine::DiagnosticsConfig::default(),
+    );
+    let (diagnostics, diagnostics_unavailable) = match diagnostics {
+        Ok(report) => (Some(report), None),
+        Err(error) => (None, Some(error.to_string())),
+    };
     let metric_shape = {
         let rho = if model.period_block.is_some() {
             "; rho"
@@ -1669,6 +1676,7 @@ default; omega/pi fallback step {fallback_step:e})"
         total_subjects: current_eval.total_subjects,
         occasion_population_evaluation: current_eval,
         diagnostics,
+        diagnostics_unavailable,
         uncertainty: None,
         uncertainty_unavailable: None,
         uncertainty_not_applicable: None,

@@ -290,7 +290,7 @@ three scenarios and every declared-fit kind (§3.1-3.2).
   `Expression`-graph desugaring against the independent `evaluate_random_effect_transform_value`
   reporting path.
 - **Diagnostics/CLI surfacing** (`SubjectDiagnostic.transformed_etas`, `mantra inspect-model`):
-  landed, `crates/mantra-engine/src/diagnostics.rs`, `crates/mantra-cli/src/main.rs`.
+  landed, `crates/mantra-engine/src/diagnostics/`, `crates/mantra-cli/src/main.rs`.
 - **Independent oracle verification** (this document, §2): landed, part of `just validation`.
 - **Truth-recovery study, all three scenarios / four declared-fit kinds** (this document, §3):
   landed as a separate, on-demand `just validation-random-effect-transforms` (not part of `just

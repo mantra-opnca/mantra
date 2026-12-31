@@ -180,6 +180,7 @@ pub mod first_order_gaussian;
 pub mod first_order_marginal;
 mod frem_term;
 pub mod kalman_information;
+pub mod kind_support;
 pub mod laplace_expected;
 pub mod linearization;
 pub mod louis;
@@ -215,6 +216,9 @@ pub use laplace_expected::{
     LaplaceInformationForm, LaplaceSubjectInformation,
 };
 pub mod pathway_overlap;
+pub use kind_support::{
+    kind_label, require_kind_support, served_kinds, EvaluationPoint, REQUESTED_KINDS,
+};
 pub use monte_carlo::{
     construct_replicate_population, monte_carlo_expected_fim, monte_carlo_expected_fim_with_scores,
     monte_carlo_group_chain_score_information, monte_carlo_group_occasion_score_information,

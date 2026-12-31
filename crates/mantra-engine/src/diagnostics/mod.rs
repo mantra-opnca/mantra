@@ -15,15 +15,21 @@
 //! some records only, `unavailable_residuals`) with the reason and, where one exists, the command
 //! that reports it (issue #512). It never takes the rest of the report with it, and it is never
 //! written as a number that was not computed.
+mod availability;
+mod frem;
+mod joined;
+mod mixture;
 mod normal_scores;
 mod npde;
 mod residuals;
+mod scored_together;
 mod sections;
 mod shrinkage;
 mod single_level;
 mod structured;
 #[cfg(test)]
 mod tests;
+mod units;
 mod whitening;
 
 use mantra_types::{SemanticId, SubjectId};
@@ -32,13 +38,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::PredictionRecordState;
 
+pub use frem::{FremConditionalPrior, FremDiagnostics, FremSubjectDiagnostic};
+pub use mixture::{MixtureClassDiagnostics, MixtureDiagnostics};
 pub use normal_scores::{refined_standard_normal_quantile, standard_normal_quantile};
+pub use scored_together::{
+    GeometricDistanceDiagnostics, HiddenChainDiagnostics, InnovationDiagnostics, SubjectInnovation,
+};
 pub use sections::{
     DiagnosticsSection, EvaluationFailures, SubjectEvaluationFailure, UnavailableSection,
 };
 pub use single_level::compute_population_diagnostics;
 pub use structured::{
-    compute_population_diagnostics_for_group_block,
+    compute_population_diagnostics_for_group_block, compute_population_diagnostics_for_group_chain,
     compute_population_diagnostics_for_group_occasion_block,
     compute_population_diagnostics_for_occasion_block,
 };
@@ -320,6 +331,15 @@ pub struct SubjectDiagnostic {
     pub transformed_etas: Vec<SubjectTransformedEta>,
 }
 
+/// The shrinkage of one group tier's effects, of a plan with several tiers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupTierShrinkage {
+    /// The covariate that names the tier's groups.
+    pub covariate: SemanticId,
+    pub shrinkage: crate::group_diagnostics::GroupPopulationDiagnostics,
+}
+
 /// Complete population diagnostics report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -348,6 +368,22 @@ pub struct PopulationDiagnostics {
     /// other section is over the evaluated subjects. Absent where none failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evaluation_failures: Option<EvaluationFailures>,
+    /// The hidden chains' decodings and forward pseudo-residuals, for a model with a
+    /// `hidden_markov_likelihood` endpoint (issue #512).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_chains: Option<HiddenChainDiagnostics>,
+    /// One entry per `geometric_distance` endpoint: distances and probability transforms.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub geometric_distance: Vec<GeometricDistanceDiagnostics>,
+    /// The Kalman filter's one-step prediction errors, for a model with process noise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub innovations: Option<InnovationDiagnostics>,
+    /// What each subject's covariates say of its random effects, for a baseline FREM model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<FremDiagnostics>,
+    /// The posterior class probabilities and each class's report, for a population mixture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture: Option<MixtureDiagnostics>,
     /// Occasion-level kappa shrinkage/EBE diagnostics (issue #52 Stage 4). `None` means the model
     /// has no occasion-level block at all — structurally inapplicable, not "computed and empty."
     /// `Some(report)` with an empty inner `report.kappa_shrinkage` means an occasion block exists
@@ -363,11 +399,15 @@ pub struct PopulationDiagnostics {
     /// reports are independent sibling sections, not merged into one shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kappa_group_shrinkage: Option<crate::group_diagnostics::GroupPopulationDiagnostics>,
-    /// `false` only for an occasion-level model (issue #52 Stage 4):
-    /// `eta_shrinkage`/`residuals`/`subjects`/`variability`/`epsilon_shrinkage` are not computed
-    /// (empty/placeholder), never fabricated as real zeros. Defaults to `true` so every historical
-    /// (pre-Stage-4) report — always eta-only — deserializes as "computed", matching what it
-    /// always was.
+    /// For a plan with nested group tiers (issue #512), the report `kappa_group_shrinkage` gives a
+    /// plan with one, for each tier in the model's order; empty for every other plan.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group_tier_shrinkage: Vec<GroupTierShrinkage>,
+    /// Whether the sections of the subject's own effects and of the records were computed. `true`
+    /// in every report written since issue #512; `false` in an older one of an occasion-level model,
+    /// whose `eta_shrinkage`, `residuals`, `subjects`, `variability` and `epsilon_shrinkage` are
+    /// placeholders. A report without the field is an older one of a plan that has only
+    /// subject-level effects, where they were always computed.
     #[serde(default = "default_true")]
     pub eta_level_diagnostics_computed: bool,
     /// Where a relation between effects (issue #98) holds a dependent effect latent: each
@@ -385,6 +425,14 @@ pub struct PopulationDiagnostics {
     /// toward its prior there, exactly like any other uninformed eta.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub iov_lumped_groups: Vec<IovLumpedGroupDiagnostic>,
+    /// The events the model's own rules generated at the modes `subjects` lists (issue #194).
+    /// Written by `mantra diagnostics`; absent for a model without `model_events`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_events: Option<crate::model_events::ModelEventSummary>,
+    /// The records a declared exclusion took out before the evaluation (issue #312). Written by
+    /// `mantra diagnostics --exclude-zero-variance-records`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zero_variance_exclusion: Option<crate::zero_variance::ZeroVarianceExclusion>,
 }
 
 /// One `iov_lumped` declaration's group etas, in occasion-group order, for `PopulationDiagnostics

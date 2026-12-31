@@ -25,8 +25,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::group_chain_execution::group_chain_joint_mode_search;
 use crate::group_execution::{group_joint_mode_search, GroupModeCache};
-use crate::group_membership::{require_single_group_tier, resolve_group_membership};
+use crate::group_membership::{
+    group_chain_units, require_connected_group_tree, require_single_group_tier,
+    resolve_group_membership, GroupChainUnit, GroupMembership,
+};
 use crate::group_occasion_execution::{
     group_occasion_joint_mode_search, GroupOccasionModeCache, MemberSchedule,
 };
@@ -127,6 +131,83 @@ pub struct GroupOccasionPopulationEvaluation {
     pub groups: Vec<GroupOccasionEvaluation>,
     /// Empty unless the settings capture failures.
     pub failures: Vec<GroupFailure>,
+}
+
+/// One top-level unit of a plan with several group tiers: `mode`/`posterior_variance` are
+/// `[hub; eta_1; ...; eta_m]` in the layout of `unit`, index-aligned with `members`.
+pub struct GroupChainEvaluation {
+    pub unit: GroupChainUnit,
+    pub members: Vec<SubjectEvents>,
+    pub mode: Vec<f64>,
+    pub posterior_variance: Vec<f64>,
+    pub converged: bool,
+}
+
+pub struct GroupChainPopulationEvaluation {
+    pub units: Vec<GroupChainEvaluation>,
+    /// The groups each subject belongs to, one per tier.
+    pub membership: GroupMembership,
+    /// Empty unless the settings capture failures.
+    pub failures: Vec<GroupFailure>,
+}
+
+/// [`evaluate_population_group_aware`] of a plan with nested group tiers (issue #512): each
+/// top-level unit's joint mode, by the search its fit makes ([`group_chain_joint_mode_search`]).
+pub fn evaluate_population_group_chain_aware(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    settings: &GroupOccasionPopulationSettings,
+) -> Result<GroupChainPopulationEvaluation> {
+    require_connected_group_tree(model, "evaluate_population_group_chain_aware")?;
+    if model.group_chain.is_empty() || model.occasion_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "evaluate_population_group_chain_aware reads a plan with group tiers and no occasion \
+             effect: no joint mode search joins nested group tiers with occasion effects"
+                .into(),
+        ));
+    }
+    let membership = resolve_group_membership(model, population)?;
+    let units = group_chain_units(model, &membership);
+    let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+    let outcomes = mantra_exec::map(mantra_exec::Axis::Group, &units, |unit| {
+        let members: Vec<&SubjectEvents> = unit
+            .subject_ids
+            .iter()
+            .map(|id| subjects_by_id[id])
+            .collect();
+        let result = group_chain_joint_mode_search(
+            model,
+            unit,
+            &membership.subject_group_path,
+            &members,
+            settings.tolerance,
+            settings.max_iterations,
+            settings.generic_ode_solver,
+            None,
+        )
+        .map_err(|error| crate::occasion_execution::in_block("group", &unit.root_label, error))?;
+        Ok(GroupChainEvaluation {
+            unit: unit.clone(),
+            members: members.into_iter().cloned().collect(),
+            mode: result.mode,
+            posterior_variance: result.posterior_variance,
+            converged: result.converged,
+        })
+    });
+    let named: Vec<(&String, &Vec<SubjectId>)> = units
+        .iter()
+        .map(|unit| (&unit.root_label, &unit.subject_ids))
+        .collect();
+    let (evaluated, failures) = settle(&named, outcomes, settings.capture_failures)?;
+    Ok(GroupChainPopulationEvaluation {
+        units: evaluated,
+        membership,
+        failures,
+    })
 }
 
 fn group_membership_by_label(

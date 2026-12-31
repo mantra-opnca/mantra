@@ -2,25 +2,21 @@
 
 use std::borrow::Cow;
 
-use mantra_data::{CanonicalEventUnits, EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_data::{CanonicalEventUnits, SegmentedPopulation, SubjectEvents};
 use mantra_engine::geometric::{
-    is_knot, refuse_unresolved, with_curve_knots, with_knots_on, Curve, Foot, GeometricScales,
-    KnotInterval, Law,
+    is_knot, with_curve_knots, with_knots_on, GeometricScales, KnotInterval, MeasuredGeometry,
+    MeasuredRecords,
 };
-use mantra_engine::{Prediction, PredictionRecordState};
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_model::{
     geometric_distance, CustomSupport, ExecutableModelPlan, LikelihoodFamily, ModelPackage,
     ResidualError, RuntimePolicy,
 };
-use mantra_types::{math, MantraError, Result, SemanticId, Unit};
+use mantra_types::{MantraError, Result, SemanticId, Unit};
 
 use crate::fit::{minimize, MinimumDistance, MINIMUM_DISTANCE_OBJECTIVE, NOT_A_LIKELIHOOD};
-use crate::report::{
-    FootPoint, GeometricFailure, GeometricRecord, GeometricResidualReport, Loss, Metric,
-    ProjectionStatus, RecordCounts, RecordLaw, GEOMETRIC_RESIDUAL_REPORT_SCHEMA,
-};
+use crate::report::{GeometricResidualReport, Loss, Metric, GEOMETRIC_RESIDUAL_REPORT_SCHEMA};
 use crate::request::{GeometricResidualRequest, Geometry, MinimumDistanceFit, RandomEffects};
 
 /// What the analysis reads: a package with its compiled plan, the events with the units they are
@@ -48,6 +44,15 @@ pub(crate) struct Resolved {
 }
 
 impl Resolved {
+    fn measured(&self) -> MeasuredGeometry {
+        MeasuredGeometry {
+            scales: self.scales,
+            start: self.start,
+            end: self.end,
+            dispersion: self.dispersion,
+        }
+    }
+
     pub(crate) fn has_knots(&self, subject: &SubjectEvents) -> bool {
         subject
             .events
@@ -235,14 +240,6 @@ fn free_coordinates(plan: &ExecutableModelPlan, fit: &MinimumDistanceFit) -> Res
         .collect()
 }
 
-/// One subject's part of the report.
-#[derive(Default)]
-struct SubjectPart {
-    records: Vec<GeometricRecord>,
-    counts: RecordCounts,
-    failures: Vec<GeometricFailure>,
-}
-
 /// Runs `inputs.request`.
 pub fn geometric_residuals(inputs: &Inputs<'_>) -> Result<GeometricResidualReport> {
     inputs.request.validate()?;
@@ -275,20 +272,18 @@ pub fn geometric_residuals(inputs: &Inputs<'_>) -> Result<GeometricResidualRepor
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
     let parts = mantra_exec::scope(inputs.policy.num_threads, || {
         mantra_exec::map(Axis::Subject, &indices, |&k| {
-            subject_part(inputs, &geometry, plan, &population.subjects[k])
+            measured(inputs, &geometry, plan, &population.subjects[k])
         })
     })?;
-    let mut counts = RecordCounts::default();
-    let (mut records, mut failures) = (Vec::new(), Vec::new());
+    let mut all = MeasuredRecords::default();
     for part in parts {
-        counts.observed += part.counts.observed;
-        counts.measured += part.counts.measured;
-        counts.missing += part.counts.missing;
-        counts.excluded += part.counts.excluded;
-        counts.ties += part.counts.ties;
-        records.extend(part.records);
-        failures.extend(part.failures);
+        all.append(part);
     }
+    let MeasuredRecords {
+        records,
+        counts,
+        failures,
+    } = all;
     let sum = (counts.measured == counts.observed).then(|| {
         let mut sum = Accumulator::scalar(inputs.policy.execution.reduction());
         for record in &records {
@@ -332,43 +327,21 @@ pub fn geometric_residuals(inputs: &Inputs<'_>) -> Result<GeometricResidualRepor
     })
 }
 
-fn subject_part(
+/// The subject's records against the curve at its random effects.
+fn measured(
     inputs: &Inputs<'_>,
     geometry: &Resolved,
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
-) -> SubjectPart {
-    let mut part = SubjectPart::default();
+) -> MeasuredRecords {
     let several = plan.endpoints.len() > 1;
-    for record in subject.events.iter().filter(|r| !is_knot(r.source_row)) {
-        if !record
-            .endpoint
-            .as_ref()
-            .map_or(!several, |e| *e == geometry.id)
-        {
-            continue;
-        }
-        match record.event {
-            EventKind::Observation { .. } => part.counts.observed += 1,
-            EventKind::MissingObservation => part.counts.missing += 1,
-            EventKind::ExcludedObservation { .. } => part.counts.excluded += 1,
-            _ => {}
-        }
-    }
-    if part.counts.observed == 0 {
-        return part;
-    }
-    if let Err(error) = measure(inputs, geometry, plan, subject, &mut part) {
-        part.records.clear();
-        part.counts.measured = 0;
-        part.counts.ties = 0;
-        part.failures = vec![GeometricFailure {
-            subject: subject.subject.clone(),
-            source_row: None,
-            reason: error.to_string(),
-        }];
-    }
-    part
+    let endpoint = (geometry.endpoint, &geometry.id);
+    geometry.measured().measure(subject, endpoint, several, || {
+        let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
+        let plan = bound.as_ref().unwrap_or(plan);
+        let eta = effects_of(inputs, plan, subject)?;
+        mantra_engine::simulate_subject(plan, subject, &eta, inputs.policy.generic_ode_solver)
+    })
 }
 
 /// The random effects the subject's curve is drawn at.
@@ -389,214 +362,5 @@ fn effects_of(
             }
             Ok(evaluation.eta)
         }
-    }
-}
-
-fn measure(
-    inputs: &Inputs<'_>,
-    geometry: &Resolved,
-    plan: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    part: &mut SubjectPart,
-) -> Result<()> {
-    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
-    let plan = bound.as_ref().unwrap_or(plan);
-    let eta = effects_of(inputs, plan, subject)?;
-    let predictions =
-        mantra_engine::simulate_subject(plan, subject, &eta, inputs.policy.generic_ode_solver)?;
-    let of_endpoint: Vec<&Prediction> = predictions
-        .iter()
-        .filter(|p| p.endpoint == geometry.endpoint)
-        .collect();
-    let curve = Curve::new(
-        geometry.start,
-        geometry.end,
-        of_endpoint
-            .iter()
-            .filter(|p| is_knot(p.source_row))
-            .map(|p| p.prediction)
-            .collect(),
-    )?;
-    refuse_unresolved(
-        &curve,
-        geometry.scales,
-        geometry.dispersion.unwrap_or(1.0).min(1.0),
-    )?;
-    for prediction in of_endpoint {
-        let (PredictionRecordState::Observed, Some(y)) =
-            (prediction.record_state, prediction.observation)
-        else {
-            continue;
-        };
-        let mut record = projected(geometry, &curve, prediction, y);
-        if let Some(dispersion) = geometry.dispersion {
-            match law_of(geometry, &curve, prediction.time, y, dispersion) {
-                Ok(law) => record.law = Some(law),
-                Err(error) => part.failures.push(GeometricFailure {
-                    subject: subject.subject.clone(),
-                    source_row: Some(prediction.source_row),
-                    reason: error.to_string(),
-                }),
-            }
-        }
-        part.counts.measured += 1;
-        part.counts.ties += usize::from(record.status == ProjectionStatus::Tie);
-        part.records.push(record);
-    }
-    Ok(())
-}
-
-fn projected(
-    geometry: &Resolved,
-    curve: &Curve,
-    prediction: &Prediction,
-    y: f64,
-) -> GeometricRecord {
-    let (time, scales) = (prediction.time, geometry.scales);
-    let projection = curve.project(scales, time, y);
-    let foot: Foot = projection.foot();
-    let status = if projection.is_tie() {
-        ProjectionStatus::Tie
-    } else if !foot.at_end {
-        ProjectionStatus::Interior
-    } else if foot.time <= geometry.start {
-        ProjectionStatus::AtStart
-    } else {
-        ProjectionStatus::AtEnd
-    };
-    let distance = foot.squared_distance.sqrt();
-    let vertical = y - prediction.prediction;
-    let direction = status != ProjectionStatus::Tie;
-    let vector = [time - foot.time, y - foot.ordinate];
-    let scaled = [vector[0] / scales.time, vector[1] / scales.response];
-    let slope = curve.at(foot.time).1 * scales.time / scales.response;
-    GeometricRecord {
-        subject: prediction.subject.clone(),
-        source_row: prediction.source_row,
-        time,
-        observation: y,
-        prediction: prediction.prediction,
-        vertical_residual: vertical,
-        status,
-        feet: projection
-            .feet
-            .iter()
-            .map(|f| FootPoint {
-                time: f.time,
-                response: f.ordinate,
-            })
-            .collect(),
-        distance,
-        signed_distance: if vertical < 0.0 { -distance } else { distance },
-        vector: direction.then_some(vector),
-        scaled_vector: direction.then_some(scaled),
-        tangential_cosine: (direction && distance > 0.0)
-            .then(|| (scaled[0] + scaled[1] * slope) / (distance * (1.0 + slope * slope).sqrt())),
-        squared_distance_gap: projection.gap,
-        law: None,
-    }
-}
-
-fn law_of(
-    geometry: &Resolved,
-    curve: &Curve,
-    time: f64,
-    y: f64,
-    dispersion: f64,
-) -> Result<RecordLaw> {
-    let law = Law {
-        curve,
-        scales: geometry.scales,
-        time,
-        dispersion,
-    };
-    let panels = law.panels()?;
-    let (mean, variance) = law.moments(&panels);
-    let probability = law.cdf(&panels, y);
-    Ok(RecordLaw {
-        negative_log_density: law.nll(&panels, y),
-        log_normalizer: math::ln(panels.normalizer),
-        mean,
-        standard_deviation: variance.sqrt(),
-        probability,
-        normal_score: (probability > 0.0 && probability < 1.0)
-            .then(|| mantra_engine::diagnostics::refined_standard_normal_quantile(probability)),
-        quadrature_error: panels.quadrature_error,
-        searches: panels.searches,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use mantra_engine::geometric::knot_times;
-
-    fn geometry() -> Resolved {
-        Resolved {
-            endpoint: 0,
-            id: SemanticId("DV".into()),
-            scales: GeometricScales {
-                time: 0.5,
-                response: 1.0,
-            },
-            start: 0.0,
-            end: 2.0,
-            dispersion: None,
-            time_unit: Unit { symbol: "h".into() },
-            response_unit: Unit {
-                symbol: "mg/L".into(),
-            },
-            response_unit_verified: true,
-        }
-    }
-
-    fn row(time: f64, prediction: f64) -> Prediction {
-        serde_json::from_value(serde_json::json!({
-            "subject": "1", "time": time, "source_row": 3, "prediction": prediction,
-            "record_state": "observed", "observation": 0.0, "lloq": null, "exclusion_reason": null,
-        }))
-        .unwrap()
-    }
-
-    /// A parabola's axis is equally far from both of its sides: the distance is given, and no
-    /// side is chosen. Just off the axis one side is nearer, and below the bend there is one foot.
-    #[test]
-    fn a_tie_has_a_distance_and_no_direction() {
-        let geometry = geometry();
-        let f = |u: f64| 4.0 * (u - 1.0) * (u - 1.0);
-        let curve = Curve::new(0.0, 2.0, knot_times(0.0, 2.0).into_iter().map(f).collect());
-        let curve = curve.unwrap();
-        let tie = projected(&geometry, &curve, &row(1.0, 0.0), 2.0);
-        assert_eq!(tie.status, ProjectionStatus::Tie);
-        assert_eq!(tie.feet.len(), 2);
-        assert!((tie.feet[0].time + tie.feet[1].time - 2.0).abs() < 1e-9);
-        assert!(tie.distance > 0.0 && tie.vector.is_none() && tie.scaled_vector.is_none());
-        let off = projected(&geometry, &curve, &row(1.01, f(1.01)), 2.0);
-        assert_eq!(off.status, ProjectionStatus::Interior);
-        assert!(off.feet[0].time > 1.0);
-        let below = projected(&geometry, &curve, &row(1.0, 0.0), -0.5);
-        assert_eq!(below.feet.len(), 1);
-        assert_eq!(below.signed_distance, -below.distance);
-        assert!((below.distance - 0.5).abs() < 1e-12);
-    }
-
-    /// Past an end the vector need not be perpendicular, and the status says which end.
-    #[test]
-    fn an_end_is_named() {
-        let geometry = geometry();
-        let curve = Curve::new(
-            0.0,
-            2.0,
-            knot_times(0.0, 2.0).into_iter().map(|u| 3.0 * u).collect(),
-        )
-        .unwrap();
-        let start = projected(&geometry, &curve, &row(0.0, 0.0), -1.0);
-        assert_eq!(start.status, ProjectionStatus::AtStart);
-        assert!(start.tangential_cosine.unwrap().abs() > 0.1);
-        let end = projected(&geometry, &curve, &row(2.0, 6.0), 7.0);
-        assert_eq!(end.status, ProjectionStatus::AtEnd);
-        let inside = projected(&geometry, &curve, &row(1.0, 3.0), 3.5);
-        assert_eq!(inside.status, ProjectionStatus::Interior);
-        assert!(inside.tangential_cosine.unwrap().abs() < 1e-10);
     }
 }

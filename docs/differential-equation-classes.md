@@ -518,7 +518,7 @@ and a breakpoint-aligned RK4 with Richardson control.
   -0.62 and condition number 156.
 - **Refused by name.** Scoring outside the exact class (recorded codes; no EKF, no particle
   filter); censored, aggregate and zero-variance records under the law; the record-by-record
-  readers (population diagnostics, the first-order laws, the factored joint pass, first-order
+  readers (the first-order laws, the factored joint pass, first-order
   lanes, the expected-curvature closure, the EM M-step's per-record families); simulation on a
   sample grid or with supplied draws, segmentation, posterior samples, uncertainty reports or
   support distributions; occasion, group and FREM plans, mixtures, model events, clocks,

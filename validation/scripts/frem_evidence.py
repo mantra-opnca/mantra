@@ -438,7 +438,8 @@ def support_matrix():
     for command in commands:
         result, _, _ = run([str(MANTRA)] + command)
         label = " ".join(c for c in command if not c.startswith(str(ROOT)))
-        refused = "does not support a FREM model" in result.stderr or "does not support FREM" in result.stderr
+        refused = "does not support a FREM model" in result.stderr or "does not support FREM" in result.stderr \
+            or "requires a population_mixture model" in result.stderr
         rows.append({"command": label, "outcome": "runs" if result.returncode == 0 else ("refused by name" if refused else "failed"),
                      "message": None if result.returncode == 0 else result.stderr.strip().splitlines()[0][:200]})
     return rows

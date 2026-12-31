@@ -456,8 +456,8 @@ with two) emits nothing for that subject.
 Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped` on a
 `generic_ode` kernel, an individual parameter that reads the event time, a value that reads the state without `state_read`,
 and every command except
-`simulate`, `evaluate-population`, `fit`, `fit-pipeline`, `uncertainty`, `model-events` and `vpc`
-(`MODEL_EVENT_COMMANDS`), and the leaves of `mantra qsp` (`QSP_MODEL_EVENT_COMMANDS`, #479), whose
+`simulate`, `evaluate-population`, `classify`, `diagnostics`, `information`, `fit`, `fit-pipeline`,
+`uncertainty`, `model-events` and `vpc` (`MODEL_EVENT_COMMANDS`), and the leaves of `mantra qsp` (`QSP_MODEL_EVENT_COMMANDS`, #479), whose
 experiments are subjects of the same solve; `mantra reduce` refuses a plan with rules. `vpc` (issue #393) compares the replicates' own generated events and reads
 no dose time of the design: an uncorrected check against `x: time`; `time_after_dose`, a dose-number
 or after-dose selection, a correction and a derived-metric check are refused by name
@@ -493,7 +493,10 @@ A result of a run whose model declares rules carries `model_events` (issue #194)
 events the rules generated for each subject (emitted, applied, beyond the horizon, refused), resolved
 at the result's own parameters (a fit result's `model`, else the package's values) and the
 conditional modes it lists, with the objective's name and every refused subject kept in the
-denominators with its reason. `mantra evaluate-population`, `fit` and `uncertainty` write it. A
+denominators with its reason. `mantra evaluate-population`, `diagnostics`, `information`, `fit` and
+`uncertainty` write it. An information names the random effects its counts are at: zero or each
+subject's conditional mode, as the information is, and zero for one that averages over draws, whose
+events are each draw's own (issue #512). A
 stochastic single-level `simulate` instead records what each subject's rules generated and decided in
 each replicate (`model_events`, a list by replicate and subject; issue #399), since each replicate
 draws its own random effects and so its own events: counts at one set of values would describe none

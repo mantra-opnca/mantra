@@ -1825,7 +1825,7 @@ pub struct TracedRule {
 }
 
 /// Counts over the population, failed subjects included.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ModelEventCounts {
     pub subjects: usize,
     pub resolved: usize,
@@ -1866,6 +1866,88 @@ pub struct DecisionDifference {
     pub rules: Vec<String>,
     pub crossings: [usize; 2],
     pub applied: [usize; 2],
+}
+
+/// The events the rules generated in the run a result is of (issue #194): a [`ModelEventTrace`]'s
+/// counts, without its events.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelEventSummary {
+    /// Whose fixed effects the events were resolved at.
+    pub evaluated_at: String,
+    /// The random effects they were resolved at.
+    pub random_effects: String,
+    #[serde(default)]
+    pub objective_name: Option<String>,
+    pub counts: ModelEventCounts,
+    /// The smallest crossing transversality and decisive guard margin over the subjects: how far
+    /// the decisions at this point are from the refusal bands (issue #326).
+    #[serde(default)]
+    pub min_transversality: Option<f64>,
+    #[serde(default)]
+    pub min_guard_margin: Option<f64>,
+    pub subjects: Vec<SubjectModelEventSummary>,
+    /// At which random effects a law that linearizes made its decisions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decisions: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_differences: Option<Vec<DecisionDifference>>,
+}
+
+/// One subject of a [`ModelEventSummary`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectModelEventSummary {
+    pub subject: String,
+    /// `resolved`, or `refused` with the reason in `refusal`.
+    pub status: String,
+    #[serde(default)]
+    pub refusal: Option<String>,
+    pub emitted: usize,
+    pub applied: usize,
+    pub beyond_horizon: usize,
+    #[serde(default)]
+    pub min_transversality: Option<f64>,
+    #[serde(default)]
+    pub min_guard_margin: Option<f64>,
+}
+
+impl ModelEventTrace {
+    /// The trace's counts, resolved at `evaluated_at` and `random_effects`.
+    pub fn summary(
+        &self,
+        evaluated_at: &str,
+        random_effects: &str,
+        objective_name: Option<String>,
+    ) -> ModelEventSummary {
+        let least = |of: fn(&SubjectModelEvents) -> Option<f64>| {
+            self.subjects.iter().filter_map(of).reduce(f64::min)
+        };
+        ModelEventSummary {
+            evaluated_at: evaluated_at.into(),
+            random_effects: random_effects.into(),
+            objective_name,
+            counts: self.counts.clone(),
+            min_transversality: least(|subject| subject.min_transversality),
+            min_guard_margin: least(|subject| subject.min_guard_margin),
+            subjects: self
+                .subjects
+                .iter()
+                .map(|subject| SubjectModelEventSummary {
+                    subject: subject.subject.clone(),
+                    status: subject.status.clone(),
+                    refusal: subject.refusal.clone(),
+                    emitted: subject.emitted,
+                    applied: subject.applied,
+                    beyond_horizon: subject.beyond_horizon,
+                    min_transversality: subject.min_transversality,
+                    min_guard_margin: subject.min_guard_margin,
+                })
+                .collect(),
+            decisions: None,
+            decision_differences: None,
+        }
+    }
 }
 
 /// The subjects whose decisions differ between `first` and `second` (traces of one population):

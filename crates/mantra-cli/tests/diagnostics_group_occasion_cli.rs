@@ -44,7 +44,7 @@ fn diagnostics_runs_end_to_end_on_a_group_only_model() {
     assert!(result["kappa_shrinkage"].is_null());
     let group = &result["kappa_group_shrinkage"];
     assert!(!group.is_null(), "{result}");
-    assert_eq!(result["eta_level_diagnostics_computed"], false);
+    assert_eq!(result["eta_level_diagnostics_computed"], true);
     let candidates: Vec<&str> = group["candidates"]
         .as_array()
         .unwrap()
@@ -91,7 +91,7 @@ fn diagnostics_runs_end_to_end_on_a_group_occasion_model_with_both_tiers() {
             .any(|e| e["candidate"] == "posterior_variance" && e["name"] == "KAPPA_SITE"),
         "{result}"
     );
-    assert_eq!(result["eta_level_diagnostics_computed"], false);
+    assert_eq!(result["eta_level_diagnostics_computed"], true);
 }
 
 /// Fails under: `GroupKappaShrinkageCandidate::PerIndex` is silently accepted (fabricating a

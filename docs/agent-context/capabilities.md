@@ -1082,6 +1082,37 @@ between the axes declared.
   optimum, and a predeclared recovery study on demand. No default changes and no superiority over a
   conventional residual error is claimed.
 
+**A diagnostics report for every model** (issue #512, `validation/diagnostics/README.md` section 7,
+`mantra-engine`'s `diagnostics/`, `mantra diagnostics`): one statistic a model does not define takes
+only itself out of `mantra.diagnostics-report/v1alpha2`.
+
+- **What is unavailable** is read from the compiled plan before anything is computed
+  (`diagnostics/availability.rs`), never from an error. `unavailable_sections` names each quantity,
+  its endpoint, the reason and a command that supplies it where one exists. A new likelihood or
+  structure is placed there, and never by a refusal of the whole report.
+- **Three states stay apart**: a quantity the model does not define (named), a subject whose
+  evaluation failed (`evaluation_failures`, in the denominator, under `--capture-failures`), and
+  invalid input or a failure of the report's own arithmetic (an error).
+- **An explicit request still fails**: `--npde-replicates` where no record can have an NPDE,
+  `--enable-shash` where the effects have no single estimate, a request file for a tier the model
+  has not.
+- **Sections in place of residuals**, each the output of the function its own command calls:
+  `hidden_chains` (`decode`), `geometric_distance` (`geometric-residuals`), `innovations` (the Kalman
+  filter), `mixture` (`classify`, and one report per class weighted by posterior probability; no
+  subject is assigned to its likeliest class), `frem` (the prior given the recorded covariates).
+  A `time_to_event` record has no residual (a time less a hazard); the report points to `mantra vpc`.
+  An ordinary endpoint beside either keeps its residuals, at the joint mode.
+- **Units**: residuals are whitened over what is independent, a subject or a whole group, in member
+  order (`units.rs`); nested group tiers have a shrinkage report per tier.
+- **Information kinds** (`mantra-information`'s `kind_support.rs`): a kind a model has no value of is
+  refused before any solve, with the kinds that have one. The default is never changed for the
+  caller. An average over simulated subjects, and Louis' identity where a free parameter has no
+  random effect of its own, are refused where a model-triggered event's time moves: the density
+  jumps where the event crosses a record.
+- **The matrix**: `validation/diagnostics_capabilities/` runs nine commands on every kind of model
+  and holds the reasons (`crates/mantra-cli/tests/diagnostics_capabilities.rs`,
+  `just check-heavy`). Add a row with a new structure or likelihood.
+
 **Virtual population events** (issue #470, `docs/virtual-population-events.md`,
 `mantra generate-events`, `mantra-engine`'s `virtual_population.rs`): a
 `mantra.virtual-population-request/v1alpha1` (arms with dosing and sampling, covariates by law, by
@@ -1178,8 +1209,7 @@ NONMEM comparators were not run (owner decision); every slice is held to an inde
   (`kalman_innovation`) for linear plans with constant diffusion; everything else is refused by
   name (no EKF, no particle filter). Each record's objective-decomposition term is its
   one-step-ahead innovation density (`sde_kalman::innovations`) and its residual the standardized
-  innovation; readers that need records independent given eta (`compute_population_diagnostics`,
-  the first-order laws, the factored joint pass, first-order lanes, the expected-curvature closure)
+  innovation, which `mantra diagnostics` reports; readers that need records independent given eta (the first-order laws, the factored joint pass, first-order lanes, the expected-curvature closure)
   refuse by name. Exact expected information has two routes, the sensitivity filter (default) and
   the joint covariance (declared, `--sde-information-route joint-covariance`); tests hold them
   equal. Every single-level fit of such a plan reports `process_noise_confounding`: the

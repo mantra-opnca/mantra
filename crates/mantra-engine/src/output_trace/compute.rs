@@ -231,6 +231,7 @@ fn effect_level(plan: &ExecutableModelPlan, id: &SemanticId) -> Option<LatentLev
 /// implements, and `iov_lumped` etas on the same closed-form kernels. Everything else is an
 /// explicit rejection rather than a partial read.
 fn validate_structure(plan: &ExecutableModelPlan) -> Result<()> {
+    crate::reject_unassigned_mixture_class(plan, "output traces")?;
     if plan.occasion_block.is_some() {
         crate::occasion_execution::require_value_kernel(plan)?;
     }

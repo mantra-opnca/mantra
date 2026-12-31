@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 
 use mantra_model::{ExecutableModelPlan, ResidualError};
-use mantra_types::{math, MantraError, Result, SemanticId, SubjectId};
+use mantra_types::{math, Result, SemanticId, SubjectId};
 
 use super::normal_scores::standard_normal_quantile;
 use super::whitening::compute_cwres_vector;
@@ -25,7 +25,7 @@ discrete endpoints: pit = [F(y-), F(y)] given the EBEs, rpit = u ~ U(F(y-), F(y)
 npde on a discrete endpoint uses randomized ranks (u ~ U over the ties) on the raw simulated values, with no cross-record Gaussian decorrelation";
 
 /// Residuals that could not be produced, keyed by endpoint and residual name.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct UnavailableNotes {
     entries: std::collections::BTreeMap<(usize, String), (String, usize)>,
 }
@@ -94,39 +94,6 @@ fn record_variance(
             );
             value
         }
-    }
-}
-
-/// Refuses, for `reader`, a plan with an endpoint whose records are scored together with their
-/// subject and so have none of this report's residuals.
-pub(super) fn refuse_subject_scored(model: &ExecutableModelPlan, reader: &str) -> Result<()> {
-    let Some(residual) = model
-        .endpoints
-        .iter()
-        .map(|endpoint| &endpoint.residual)
-        .find(|residual| crate::hidden_markov::is_subject_scored(residual))
-    else {
-        return Ok(());
-    };
-    let kind = crate::hidden_markov::kind(residual);
-    Err(MantraError::Unsupported(format!(
-        "{reader} does not support a {kind}: {}",
-        no_record_residual(residual)
-    )))
-}
-
-/// Why a likelihood scored with its subject has none of this report's residuals.
-fn no_record_residual(residual: &ResidualError) -> &'static str {
-    let of_a_curve =
-        matches!(residual, ResidualError::Custom(custom) if custom.geometric.is_some());
-    if of_a_curve {
-        "IWRES, CWRES, NPDE and epsilon shrinkage divide a record's vertical residual by its \
-         standard deviation, and this law measures a record by its shortest distance to the whole \
-         curve; `mantra geometric-residuals` reports that distance and the probability transform"
-    } else {
-        "IWRES, CWRES, NPDE and epsilon shrinkage are defined per record, and a record's residual \
-         under a latent chain depends on the smoothed state posterior, which `mantra decode` \
-         reports (state probabilities, the Viterbi path and forward pseudo-residuals)"
     }
 }
 
@@ -220,7 +187,11 @@ fn generalized_residuals(
 /// One record predicted twice: with the random effects at their prior mean, and at the conditional
 /// mode, there with the prediction's derivative in the unit's latent vector.
 pub(super) struct RecordPrediction<'a> {
-    pub at_prior: Prediction,
+    /// Whether the record's endpoint scores it by itself given the effects. One scored with its
+    /// subject has no prediction to take a residual against, and its row holds its state alone.
+    pub scored_alone: bool,
+    /// `None` where the effects' prior has no mean to predict at.
+    pub at_prior: Option<Prediction>,
     pub at_mode: Prediction,
     pub jacobian: Vec<f64>,
     pub residual_at_prior: Cow<'a, ResidualError>,
@@ -230,8 +201,8 @@ pub(super) struct RecordPrediction<'a> {
 /// What the linearized residuals read of one subject's observed records, in record order.
 #[derive(Default)]
 pub(super) struct ObservedRecords {
-    /// The place of each among the subject's predictions.
-    pub indices: Vec<usize>,
+    /// The place of each among the subject's predictions, and its endpoint's.
+    pub indices: Vec<(usize, usize)>,
     pub values: Vec<f64>,
     pub source_rows: Vec<usize>,
     pub discrete: Vec<bool>,
@@ -245,7 +216,7 @@ impl ObservedRecords {
         let mut observed = Self::default();
         for (index, row) in records.iter().enumerate() {
             let prediction = &row.at_mode;
-            if prediction.record_state != PredictionRecordState::Observed {
+            if !row.scored_alone || prediction.record_state != PredictionRecordState::Observed {
                 continue;
             }
             let Some(y) = prediction.observation else {
@@ -255,7 +226,7 @@ impl ObservedRecords {
             let residual = &*row.residual_at_mode;
             let record = prediction.likelihood_record();
             let slope = residual.expected_observation_derivative_for_record(raw, &record);
-            observed.indices.push(index);
+            observed.indices.push((index, prediction.endpoint));
             observed.values.push(y);
             observed.source_rows.push(prediction.source_row);
             observed
@@ -305,6 +276,23 @@ pub(super) struct LinearizedMember {
 }
 
 impl LinearizedMember {
+    /// The member of a unit whose effects have no Gaussian prior to linearize against.
+    pub(super) fn unavailable(reason: &str) -> Self {
+        Self {
+            conditional_prediction: Vec::new(),
+            cwres: Err(reason.into()),
+            leverages: Vec::new(),
+            information_distance: None,
+        }
+    }
+
+    /// Drops what is read from the information of every record of the subject, for a subject some
+    /// of whose records are not in `ObservedRecords`.
+    pub(super) fn forget_information(&mut self) {
+        self.leverages.clear();
+        self.information_distance = None;
+    }
+
     pub(super) fn mean_leverage(&self) -> Option<f64> {
         (!self.leverages.is_empty())
             .then(|| self.leverages.iter().sum::<f64>() / (self.leverages.len() as f64))
@@ -425,7 +413,7 @@ pub(super) struct SubjectNpde {
 }
 
 /// A subject's rows of the report, and what the population's spreads read of them.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct SubjectResiduals {
     pub records: Vec<ResidualRecord>,
     /// `(endpoint, IWRES)`.
@@ -438,6 +426,95 @@ impl SubjectResiduals {
         self.records.extend(later.records);
         self.iwres.extend(later.iwres);
         self.npde.extend(later.npde);
+    }
+
+    /// The rows of the same records where the subject's class is not known: their data, and
+    /// `npde`, which is taken over the classes and is given for `observed`.
+    pub(super) fn without_class(
+        &self,
+        observed: &ObservedRecords,
+        npde: SubjectNpde,
+    ) -> (Self, Option<String>) {
+        let mut out = Self {
+            records: self
+                .records
+                .iter()
+                .map(ResidualRecord::data_alone)
+                .collect(),
+            ..Default::default()
+        };
+        for (&(index, _), value) in observed.indices.iter().zip(npde.values) {
+            let row = &mut out.records[index];
+            row.npde = value;
+            row.pde = value.map(normal_cdf);
+            out.npde.extend(value);
+        }
+        (out, npde.unavailable)
+    }
+}
+
+impl ResidualRecord {
+    /// A record's row with its data and no prediction or residual.
+    pub(super) fn of_data(model: &ExecutableModelPlan, prediction: &Prediction) -> Self {
+        let censored = prediction.record_state == PredictionRecordState::Censored;
+        Self {
+            subject: prediction.subject.clone(),
+            time: prediction.time,
+            source_row: prediction.source_row,
+            endpoint: endpoint_name(model, prediction.endpoint),
+            record_state: prediction.record_state,
+            observation: prediction.observation,
+            pred: None,
+            ipred: None,
+            res: None,
+            ires: None,
+            wres: None,
+            iwres: None,
+            cwres: None,
+            cpred: None,
+            lloq: censored.then_some(prediction.lloq).flatten(),
+            uloq: censored.then_some(prediction.uloq).flatten(),
+            pde: None,
+            npde: None,
+            geometric_leverage: None,
+            geodesic_residual: None,
+            dev_res: None,
+            pit_lower: None,
+            pit_upper: None,
+            rpit: None,
+            rpit_normal: None,
+        }
+    }
+
+    /// The row's data without its predictions and residuals.
+    fn data_alone(&self) -> Self {
+        Self {
+            subject: self.subject.clone(),
+            time: self.time,
+            source_row: self.source_row,
+            endpoint: self.endpoint.clone(),
+            record_state: self.record_state,
+            observation: self.observation,
+            lloq: self.lloq,
+            uloq: self.uloq,
+            pred: None,
+            ipred: None,
+            res: None,
+            ires: None,
+            wres: None,
+            iwres: None,
+            cwres: None,
+            cpred: None,
+            pde: None,
+            npde: None,
+            geometric_leverage: None,
+            geodesic_residual: None,
+            dev_res: None,
+            pit_lower: None,
+            pit_upper: None,
+            rpit: None,
+            rpit_normal: None,
+        }
     }
 }
 
@@ -456,60 +533,60 @@ pub(super) fn residual_records(
     for row in records {
         let prediction = &row.at_mode;
         let endpoint = prediction.endpoint;
-        let state = prediction.record_state;
-        let prior_record = row.at_prior.likelihood_record();
+        let mut record = ResidualRecord::of_data(model, prediction);
+        if !row.scored_alone {
+            out.records.push(record);
+            continue;
+        }
         let mode_record = prediction.likelihood_record();
-        let pred = row
-            .residual_at_prior
-            .expected_observation_for_record(row.at_prior.prediction, &prior_record);
         let ipred = row
             .residual_at_mode
             .expected_observation_for_record(prediction.prediction, &mode_record);
-        let censored = state == PredictionRecordState::Censored;
-        let mut record = ResidualRecord {
-            subject: subject.clone(),
-            time: prediction.time,
-            source_row: prediction.source_row,
-            endpoint: endpoint_name(model, endpoint),
-            record_state: state,
-            observation: prediction.observation,
-            pred: Some(pred),
-            ipred: Some(ipred),
-            res: None,
-            ires: None,
-            wres: None,
-            iwres: None,
-            cwres: None,
-            cpred: None,
-            lloq: censored.then_some(prediction.lloq).flatten(),
-            uloq: censored.then_some(prediction.uloq).flatten(),
-            pde: None,
-            npde: None,
-            geometric_leverage: None,
-            geodesic_residual: None,
-            dev_res: None,
-            pit_lower: None,
-            pit_upper: None,
-            rpit: None,
-            rpit_normal: None,
-        };
+        record.ipred = Some(ipred);
+        // PRED with the record's standard deviation there.
+        let at_prior = row.at_prior.as_ref().map(|at_prior| {
+            let prior_record = at_prior.likelihood_record();
+            let pred = row
+                .residual_at_prior
+                .expected_observation_for_record(at_prior.prediction, &prior_record);
+            (at_prior, prior_record, pred)
+        });
+        record.pred = at_prior.as_ref().map(|&(.., pred)| pred);
         let observation = prediction
             .observation
-            .filter(|_| state == PredictionRecordState::Observed);
+            .filter(|_| prediction.record_state == PredictionRecordState::Observed);
         if let Some(y) = observation {
             let place = observed;
             observed += 1;
-            record.res = Some(y - pred);
             record.ires = Some(y - ipred);
             record.cpred = linearized.conditional_prediction.get(place).copied();
-            let sd_at_prior = record_variance(
-                &row.residual_at_prior,
-                row.at_prior.prediction,
-                &prior_record,
-                endpoint,
-                notes,
-            )
-            .sqrt();
+            match &at_prior {
+                Some((at_prior, prior_record, pred)) => {
+                    record.res = Some(y - pred);
+                    let sd = record_variance(
+                        &row.residual_at_prior,
+                        at_prior.prediction,
+                        prior_record,
+                        endpoint,
+                        notes,
+                    )
+                    .sqrt();
+                    // A record at zero residual variance has no weighted residual (issue #312); it
+                    // is reported unavailable by name, never scored as zero.
+                    if sd != 0.0 {
+                        record.wres = Some((y - pred) / sd);
+                    } else {
+                        notes.note(endpoint, "wres", ZERO_VARIANCE_NOTE.to_string());
+                    }
+                }
+                None => {
+                    if let Err(reason) = &linearized.cwres {
+                        for residual in ["pred", "res", "wres", "cpred", "geometric_leverage"] {
+                            notes.note(endpoint, residual, reason.clone());
+                        }
+                    }
+                }
+            }
             let sd_at_mode = record_variance(
                 &row.residual_at_mode,
                 prediction.prediction,
@@ -518,13 +595,6 @@ pub(super) fn residual_records(
                 notes,
             )
             .sqrt();
-            // A record at zero residual variance has no weighted residual (issue #312); it is
-            // reported unavailable by name, never scored as zero.
-            if sd_at_prior != 0.0 {
-                record.wres = Some((y - pred) / sd_at_prior);
-            } else {
-                notes.note(endpoint, "wres", ZERO_VARIANCE_NOTE.to_string());
-            }
             if sd_at_mode != 0.0 {
                 let iwres = (y - ipred) / sd_at_mode;
                 record.iwres = Some(iwres);

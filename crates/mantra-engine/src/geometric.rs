@@ -19,8 +19,14 @@
 //! jump is found by bisection. And the responses within a given distance are one interval about
 //! `f(t)`, so the kernel's tails are cut at a distance and not at a guess.
 
+mod measure;
 mod records;
 
+pub(crate) use measure::declared_geometry;
+pub use measure::{
+    FootPoint, GeometricFailure, GeometricRecord, MeasuredGeometry, MeasuredRecords,
+    ProjectionStatus, RecordCounts, RecordLaw,
+};
 pub use records::{is_knot, with_curve_knots, with_knots_on, KnotInterval};
 pub(crate) use records::{mode_tolerance, visit, visit_nll, Sampler};
 

@@ -637,6 +637,88 @@ fn simulated_cell(
     ))
 }
 
+/// A subject's whitened effects `w` (`eta = Lee w`) given its recorded continuous covariates:
+/// Gaussian, of precision `P = I + M'M` and mean `P^-1 M'b`.
+pub(crate) struct ConditionalEffects {
+    pub mean: Vec<f64>,
+    precision: Vec<Vec<f64>>,
+    /// `P = L L'`.
+    precision_lower: Vec<Vec<f64>>,
+}
+
+impl ConditionalEffects {
+    pub(crate) fn of(term: &mantra_model::frem::FremSubjectTerm, q: usize) -> Result<Self> {
+        let mut precision = term.hessian(q);
+        for (i, row) in precision.iter_mut().enumerate() {
+            row[i] += 1.0;
+        }
+        let precision_lower = crate::cholesky(&precision)?;
+        let target: Vec<f64> = (0..q)
+            .map(|j| term.m.iter().zip(&term.b).map(|(row, b)| row[j] * b).sum())
+            .collect();
+        Ok(Self {
+            mean: crate::solve_cholesky(&precision_lower, &target)?,
+            precision,
+            precision_lower,
+        })
+    }
+
+    fn draw(&self, rng: &mut KeyedRng) -> Vec<f64> {
+        let (q, lower) = (self.mean.len(), &self.precision_lower);
+        // `L^-T xi`, by back substitution.
+        let xi = rng.sample_standard_normal_vector(q);
+        let mut x = vec![0.0; q];
+        for i in (0..q).rev() {
+            let tail: f64 = (i + 1..q).map(|k| lower[k][i] * x[k]).sum();
+            x[i] = (xi[i] - tail) / lower[i][i];
+        }
+        self.mean.iter().zip(&x).map(|(m, x)| m + x).collect()
+    }
+
+    /// The lower Cholesky factor `K` of the covariance `P^-1`. Factoring `P` from its last row up
+    /// gives `P = U U'` with `U` upper triangular, and `K = U^-T`; the covariance is never formed
+    /// and factored again.
+    pub(crate) fn covariance_lower(&self) -> Result<Vec<Vec<f64>>> {
+        let q = self.mean.len();
+        let turned: Vec<Vec<f64>> = (0..q)
+            .map(|i| {
+                (0..q)
+                    .map(|j| self.precision[q - 1 - i][q - 1 - j])
+                    .collect()
+            })
+            .collect();
+        let turned = crate::cholesky(&turned)?;
+        // `U'`, lower triangular, with `U[i][j] = turned[q-1-i][q-1-j]`.
+        let transposed = |i: usize, j: usize| turned[q - 1 - j][q - 1 - i];
+        let columns: Vec<Vec<f64>> = (0..q)
+            .map(|column| {
+                let mut solved = vec![0.0; q];
+                for i in column..q {
+                    let unit = if i == column { 1.0 } else { 0.0 };
+                    let known: f64 = (column..i).map(|k| transposed(i, k) * solved[k]).sum();
+                    solved[i] = (unit - known) / transposed(i, i);
+                }
+                solved
+            })
+            .collect();
+        Ok((0..q)
+            .map(|i| columns.iter().map(|column| column[i]).collect())
+            .collect())
+    }
+}
+
+/// One replicate of `subject`'s records given its recorded covariates, by the simulation
+/// `mantra frem simulate` runs under that experiment.
+pub(crate) fn simulate_given_covariates(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<Vec<crate::simulate::SimulatedRecord>> {
+    let experiment = FremSimulationExperiment::ConditionalOnRecordedCovariates;
+    Ok(simulate_frem_subject(model, subject, replicate, config, experiment)?.0)
+}
+
 /// One subject's replicate of a FREM simulation.
 fn simulate_frem_subject(
     model: &ExecutableModelPlan,
@@ -722,32 +804,10 @@ fn simulate_frem_subject(
             let term = bound
                 .frem_subject_term()?
                 .expect("a FREM plan has a subject term");
-            // w | z_O has precision I + M'M = U U' and mean (I + M'M)^-1 M'b.
-            let mut precision = term.hessian(q);
-            for (i, row) in precision.iter_mut().enumerate() {
-                row[i] += 1.0;
-            }
-            let upper = crate::cholesky(&precision)?;
-            let target: Vec<f64> = (0..q)
-                .map(|j| term.m.iter().zip(&term.b).map(|(row, b)| row[j] * b).sum())
-                .collect();
-            let mean = crate::solve_cholesky(&upper, &target)?;
-            let draw = |rng: &mut KeyedRng| -> Vec<f64> {
-                // `U^-T xi`, by back substitution.
-                let xi = rng.sample_standard_normal_vector(q);
-                let mut x = vec![0.0; q];
-                for i in (0..q).rev() {
-                    let tail: f64 = (i + 1..q).map(|k| upper[k][i] * x[k]).sum();
-                    x[i] = (xi[i] - tail) / upper[i][i];
-                }
-                mean.iter()
-                    .zip(&x)
-                    .map(|(m, x)| m + x)
-                    .collect::<Vec<f64>>()
-            };
+            let conditional = ConditionalEffects::of(&term, q)?;
             let w = match (&term.ordinal, draws) {
-                (_, false) => mean.clone(),
-                (None, true) => draw(&mut rng),
+                (_, false) => conditional.mean.clone(),
+                (None, true) => conditional.draw(&mut rng),
                 // Recorded ordinal levels (issue #302): `w` and the latents are drawn given the
                 // continuous covariates until the latents fall in the levels' rectangle, which
                 // draws `w` given every recorded covariate exactly.
@@ -761,7 +821,7 @@ fn simulate_frem_subject(
                     );
                     let mut accepted = None;
                     for _ in 0..ORDINAL_REJECTION_LIMIT {
-                        let w = draw(&mut rng);
+                        let w = conditional.draw(&mut rng);
                         let means: Vec<f64> = ordinal
                             .a
                             .iter()

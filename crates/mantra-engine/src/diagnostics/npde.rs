@@ -1,5 +1,6 @@
 //! Simulation-based normalized prediction distribution errors.
 
+use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result, SubjectId};
 
 use super::normal_scores::standard_normal_quantile;
@@ -30,9 +31,11 @@ pub(super) fn simulation(
 }
 
 /// One subject's NPDE from `replicates` simulations of its records by `simulate`, which is given
-/// the replicate's number and returns a row per record of the subject.
+/// the replicate's number and returns the subject's simulated rows. They are matched by source row and
+/// endpoint, since a recurrent event's rows are as many as the replicate drew.
 #[allow(clippy::needless_range_loop)]
 pub(super) fn subject_npde(
+    model: &ExecutableModelPlan,
     subject: &SubjectId,
     observed: &ObservedRecords,
     replicates: usize,
@@ -49,12 +52,24 @@ pub(super) fn subject_npde(
             observed
                 .indices
                 .iter()
-                .map(|&index| {
-                    rows[index].simulated_observation.ok_or_else(|| {
-                        MantraError::Numerical(
-                            "simulated replicate missing observation at observed index".into(),
-                        )
-                    })
+                .zip(&observed.source_rows)
+                .map(|(&(index, endpoint), &source_row)| {
+                    let id = &model.endpoints[endpoint].id;
+                    let is_record = |row: &&SimulatedRecord| {
+                        row.source_row == source_row
+                            && row.endpoint.as_ref().is_none_or(|own| own == id)
+                    };
+                    rows.get(index)
+                        .filter(is_record)
+                        .or_else(|| rows.iter().find(is_record))
+                        .and_then(|row| row.simulated_observation)
+                        .ok_or_else(|| {
+                            MantraError::Numerical(format!(
+                                "replicate {replicate} of {} simulated no observation for the \
+                                 record of source row {source_row}",
+                                subject.0
+                            ))
+                        })
                 })
                 .collect()
         })

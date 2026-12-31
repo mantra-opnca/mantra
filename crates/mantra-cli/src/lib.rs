@@ -3178,6 +3178,85 @@ fn parse_information_kind(value: &str) -> Result<information::InformationKind> {
         .with_context(|| format!("unknown information kind '{value}'"))
 }
 
+/// Why an information command failed. Where the kind asked for has no meaning for the model, the
+/// kinds that have one are named, and none of them is run in its place: each is a different quantity
+/// (issue #512). A numerical failure or invalid input is reported as it is.
+fn information_refusal(
+    error: types::MantraError,
+    plan: &model::ExecutableModelPlan,
+    population: &data::SegmentedPopulation,
+) -> anyhow::Error {
+    if !matches!(error, types::MantraError::Unsupported(_)) {
+        return anyhow::Error::msg(error);
+    }
+    let kinds: Vec<String> = information::served_kinds(plan, population)
+        .into_iter()
+        .map(|kind| {
+            let name = information::kind_label(kind);
+            match kind {
+                information::InformationKind::MonteCarloExpectedFim => {
+                    format!("{name} (with --samples and --seed)")
+                }
+                information::InformationKind::CompleteDataLouis => {
+                    format!("{name} (with --louis-request)")
+                }
+                _ => name,
+            }
+        })
+        .collect();
+    if kinds.is_empty() {
+        return anyhow::anyhow!("{error}; no --kind of this command serves this model");
+    }
+    anyhow::anyhow!(
+        "{error}; the --kind values that serve this model, each a different quantity, are {}",
+        kinds.join(", ")
+    )
+}
+
+/// The events the model's own rules generated at the random effects `kind` is evaluated at, or
+/// `None` for a model without rules. An information lists no modes, so they are found again here.
+fn information_events(
+    kind: information::InformationKind,
+    plan: &model::ExecutableModelPlan,
+    population: &data::SegmentedPopulation,
+    policy: &model::RuntimePolicy,
+) -> Result<Option<engine::model_events::ModelEventSummary>> {
+    use information::EvaluationPoint as At;
+    if plan.model_events.is_empty() {
+        return Ok(None);
+    }
+    let at = kind.evaluated_at();
+    let single_level = plan.occasion_block.is_none() && plan.group_chain.is_empty();
+    let modes: std::collections::BTreeMap<String, Vec<f64>> =
+        if at == At::ConditionalMode && single_level {
+            engine::evaluate_population(plan, population, policy)
+                .map_err(anyhow::Error::msg)?
+                .subjects
+                .into_iter()
+                .map(|subject| (subject.subject.0, subject.eta))
+                .collect()
+        } else {
+            Default::default()
+        };
+    let random_effects = match at {
+        At::ConditionalMode if modes.is_empty() => {
+            "zero; the information is taken at each block's joint conditional mode"
+        }
+        At::ConditionalMode => "each subject's conditional mode, where the information is taken",
+        At::Zero => "zero, where the information is taken",
+        At::Draws => {
+            "zero; each draw the information averages over has effects, and so events, of its own"
+        }
+    };
+    let trace = engine::model_events::trace_population(plan, population, &modes)
+        .map_err(anyhow::Error::msg)?;
+    Ok(Some(trace.summary(
+        "the package's values",
+        random_effects,
+        None,
+    )))
+}
+
 fn parameter_uncertainty_request(
     path: Option<&Path>,
     draw_count: Option<usize>,
@@ -5097,9 +5176,12 @@ struct Ctx<'a> {
 /// The commands taught model-triggered events (issue #194, `docs/model-events.md`): every other
 /// command that compiles a plan against a population refuses a model that declares rules by name
 /// rather than run it without the generated schedule.
-const MODEL_EVENT_COMMANDS: [&str; 7] = [
+const MODEL_EVENT_COMMANDS: [&str; 10] = [
     "simulate",
     "evaluate-population",
+    "classify",
+    "diagnostics",
+    "information",
     "model-events",
     "fit",
     "fit-pipeline",
@@ -5128,8 +5210,11 @@ const QSP_MODEL_EVENT_COMMANDS: [&str; 11] = [
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
 /// command that compiles a plan against a population refuses one by name rather than run the
 /// response model without the covariate density.
-const FREM_COMMANDS: [&str; 8] = [
+const FREM_COMMANDS: [&str; 10] = [
     "evaluate-population",
+    // The cells of a categorical covariate are a mixture's classes (issue #302).
+    "classify",
+    "diagnostics",
     "fit",
     "uncertainty",
     "sir",
@@ -5178,7 +5263,19 @@ impl Ctx<'_> {
         // shaped. Without one the value is written as it is, byte for byte.
         let exclusion = self.zero_variance.borrow();
         let entry_law = self.entry_law_record.borrow();
-        if exclusion.is_some() || entry_law.is_some() {
+        // Issue #194: a result of a run whose model generates events counts them, as the result's
+        // own parameters and modes give them. A run without rules writes the value as it is.
+        let events = if self.model_events.borrow().is_some() {
+            let document = serde_json::to_value(value)?;
+            match document.get("model_events") {
+                // The command resolved them itself: its document lists no modes.
+                Some(_) => None,
+                None => self.model_event_summary(&document),
+            }
+        } else {
+            None
+        };
+        if exclusion.is_some() || entry_law.is_some() || events.is_some() {
             let mut document = serde_json::to_value(value)?;
             if let Value::Object(map) = &mut document {
                 if let Some(exclusion) = exclusion.as_ref() {
@@ -5189,19 +5286,12 @@ impl Ctx<'_> {
                     map.entry("entry_law")
                         .or_insert(serde_json::to_value(record)?);
                 }
+                if let Some(events) = events {
+                    map.entry("model_events")
+                        .or_insert(serde_json::to_value(events)?);
+                }
             }
             return self.write_json_value(&document, output);
-        }
-        // Issue #194: a result of a run whose model generates events counts them, as the result's
-        // own parameters and modes give them. A run without rules writes the value as it is.
-        if self.model_events.borrow().is_some() {
-            let mut document = serde_json::to_value(value)?;
-            if let Some(summary) = self.model_event_summary(&document) {
-                if let Value::Object(map) = &mut document {
-                    map.entry("model_events").or_insert(summary);
-                }
-                return self.write_json_value(&document, output);
-            }
         }
         self.write_json_value(value, output)
     }
@@ -5495,7 +5585,10 @@ impl Ctx<'_> {
     /// written: resolved at the estimates in a fit result's `model`, else at the package's values,
     /// with each subject's random effects at the conditional modes the result lists (zero where it
     /// lists none). A subject whose schedule is refused is counted, with the reason.
-    fn model_event_summary(&self, document: &Value) -> Option<Value> {
+    fn model_event_summary(
+        &self,
+        document: &Value,
+    ) -> Option<engine::model_events::ModelEventSummary> {
         // A simulation records each replicate's generated events itself (`SimulationReport::
         // model_events`), and a predictive check compares those replicates: counts at one set of
         // values would describe none of them, and in a simulation they took the typed field's key
@@ -5576,37 +5669,27 @@ impl Ctx<'_> {
             .or_else(|| document.get("objective"))
             .filter(|value| value.is_string())
             .cloned();
-        // How far the decisions at this point are from the refusal bands (issue #326): the
-        // smallest crossing transversality and decisive guard margin over the subjects.
-        let least = |values: Vec<Option<f64>>| values.into_iter().flatten().reduce(f64::min);
-        let mut summary = serde_json::json!({
-            "evaluated_at": evaluated_at,
-            "random_effects": if modes.is_empty() { "zero" } else { "the conditional modes the result lists" },
-            "objective_name": objective,
-            "counts": trace.counts,
-            "min_transversality": least(trace.subjects.iter().map(|s| s.min_transversality).collect()),
-            "min_guard_margin": least(trace.subjects.iter().map(|s| s.min_guard_margin).collect()),
-            "subjects": trace.subjects.iter().map(|subject| serde_json::json!({
-                "subject": subject.subject,
-                "status": subject.status,
-                "refusal": subject.refusal,
-                "emitted": subject.emitted,
-                "applied": subject.applied,
-                "beyond_horizon": subject.beyond_horizon,
-                "min_transversality": subject.min_transversality,
-                "min_guard_margin": subject.min_guard_margin,
-            })).collect::<Vec<_>>(),
-        });
+        let random_effects = if modes.is_empty() {
+            "zero"
+        } else {
+            "the conditional modes the result lists"
+        };
+        let objective = objective
+            .as_ref()
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let mut summary = trace.summary(evaluated_at, random_effects, objective);
         if let Some(differences) = decision_differences {
-            summary["decisions"] = serde_json::json!(
+            summary.decisions = Some(
                 "the law linearizes at each subject's mode and reads its residual variance at \
                  eta = 0; `decision_differences` names each subject whose decisions differ \
                  between the two (issue #326)"
+                    .into(),
             );
-            summary["decision_differences"] = serde_json::json!(differences);
+            summary.decision_differences = Some(differences);
         } else if first_order {
-            summary["decisions"] =
-                serde_json::json!("made at eta = 0 for every subject: the first-order law's own");
+            summary.decisions =
+                Some("made at eta = 0 for every subject: the first-order law's own".into());
         }
         Some(summary)
     }
@@ -7997,6 +8080,14 @@ fn run(
             } else if !plan.group_chain.is_empty() {
                 // A group-bearing model: the evaluation is its conditional modes (group-level and
                 // each member's latent vector), which `mantra outputs --evaluation` reads.
+                anyhow::ensure!(
+                    plan.group_chain.len() == 1,
+                    "`mantra evaluate-population` does not support group-level effects at more \
+                     than one tier: the document it writes holds one group's modes with its \
+                     members', and has no place for the groups inside a group. `mantra \
+                     diagnostics` reports this model at its modes, tier by tier, and `mantra fit` \
+                     its objective"
+                );
                 let settings = engine::group_occasion_population::GroupOccasionPopulationSettings {
                     tolerance: policy.eta_tolerance,
                     max_iterations: policy.eta_max_iterations,
@@ -8134,12 +8225,54 @@ fn run(
                 ..model::RuntimePolicy::default()
             };
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            // A request document for a level this model does not have asks for nothing the report
+            // could hold.
+            let structure = (plan.occasion_block.is_some(), !plan.group_chain.is_empty());
+            for (given, flag, serves) in [
+                (
+                    occasion_diagnostics_request.is_some(),
+                    "--occasion-diagnostics-request",
+                    (true, false),
+                ),
+                (
+                    group_diagnostics_request.is_some(),
+                    "--group-diagnostics-request",
+                    (false, true),
+                ),
+                (
+                    group_occasion_diagnostics_request.is_some(),
+                    "--group-occasion-diagnostics-request",
+                    (true, true),
+                ),
+            ] {
+                let named = |(occasion, group)| match (occasion, group) {
+                    (true, true) => "occasion and group effects",
+                    (true, false) => "occasion effects and no group effect",
+                    (false, true) => "group effects and no occasion effect",
+                    (false, false) => "neither occasion nor group effects",
+                };
+                anyhow::ensure!(
+                    !given || serves == structure,
+                    "{flag} is read for a model with {}, and this one has {}",
+                    named(serves),
+                    named(structure)
+                );
+            }
 
             // Issue #81 axis 1 item C, phase C-xv: dispatches on shape exactly like
             // `mantra-information`'s `fixed_effect_expected_fim_decomposition` does — only the
             // `(false, false)` eta-only arm and the `(true, false)` occasion-only arm existed
             // before this phase; a group-bearing model now gets its own group-aware evaluation
             // path instead of falling through to (or being rejected by) the occasion-only one.
+            let config = engine::DiagnosticsConfig {
+                npde_replicates,
+                npde_seed: seed,
+                enable_shash: match (disable_shash, enable_shash) {
+                    (true, _) => Some(false),
+                    (false, true) => Some(true),
+                    (false, false) => None,
+                },
+            };
             let (result, occasion_request, occasion_evaluation) = match (
                 plan.occasion_block.is_some(),
                 !plan.group_chain.is_empty(),
@@ -8192,7 +8325,8 @@ fn run(
                         &model_hash,
                         &evaluation,
                         &request,
-                        generic_ode_solver,
+                        &policy,
+                        &config,
                     )
                     .map_err(anyhow::Error::msg)?;
                     (result, Some(request), Some(evaluation))
@@ -8210,7 +8344,23 @@ fn run(
                             generic_ode_solver: policy.generic_ode_solver,
                             capture_failures,
                         };
-                    let evaluation =
+                    let result = if plan.group_chain.len() > 1 {
+                        engine::group_occasion_population::evaluate_population_group_chain_aware(
+                            &plan,
+                            &population,
+                            &settings,
+                        )
+                        .and_then(|evaluation| {
+                            engine::compute_population_diagnostics_for_group_chain(
+                                &plan,
+                                &model_hash,
+                                &evaluation,
+                                &request,
+                                &policy,
+                                &config,
+                            )
+                        })
+                    } else {
                         engine::group_occasion_population::evaluate_population_group_aware(
                             &plan,
                             &population,
@@ -8218,13 +8368,17 @@ fn run(
                             None,
                             None,
                         )
-                        .map_err(anyhow::Error::msg)?;
-                    let result = engine::compute_population_diagnostics_for_group_block(
-                        &plan,
-                        &model_hash,
-                        &evaluation,
-                        &request,
-                    )
+                        .and_then(|evaluation| {
+                            engine::compute_population_diagnostics_for_group_block(
+                                &plan,
+                                &model_hash,
+                                &evaluation,
+                                &request,
+                                &policy,
+                                &config,
+                            )
+                        })
+                    }
                     .map_err(anyhow::Error::msg)?;
                     (result, None, None)
                 }
@@ -8259,7 +8413,8 @@ fn run(
                         &model_hash,
                         &evaluation,
                         &request,
-                        generic_ode_solver,
+                        &policy,
+                        &config,
                     )
                     .map_err(anyhow::Error::msg)?;
                     (result, None, None)
@@ -8267,18 +8422,6 @@ fn run(
                 (false, false) => {
                     let eval = engine::evaluate_population(&plan, &population, &policy)
                         .map_err(anyhow::Error::msg)?;
-                    let shash_toggle = if disable_shash {
-                        Some(false)
-                    } else if enable_shash {
-                        Some(true)
-                    } else {
-                        None
-                    };
-                    let config = engine::DiagnosticsConfig {
-                        npde_replicates,
-                        npde_seed: seed,
-                        enable_shash: shash_toggle,
-                    };
                     let result = engine::compute_population_diagnostics(
                         &plan,
                         &population,
@@ -8483,6 +8626,8 @@ fn run(
                 louis_request.is_none() || kind == information::InformationKind::CompleteDataLouis,
                 "--louis-request is read only by --kind complete_data_louis (issue #54)"
             );
+            information::require_kind_support(kind, &plan, &population)
+                .map_err(|error| information_refusal(error, &plan, &population))?;
             if kind == information::InformationKind::CompleteDataLouis {
                 anyhow::ensure!(
                     !matrix_free_check,
@@ -8531,47 +8676,13 @@ fn run(
                 ctx.write_json(&report, output.as_deref())?;
                 return Ok(Exit::Success);
             }
-            // Issue #212: of the declared operators, only the observed Hessian of the population
-            // objective differentiates a FREM plan's joint objective; every expected-information
-            // operator is of the response model alone. The Louis information above (issue #213)
-            // is the joint observed-data likelihood's, with no Laplace approximation.
-            // A FREM model with categorical covariates (issue #302) is a mixture over their
-            // cells, whose observed Hessian is the class-marginalized one.
-            let cell_table = plan.frem().is_some_and(|block| block.categories.is_some());
-            let observed = if cell_table {
-                information::InformationKind::PopulationMixtureLaplaceNllObservedHessian
-            } else {
-                information::InformationKind::PopulationObservedHessian
-            };
-            if plan.frem().is_some() && kind != observed {
-                anyhow::bail!(
-                    "information kind {kind:?} does not support a FREM model (issue #212): {}; \
-                     use {}",
-                    if cell_table {
-                        "a FREM model with categorical covariates is a mixture over their cells \
-                         (issue #302), and only its class-marginalized observed Hessian \
-                         differentiates the joint objective"
-                    } else {
-                        "it is an expected information of the response model without the \
-                         covariate density"
-                    },
-                    if cell_table {
-                        "population_mixture_laplace_nll_observed_hessian"
-                    } else {
-                        "population_observed_hessian"
-                    }
-                );
-            }
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
                 num_threads: threads,
                 ..model::RuntimePolicy::default()
             };
             // The declared operator, never "the FIM" (issue #76).
-            let kind_name = match serde_json::to_value(kind)? {
-                Value::String(name) => name,
-                declared => declared.to_string(),
-            };
+            let kind_name = information::kind_label(kind);
             let _phase = ctx.progress.phase_with(
                 "information",
                 Some(&kind_name),
@@ -8589,9 +8700,16 @@ fn run(
                 let assert_matrices_close = |reconstructed: &[Vec<f64>],
                                              dense: &[Vec<f64>]|
                  -> Result<()> {
-                    for (row_rec, row_dense) in reconstructed.iter().zip(dense) {
-                        for (val_rec, val_dense) in row_rec.iter().zip(row_dense) {
-                            if (val_rec - val_dense).abs() > 1e-10 {
+                    // A cell's unit is its two coordinates', which the diagonal states.
+                    let unit = |i: usize, j: usize| {
+                        (dense[i][i] * dense[j][j])
+                            .abs()
+                            .sqrt()
+                            .max(dense[i][j].abs())
+                    };
+                    for (i, (row_rec, row_dense)) in reconstructed.iter().zip(dense).enumerate() {
+                        for (j, (val_rec, val_dense)) in row_rec.iter().zip(row_dense).enumerate() {
+                            if (val_rec - val_dense).abs() > 1e-10 * unit(i, j) {
                                 anyhow::bail!("Matrix-free check failed: {val_rec} vs {val_dense}");
                             }
                         }
@@ -8651,7 +8769,12 @@ fn run(
                         let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
                         assert_matrices_close(&reconstructed, &dense.values)?;
                     }
-                    _ => {}
+                    other => anyhow::bail!(
+                        "--matrix-free-check compares the matrix-free form of an information with \
+                         its matrix, and {other:?} has no matrix-free form; \
+                         individual_expected_fim_at_eta_zero, conditional_gauss_newton and \
+                         population_observed_hessian have one"
+                    ),
                 }
             }
 
@@ -8659,14 +8782,21 @@ fn run(
                 let mc_config = information::MonteCarloInformationConfig { samples, seed };
                 let mc_res =
                     information::monte_carlo_expected_fim(&plan, &population, &policy, &mc_config)
-                        .map_err(anyhow::Error::msg)?;
+                        .map_err(|error| information_refusal(error, &plan, &population))?;
                 mc_res.information
             } else {
                 information::information_totals(kind, &plan, &population, &policy, 1e-5)
-                    .map_err(anyhow::Error::msg)?
+                    .map_err(|error| information_refusal(error, &plan, &population))?
                     .information
             };
-            ctx.write_json(&result, output.as_deref())?;
+            match information_events(kind, &plan, &population, &policy)? {
+                None => ctx.write_json(&result, output.as_deref())?,
+                Some(events) => {
+                    let mut document = serde_json::to_value(&result)?;
+                    document["model_events"] = serde_json::to_value(events)?;
+                    ctx.write_json(&document, output.as_deref())?;
+                }
+            }
         }
         Command::Geometry {
             model: source,

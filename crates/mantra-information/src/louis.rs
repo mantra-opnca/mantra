@@ -761,7 +761,8 @@ fn frem_scope(
     };
     let refuse = |what: &str| {
         Err(MantraError::Unsupported(format!(
-            "the Louis information (issue #54) covers a FREM plan's continuous baseline              covariates only (issue #213): {what}"
+            "the Louis information (issue #54) covers a FREM plan's continuous baseline \
+             covariates only (issue #213): {what}"
         )))
     };
     if block.categories.is_some() {
@@ -795,6 +796,19 @@ pub fn complete_data_louis_information(
     })?
 }
 
+/// Refuses by name a plan this identity is not evaluated on, before any draw.
+pub(crate) fn require_louis_scope(model: &ExecutableModelPlan) -> Result<()> {
+    require_single_level(model)?;
+    frem_scope(model, &OmegaPrecomputedDerivatives::for_omega(model)?).map(|_| ())
+}
+
+fn require_single_level(model: &ExecutableModelPlan) -> Result<()> {
+    mantra_engine::reject_population_mixture_for_fitting(model, WHAT)?;
+    mantra_engine::reject_occasion_level_random_effects(model, WHAT)?;
+    mantra_engine::reject_group_level_random_effects(model, WHAT)?;
+    mantra_engine::reject_iov_lumped(model, WHAT)
+}
+
 #[allow(clippy::too_many_lines)]
 fn evaluate(
     model: &ExecutableModelPlan,
@@ -803,10 +817,7 @@ fn evaluate(
     centering: &LatentCentering,
     request: &LouisRequest,
 ) -> Result<LouisInformation> {
-    mantra_engine::reject_population_mixture_for_fitting(model, WHAT)?;
-    mantra_engine::reject_occasion_level_random_effects(model, WHAT)?;
-    mantra_engine::reject_group_level_random_effects(model, WHAT)?;
-    mantra_engine::reject_iov_lumped(model, WHAT)?;
+    require_single_level(model)?;
     let parameters = theta_parameter_names(model);
     let k = parameters.len();
     let whitening = subject_whitening(model)?;

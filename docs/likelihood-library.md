@@ -195,8 +195,10 @@ multivariate support the grammar does not have): `von_mises`, `wiener`, multivar
   `mixed_likelihood` (including hurdles), `observed_lag_likelihood` and user-defined likelihood, from the
   declared log-density alone, so it does not depend on the censoring CDF. A
   residual that cannot be produced (heavy-tailed variance, no finite saturated likelihood, an
-  unnormalised density, a hidden-Markov or aggregate record) is listed in `unavailable_residuals` with the
-  reason. A user-defined likelihood is simulated by inverse CDF from its declared density.
+  unnormalised density, an aggregate record) is listed in `unavailable_residuals` with the
+  reason. A user-defined likelihood is simulated by inverse CDF from its declared density. A record of a
+  hidden chain or of a `geometric_distance` endpoint has no residual of its own: the report gives the chain's
+  decoding and forward pseudo-residuals, or the distances, in their place (issue #512).
 - **Expected observation** (the mean, used for IPRED/PRED diagnostics) is provided where it exists in
   closed form; otherwise diagnostics fall back to the prediction itself, and the coverage matrix in
   [`validation/likelihood_library/README.md`](../validation/likelihood_library/README.md) lists which
@@ -822,6 +824,10 @@ left- or interval-censored record, an aggregate record, and a `reset` event in a
 an endpoint (it would clear the cumulative hazard). Delayed entry, risk gaps, repeated events, assessed
 events and competing causes are declared by the optional fields of
 [`docs/model-ir.md`, "Event processes"](model-ir.md#event-processes-issue-401).
+
+**Diagnostics.** The record's observation is a time and its prediction the hazard there, so it has no
+residual (issue #512): `mantra diagnostics` names its sections as unavailable, reports the effects and every
+residual of another endpoint, and points to `mantra vpc`, which compares the event times with simulated ones.
 
 **Simulation.** The simulator draws `U` on the subject's keyed stream `time_to_event/<endpoint>`
 (`mantra-engine`'s `time_to_event.rs`) and solves the subject with the record moved to its end of

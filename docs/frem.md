@@ -272,17 +272,23 @@ predictive.
 - `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a `frem simulate` report only: uncorrected,
   under either experiment; under `joint` the drawn covariates are checked as their own variables, and a
   stratification or selection that reads one is refused by name;
+- `classify` (issue #512), for a categorical covariate: the posterior probabilities of the cells;
+- `diagnostics` (issue #512): the subject's prior is the one its recorded covariates give, so PRED is
+  read at that prior's mean, CWRES and the leverage take its covariance, and NPDE is of responses
+  simulated given the covariates. `frem` in the report lists each subject's conditional mean and SD.
+  Shrinkage is against the marginal Omega, with each subject's against its conditional prior beside
+  it. The prior given an ordinal covariate's level is not Gaussian, so a subject with one recorded
+  has no PRED, CWRES or leverage, and the report counts those records and says why;
 - `inspect-model` and `lower-model`, which carry the section.
 
 **Refused by name:**
-- `simulate`, `diagnostics` (PRED, CWRES, NPDE and shrinkage are defined against the marginal
-  prior), `metrics` and `outputs`;
+- `simulate`, `metrics` and `outputs`;
 - every expected-information kind and the expected block-product uncertainty metric;
 - the `nuts`, `metropolis-gibbs`, `npag` and `variational` stages, and adaptive Gauss-Hermite
   quadrature;
 - `geometry`, `identifiability`, `laplace-adequacy`, `design` and `design-sampling`;
 - `screen-models` and `screen-covariates`;
-- the occasion, group and mixture commands;
+- the occasion and group commands;
 - composition of a FREM child;
 - the PharmPy export, since no PharmPy model holds the exact covariate density.
 

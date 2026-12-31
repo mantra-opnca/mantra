@@ -146,11 +146,9 @@ fn construct_fit_report_and_simulate_run_end_to_end() {
 fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
     let refused: Vec<Vec<&str>> = vec![
         vec!["simulate", FREM, EVENTS],
-        vec!["diagnostics", FREM, EVENTS],
         vec!["geometry", FREM, EVENTS],
         vec!["laplace-adequacy", FREM, EVENTS],
         vec!["decode", FREM, EVENTS],
-        vec!["classify", FREM, EVENTS],
         vec!["inspect-occasions", FREM, EVENTS],
         vec!["metrics", FREM, EVENTS, REPORT_REQUEST],
         vec!["outputs", FREM, EVENTS, REPORT_REQUEST],
@@ -172,7 +170,7 @@ fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
     // Of the information kinds, the observed Hessian and, with no Laplace approximation, the
     // Louis information (issue #213): no expected information.
     let expected = run(&["information", FREM, EVENTS]);
-    assert!(stderr(&expected).contains("does not support a FREM model"));
+    assert!(stderr(&expected).contains("does not support FREM covariates"));
     let louis = json(&run(&[
         "information",
         FREM,
@@ -201,6 +199,91 @@ fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
     assert_eq!(evaluation["frem"]["objective"], "joint_observed_data");
 }
 
+/// Issue #512: a surface of a FREM model's objective is the joint one, and the metric it does not have
+/// is refused only where it is asked for.
+#[test]
+fn a_surface_of_the_joint_objective_is_explored() {
+    let directory =
+        std::env::temp_dir().join(format!("mantra-frem-explore-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let request = directory.join("explore.json");
+    let mut explore = serde_json::json!({
+        "schema_version": "mantra.surface-exploration-request/v1alpha2",
+        "anchor": {"kind": "model"},
+        "axes": [{"target": {"kind": "parameter", "id": "CL"},
+                  "range": {"chart_offset": [-0.01, 0.01]}}],
+        "nuisance_treatment": {"kind": "held_at_anchor"},
+        "evaluands": [{"id": "nll", "kind": "laplace_continuous_observed_nll"}],
+        "design": {"kind": "tensor_grid", "points_per_axis": 3},
+        "summaries": [],
+    });
+    let path = request.to_str().unwrap().to_string();
+    std::fs::write(&request, explore.to_string()).unwrap();
+    let report = json(&run(&["explore", FREM, EVENTS, &path]));
+    let objective = json(&run(&["evaluate-population", FREM, EVENTS]))["objective"]
+        .as_f64()
+        .unwrap();
+    let anchor = report["anchor"]["value"].as_f64().unwrap();
+    assert!(
+        (anchor - objective).abs() < 1e-9 * objective.abs(),
+        "{anchor}"
+    );
+
+    explore["evaluands"] = serde_json::json!([{"id": "logdet", "kind": "metric_log_determinant",
+        "metric": "expected_block_product"}]);
+    std::fs::write(&request, explore.to_string()).unwrap();
+    let refused = run(&["explore", FREM, EVENTS, &path]);
+    assert!(!refused.status.success());
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("expected block-product"), "{stderr}");
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+/// Issue #512: the residuals of a FREM model are those given each subject's recorded covariates,
+/// and the statistics an ordinal covariate leaves undefined are named.
+#[test]
+fn diagnostics_condition_on_the_recorded_covariates() {
+    let report = json(&run(&["diagnostics", FREM, EVENTS]));
+    assert_eq!(report["frem"]["subjects"].as_array().unwrap().len(), 6);
+    let recorded = |row: &&serde_json::Value| !row["observation"].is_null();
+    let rows = report["residuals"].as_array().unwrap();
+    assert!(rows
+        .iter()
+        .filter(recorded)
+        .all(|row| row["cwres"].is_f64()));
+
+    // Two subjects have no recorded category, so they have a report in each cell and none of
+    // their own; the command the report names gives their cell probabilities.
+    let report = json(&run(&["diagnostics", CATEGORICAL, CATEGORICAL_EVENTS]));
+    let without: std::collections::BTreeSet<&str> = report["residuals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(recorded)
+        .filter(|row| row["cwres"].is_null())
+        .map(|row| row["subject"].as_str().unwrap())
+        .collect();
+    assert_eq!(without.into_iter().collect::<Vec<_>>(), ["S03", "S06"]);
+    let command = &report["unavailable_sections"][0]["supported_command"];
+    assert_eq!(command, "mantra classify MODEL EVENTS");
+    let classified = json(&run(&["classify", CATEGORICAL, CATEGORICAL_EVENTS]));
+    assert_eq!(
+        classified["subjects"],
+        report["mixture"]["classification"]["subjects"]
+    );
+
+    let report = json(&run(&[
+        "diagnostics",
+        "fixtures/frem/linear_ordinal.model.json",
+        "fixtures/frem/linear_ordinal.events.json",
+    ]));
+    let unavailable = report["unavailable_residuals"].as_array().unwrap();
+    assert!(
+        unavailable.iter().any(|entry| entry["residual"] == "cwres"),
+        "{unavailable:?}"
+    );
+}
+
 const CATEGORICAL: &str = "fixtures/frem/one_compartment_oral_frem_categorical.model.json";
 const CATEGORICAL_EVENTS: &str = "fixtures/frem/one_compartment_oral_frem_categorical.events.json";
 
@@ -208,19 +291,13 @@ const CATEGORICAL_EVENTS: &str = "fixtures/frem/one_compartment_oral_frem_catego
 /// through the same refusals.
 #[test]
 fn a_categorical_frem_model_runs_where_a_frem_model_does() {
-    for args in [
-        vec!["simulate", CATEGORICAL, CATEGORICAL_EVENTS],
-        vec!["diagnostics", CATEGORICAL, CATEGORICAL_EVENTS],
-        vec!["classify", CATEGORICAL, CATEGORICAL_EVENTS],
-    ] {
-        let output = run(&args);
-        assert!(!output.status.success(), "{args:?} ran on a FREM model");
-        assert!(
-            stderr(&output).contains("does not support a FREM model"),
-            "{args:?}: {}",
-            stderr(&output)
-        );
-    }
+    let refused = run(&["simulate", CATEGORICAL, CATEGORICAL_EVENTS]);
+    assert!(!refused.status.success(), "simulate ran on a FREM model");
+    assert!(
+        stderr(&refused).contains("does not support a FREM model"),
+        "{}",
+        stderr(&refused)
+    );
     let evaluation = json(&run(&[
         "evaluate-population",
         CATEGORICAL,

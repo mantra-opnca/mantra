@@ -55,7 +55,13 @@ fn diagnostics_cli_bundles_kappa_shrinkage_and_occasion_population_evaluation() 
         !diagnostics["kappa_shrinkage"].is_null(),
         "kappa_shrinkage must be present for an occasion-block model: {diagnostics}"
     );
-    assert_eq!(diagnostics["eta_level_diagnostics_computed"], false);
+    // Issue #512: the subject's own effects and every record's residuals beside the occasions'.
+    assert_eq!(diagnostics["eta_level_diagnostics_computed"], true);
+    assert!(diagnostics["residuals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|row| row["cwres"].is_number()));
 
     let evaluation_path = bundle_dir.join("occasion-population-evaluation.json");
     assert!(evaluation_path.exists());

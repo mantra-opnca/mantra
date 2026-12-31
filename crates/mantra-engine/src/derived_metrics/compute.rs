@@ -799,6 +799,7 @@ fn validate_model(
     policy: &RuntimePolicy,
 ) -> Result<()> {
     crate::reject_occasion_level_random_effects(model, "derived metrics")?;
+    crate::reject_unassigned_mixture_class(model, "derived metrics")?;
     validate_model_at_supplied_latent(model, request, policy)
 }
 
@@ -852,7 +853,10 @@ fn validate_model_at_supplied_latent(
     crate::reject_group_level_random_effects(model, "derived metrics")?;
     if !model.iov_lumped.is_empty() {
         return Err(MantraError::Unsupported(
-            "derived metrics do not support iov_lumped models".into(),
+            "derived metrics do not support iov_lumped models: a metric is read from one curve with \
+             one set of effects, and a lumped occasion effect acts in its own occasion only; \
+             `mantra outputs` traces the model's endpoints with each occasion's effects"
+                .into(),
         ));
     }
     refuse_model_events(model)?;

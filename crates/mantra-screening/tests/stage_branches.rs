@@ -1323,7 +1323,7 @@ fn an_occasion_level_fit_with_a_refused_uncertainty_request_keeps_its_fit_and_na
 }
 
 #[test]
-fn a_mixture_fit_keeps_its_fit_and_names_the_npde_it_has_none_of() {
+fn a_mixture_fit_keeps_its_fit_and_has_an_npde() {
     let (fingerprint, population) = base_events();
     let document = document_of(&base_events_json());
     let package = package_of(&json_at(
@@ -1344,21 +1344,12 @@ fn a_mixture_fit_keeps_its_fit_and_names_the_npde_it_has_none_of() {
     );
     assert_eq!(record.status, StageStatus::Completed, "{record:?}");
     let fitted = fitted.unwrap();
-    assert!(fitted.diagnostics.is_none());
+    // Issue #512: each class's residuals are its own, and the simulated ones are the mixture's.
+    let diagnostics = fitted.diagnostics.as_ref().unwrap();
+    assert_eq!(diagnostics.mixture.as_ref().unwrap().classes.len(), 2);
     let output = record.output.as_ref().unwrap();
     assert_eq!(output.fit.iterations, 2);
     let npde = &output.predictive.in_sample_npde;
-    assert_eq!(npde.status, StageStatus::Failed);
-    assert_eq!(npde.reason.as_deref(), Some("npde_failed"));
-    let failure = npde.failure.as_ref().unwrap();
-    assert_eq!(failure.class, FailureClass::PredictiveSimulation);
-    assert_eq!(failure.operator_or_objective, "in_sample_npde");
-    assert!(
-        failure
-            .message
-            .contains("does not support a population_mixture model"),
-        "{}",
-        failure.message
-    );
-    assert!(npde.output.is_none());
+    assert_eq!(npde.status, StageStatus::Completed, "{npde:?}");
+    assert!(npde.output.is_some());
 }

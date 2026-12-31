@@ -63,10 +63,11 @@ path refuses it with recorded codes (`drift_not_affine`, `state_dependent_diffus
 `endpoint_likelihood`). There is no extended Kalman filter and no particle filter.
 
 **Records.** Each record's objective-decomposition term is its one-step-ahead innovation density
-and its residual the standardized innovation `v / sqrt(S)` (`sde_kalman::innovations`). Readers
-that need records independent given the random effects refuse by name: population diagnostics,
-the first-order laws, the factored joint pass, first-order lanes and the expected-curvature
-closure. Censored, aggregate and zero-variance records are refused under the law.
+and its residual the standardized innovation `v / sqrt(S)` (`sde_kalman::innovations`), which
+`mantra diagnostics` reports as `innovations` (issue #512): PRED, IWRES, CWRES and NPDE are of
+records independent given the random effects, so the report names them as unavailable. Readers that
+need such records refuse by name: the first-order laws, the factored joint pass, first-order lanes
+and the expected-curvature closure. Censored, aggregate and zero-variance records are refused under the law.
 
 **Expected information** is exact by two routes that compute the same matrix
 (`RuntimePolicy::sde_information_route`, `--sde-information-route`):

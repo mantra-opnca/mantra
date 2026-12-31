@@ -850,6 +850,66 @@ fn diagnostics_shash_threshold_and_flags() {
     assert!(!should_run_opt_out);
 }
 
+/// A replicate's rows are read by source row, since an event process beside an endpoint draws as many
+/// rows as it has events; a record no row answers is an error and never another's value.
+#[test]
+fn a_replicates_rows_are_matched_by_source_row() {
+    let (model, population) = oral();
+    let subject = &population.subjects[0];
+    let mut observed = super::residuals::ObservedRecords::default();
+    observed.indices = vec![(0, 0), (1, 0)];
+    observed.source_rows = vec![4, 7];
+    observed.values = vec![0.3, -0.2];
+    observed.discrete = vec![false, false];
+    let row = |replicate: usize, source_row: usize, value: f64| crate::simulate::SimulatedRecord {
+        replicate,
+        subject: subject.subject.clone(),
+        time: 0.0,
+        source_row,
+        endpoint: None,
+        prediction: 0.0,
+        simulated_observation: Some(value),
+        record_state: crate::PredictionRecordState::Observed,
+        lloq: None,
+        uloq: None,
+        hidden_state: None,
+        cause: None,
+        eta: Vec::new(),
+        mixture_class: None,
+        grid: false,
+    };
+    let draw = |replicate: usize| {
+        let x = replicate as f64;
+        (
+            mantra_types::math::sin(1.7 * x),
+            mantra_types::math::sin(2.3 * x + 0.4),
+        )
+    };
+    let npde = |rows: &dyn Fn(usize) -> Vec<crate::simulate::SimulatedRecord>| {
+        super::npde::subject_npde(&model, &subject.subject, &observed, 60, 1, |replicate| {
+            Ok(rows(replicate))
+        })
+    };
+    let in_place = npde(&|replicate| {
+        let (a, b) = draw(replicate);
+        vec![row(replicate, 4, a), row(replicate, 7, b)]
+    })
+    .unwrap();
+    let shifted = npde(&|replicate| {
+        let (a, b) = draw(replicate);
+        let mut rows = vec![row(replicate, 2, 1e6); replicate % 3];
+        rows.extend([row(replicate, 4, a), row(replicate, 7, b)]);
+        rows
+    })
+    .unwrap();
+    assert!(in_place.values.iter().all(|value| value.is_some()));
+    assert_eq!(in_place.values, shifted.values);
+    let missing = npde(&|replicate| vec![row(replicate, 4, 0.0)])
+        .map(drop)
+        .unwrap_err();
+    assert!(missing.to_string().contains("source row 7"), "{missing}");
+}
+
 fn oral() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
     let package: ModelPackage = serde_json::from_slice(include_bytes!(
         "../../../../fixtures/one_compartment_oral.model.json"

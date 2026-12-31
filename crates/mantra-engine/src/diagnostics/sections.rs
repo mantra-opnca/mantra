@@ -60,17 +60,6 @@ pub struct UnavailableSection {
     pub supported_command: Option<String>,
 }
 
-impl UnavailableSection {
-    pub(super) fn new(section: DiagnosticsSection, reason: impl Into<String>) -> Self {
-        Self {
-            section,
-            endpoint: None,
-            reason: reason.into(),
-            supported_command: None,
-        }
-    }
-}
-
 /// The subjects no section of the report covers, because their evaluation failed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

@@ -110,9 +110,54 @@ fn evaluate_population_carries_the_counts_and_simulate_each_replicates_events() 
     let _: mantra_api::engine::SimulationReport = serde_json::from_value(simulation).unwrap();
 }
 
+/// Issue #512: residuals and information are those of the model with the events its rules give, and
+/// both reports count the events.
+#[test]
+fn diagnostics_and_information_carry_the_generated_events() {
+    let report = json_of("diagnostics", "diagnostics", MODEL, &[]);
+    assert_eq!(report["model_events"]["counts"]["subjects"], 1, "{report}");
+    assert_eq!(report["model_events"]["counts"]["applied"], 1, "{report}");
+    // A predicted value is the one `simulate` gives the same record, rescue dose included.
+    let simulation = json_of("typical", "simulate", MODEL, &[]);
+    let simulated = simulation.as_array().unwrap();
+    let mut after = 0;
+    for row in report["residuals"].as_array().unwrap() {
+        let of = simulated
+            .iter()
+            .find(|p| p["source_row"] == row["source_row"])
+            .unwrap();
+        let (pred, value) = (
+            row["pred"].as_f64().unwrap(),
+            of["prediction"].as_f64().unwrap(),
+        );
+        assert!((pred - value).abs() < 1e-9 * value.abs(), "{pred} {value}");
+        // The dose of 100 mg alone has decayed below this by then.
+        after += usize::from(row["time"].as_f64().unwrap() > 6.0);
+    }
+    assert!(after > 0);
+    let information = json_of("information", "information", MODEL, &[]);
+    assert_eq!(
+        information["model_events"]["counts"]["applied"], 1,
+        "{information}"
+    );
+
+    // An average over simulated subjects has no value where an event's time moves.
+    let refused = run(
+        "information",
+        MODEL,
+        &["--kind", "monte_carlo_expected_fim", "--samples", "2"],
+    );
+    let error = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        !refused.status.success() && error.contains("crosses a record"),
+        "{error}"
+    );
+    assert!(error.contains("population_observed_hessian"), "{error}");
+}
+
 #[test]
 fn a_command_not_taught_events_refuses_by_name() {
-    let result = run("diagnostics", MODEL, &[]);
+    let result = run("geometry", MODEL, &[]);
     assert!(!result.status.success());
     let error = String::from_utf8_lossy(&result.stderr);
     assert!(

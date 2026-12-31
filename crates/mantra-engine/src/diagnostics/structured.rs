@@ -1,20 +1,27 @@
-//! The reports of plans with an occasion-, period- or group-level random effect.
+//! The reports of plans with an occasion-, period- or group-level random effect: the sections every
+//! report has, from each unit's joint conditional mode, and the shrinkage of the effects above and
+//! below the subject.
 
-use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
+use std::collections::BTreeMap;
+
+use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 
-use super::residuals::refuse_subject_scored;
+use super::availability::Availability;
+use super::joined::{settle, Beside, Joined, Request};
+use super::single_level::DEFAULT_SEED;
+use super::units::{Tiers, Unit};
 use super::{
-    DiagnosticsProvenance, EpsilonShrinkage, EvaluationFailures, PopulationDiagnostics,
-    SubjectEvaluationFailure, DIAGNOSTICS_REPORT_SCHEMA,
+    DiagnosticsConfig, GroupTierShrinkage, PopulationDiagnostics, SubjectEvaluationFailure,
 };
 use crate::group_occasion_population::GroupFailure;
+use crate::occasion_population::{OccasionPopulationEvaluation, OccasionSubjectOutcome};
 
 /// The subjects of `groups` as failures of this report: a group's joint evaluation loses all of
 /// its members together.
-fn group_failures(evaluated: usize, groups: &[GroupFailure]) -> Option<EvaluationFailures> {
-    let subjects: Vec<_> = groups
+fn group_failures(groups: &[GroupFailure]) -> Vec<SubjectEvaluationFailure> {
+    groups
         .iter()
         .flat_map(|group| {
             group
@@ -27,56 +34,74 @@ fn group_failures(evaluated: usize, groups: &[GroupFailure]) -> Option<Evaluatio
                     reason: group.message.clone(),
                 })
         })
-        .collect();
-    EvaluationFailures::of(evaluated + subjects.len(), subjects)
+        .collect()
 }
 
-/// The failed subjects of an occasion-level evaluation.
-fn occasion_failures(
-    evaluation: &crate::occasion_population::OccasionPopulationEvaluation,
-) -> Option<EvaluationFailures> {
-    use crate::occasion_population::OccasionSubjectOutcome;
-    let subjects = evaluation
-        .subjects
-        .iter()
-        .filter_map(|outcome| match outcome {
-            OccasionSubjectOutcome::Failed(failure) => Some(SubjectEvaluationFailure {
-                subject: failure.subject.clone(),
-                group: None,
-                stage: None,
-                reason: failure.message.clone(),
-            }),
-            OccasionSubjectOutcome::Evaluated(_) => None,
-        })
-        .collect();
-    EvaluationFailures::of(evaluation.subjects.len(), subjects)
+/// The report of the evaluated `units`, by subject, with the shrinkage reports of the other tiers
+/// in `beside`. `enable_shash` is the request document's; one in `config` takes its place.
+fn report(
+    model: &ExecutableModelPlan,
+    model_hash: &str,
+    units: &[Unit<'_>],
+    policy: &RuntimePolicy,
+    config: &DiagnosticsConfig,
+    enable_shash: Option<bool>,
+    mut beside: Beside,
+) -> Result<PopulationDiagnostics> {
+    let config = DiagnosticsConfig {
+        enable_shash: config.enable_shash.or(enable_shash),
+        ..config.clone()
+    };
+    let available = Availability::of(model);
+    available.check_request(model, &config)?;
+    let request = Request {
+        policy,
+        config: &config,
+        seed: config.npde_seed.unwrap_or(DEFAULT_SEED),
+        available,
+    };
+    let evaluated: usize = units.iter().map(|unit| unit.members.len()).sum();
+    beside.total_subjects = evaluated + beside.failures.len();
+    let axis = if model.group_chain.is_empty() {
+        mantra_exec::Axis::Subject
+    } else {
+        mantra_exec::Axis::Group
+    };
+    let outcomes = mantra_exec::map(axis, units, |unit| unit.sections(model, &request));
+    let mut sections: Vec<_> = settle(
+        outcomes,
+        |index| {
+            let unit = &units[index];
+            (
+                unit.group.map(str::to_string),
+                unit.members.iter().map(|m| m.subject.clone()).collect(),
+            )
+        },
+        policy,
+        &mut beside.failures,
+    )?
+    .into_iter()
+    .flatten()
+    .collect();
+    sections.sort_by(|left, right| left.diagnostic.subject.cmp(&right.diagnostic.subject));
+    let run_shash = config.enable_shash.unwrap_or(sections.len() >= 10);
+    Ok(Joined::of(model, sections, None, run_shash, &request)?
+        .into_report(model, model_hash, &request, beside))
 }
 
-/// Computes occasion-level kappa shrinkage/EBE diagnostics for a model with an occasion-level
-/// random-effect block (issue #52 Stage 4), embedded in the same [`PopulationDiagnostics`] report
-/// shape [`compute_population_diagnostics`] returns for an eta-only model.
-///
-/// The eta-level sections (`eta_shrinkage`, `residuals`, `subjects`, `variability`,
-/// `epsilon_shrinkage`) are left empty/placeholder here, never fabricated as real zeros —
-/// `eta_level_diagnostics_computed: false` states this explicitly. Every occasion-block model also
-/// carries exactly one subject-level block (`ExecutableModelPlan::compile()` requires it), so
-/// building the real joint eta+kappa CWRES/leverage/NPDE formulas is possible in principle — the
-/// sensitivity substrate exists
-/// (`crate::occasion_execution::simulate_subject_occasion_aware_with_second_order_sensitivities`,
-/// `crate::occasion_execution::conditional_nll_occasion_aware_joint_gradient_hessian`) — but
-/// assembling the joint `V = J_eta Ω J_eta^T + J_kappa Π J_kappa^T + Σ` residual formula and an
-/// NPDE simulator that also draws kappa is a new diagnostics algorithm, not schema/CLI wiring, and
-/// stays out of scope here (the same judgment already applied to `fit_rtr`'s still-unwired
-/// Π-metric).
+/// The report of a plan with an occasion-level block (issue #52 Stage 4, issue #512): the sections
+/// [`super::compute_population_diagnostics`] gives an eta-only plan, linearized in each subject's
+/// own and occasions' effects together, and the occasion effects' shrinkage in `kappa_shrinkage`.
+#[allow(clippy::too_many_arguments)]
 pub fn compute_population_diagnostics_for_occasion_block(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     model_hash: &str,
-    occasion_evaluation: &crate::occasion_population::OccasionPopulationEvaluation,
+    occasion_evaluation: &OccasionPopulationEvaluation,
     request: &crate::occasion_diagnostics::OccasionDiagnosticsRequest,
-    generic_ode_solver: GenericOdeSolverPolicy,
+    policy: &RuntimePolicy,
+    config: &DiagnosticsConfig,
 ) -> Result<PopulationDiagnostics> {
-    refuse_subject_scored(model, "compute_population_diagnostics_for_occasion_block")?;
     if model.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "compute_population_diagnostics_for_occasion_block needs an occasion-level block \
@@ -93,78 +118,75 @@ pub fn compute_population_diagnostics_for_occasion_block(
             model_hash,
             occasion_evaluation,
             &request.candidates,
-            generic_ode_solver,
-            request.enable_shash,
+            policy.generic_ode_solver,
+            config.enable_shash.or(request.enable_shash),
             None,
         )?;
     if !request.include_subject_detail {
         report.subjects.clear();
     }
 
-    let provenance = DiagnosticsProvenance {
-        cwres_linearization: "not computed for an occasion-level model (issue #52 Stage 4); see \
-                              eta_level_diagnostics_computed"
-            .into(),
-        npde_replicates: None,
-        npde_seed: None,
-        shrinkage_definition:
-            "eta-level sections not computed for this occasion-block model; see kappa_shrinkage \
-             and eta_level_diagnostics_computed (issue #52 Stage 4)"
-                .into(),
-        geometry_metric: "not computed for an occasion-level model (issue #52 Stage 4)".into(),
-        residual_definitions: None,
-    };
-
-    Ok(PopulationDiagnostics {
-        schema_version: DIAGNOSTICS_REPORT_SCHEMA.into(),
-        model_id: model.model.id.0.clone(),
-        model_hash: model_hash.into(),
-        eta_shrinkage: Vec::new(),
-        // Not computed for an occasion-level model (see this function's doc comment) — `NaN`
-        // rather than `0.0` so a consumer that ignores `eta_level_diagnostics_computed` cannot
-        // mistake this for a measured "no shrinkage" result; `observation_count: 0` is the one
-        // honestly true value here (no eta-level residual pass ran).
-        epsilon_shrinkage: EpsilonShrinkage {
-            sd_shrinkage_fraction: f64::NAN,
-            sd_shrinkage_percent: f64::NAN,
-            sd_iwres: f64::NAN,
-            sd_npde: None,
-            observation_count: 0,
-            by_endpoint: Vec::new(),
+    let population = crate::geometric::with_curve_knots(&model.model, population)?;
+    let subjects: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+    let mut units = Vec::new();
+    let mut failures = Vec::new();
+    for outcome in &occasion_evaluation.subjects {
+        match outcome {
+            OccasionSubjectOutcome::Evaluated(evaluation) => {
+                let subject = subjects.get(&evaluation.subject).copied().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "the evaluation has subject {}, which the events do not",
+                        evaluation.subject.0
+                    ))
+                })?;
+                units.push(Unit {
+                    group: None,
+                    members: vec![subject],
+                    schedules: vec![crate::occasions::build_subject_schedules_with_period(
+                        model, subject,
+                    )?],
+                    mode: &evaluation.mode,
+                    posterior_variance: &evaluation.posterior_variance,
+                    tiers: None,
+                });
+            }
+            OccasionSubjectOutcome::Failed(failure) => failures.push(SubjectEvaluationFailure {
+                subject: failure.subject.clone(),
+                group: None,
+                stage: None,
+                reason: failure.message.clone(),
+            }),
+        }
+    }
+    self::report(
+        model,
+        model_hash,
+        &units,
+        policy,
+        config,
+        request.enable_shash,
+        Beside {
+            failures,
+            kappa_shrinkage: Some(report),
+            ..Default::default()
         },
-        subjects: Vec::new(),
-        residuals: Vec::new(),
-        provenance,
-        unavailable_residuals: Vec::new(),
-        variability: Vec::new(),
-        unavailable_variability: Vec::new(),
-        unavailable_sections: Vec::new(),
-        evaluation_failures: occasion_failures(occasion_evaluation),
-        kappa_shrinkage: Some(report),
-        // This function only ever runs on a model with no group-level block (the CLI's own
-        // dispatch routes a group-bearing occasion model to
-        // `compute_population_diagnostics_for_group_occasion_block` instead) — structurally
-        // inapplicable here, not merely uncomputed.
-        kappa_group_shrinkage: None,
-        eta_level_diagnostics_computed: false,
-        // `iov_lumped` and an occasion-level block are mutually exclusive on one compiled model
-        // (issue #183 RQ-b); this path only ever runs on an occasion-block model.
-        iov_lumped_groups: Vec::new(),
-        latent_effects: Vec::new(),
-    })
+    )
 }
 
-/// Computes group-level kappa shrinkage/EBE diagnostics for a model with a group-level random-
-/// effect block and no occasion-level block (issue #81 axis 1 item C, phase C-xv), embedded in the
-/// same [`PopulationDiagnostics`] report shape [`compute_population_diagnostics`] returns for an
-/// eta-only model — mirroring [`compute_population_diagnostics_for_occasion_block`]'s own contract
-/// one tier over: the eta-level sections are left empty/placeholder, never fabricated, with
-/// `eta_level_diagnostics_computed: false` stating this explicitly.
+/// The report of a plan with a group-level block and no occasion-level one (issue #81 axis 1,
+/// issue #512): the sections of an eta-only plan, linearized in the effects of a group and of all
+/// its members together, and the group effects' shrinkage in `kappa_group_shrinkage`.
 pub fn compute_population_diagnostics_for_group_block(
     model: &ExecutableModelPlan,
     model_hash: &str,
     group_evaluation: &crate::group_occasion_population::GroupPopulationEvaluation,
     request: &crate::group_diagnostics::GroupDiagnosticsRequest,
+    policy: &RuntimePolicy,
+    config: &DiagnosticsConfig,
 ) -> Result<PopulationDiagnostics> {
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
@@ -186,7 +208,7 @@ pub fn compute_population_diagnostics_for_group_block(
         .groups
         .iter()
         .map(|group| {
-            let solver = GenericOdeSolverPolicy::default();
+            let solver = policy.generic_ode_solver;
             let fisher_block: Box<dyn Fn() -> Result<Vec<Vec<f64>>>> = if compute_geometry_first {
                 let members = group.members.clone();
                 let mode = group.mode.clone();
@@ -221,7 +243,7 @@ pub fn compute_population_diagnostics_for_group_block(
             Ok(crate::group_diagnostics::GroupModeInput {
                 group_label: group.group_label.clone(),
                 member_subjects: group.members.iter().map(|s| s.subject.clone()).collect(),
-                informativeness: group_informativeness(&group.members),
+                informativeness: group_informativeness(group.members.iter()),
                 kappa_group: group.mode[..group_dimension].to_vec(),
                 kappa_group_posterior_variance: group.posterior_variance[..group_dimension]
                     .to_vec(),
@@ -242,61 +264,144 @@ pub fn compute_population_diagnostics_for_group_block(
         report.groups.clear();
     }
 
-    let provenance = DiagnosticsProvenance {
-        cwres_linearization: "not computed for a group-level model (issue #81 axis 1 item C, \
-                              phase C-xv); see eta_level_diagnostics_computed"
-            .into(),
-        npde_replicates: None,
-        npde_seed: None,
-        shrinkage_definition: "eta-level sections not computed for this group-block model; see \
-             kappa_group_shrinkage and eta_level_diagnostics_computed (issue #81 axis 1 item C, \
-             phase C-xv)"
-            .into(),
-        geometry_metric: "not computed for a group-level model (issue #81 axis 1 item C, phase \
-                          C-xv)"
-            .into(),
-        residual_definitions: None,
-    };
-
-    Ok(PopulationDiagnostics {
-        schema_version: DIAGNOSTICS_REPORT_SCHEMA.into(),
-        model_id: model.model.id.0.clone(),
-        model_hash: model_hash.into(),
-        eta_shrinkage: Vec::new(),
-        epsilon_shrinkage: EpsilonShrinkage {
-            sd_shrinkage_fraction: f64::NAN,
-            sd_shrinkage_percent: f64::NAN,
-            sd_iwres: f64::NAN,
-            sd_npde: None,
-            observation_count: 0,
-            by_endpoint: Vec::new(),
+    let units: Vec<Unit<'_>> = group_evaluation
+        .groups
+        .iter()
+        .map(|group| Unit {
+            group: Some(&group.group_label),
+            members: group.members.iter().collect(),
+            schedules: Vec::new(),
+            mode: &group.mode,
+            posterior_variance: &group.posterior_variance,
+            tiers: None,
+        })
+        .collect();
+    self::report(
+        model,
+        model_hash,
+        &units,
+        policy,
+        config,
+        None,
+        Beside {
+            failures: group_failures(&group_evaluation.failures),
+            kappa_group_shrinkage: Some(report),
+            ..Default::default()
         },
-        subjects: Vec::new(),
-        residuals: Vec::new(),
-        provenance,
-        unavailable_residuals: Vec::new(),
-        variability: Vec::new(),
-        unavailable_variability: Vec::new(),
-        unavailable_sections: Vec::new(),
-        evaluation_failures: group_failures(
-            group_evaluation
-                .groups
-                .iter()
-                .map(|g| g.members.len())
-                .sum(),
-            &group_evaluation.failures,
-        ),
-        kappa_shrinkage: None,
-        kappa_group_shrinkage: Some(report),
-        eta_level_diagnostics_computed: false,
-        iov_lumped_groups: Vec::new(),
-        latent_effects: Vec::new(),
-    })
+    )
 }
 
-/// Computes both tiers' shrinkage/EBE diagnostics for a group+occasion(+period) model (issue #81
-/// axis 1 item C, phase C-xv), embedded in the same [`PopulationDiagnostics`] report shape. The
-/// occasion-tier report (`kappa_shrinkage`) is built by slicing each group member's own `[eta;
+/// The report of a plan with nested group tiers (issue #512): the sections of
+/// [`compute_population_diagnostics_for_group_block`] from each top-level unit's joint mode, and one
+/// group shrinkage report per tier in `group_tier_shrinkage`.
+pub fn compute_population_diagnostics_for_group_chain(
+    model: &ExecutableModelPlan,
+    model_hash: &str,
+    evaluation: &crate::group_occasion_population::GroupChainPopulationEvaluation,
+    request: &crate::group_diagnostics::GroupDiagnosticsRequest,
+    policy: &RuntimePolicy,
+    config: &DiagnosticsConfig,
+) -> Result<PopulationDiagnostics> {
+    request.validate()?;
+    let paths = &evaluation.membership.subject_group_path;
+    let mut group_tier_shrinkage = Vec::with_capacity(model.group_chain.len());
+    for (tier, block) in model.group_chain.iter().enumerate() {
+        let dimension = block.group_effect_ids.len();
+        let mut inputs = Vec::new();
+        for unit in &evaluation.units {
+            for ((at, label), start) in &unit.unit.offsets {
+                if *at != tier {
+                    continue;
+                }
+                let members = || {
+                    unit.members
+                        .iter()
+                        .filter(|member| paths[&member.subject][tier] == *label)
+                };
+                let places = *start..*start + dimension;
+                let block_places = places.clone();
+                inputs.push(crate::group_diagnostics::GroupModeInput {
+                    group_label: label.clone(),
+                    member_subjects: members().map(|member| member.subject.clone()).collect(),
+                    informativeness: group_informativeness(members()),
+                    kappa_group: unit.mode[places.clone()].to_vec(),
+                    kappa_group_posterior_variance: unit.posterior_variance[places].to_vec(),
+                    converged: unit.converged,
+                    fisher_information_kappa_g_block: Box::new(move || {
+                        let members: Vec<&SubjectEvents> = unit.members.iter().collect();
+                        let (_, _, hessian) =
+                            crate::group_chain_execution::group_chain_full_joint_gradient_hessian(
+                                model,
+                                &unit.unit,
+                                paths,
+                                &members,
+                                &unit.mode,
+                                policy.generic_ode_solver,
+                            )?;
+                        let prefix =
+                            model.fixed_parameter_ids.len() + model.residual_parameter_count();
+                        Ok(block_places
+                            .clone()
+                            .map(|a| {
+                                block_places
+                                    .clone()
+                                    .map(|b| hessian[prefix + a][prefix + b])
+                                    .collect()
+                            })
+                            .collect())
+                    }),
+                });
+            }
+        }
+        let mut report = crate::group_diagnostics::compute_group_population_diagnostics(
+            model_hash,
+            dimension,
+            &block.group_effect_ids,
+            &block.sigma_group,
+            inputs,
+            &request.candidates,
+        )?;
+        if !request.include_group_detail {
+            report.groups.clear();
+        }
+        group_tier_shrinkage.push(GroupTierShrinkage {
+            covariate: block.covariate.clone(),
+            shrinkage: report,
+        });
+    }
+    let units: Vec<Unit<'_>> = evaluation
+        .units
+        .iter()
+        .map(|unit| Unit {
+            group: Some(&unit.unit.root_label),
+            members: unit.members.iter().collect(),
+            schedules: Vec::new(),
+            mode: &unit.mode,
+            posterior_variance: &unit.posterior_variance,
+            tiers: Some(Tiers {
+                layout: &unit.unit,
+                membership: &evaluation.membership,
+            }),
+        })
+        .collect();
+    self::report(
+        model,
+        model_hash,
+        &units,
+        policy,
+        config,
+        None,
+        Beside {
+            failures: group_failures(&evaluation.failures),
+            group_tier_shrinkage,
+            ..Default::default()
+        },
+    )
+}
+
+/// The report of a plan with a group-level and an occasion-level block (issue #81 axis 1, issue
+/// #512): the sections of an eta-only plan, linearized in the effects of a group, of all its members
+/// and of their occasions together, and both other tiers' shrinkage. The occasion-tier report (`kappa_shrinkage`) is built by slicing each group member's own `[eta;
 /// kappa_by_occasion(; period_by_occasion)]` sub-vector out of the group's joint mode/posterior
 /// variance and feeding it through
 /// [`crate::occasion_diagnostics::compute_occasion_population_diagnostics_with_shape`] — the same
@@ -314,12 +419,10 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
     model_hash: &str,
     evaluation: &crate::group_occasion_population::GroupOccasionPopulationEvaluation,
     request: &crate::group_diagnostics::GroupOccasionDiagnosticsRequest,
-    generic_ode_solver: GenericOdeSolverPolicy,
+    policy: &RuntimePolicy,
+    config: &DiagnosticsConfig,
 ) -> Result<PopulationDiagnostics> {
-    refuse_subject_scored(
-        model,
-        "compute_population_diagnostics_for_group_occasion_block",
-    )?;
+    let generic_ode_solver: GenericOdeSolverPolicy = policy.generic_ode_solver;
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "compute_population_diagnostics_for_group_occasion_block needs a group-level block"
@@ -358,36 +461,34 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         let mode = group.mode[offset..offset + width].to_vec();
         let posterior_variance = group.posterior_variance[offset..offset + width].to_vec();
         let (occasion_schedule, _) = &group.schedules[*member_idx];
-        occasion_subjects.push(
-            crate::occasion_population::OccasionSubjectOutcome::Evaluated(Box::new(
-                crate::occasion_population::OccasionSubjectEvaluation {
-                    subject: subject.clone(),
-                    group_count: occasion_schedule.group_count(),
-                    mode,
-                    posterior_variance,
-                    // The group hub's own joint Newton mode search screens/marginalizes nothing (see
-                    // `crate::group_diagnostics`'s own module doc comment) — every coordinate here was
-                    // freely searched, exactly like a plain `JointLaplace` occasion-only evaluation.
-                    kappa_coordinate_provenance: vec![
+        occasion_subjects.push(OccasionSubjectOutcome::Evaluated(Box::new(
+            crate::occasion_population::OccasionSubjectEvaluation {
+                subject: subject.clone(),
+                group_count: occasion_schedule.group_count(),
+                mode,
+                posterior_variance,
+                // The group hub's own joint Newton mode search screens/marginalizes nothing (see
+                // `crate::group_diagnostics`'s own module doc comment) — every coordinate here was
+                // freely searched, exactly like a plain `JointLaplace` occasion-only evaluation.
+                kappa_coordinate_provenance: vec![
                     crate::occasion_execution::KappaCoordinateProvenance::Estimated;
                     width
                 ],
-                    // Not read by `compute_occasion_population_diagnostics_with_shape` (it only
-                    // consults `mode`/`posterior_variance`/`kappa_coordinate_provenance` and
-                    // independently rebuilds each subject's own schedule) — placeholders, not
-                    // meaningful quantities for this composed report.
-                    conditional_nll: 0.0,
-                    laplace_nll: 0.0,
-                    hessian_log_determinant: None,
-                    iterations: 0,
-                    converged: group.converged,
-                    composed: None,
-                    objective_decomposition: None,
-                },
-            )),
-        );
+                // Not read by `compute_occasion_population_diagnostics_with_shape` (it only
+                // consults `mode`/`posterior_variance`/`kappa_coordinate_provenance` and
+                // independently rebuilds each subject's own schedule) — placeholders, not
+                // meaningful quantities for this composed report.
+                conditional_nll: 0.0,
+                laplace_nll: 0.0,
+                hessian_log_determinant: None,
+                iterations: 0,
+                converged: group.converged,
+                composed: None,
+                objective_decomposition: None,
+            },
+        )));
     }
-    let synthetic_evaluation = crate::occasion_population::OccasionPopulationEvaluation {
+    let synthetic_evaluation = OccasionPopulationEvaluation {
         objective: None,
         total_subjects: occasion_subjects.len(),
         evaluated_subjects: occasion_subjects.len(),
@@ -473,7 +574,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
             &synthetic_evaluation,
             &request.occasion_candidates,
             generic_ode_solver,
-            request.enable_shash,
+            config.enable_shash.or(request.enable_shash),
             occasion_fisher_overrides.as_ref(),
         )?;
     if !request.include_subject_detail {
@@ -527,7 +628,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
             Ok(crate::group_diagnostics::GroupModeInput {
                 group_label: group.group_label.clone(),
                 member_subjects: group.members.iter().map(|s| s.subject.clone()).collect(),
-                informativeness: group_informativeness(&group.members),
+                informativeness: group_informativeness(group.members.iter()),
                 kappa_group: group.mode[..group_dimension].to_vec(),
                 kappa_group_posterior_variance: group.posterior_variance[..group_dimension]
                     .to_vec(),
@@ -548,66 +649,49 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         group_report.groups.clear();
     }
 
-    let provenance = DiagnosticsProvenance {
-        cwres_linearization: "not computed for a group+occasion model (issue #81 axis 1 item C, \
-                              phase C-xv); see eta_level_diagnostics_computed"
-            .into(),
-        npde_replicates: None,
-        npde_seed: None,
-        shrinkage_definition:
-            "eta-level sections not computed for this group+occasion model; see kappa_shrinkage, \
-             kappa_group_shrinkage, and eta_level_diagnostics_computed (issue #81 axis 1 item C, \
-             phase C-xv)"
-                .into(),
-        geometry_metric: "not computed for a group+occasion model (issue #81 axis 1 item C, \
-                          phase C-xv)"
-            .into(),
-        residual_definitions: None,
-    };
-
-    Ok(PopulationDiagnostics {
-        schema_version: DIAGNOSTICS_REPORT_SCHEMA.into(),
-        model_id: model.model.id.0.clone(),
-        model_hash: model_hash.into(),
-        eta_shrinkage: Vec::new(),
-        epsilon_shrinkage: EpsilonShrinkage {
-            sd_shrinkage_fraction: f64::NAN,
-            sd_shrinkage_percent: f64::NAN,
-            sd_iwres: f64::NAN,
-            sd_npde: None,
-            observation_count: 0,
-            by_endpoint: Vec::new(),
+    let units: Vec<Unit<'_>> = evaluation
+        .groups
+        .iter()
+        .map(|group| Unit {
+            group: Some(&group.group_label),
+            members: group.members.iter().collect(),
+            schedules: group.schedules.clone(),
+            mode: &group.mode,
+            posterior_variance: &group.posterior_variance,
+            tiers: None,
+        })
+        .collect();
+    self::report(
+        model,
+        model_hash,
+        &units,
+        policy,
+        config,
+        request.enable_shash,
+        Beside {
+            failures: group_failures(&evaluation.failures),
+            kappa_shrinkage: Some(occasion_report),
+            kappa_group_shrinkage: Some(group_report),
+            ..Default::default()
         },
-        subjects: Vec::new(),
-        residuals: Vec::new(),
-        provenance,
-        unavailable_residuals: Vec::new(),
-        variability: Vec::new(),
-        unavailable_variability: Vec::new(),
-        unavailable_sections: Vec::new(),
-        evaluation_failures: group_failures(
-            evaluation.groups.iter().map(|g| g.members.len()).sum(),
-            &evaluation.failures,
-        ),
-        kappa_shrinkage: Some(occasion_report),
-        kappa_group_shrinkage: Some(group_report),
-        eta_level_diagnostics_computed: false,
-        iov_lumped_groups: Vec::new(),
-        latent_effects: Vec::new(),
-    })
+    )
 }
 
-/// Whether any of `members` has an included (observed or censored) record at all
+/// Whether any of `members` has an included (observed, censored or aggregate) record at all
 /// ([`crate::group_diagnostics::GroupInformativeness`]'s own two-state contract — see that
 /// module's doc comment for why the occasion tier's three-state key does not translate).
-fn group_informativeness(
-    members: &[SubjectEvents],
+fn group_informativeness<'a>(
+    mut members: impl Iterator<Item = &'a SubjectEvents>,
 ) -> crate::group_diagnostics::GroupInformativeness {
-    let any_observed = members.iter().any(|subject| {
-        subject
-            .events
-            .iter()
-            .any(|record| matches!(record.event, mantra_data::EventKind::Observation { .. }))
+    let any_observed = members.any(|subject| {
+        subject.events.iter().any(|record| {
+            matches!(
+                record.event,
+                EventKind::Observation { .. }
+                    | EventKind::CensoredObservation { .. }
+                    | EventKind::AggregateObservation { .. }
+            )
+        })
     });
     if any_observed {
         crate::group_diagnostics::GroupInformativeness::DirectlyObserved

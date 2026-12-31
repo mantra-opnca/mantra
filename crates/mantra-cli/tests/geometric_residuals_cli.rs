@@ -91,14 +91,24 @@ fn a_model_with_the_law_is_fitted_and_measured_at_its_estimates() {
         assert!((0.0..=1.0).contains(&probability));
     }
 
+    // Issue #512: the diagnostics carry the same measurements, record by record, and say which
+    // residuals the law has none of.
+    let diagnostics = json(&["diagnostics", &model, EVENTS]);
+    let section = &diagnostics["geometric_distance"][0];
+    assert_eq!(section["records"], at_start["records"]);
+    assert_eq!(section["counts"], at_start["counts"]);
+    assert_eq!(diagnostics["residuals"].as_array().unwrap().len(), 64);
+    assert!(diagnostics["unavailable_sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| entry["section"] == "residuals"
+            && entry["supported_command"] == "mantra geometric-residuals MODEL EVENTS REQUEST"));
     // A command that cannot carry the law says so by name.
-    let refused = mantra(&["diagnostics", &model, EVENTS]);
+    let refused = mantra(&["information", &model, EVENTS]);
     assert!(!refused.status.success());
     let message = stderr(&refused);
-    assert!(
-        message.contains("a geometric_distance likelihood"),
-        "{message}"
-    );
+    assert!(message.contains("a geometric_distance"), "{message}");
     fs::remove_dir_all(&dir).unwrap();
 }
 

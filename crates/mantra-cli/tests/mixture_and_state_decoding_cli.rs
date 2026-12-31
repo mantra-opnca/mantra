@@ -299,6 +299,61 @@ fn decode_seed_moves_only_the_randomised_pseudo_residuals() {
     let _ = fs::remove_dir_all(dir);
 }
 
+/// Issue #512: a subject of a mixture has a mode and a curve in each class and none of its own, so a
+/// command that runs a subject once says that, and names the commands that take the classes.
+#[test]
+fn a_command_that_runs_a_subject_once_refuses_a_mixture_by_name() {
+    let dir = scratch("once");
+    let write = |name: &str, value: Value| {
+        let path = dir.join(name);
+        fs::write(&path, value.to_string()).unwrap();
+        path.to_str().unwrap().to_string()
+    };
+    let window = serde_json::json!({"start": 0.0, "end": 12.0});
+    let metrics = write(
+        "metrics.json",
+        serde_json::json!({
+            "schema_version": "mantra.derived-metric-request/v1alpha1",
+            "target": {"endpoint": "DV"},
+            "trajectory": {"kind": "continuous_prediction", "window": window,
+                "event_side": "after", "end_event_side": "before"},
+            "metrics": [{"id": "maximum", "kind": "maximum"}],
+            "population": {"kind": "typical"},
+        }),
+    );
+    let outputs = write(
+        "outputs.json",
+        serde_json::json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": {"kind": "typical_for_subject"},
+            "schedule": {"kind": "times", "values": [4.0], "event_side": "after"},
+            "row_quantities": [{"id": "prediction",
+                "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}],
+        }),
+    );
+    for (command, request) in [("metrics", &metrics), ("outputs", &outputs)] {
+        let stderr = failure_of(&[command, MIXTURE_MODEL, ORAL_EVENTS, request]);
+        assert!(
+            stderr.contains("a curve in each class") && stderr.contains("mantra diagnostics"),
+            "{stderr}"
+        );
+        assert!(!stderr.contains("__"), "{stderr}");
+    }
+
+    let mut mixed = read_json(root().join(HMM_MODEL));
+    mixed["scientific_model"]["population_mixture"] = serde_json::json!({
+        "id": "KIND", "classes": [{"id": "A"}, {"id": "B"}],
+        "weights": {"kind": "fixed", "values": [0.5, 0.5]},
+    });
+    let mixed = write("mixed.json", mixed);
+    let stderr = failure_of(&["decode", &mixed, HMM_EVENTS]);
+    assert!(
+        stderr.contains("mantra diagnostics MODEL EVENTS"),
+        "{stderr}"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn decode_refuses_a_model_without_a_hidden_chain_and_a_fit_result_that_is_not_one() {
     let stderr = failure_of(&[

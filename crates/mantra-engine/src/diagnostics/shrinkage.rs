@@ -6,7 +6,29 @@ use super::{EndpointEpsilonShrinkage, EpsilonShrinkage, EtaShrinkage};
 
 /// The mean of `values` and their sample variance, each `NaN` where there are too few values to
 /// have one (issue #512).
-fn mean_and_variance(values: &[f64]) -> (f64, f64) {
+///
+/// With `weights`, one per value, the mean is the weighted one and the variance the
+/// reliability-weighted one, `sum w (v - m)^2 / (V1 - V2 / V1)` with `V1 = sum w` and
+/// `V2 = sum w^2`: the sample variance at equal weights, whatever they are. It has none where the
+/// weights amount to fewer than two values, `V1^2 / V2 < 2`.
+pub(super) fn mean_and_variance(values: &[f64], weights: Option<&[f64]>) -> (f64, f64) {
+    if let Some(weights) = weights {
+        let total: f64 = weights.iter().sum();
+        let squares: f64 = weights.iter().map(|w| w * w).sum();
+        if total <= 0.0 {
+            return (f64::NAN, f64::NAN);
+        }
+        let of = |f: &dyn Fn(f64) -> f64| -> f64 {
+            values.iter().zip(weights).map(|(&v, w)| w * f(v)).sum()
+        };
+        let mean = of(&|v| v) / total;
+        // Two equal weights amount to exactly two values, but for rounding.
+        if total * total / squares < 2.0 - 1e-9 {
+            return (mean, f64::NAN);
+        }
+        let variance = of(&|v| (v - mean).powi(2)) / (total - squares / total);
+        return (mean, variance);
+    }
     let n = values.len() as f64;
     if values.is_empty() {
         return (f64::NAN, f64::NAN);
@@ -25,40 +47,38 @@ fn mean_and_variance(values: &[f64]) -> (f64, f64) {
 }
 
 /// One row per subject-level random effect: the estimates' spread over the evaluated subjects
-/// against `model`'s Omega, and the mean of the individual posterior shrinkages. `etas` and
-/// `posterior_variances` are one vector per subject.
+/// against `model`'s Omega, and the mean of the individual posterior shrinkages. An effect whose
+/// variance is zero has no shrinkage. With `weights`, each subject weighs its own. `etas` and
+/// `posterior_variances` are one vector per subject, each weighing one or its own of `weights`.
+/// An effect of variance zero has no shrinkage.
 pub(super) fn eta_shrinkage(
     model: &ExecutableModelPlan,
     etas: &[Vec<f64>],
     posterior_variances: &[Vec<f64>],
+    weights: Option<&[f64]>,
     run_shash: bool,
 ) -> Vec<EtaShrinkage> {
-    let subjects = etas.len() as f64;
     (0..model.eta_dimension())
         .map(|k| {
             let name = model.eta_ids[k].0.clone();
             let omega_k = model.omega[k][k];
             let population_sd = omega_k.sqrt();
             let ebes: Vec<f64> = etas.iter().map(|eta| eta[k]).collect();
-            let (empirical_mean, variance) = mean_and_variance(&ebes);
+            let (empirical_mean, variance) = mean_and_variance(&ebes, weights);
             let empirical_sd = variance.sqrt();
-            let sd_fraction = if population_sd > 0.0 {
-                1.0 - empirical_sd / population_sd
-            } else {
-                0.0
+            // Against a variance of zero there is no fraction to take.
+            let of_prior = |ratio: f64| {
+                if omega_k > 0.0 {
+                    1.0 - ratio
+                } else {
+                    f64::NAN
+                }
             };
-            let var_fraction = if omega_k > 0.0 {
-                1.0 - variance / omega_k
-            } else {
-                0.0
-            };
-            let mean_individual = if omega_k > 0.0 {
-                let mean_posterior =
-                    posterior_variances.iter().map(|v| v[k]).sum::<f64>() / subjects;
-                (1.0 - mean_posterior / omega_k) * 100.0
-            } else {
-                0.0
-            };
+            let sd_fraction = of_prior(empirical_sd / population_sd);
+            let var_fraction = of_prior(variance / omega_k);
+            let posterior: Vec<f64> = posterior_variances.iter().map(|v| v[k]).collect();
+            let mean_individual =
+                of_prior(mean_and_variance(&posterior, weights).0 / omega_k) * 100.0;
             let (shash, shash_failure) = if run_shash && ebes.len() >= 3 {
                 match crate::variability::evaluate_shash_diagnostics(&name, &ebes) {
                     Ok(shash) => (Some(shash), None),
@@ -103,35 +123,35 @@ pub(super) fn eta_shrinkage(
 }
 
 /// The residual shrinkage of the individually weighted residuals, `(endpoint, IWRES)` in report
-/// order, pooled and by endpoint.
+/// order with a weight each or none, pooled and by the endpoints whose records have one.
 pub(super) fn epsilon_shrinkage(
     model: &ExecutableModelPlan,
     iwres: &[(usize, f64)],
+    weights: Option<&[f64]>,
     npde: &[f64],
 ) -> EpsilonShrinkage {
-    let spread = |values: &[f64]| {
-        let sd = mean_and_variance(values).1.sqrt();
-        (sd, 1.0 - sd)
+    let spread = |of: &dyn Fn(usize) -> bool| {
+        let within = || iwres.iter().enumerate().filter(|(_, (e, _))| of(*e));
+        let values: Vec<f64> = within().map(|(_, &(_, value))| value).collect();
+        let weights: Option<Vec<f64>> =
+            weights.map(|weights| within().map(|(place, _)| weights[place]).collect());
+        let sd = mean_and_variance(&values, weights.as_deref()).1.sqrt();
+        (sd, 1.0 - sd, values.len())
     };
-    let pooled: Vec<f64> = iwres.iter().map(|&(_, value)| value).collect();
-    let (sd_iwres, fraction) = spread(&pooled);
+    let (sd_iwres, fraction, observation_count) = spread(&|_| true);
     let by_endpoint = if model.endpoint_count() > 1 {
         model
             .endpoints
             .iter()
             .enumerate()
+            .filter(|(_, endpoint)| !crate::hidden_markov::is_subject_scored(&endpoint.residual))
             .map(|(index, endpoint)| {
-                let values: Vec<f64> = iwres
-                    .iter()
-                    .filter(|&&(e, _)| e == index)
-                    .map(|&(_, value)| value)
-                    .collect();
-                let (sd, fraction) = spread(&values);
+                let (sd, fraction, observation_count) = spread(&|of| of == index);
                 EndpointEpsilonShrinkage {
                     endpoint: endpoint.id.clone(),
                     sd_shrinkage_percent: fraction * 100.0,
                     sd_iwres: sd,
-                    observation_count: values.len(),
+                    observation_count,
                 }
             })
             .collect()
@@ -142,8 +162,8 @@ pub(super) fn epsilon_shrinkage(
         sd_shrinkage_fraction: fraction,
         sd_shrinkage_percent: fraction * 100.0,
         sd_iwres,
-        sd_npde: (npde.len() > 1).then(|| mean_and_variance(npde).1.sqrt()),
-        observation_count: pooled.len(),
+        sd_npde: (npde.len() > 1).then(|| mean_and_variance(npde, None).1.sqrt()),
+        observation_count,
         by_endpoint,
     }
 }
