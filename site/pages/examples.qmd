@@ -1,4 +1,4 @@
-<p class="lead">Each study pairs a model with synthetic event data. Save the two files in a separate directory for each study. Run the command in that directory with <a href="installation.html">MANTRA installed</a>.</p>
+<p class="lead">Each study pairs a model with synthetic event data. Save the two files in a separate directory for each study. Run the command in that directory with the <code>mantra</code> command (see <a href="installation.html">Installation</a>).</p>
 
 <section id="repeated-dosing">
 

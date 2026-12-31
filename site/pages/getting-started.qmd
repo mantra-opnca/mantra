@@ -1,6 +1,6 @@
 ## Download the study
 
-The [installation guide](installation.html) describes how to install the `mantra` command. Save the model and the synthetic event data in an empty directory. If you choose the ZIP file, extract it first.
+This study needs the `mantra` command. The [installation guide](installation.html) covers it for readers who choose to evaluate MANTRA. Save the model and the synthetic event data in an empty directory. If you choose the ZIP file, extract it first.
 
 {{oral-files}}
 
@@ -23,6 +23,8 @@ Open `fit.json`. The following fields come from the fit and the population evalu
 Check the top-level `converged` flag and compare the evaluated and total subject counts. Here the optimizer reaches the stopping criterion and all 24 participants contribute to the **LaplaceContinuous** objective, a Laplace approximation to the marginal negative log likelihood. A failed evaluation warrants inspecting the subject report even if the optimizer has stopped.
 
 Under `model.parameters`, the value for `CL` is approximately **3.95 L/h**. This is the typical clearance. For participant s01 the estimate is **2.99 L/h**. With a lower clearance, concentrations tend to remain higher late in the dosing interval.
+
+To see the works credited for this objective, run `mantra references LaplaceContinuous`.
 
 {{profile}}
 

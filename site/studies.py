@@ -97,6 +97,10 @@ def study(key, cli, destination):
             require(not result.get('failures') and not result.get('failed_replicates'), slug)
         for name in ('events.json', 'model.json'):
             require((work/name).read_bytes() == (destination/key/name).read_bytes(), name)
+        if key == 'oral':
+            # The page points the reader at the credited works for the fitted objective.
+            credits = subprocess.check_output([cli, 'references', 'LaplaceContinuous'], text=True)
+            require('https://doi.org/' in credits, 'method credits for LaplaceContinuous')
         print(f'Checked {slug}: {command}')
         return command, result
 

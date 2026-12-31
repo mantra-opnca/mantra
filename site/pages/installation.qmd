@@ -1,26 +1,98 @@
+The steps below are for readers who choose to evaluate MANTRA despite this warning. The command line program runs independently of R.
+
 ## Download MANTRA
 
-Choose the command line download for your operating system and processor under **Assets** on the [GitHub release page](https://github.com/mantra-opnca/mantra/releases/latest). On a Mac, choose **arm64** for Apple silicon or **x86_64** for Intel. The source archives are for building MANTRA locally.
+A release attaches one executable for each supported system to the [GitHub release page](https://github.com/mantra-opnca/mantra/releases/latest), with no archive to extract.
+
+| System | Processor | File |
+|:--|:--|:--|
+| macOS | Apple silicon | `mantra-darwin-arm64` |
+| macOS | Intel | `mantra-darwin-x64` |
+| Linux | x86-64 | `mantra-linux-x64` |
+| Linux | 64-bit Arm | `mantra-linux-arm64` |
+| Windows | x86-64 | `mantra-win32-x64.exe` |
+| Windows | 64-bit Arm | `mantra-win32-arm64.exe` |
+
+On macOS or Linux, `uname -m` names the processor: `arm64` or `aarch64` means Arm, and `x86_64` means x86-64. In Windows PowerShell, read `$env:PROCESSOR_ARCHITECTURE`, where `AMD64` means x86-64.
 
 <a class="button" href="https://github.com/mantra-opnca/mantra/releases/latest">{{download}} Get the latest release {{external}}</a>
 
-Extract the download and open a terminal in the directory containing the executable. The command line program runs independently of R.
+The release also carries `SHA256SUMS`, a list of checksums, and `manifest.json` with the signature `manifest.json.sig` for automated installers.
 
-### macOS and Linux
+## Install on macOS or Linux {#unix}
 
-Install `mantra` in your home directory and add the directory to the search path for this terminal session.
+Download the executable for your system and the checksum list into the same directory. Set `file` to the name in the table.
+
+```sh
+base=https://github.com/mantra-opnca/mantra/releases/latest/download
+file=mantra-darwin-arm64
+curl -fL -O "$base/$file" -O "$base/SHA256SUMS"
+```
+
+Check the download. On macOS, run
+
+```sh
+shasum -a 256 --ignore-missing -c SHA256SUMS
+```
+
+On Linux, run
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+The output names the file followed by `OK`. Stop if it reports anything else.
+
+The next commands copy the file into your home directory, rename it to `mantra`, make it executable and add the directory to the search path for this terminal session.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-install -m 755 ./mantra "$HOME/.local/bin/mantra"
+install -m 755 "$file" "$HOME/.local/bin/mantra"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
 To use the same location in new sessions, add the `export` line to your shell configuration file.
 
-### Windows
+### If macOS refuses to open MANTRA {#gatekeeper}
 
-Move `mantra.exe` to a permanent directory. Add that directory to the **Path** variable in your user environment variables, then open a new PowerShell window.
+The macOS executables are not notarized by Apple. A browser marks a downloaded file as quarantined, and Gatekeeper then blocks it, saying that Apple could not verify it or that the developer cannot be verified. A download made with `curl`, as above, carries no quarantine mark.
+
+If you downloaded with a browser, check the file against `SHA256SUMS` first. Then remove the mark from the installed copy.
+
+```sh
+xattr -d com.apple.quarantine "$HOME/.local/bin/mantra"
+```
+
+Alternatively, try to run the program once, open **System Settings**, choose **Privacy & Security** and select **Open Anyway**. Do this only for a file that passes the checksum.
+
+## Install on Windows {#windows}
+
+In PowerShell, download the executable and the checksum list. Set `$file` to the name in the table.
+
+```powershell
+$base = "https://github.com/mantra-opnca/mantra/releases/latest/download"
+$file = "mantra-win32-x64.exe"
+curl.exe -fLO "$base/$file"
+curl.exe -fLO "$base/SHA256SUMS"
+```
+
+Look up the checksum of the download in the list.
+
+```powershell
+$hash = (Get-FileHash $file -Algorithm SHA256).Hash
+Select-String -Path SHA256SUMS -Pattern $hash
+```
+
+The matching line names the file. Stop if nothing prints. Then move the executable to a permanent directory under the name `mantra.exe`.
+
+```powershell
+$dir = "$env:LOCALAPPDATA\Programs\mantra"
+New-Item -ItemType Directory -Force $dir
+Move-Item $file "$dir\mantra.exe"
+$env:Path += ";$dir"
+```
+
+To use the same location in new windows, add that directory to the **Path** variable in your user environment variables.
 
 ## Check the installation
 
@@ -33,9 +105,9 @@ Compare the version printed in the terminal with the release you downloaded. The
 <details>
 <summary>The shell cannot find mantra</summary>
 
-Open a terminal in the directory containing the executable. On macOS or Linux, run `./mantra --version`. In PowerShell, run `.\mantra.exe --version`.
+A message such as `command not found`, or PowerShell reporting that `mantra` is not recognized, means the directory holding the executable is not on the search path. Run the program by the full path, `"$HOME/.local/bin/mantra" --version` on macOS or Linux, or `& "$env:LOCALAPPDATA\Programs\mantra\mantra.exe" --version` in PowerShell.
 
-If the version prints, the program runs. Check that `PATH` includes the directory containing the executable. To see which copy the shell selects, use `command -v mantra` on macOS or Linux or `Get-Command mantra` in PowerShell.
+If the version prints, the program runs. Add that directory to `PATH`. To see which copy the shell selects, use `command -v mantra` on macOS or Linux or `Get-Command mantra` in PowerShell.
 
 </details>
 
@@ -51,6 +123,6 @@ cd mantra
 cargo install --locked --path crates/mantra-cli
 ```
 
-Rustup selects the toolchain specified in `rust-toolchain.toml`. [Cargo](https://doc.rust-lang.org/cargo/commands/cargo-install.html) builds the executable using the dependency versions in `Cargo.lock`. The default installation directory is `$HOME/.cargo/bin` on macOS and Linux or `$HOME\.cargo\bin` on Windows.
+The build needs no submodules. Rustup selects the toolchain specified in `rust-toolchain.toml`. [Cargo](https://doc.rust-lang.org/cargo/commands/cargo-install.html) builds the executable using the dependency versions in `Cargo.lock`. The default installation directory is `$HOME/.cargo/bin` on macOS and Linux or `$HOME\.cargo\bin` on Windows.
 
 [Check the installation](#check-the-installation) from a new terminal.

@@ -1,6 +1,6 @@
 # MANTRA website
 
-The four pages for [mantra.tools](https://mantra.tools/) introduce the command line program. The [book](https://book.mantra.tools/) publishes independently. See [issue 310](https://github.com/jprybylski/mantra/issues/310) for the scope.
+Every page carries the development warning above any installation guidance, and the build fails without it. The four pages for [mantra.tools](https://mantra.tools/) introduce the command line program. The [book](https://book.mantra.tools/) publishes independently. See [issue 310](https://github.com/jprybylski/mantra/issues/310) for the scope.
 
 ## Local build
 
@@ -29,4 +29,12 @@ Add `--online` to check the public book chapters, section anchors, draft labels,
 
 Only `site/_site/` is a Pages artifact. The build stages an explicit list of assets, the rendered pages and the study files. A failed check leaves the preceding build intact. Keep generated files out of Git.
 
-For a GitHub Actions deployment, run the locked CLI build and the site build with `--online` from a clean checkout. The public launch copy targets `mantra-opnca/mantra` and `releases/latest`. Before publishing, check those URLs without a GitHub session and verify the filenames, architecture labels and unpacking instructions against the actual release assets. The online book check excludes those launch URLs. Limit publication to the verified default-branch artifact and grant Pages deployment permissions only to the deploy job. Configure the apex domain separately from the book. No workflow or deployment credentials are included here.
+[`.github/workflows/site.yml`](../.github/workflows/site.yml) builds the CLI from the checked-out revision and then the site with `--online`, on pull requests and on pushes to `main` that touch the site, the examples or the code. Only a run on `main` uploads and deploys the artifact, so a failed build leaves the published site in place. Only the deploy job holds Pages permissions. No submodule is fetched.
+
+Settings the workflow cannot make, once for the repository:
+
+1. Under **Settings, Pages**, set the source to **GitHub Actions** and the custom domain to `mantra.tools`. A `CNAME` file has no effect with this source. The book keeps its own domain.
+2. At the DNS host, point the apex `mantra.tools` at GitHub Pages: `A` records 185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153, and `AAAA` records 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153 and 2606:50c0:8003::153. Add `www` as a `CNAME` for `mantra-opnca.github.io` if wanted. Keep the records unproxied until the certificate is issued.
+3. Enable **Enforce HTTPS** once the certificate is issued.
+
+After the first release and deployment, check signed out: the repository and `releases/latest` URLs, each file name on the installation page, the `SHA256SUMS` commands, the macOS Gatekeeper steps with a browser download, `mantra --version`, the quick start and the book links. The online check covers book links only.

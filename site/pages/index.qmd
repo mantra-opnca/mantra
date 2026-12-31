@@ -7,6 +7,8 @@
 
 Population modeling and simulation for pharmacokinetics and pharmacodynamics.
 
+{{warning}}
+
 <div class="actions">
 <a class="button" href="getting-started.html">Get started {{arrow}}</a>
 <a class="outline" href="https://book.mantra.tools/">{{book}} Read the book</a>
