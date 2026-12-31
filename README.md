@@ -1,110 +1,111 @@
-<div align="center">
-
 # MANTRA
 
-### Manifold Analysis and NLME Transport Runtime Architecture
+Manifold Analysis and NLME Transport Runtime Architecture: population pharmacokinetic and
+nonlinear mixed-effects analysis from one portable model file.
 
-**Portable population PK models · explicit information operators · manifold-aware fitting**
+[Website](https://mantra.tools) · [Book](https://book.mantra.tools) ·
+[Examples](examples/README.md) · [Releases](https://github.com/mantra-opnca/mantra/releases)
 
-Research-grade Rust core with native R bindings and machine-readable validation evidence.
+**MANTRA is still under development. Installation is not recommended.**
 
-</div>
+## Intended use
 
-## What works today
+MANTRA is research software. It has not been validated for clinical, diagnostic, regulatory or
+production decisions. The checked-in validation studies cover the cases they describe and do not
+establish that a result is accurate for another dataset or design. Verify any result you rely on
+independently. MANTRA does not claim NONMEM or FOCEI compatibility. The default population
+objective is named `LaplaceContinuous`, and it is its own approximation.
 
-MANTRA's first vertical slice runs one scientific model through simulation,
-population objective evaluation, information analysis, and fitting without rebuilding
-the model for each task.
+## Install
 
-```mermaid
-flowchart LR
-    M[Portable model package<br/>CL · V · Ka · Ω · residual error]
-    D[Canonical event data<br/>dose · observed · BLQ · missing · excluded]
-    C[Validated subject streams<br/>explicit tied-event order]
-    S[Analytical PK + forward sensitivities<br/>IV · infusion · extravascular]
-    L[Conditional eta modes<br/>damped Newton]
-    P[LaplaceContinuous<br/>population objective]
-    I[Expected information<br/>named chart and expectation]
-    F[Natural-gradient fit<br/>Euclidean comparator]
-    B[JSON run evidence<br/>status · diagnostics · hashes]
+Each [release](https://github.com/mantra-opnca/mantra/releases) has one executable per platform,
+`mantra-linux-x64`, `mantra-linux-arm64`, `mantra-darwin-x64`, `mantra-darwin-arm64`,
+`mantra-win32-x64.exe` and `mantra-win32-arm64.exe`, with `SHA256SUMS`. The
+[installation page](https://mantra.tools/installation.html) gives the steps for each system.
+The executables are not signed by Apple or Microsoft, so the operating system warns about them.
 
-    M --> C
-    D --> C
-    C --> S --> L --> P --> B
-    S --> I --> F --> B
-    P --> F
-```
-
-| Capability | Implemented contract |
-|---|---|
-| Structural model | One-compartment and mammillary linear PK (0-3 peripherals analytical, more on an inferred matrix-exponential backend); unified IV/extravascular doses; first-order, zero-order, parallel, K0KA, and K0KA* absorption; generic and specialized nonlinear kernels |
-| Sensitivities | Exact forward derivatives in compiled fixed-log and eta coordinate orders |
-| Population model | Expression-defined IIV on structural and dose-input parameters with dense SPD `Omega`; dose-input IOV remains a separate follow-up |
-| Data ingestion | Versioned long-form CSV bindings, explicit code maps, unit conversions, lineage and semantic fingerprints |
-| Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing, excluded |
-| Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation, or the opt-in `AdaptiveGaussHermiteContinuous` ([`docs/agq.md`](docs/agq.md)) |
-| Geometry | Log-positive charts, log-Cholesky SPD chart, expected-information natural direction |
-| Parameter uncertainty | Default geometric inverse-metric/delta covariance and SE/RSE; optional affine or connection-aware draws and optional dOFV qualification |
-| Diagnostics | Declared expected-information eigenspectrum, effective rank, additive contributions, weak-direction probes |
-| Interfaces | Rust API, `mantra` CLI, native `extendr` R package, and certified bounded PharmPy model-object adapter |
-| Evidence | Analytical/property tests plus checked-in JSON reports under `validation/` |
-
-## Goal and scope
-
-MANTRA is a transportable scientific runtime for NLME analysis: one portable model
-definition should support simulation, likelihood evaluation, information analysis,
-fitting, and language bindings while keeping numerical policy and dataset bindings
-explicit. The current milestone is a narrow, auditable PK vertical slice—not broad
-compatibility with established modeling languages.
-
-Validation results live with their methods and machine-readable evidence under
-[`validation/`](validation/). The built-in model's profiles, DV/IPRED/PRED plots,
-parameter recovery, and RSE are documented in
-[`validation/basic/`](validation/basic/).
-
-## Try it
+To build from source, install [rustup](https://rustup.rs) and run
 
 ```sh
-cargo run -p mantra-cli -- inspect-model fixtures/one_compartment_oral.model.json
-cargo run -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
-cargo run -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
-cargo run -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
-cargo run -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
-cargo run -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json
-# Optional draws default to 1,000 when the flag is present; dOFV evaluation remains separate.
-cargo run -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --draws --d-ofv
-cargo run -p mantra-cli -- bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output bound.events.json --report-output binding-report.json
-just check
+git clone https://github.com/mantra-opnca/mantra.git
+cd mantra
+cargo build --release --locked -p mantra-cli
 ```
 
-On Windows (issue #294), clone with Git for Windows: the repository's `.gitattributes` keeps text LF
-whatever `core.autocrlf` says, which the hashed fixtures need. Run `just` from Git Bash, so that
-`bash` is Git's and not WSL's `System32\bash.exe`. `python3` is the repository's uv environment,
-as on every platform: the justfile syncs `.venv` from `uv.lock`, puts `.venv\Scripts` first on
-`PATH` and gives it a `python3.exe` copied from its `python.exe`, so neither a machine interpreter
-nor pyenv-win's batch shim is read. The profiling examples need pprof, which samples only on unix.
-`cargo test --workspace` is meant to pass on Windows (issue #369); the tests that stand in for a
-remote site, its manager or a workspace agent with a shell script, or need a POSIX staging root,
-are compiled for unix only, each saying why. `just check` on Windows is best effort, not a gate:
-macOS (and unix generally) is where the gates are run.
+The executable is `target/release/mantra`.
 
-The scientific model hash is invariant to rebinding. Dataset bindings, analysis
-requests, and runtime policy remain detachable and independently versioned.
+## A first analysis
 
-## Repository map
+[`examples/models/one-compartment-oral`](examples/models/one-compartment-oral/README.md) holds a
+one-compartment model with first-order absorption and synthetic concentrations from 24 subjects,
+each given 100 mg. Fourteen values fall below the quantification limit and enter the likelihood
+as censored records. From the repository root:
+
+```sh
+D=examples/models/one-compartment-oral
+mantra model check $D/model.json
+mantra fit $D/model.json $D/events.json --output fit.json
+```
+
+The fit reports population clearance, volume and absorption rate constant, the covariance of the
+random effects, the residual error, the objective value, and standard errors with the name of the
+objective and the matrix they came from. The model file states the structure, the random effects and the error
+model. The event file states what was dosed and observed. Neither names an optimizer, so the same
+pair of files can also be simulated, evaluated at fixed values or analyzed for information.
+
+```sh
+mantra simulate $D/model.json $D/events.json --seed 11 --replicates 2
+mantra evaluate-population $D/model.json $D/events.json
+mantra information $D/model.json $D/events.json
+```
+
+`mantra commands` lists every command and `mantra references <name>` gives the published sources
+of a method.
+
+## What is established and what is experimental
+
+The closed-form and mammillary kernels, the ODE path, censored and dose records, and the Laplace
+objective have checks against analytical results or independent implementations under
+[`validation/`](validation/README.md). Research capabilities are labelled as such where they are
+documented and include the variational bound, Gaussian-process flow corrections, sparse-library
+effect proposals, aggregate contributions, calibrated model discrimination, compiled kernels and
+`--device cuda`.
+
+Known limits:
+
+- One structural component per model, with one or more endpoints.
+- Arbitrary user code is not accepted in a model.
+- Gating has been done on macOS. Linux and Windows are exercised by continuous integration with a
+  smaller suite, described in [`docs/ci.md`](docs/ci.md).
+
+`mantra update-check` asks whether a newer release is published. Nothing else contacts the
+network for it.
+
+## Related tools
+
+- [mantra-r](https://github.com/mantra-opnca/mantra-r), the R package.
+- [mantra-actions](https://github.com/mantra-opnca/mantra-actions), GitHub Actions for MANTRA.
+- [mantra-pharmpy](https://github.com/mantra-opnca/mantra-pharmpy), the PharmPy adapter.
+- [mantra-agents](https://github.com/mantra-opnca/mantra-agents), workspace agents and an MCP server.
+- [mantralite](https://github.com/mantra-opnca/mantralite), a smaller R interface.
+
+## Repository
 
 ```text
-crates/                  Rust scientific kernels, API, CLI, reference path
-fixtures/                Small canonical model and event inputs
-examples/                Curated model example library, regression-checked by `just examples-check`
-validation/              Analytical, event, objective, geometry, and interop evidence
-adapters/pharmpy/        Bounded certificate-producing PharmPy adapter
-bindings/r/              Private mantra-r submodule / native R frontend
-publication/             Private mantra-pub submodule / manuscript scaffold
+crates/       Rust kernels, command line, reference implementations
+fixtures/     small model and event inputs
+examples/     model example library, checked by `just examples-check`
+validation/   machine-readable validation studies
+docs/         contracts and design notes
 ```
 
-See the [model example library](examples/README.md), the [architecture note](docs/architecture.md), [validation index](validation/README.md),
-and full [scientific development specification](docs/fim_riemannian_nlme_engine_scientific_development_spec.md).
+Development uses [`just`](https://github.com/casey/just) and [uv](https://docs.astral.sh/uv/);
+`just check` is the per-change gate. A clone with `--recurse-submodules` also fetches the R
+package, the PharmPy adapter and the agents. On Windows run `just` from Git Bash, so that `bash`
+is Git's; `just check` there is best effort. See the [architecture note](docs/architecture.md) and
+the [development specification](docs/fim_riemannian_nlme_engine_scientific_development_spec.md).
 
-> MANTRA is research software. It is not validated for clinical, regulatory, or
-> production decision-making, and it does not claim NONMEM or FOCEI compatibility.
+## Citing and licence
+
+Citation metadata is in [`CITATION.cff`](CITATION.cff). Licensed under
+[Apache-2.0](LICENSE), with [third-party notices](THIRD_PARTY_NOTICES.md).

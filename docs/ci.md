@@ -1,0 +1,32 @@
+# Continuous integration and releases
+
+## What GitHub Actions runs
+
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | every pull request, and `main` | `just check` on Linux; a release build, the base crates' tests and a fit on macOS and Windows |
+| `platforms.yml` | weekly and by hand | `cargo test --workspace` on macOS, Windows and Linux arm64; the example library |
+| `release.yml` | a `vX.Y.Z` tag, or by hand | the six executables, their manifest and the release |
+
+`just validation`, `just check-heavy`, `just coverage` and the execution-invariance recipes are run
+by hand and never by GitHub Actions: they need hours, a quiet machine or a device. A green check
+is not scientific validation evidence; that is what `validation/` records.
+
+`just check-r`, `just check-agents` and `just adapter-check` cover the submodules; each
+submodule's repository runs its own workflows.
+
+## Changing `main`
+
+Every change goes through a pull request. No approval is required; a direct push is refused.
+
+## Releasing
+
+1. Set `version` in the workspace `Cargo.toml`, update `Cargo.lock`, `CITATION.cff` and add the
+   `CHANGELOG.md` section. Merge that pull request.
+2. Run `release.yml` by hand. It builds everything and leaves a draft release,
+   `rehearsal-vX.Y.Z`. Read its assets and delete it.
+3. Tag the merged commit `vX.Y.Z` and push the tag. The tag must equal the workspace version. A
+   published release is never changed; a fix is a new version.
+
+The manifest is signed with an Ed25519 key held as the `MANTRA_RELEASE_SIGNING_KEY` secret of the
+`release` environment. Its public half is `.github/release-key.pub.pem`, which consumers pin.
