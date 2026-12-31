@@ -64,6 +64,22 @@ machine to save time, so the table below is still the last macOS measurement. Wh
   the whole workspace.
 - **New crates:** the floors of `mantra-geometric-residuals` and `mantra-model-text` come from that run.
 
+**Batch 30 (2026-12-31) was measured on Linux too**, so the table below is still the last macOS measurement.
+
+- **The commit:** `9c3c248df`, all 1,010 test programs. One failed, on a stale example report; the report was
+  regenerated and that program passed.
+- **Under their floors in that run:** eight crates, by 0.12 to 1.07 points. The tests of `1e6206fe9`,
+  `c167b9998`, `55e763e98` and `8fc0ea269` were added for them, and only the changed programs were run again
+  and merged with that run. Five then hold their floors. The other three read low for these reasons:
+  - `mantra-engine` (91.81%) and `mantra-geometric-residuals` (92.61%): the merged report counts both the old and
+    the new version of the functions `1e6206fe9` changed. Read from the new programs alone,
+    `mantra-geometric-residuals` rises 3.4 points. The engine's other files did not move; it was at 91.99% in the
+    full run, within the gate's 0.1-point allowance.
+  - `mantra-tui` (97.93%): 39 lines of `main.rs` are reached only by tests that run on macOS. With them it is at
+    98.18% against 98.19%, within the allowance.
+- **Not measured again:** the engine's own unit tests after `1e6206fe9`, the refusal of an observation at no
+  finite distance. They pass.
+
 ## Coverage by crate
 
 <!-- crates:start -->
