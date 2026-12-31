@@ -227,6 +227,9 @@ pub(crate) fn law(endpoint: &CompiledEndpoint) -> Result<GaussianLaw, String> {
 
 /// `plan`'s key, or why its records are the engine's to score.
 pub(super) fn key(plan: &ExecutableModelPlan) -> Result<Key, String> {
+    if crate::subject_unit::of(plan).is_some() {
+        return Err("each subject is a group whose members are scored one by one".into());
+    }
     if !plan.residual_effect_bindings.is_empty() {
         return Err("a residual scale has a random effect".into());
     }

@@ -639,3 +639,53 @@ fn a_coefficient_beside_the_frem_section_is_shrunk() {
         "{error}"
     );
 }
+
+/// Issue #494: with a linear-Gaussian likelihood and Gaussian covariates each subject's posterior
+/// is Gaussian, so the structured bound is the joint marginal and its minimum the exact optimum.
+/// A bound that left out the covariates' density, or an Omega step from the effects' second moment
+/// alone (which the joint factor's covariate rows also read), would end elsewhere.
+#[test]
+fn the_variational_bound_reaches_the_exact_joint_optimum() {
+    use mantra_fit::variational::PopulationOptimizer;
+    use mantra_fit::{
+        fit_variational, PopulationObjective, VariationalPolicy, VariationalSchedule,
+    };
+    let subjects = subjects(24);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let rtr =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    for schedule in [
+        VariationalSchedule::Profiled { posterior_steps: 4 },
+        VariationalSchedule::Alternating {
+            posterior_steps: 4,
+            population_steps: 1,
+            population_optimizer: PopulationOptimizer::Lbfgs,
+            closed_form: true,
+        },
+    ] {
+        let request = FitConfig {
+            population_objective: PopulationObjective::GaussianVariationalBound,
+            variational: Some(VariationalPolicy {
+                schedule,
+                iterations: 250,
+                draws: 40,
+                gradient_tolerance: 1e-4,
+                ..VariationalPolicy::default()
+            }),
+            ..config()
+        };
+        let fit = fit_variational(&plan, &population, &policy(), &request).unwrap();
+        let exact = oracle_objective(&fit.model, &subjects);
+        let excess = exact - rtr.objective;
+        let gap = fit.training_objective.unwrap() - exact;
+        eprintln!(
+            "{:?}: {excess:.2e} above, gap {gap:.2e}, {:?}",
+            fit.rules.schedule, fit.stop
+        );
+        assert!((-1e-6..1e-2).contains(&excess), "{:?}: {excess}", fit.stop);
+        assert!(
+            gap.abs() < 1e-3,
+            "the bound is {gap} from the exact joint marginal"
+        );
+    }
+}

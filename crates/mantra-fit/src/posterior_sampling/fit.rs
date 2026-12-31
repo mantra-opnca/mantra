@@ -107,6 +107,17 @@ fn fit_in_region(
             "{name}: `retain_latent` keeps each subject's random effects, and the model has none"
         )));
     }
+    if let Some(class) = rules
+        .retain_latent
+        .then(|| class_with_own_covariance(plan))
+        .flatten()
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{name}: `retain_latent` keeps each subject's random effects, and mixture class {class} \
+             has a covariance of its own: the class is summed out of the posterior, so a draw has a \
+             latent vector and no one set of effects"
+        )));
+    }
     sample(
         kernel,
         POSTERIOR_SAMPLING_OBJECTIVE,
@@ -200,6 +211,13 @@ fn sample(
         warmup: rules.warmup,
         draws: rules.draws,
     };
+    if kernel != OptimizerKind::Nuts && target.has_layers() {
+        return Err(MantraError::Unsupported(format!(
+            "{name}: its Gibbs steps draw Omega and the mu-referenced effects given each subject's \
+             effects alone, and this plan's FREM covariates, mixture classes or Omega reads depend \
+             on them too; `nuts` samples it"
+        )));
+    }
     let threads = policy.num_threads;
     let n = population.subjects.len() as u64;
     let p = target.population_dimension();
@@ -437,6 +455,16 @@ fn sample(
 struct Row {
     draw: PosteriorDraw,
     natural: Vec<f64>,
+}
+
+/// The first mixture class whose effects have a covariance of their own.
+fn class_with_own_covariance(plan: &ExecutableModelPlan) -> Option<&str> {
+    let mixture = plan.population_mixture.as_ref()?;
+    (mixture.classes.iter())
+        .find(|class| {
+            mantra_information::mixture_class_omega_override_segment(plan, class).is_some()
+        })
+        .map(|class| class.id.0.as_str())
 }
 
 /// Where each chain starts: full non-centred states.

@@ -93,6 +93,10 @@ pub enum NaturalParameterKind {
     RhoVariance,
     /// An off-diagonal cell of Rho (issue #319).
     RhoCovariance,
+    /// A variance of one tier of the group chain, in a stage that reports groups on the shared
+    /// coordinate list (issue #494); a group fit's own report has its own kinds.
+    GroupVariance,
+    GroupCovariance,
 }
 
 /// Whether a natural parameter is independently estimated, or derived from another declared
@@ -305,17 +309,34 @@ pub(crate) fn has_free_network_weights(model: &ExecutableModelPlan) -> bool {
 }
 
 /// The chart of [`coordinates_of`], each coordinate by what it moves: fixed, residual, Omega,
-/// FREM, occasion, period and mixture-weight blocks.
+/// FREM, occasion, period, group and mixture-weight blocks.
 pub fn chart_coordinates_of(model: &ExecutableModelPlan) -> Vec<ChartCoordinate> {
-    model.chart_coordinates(&[
+    let mut blocks = vec![
         ChartBlock::Fixed,
         ChartBlock::Residual,
         ChartBlock::Omega,
         ChartBlock::Frem,
         ChartBlock::Pi,
         ChartBlock::Rho,
-        ChartBlock::MixtureWeights,
-    ])
+    ];
+    blocks.extend((0..model.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+    blocks.push(ChartBlock::MixtureWeights);
+    model.chart_coordinates(&blocks)
+}
+
+/// The layout whose theta order [`coordinates_of`] is: the single-tier one, with a block for every
+/// tier of a group chain.
+pub(crate) fn layout_of(
+    model: &ExecutableModelPlan,
+) -> Result<crate::coordinates::CoordinateLayout> {
+    let layout = crate::read_coordinates(model)?.layout().clone();
+    if model.group_chain.len() < 2 {
+        return Ok(layout);
+    }
+    let deeper: Vec<usize> = (1..model.group_chain.len())
+        .map(|tier| model.group_coordinate_dimension(tier))
+        .collect();
+    layout.with_deeper_tiers(&deeper)
 }
 
 /// [`PopulationMetricField::parameter_names`] of a plan alone: [`chart_coordinates_of`]'s labels.
@@ -327,7 +348,7 @@ pub fn coordinate_labels_of(model: &ExecutableModelPlan) -> Result<Vec<String>> 
 
 /// [`PopulationMetricField::coordinates`] of a plan alone: the chart, not the metric (issue #222's
 /// first-order fits report their uncertainty on it too): fixed effects, residual parameters,
-/// Omega's free log-Cholesky entries, then FREM, occasion, period and mixture-weight blocks.
+/// Omega's free log-Cholesky entries, then FREM, occasion, period, group and mixture-weight blocks.
 pub fn coordinates_of(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     let mut values = model.free_fixed_coordinates();
     values.extend(model.free_residual_log_coordinates());
@@ -343,6 +364,12 @@ pub fn coordinates_of(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     }
     if let Some(point) = crate::chart::rho_chart_point(model)? {
         values.extend(point.coordinates()?);
+    }
+    // Every tier of a group chain, outermost first as the plan lists them (issue #494).
+    for tier in 0..model.group_chain.len() {
+        if model.group_free_dimension(tier) > 0 {
+            values.extend(model.free_group_chart_point(tier)?.coordinates()?);
+        }
     }
     if let Some(point) = crate::mixture_weight_chart_point(model)? {
         values.extend(point.coordinates()?);
@@ -365,7 +392,8 @@ pub fn apply_coordinates_of(
     // The occasion and period tiers' free sub-blocks (issue #319), after FREM; zero without them.
     let pi_count = model.pi_coordinate_dimension();
     let rho_count = model.rho_coordinate_dimension();
-    let o = frem_end + pi_count + rho_count;
+    let group_count = model.group_chain_coordinate_dimension();
+    let o = frem_end + pi_count + rho_count + group_count;
     // Issue #175: `w` is 0 for every non-mixture/`MixtureWeights::Fixed` plan, matching
     // `coordinates()`'s own trailing block.
     let w = crate::mixture_weight_chart_point(model)?
@@ -381,7 +409,7 @@ pub fn apply_coordinates_of(
     // Fixed effects, residual parameters and Omega alone (every single-level plan without FREM or
     // mixture weights): one write, and no recompilation where values reach nothing else
     // (`ExecutableModelPlan::with_free_population_values`, issue #304).
-    if frem_end == omega_count && pi_count == 0 && rho_count == 0 && w == 0 {
+    if frem_end == omega_count && pi_count == 0 && rho_count == 0 && group_count == 0 && w == 0 {
         let lower = model.free_omega_lower_at(&coordinates[p + r..p + r + omega_count])?;
         return model.with_free_population_values(
             &coordinates[..p],
@@ -405,11 +433,22 @@ pub fn apply_coordinates_of(
         with_omega.with_free_pi_coordinates(&coordinates[pi_start..pi_start + pi_count])?
     };
     let rho_start = pi_start + pi_count;
-    let with_omega = if rho_count == 0 {
+    let mut with_omega = if rho_count == 0 {
         with_omega
     } else {
         with_omega.with_free_rho_coordinates(&coordinates[rho_start..rho_start + rho_count])?
     };
+    let mut group_start = rho_start + rho_count;
+    for tier in 0..model.group_chain.len() {
+        let count = model.group_coordinate_dimension(tier);
+        if count > 0 {
+            with_omega = with_omega.with_free_group_coordinates(
+                tier,
+                &coordinates[group_start..group_start + count],
+            )?;
+        }
+        group_start += count;
+    }
     if w == 0 {
         Ok(with_omega)
     } else {
@@ -727,7 +766,7 @@ pub(crate) fn natural_parameter_descriptors_of(
         descriptors.extend(frem_natural_descriptors(model, block));
     }
     // The occasion and period tiers (issue #319), after FREM as their coordinates are.
-    for tier in covariance_tiers(model) {
+    for tier in every_covariance_tier(model) {
         descriptors.extend(tier.descriptors());
     }
     // Issue #175: `MixtureWeights::Fit`'s simplex block. `ProbabilitySimplexPoint`'s own chart
@@ -1105,7 +1144,7 @@ pub(crate) fn parameter_point_at_of(
     let frem_coordinate_dim = candidate.frem_coordinate_dimension();
     // The occasion and period tiers (issue #319): every cell a natural entry, the free ones'
     // coordinates after FREM's.
-    let tiers = covariance_tiers(&candidate);
+    let tiers = every_covariance_tier(&candidate);
     let tier_natural_count: usize = tiers.iter().map(CovarianceTier::natural_count).sum();
     let natural_count = p_full
         + r_full
@@ -2851,6 +2890,21 @@ pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTie
     tiers
 }
 
+/// [`covariance_tiers`], then every tier of the plan's group chain under the names its own report
+/// gives it: the tiers of [`coordinates_of`], in its order.
+fn every_covariance_tier(model: &ExecutableModelPlan) -> Vec<CovarianceTier<'_>> {
+    let mut tiers = covariance_tiers(model);
+    let single = model.group_chain.len() == 1;
+    tiers.extend((0..model.group_chain.len()).map(|tier| {
+        if single {
+            group_covariance_tier(model, tier, "sigma_group", "sigma_group".into())
+        } else {
+            group_covariance_tier(model, tier, "sigma_tier", format!("sigma_tier{tier}"))
+        }
+    }));
+    tiers
+}
+
 /// Group tier `tier`'s `Sigma_group` as a report tier (issue #325): `name` is the natural label's
 /// prefix and chart name (`sigma_group` for a single tier, `sigma_tier` for a chain), and
 /// `coordinate_prefix` the coordinate label's.
@@ -3018,8 +3072,7 @@ impl CovarianceTier<'_> {
         rows
     }
 
-    /// [`Self::rows`] as the single-level report's descriptors: Pi's and Rho's, which name their kinds
-    /// by the tier.
+    /// [`Self::rows`] as the single-level report's descriptors, whose kinds name the tier.
     pub(crate) fn descriptors(&self) -> Vec<NaturalParameterDescriptor> {
         let (variance, covariance) = match self.family {
             TierFamily::Pi => (
@@ -3030,9 +3083,10 @@ impl CovarianceTier<'_> {
                 NaturalParameterKind::RhoVariance,
                 NaturalParameterKind::RhoCovariance,
             ),
-            TierFamily::Group(_) => {
-                unreachable!("a group tier's descriptors are its own report's, from `rows`")
-            }
+            TierFamily::Group(_) => (
+                NaturalParameterKind::GroupVariance,
+                NaturalParameterKind::GroupCovariance,
+            ),
         };
         self.rows()
             .into_iter()

@@ -15,11 +15,15 @@
 //!   `c_jj = ln L_jj`, `|dOmega/dc| = 2^q prod_j L_jj^(q - j + 2)` (1-indexed), so it adds
 //!   `-(q ln 2 + sum_j (q - j + 2) c_jj)`, linear in the chart.
 //!
+//! - a **dirichlet** is a density on the class weights, and an **ordered normal** one on an
+//!   ordinal covariate's thresholds (issue #494): each adds its own chart's Jacobian.
+//!
 //! Refused here, by name: a chart-measure `flat` on a covariance unit (`p(ln tau) ∝ 1` is
 //! `p(tau) ∝ 1/tau`, under which a hierarchical posterior is improper; Gelman 2006), and a held
 //! cell inside a natural-measure unit, whose slice has no Jacobian written yet.
 
 use super::bound::{local_term, BoundPopulationPrior};
+use super::dirichlet::DirichletDensity;
 use super::document::PriorMeasure;
 use super::inverse_wishart::lower_entries;
 use super::resolve::{FlatTarget, PriorVariable, ResolvedFactor, ResolvedPopulationPrior};
@@ -46,6 +50,10 @@ enum Jacobian {
     /// A covariance unit of `q` effects on its log-Cholesky chart, its coordinates in
     /// `lower_entries(q)` order.
     Unit { q: usize },
+    /// The weights of this many classes on their additive-log-ratio chart.
+    Weights { classes: usize },
+    /// Ordered thresholds: the first as it is, then the log of each gap.
+    Thresholds,
 }
 
 fn coordinates_of(variables: &[PriorVariable]) -> Jacobian {
@@ -70,6 +78,10 @@ fn jacobian_of(factor: &ResolvedFactor) -> Jacobian {
         ResolvedFactor::Scalar { variable, .. } => coordinates_of(std::slice::from_ref(variable)),
         ResolvedFactor::Gaussian { variables, .. } => coordinates_of(variables),
         ResolvedFactor::InverseWishart { density, .. } => Jacobian::Unit { q: density.q },
+        ResolvedFactor::Dirichlet { density, .. } => Jacobian::Weights {
+            classes: density.alpha.len(),
+        },
+        ResolvedFactor::OrderedNormal { .. } => Jacobian::Thresholds,
         // Weights, and regression coefficients, on identity charts: the chart is the natural
         // value.
         ResolvedFactor::NetworkRoughness { .. } | ResolvedFactor::Shrinkage { .. } => {
@@ -124,6 +136,12 @@ fn local_jacobian(jacobian: &Jacobian, x: &[f64], label: &str) -> Result<(f64, V
                 }
             }
             Ok((value, gradient))
+        }
+        Jacobian::Weights { classes } => Ok(DirichletDensity::jacobian(*classes, x)),
+        Jacobian::Thresholds => {
+            let mut gradient = vec![-1.0; x.len()];
+            gradient[0] = 0.0;
+            Ok((-x[1..].iter().sum::<f64>(), gradient))
         }
     }
 }

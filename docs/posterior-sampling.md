@@ -299,18 +299,34 @@ occasion have no such form and are refused by name.
 `the_samplers_give_the_exact_posterior_in_the_packages_own_coordinates` (`tests/occasion_em_stages.rs`)
 holds both samplers to a quadrature of the exact posterior.
 
+## FREM, mixtures and records that read Omega (issue #494)
+
+`nuts` samples these plans on the same state, with every subject's data as they are given `w`:
+- **FREM.** The likelihood part includes the density of the subject's observed covariates given its
+  effects, so the posterior is that of the joint model. The covariate means, level shifts, thresholds and
+  the covariates' rows of the joint factor are population coordinates, and each needs a prior
+  ([`population-priors.md`](population-priors.md) section 19 has the factors for them).
+- **A population mixture.** The class is summed out of the likelihood, never sampled. A draw therefore
+  has no class for a subject: `simulate --posterior-sample` with `sampled` subjects is refused, and
+  `retain_latent` is refused where a class has a covariance of its own, because the effects then depend
+  on the class. Fitted class weights take a `dirichlet` factor. Classes that differ only by their label
+  give a posterior with a mode for each order of the labels; order them in the model or the prior.
+- **Records that read a free `omega` cell.** The read is part of the density, and its derivative part of
+  the gradient over Omega.
+
+`crates/mantra-fit/tests/posterior_layers.rs` holds the potential to its terms written out and its
+gradient to differences in every population coordinate, for each kind.
+
 ## What it refuses
 
 By name:
 - a run without a population prior;
 - a prior that leaves a coordinate without a density, or that a sampler cannot write on its chart
   (a chart-measure `flat` on an Omega diagonal);
-- group-level plans, mixtures and FREM: the target's state is each
+- group-level plans: the target's state is each
   subject's effects under one Omega. An effect held at zero is not part of the state (issue #494): it is
   taken out of the model, and is zero in every retained draw. Occasion effects declared as `iov_lumped` are such effects and
   are sampled (`tests/occasion_em_stages.rs` holds the target to an RK4 solution);
-- a free `omega` cell read by an expression (issue #97): the target's Omega steps take the records to
-  depend on Omega through the effects alone;
 - process noise whose drift, diffusion or read-out has no exact Kalman law
   ([`differential-sde.md`](differential-sde.md)), and a censored record whose likelihood defines no probability for it;
 - Omega relations, fixed effects on the two-to-one square chart;

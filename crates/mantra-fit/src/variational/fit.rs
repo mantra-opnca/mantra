@@ -20,14 +20,14 @@ use crate::expectation_maximization::{
     closed_form_m_step, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
     SufficientStatistics,
 };
-use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+use crate::geometric_uncertainty::{apply_coordinates_of, coordinate_labels_of, coordinates_of};
 use crate::held_zero_form::HeldAtZero;
 use crate::population_prior::{BoundPopulationPrior, VectorOrder};
 use crate::{FitConfig, OptimizerKind};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
 use mantra_information::subject_gradient::SubjectGradientRoute;
-use mantra_information::{theta_parameter_names, MovingBasis};
+use mantra_information::MovingBasis;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{math, MantraError, OdeGradientRealization, Result};
 
@@ -595,7 +595,7 @@ fn iterate(driver: &mut Driver<'_>, memory: &mut Memory, iteration: usize) -> Re
                 &start.posteriors,
                 posterior_steps,
             )?;
-            if closed_form {
+            if closed_form && has_closed_form(&driver.base) {
                 // Refused where it does not lower the bound: the steps below still move it.
                 driver.closed_form()?;
             }
@@ -722,6 +722,16 @@ pub(super) fn declared_route(policy: &RuntimePolicy) -> Result<Option<SubjectGra
     }
 }
 
+/// Whether the shared M-step gives Omega's exact optimum at given posteriors (issue #494). It does
+/// where Omega enters through the effects' second moment alone; a FREM block's covariates, a
+/// mixture's classes and records that read a cell of Omega each add a term of their own, and the
+/// population steps move Omega there.
+fn has_closed_form(plan: &ExecutableModelPlan) -> bool {
+    plan.frem().is_none()
+        && plan.population_mixture.is_none()
+        && plan.free_omega_cell_reads().is_empty()
+}
+
 /// Whether Omega holds no covariance, so that a diagonal map keeps a mean field in its family.
 fn omega_is_diagonal(plan: &ExecutableModelPlan) -> Result<bool> {
     let lower = plan.omega_lower()?;
@@ -761,7 +771,7 @@ pub fn fit_variational(
             || fit_in_region(&bound, &form.plan, &form.population, policy, config),
         )??;
         result.model = form.restored(&result.model)?;
-        result.parameters = theta_parameter_names(&bound);
+        result.parameters = coordinate_labels_of(&bound)?;
         result.held = bound.held_parameter_request();
         result.single_level_form = Some(form.note());
         return Ok(result);
@@ -812,13 +822,14 @@ fn fit_in_region(
         } else {
             None
         };
-    let uses_closed_form = matches!(
-        rules.schedule,
-        VariationalSchedule::Alternating {
-            closed_form: true,
-            ..
-        }
-    );
+    let uses_closed_form = has_closed_form(initial)
+        && matches!(
+            rules.schedule,
+            VariationalSchedule::Alternating {
+                closed_form: true,
+                ..
+            }
+        );
     if uses_closed_form
         && rules.family != PosteriorFamily::Structured
         && !(rules.family == PosteriorFamily::MeanField && omega_is_diagonal(initial)?)
@@ -864,7 +875,7 @@ fn fit_in_region(
     let prior = crate::population_prior::bound_for(
         config,
         named,
-        crate::read_coordinates(named)?.layout(),
+        &crate::geometric_uncertainty::layout_of(named)?,
         VectorOrder::Theta,
     )?;
     if let Some(request) = &rules.amortization {
@@ -1239,7 +1250,7 @@ fn close(
         finite_accepted_point: true,
         total_subjects: population.subjects.len(),
         prior_started_subjects,
-        parameters: theta_parameter_names(model),
+        parameters: coordinate_labels_of(model)?,
         coordinates: point.coordinates.clone(),
         iterations: trace,
         latent_seed: Some(crate::iterative_two_stage::IterativeTwoStageLatentSeed {

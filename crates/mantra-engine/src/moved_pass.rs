@@ -43,6 +43,7 @@ pub fn moved_fixed(
     moved.dedup();
     if moved.is_empty()
         || sde_kalman::applies(model)
+        || crate::subject_unit::of(model).is_some()
         || !model.iov_lumped.is_empty()
         || hidden_markov::has_units(model)
     {

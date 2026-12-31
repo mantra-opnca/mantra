@@ -214,7 +214,9 @@ set of fresh draws that fails at the accepted point is counted and replaced whol
 closing draw that fails is replaced by nothing: the fit is kept with no bound and `closing_failures` names
 the subjects. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
-gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
+gradient's. FREM plans, population mixtures and plans whose records read Omega run (#494): the classes
+are summed out at each draw, and the closed-form Omega step is left out there (`has_closed_form`). The
+bound is never ranked against a Laplace value: one importance evaluation scores both. A
 population prior is added once, to `map(GaussianVariationalBound)`. `VariationalPolicy::step_check` =
 `next_draws` (#484, `--variational-step-check`, off by default) evaluates each joint-Adam step once, on the
 next iteration's fresh draws: the default's path to the bit while no evaluation fails, a failed one checked
@@ -259,7 +261,12 @@ NDJSON artifact under the digest the result records (moved out of the result by 
 `model` is its start unless `output_model` declares a posterior mean or median, named as a summary;
 every reader of a marginal fit refuses it by name. An occasion plan is sampled in its single-level
 form (#494, `PosteriorTarget::named_by` over `OccasionReplicas`) with the population coordinates, prior
-and summaries the package's own and the effects named by occasion. `mantra simulate --posterior-sample` simulates one
+and summaries the package's own and the effects named by occasion. FREM plans, mixtures (the class summed
+out, never sampled) and Omega reads run through `mantra-information`'s `subject_gradient.rs`, the one
+first-order joint pass that adds a FREM subject's covariate density, a mixture's classes and the fold of
+an Omega read; it is what `variational` reads too. The prior factors for their coordinates are
+`dirichlet`, `ordered_normal`, `latent_loadings` and an inverse-Wishart over a FREM block's joint unit
+(`docs/population-priors.md` section 19). `mantra simulate --posterior-sample` simulates one
 replicate per draw a declared thinning rule selects, of new subjects or of the sampled subjects at
 their retained effects (`posterior_sampling::posterior_predictive`,
 `mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;

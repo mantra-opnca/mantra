@@ -34,6 +34,8 @@ use mantra_model::{
 use mantra_types::{MantraError, Result};
 use serde_json::{json, Value};
 
+use super::group_units::GroupUnits;
+
 /// The relative difference between the two plans' observation terms above which they are not one
 /// model: rounding for a closed form, the solver's own error for a `generic_ode`.
 const CLOSED_FORM_AGREEMENT: f64 = 1e-9;
@@ -46,6 +48,8 @@ pub(crate) struct OccasionReplicas {
     /// `G`.
     pub(crate) groups: usize,
     source: ExecutableModelPlan,
+    /// Where the plan has group-level effects: its groups as the units of the form (issue #494).
+    units: Option<GroupUnits>,
 }
 
 fn copy_of(kappa: &SemanticId, group: usize) -> SemanticId {
@@ -91,7 +95,7 @@ fn rewrite(value: &mut Value, kappas: &[SemanticId], groups: usize, lumped: bool
 }
 
 /// `blocks` on the diagonal of one lower-triangular matrix.
-fn stacked(blocks: &[&[Vec<f64>]]) -> Vec<Vec<f64>> {
+pub(super) fn stacked(blocks: &[&[Vec<f64>]]) -> Vec<Vec<f64>> {
     let n: usize = blocks.iter().map(|b| b.len()).sum();
     let mut out = vec![vec![0.0; n]; n];
     let mut offset = 0;
@@ -106,7 +110,7 @@ fn stacked(blocks: &[&[Vec<f64>]]) -> Vec<Vec<f64>> {
     out
 }
 
-fn groups_of(block: &RandomEffectBlock) -> Vec<Vec<SemanticId>> {
+pub(super) fn groups_of(block: &RandomEffectBlock) -> Vec<Vec<SemanticId>> {
     match &block.structure {
         Some(CovarianceStructure::BlockDiagonal { blocks }) => blocks.clone(),
         None => vec![block.effects.clone()],
@@ -311,7 +315,7 @@ fn lowered_population(
 
 /// Latent vectors that tell the occasions apart: `scale` prior standard deviations along each
 /// coordinate, the sign and size by position.
-fn probe(standard_deviations: &[f64], scale: f64) -> Vec<f64> {
+pub(super) fn probe(standard_deviations: &[f64], scale: f64) -> Vec<f64> {
     standard_deviations
         .iter()
         .enumerate()
@@ -330,9 +334,31 @@ fn solved(plan: &ExecutableModelPlan) -> bool {
         .any(|c| matches!(c, mantra_model::StructuralComponent::GenericOde { .. }))
 }
 
+/// Each effect's prior standard deviation, from the covariance's factor.
+pub(super) fn spread(lower: &[Vec<f64>]) -> Vec<f64> {
+    lower
+        .iter()
+        .map(|row| row.iter().map(|v| v * v).sum::<f64>().sqrt())
+        .collect()
+}
+
+/// The relative difference two forms of one model may have.
+pub(super) fn agreement(source: &ExecutableModelPlan, lowered: &ExecutableModelPlan) -> f64 {
+    // Rules leave an occasion plan of a closed form on the integrator and its lumped form on the
+    // kernel (issue #332): the two then differ by the solver's error.
+    let integrated = |plan: &ExecutableModelPlan| {
+        matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
+    };
+    if solved(lowered) || integrated(source) || integrated(lowered) {
+        SOLVER_AGREEMENT
+    } else {
+        CLOSED_FORM_AGREEMENT
+    }
+}
+
 impl OccasionReplicas {
-    /// `plan` and `population` in single-level form, or `None` where the plan has no occasion
-    /// effects. Refused by name where the law is not one of independent observed occasions, and
+    /// `plan` and `population` in single-level form, or `None` where the plan has no occasion or
+    /// group effects. Refused by name where the law is not one of independent observed occasions, and
     /// where the lowered plan does not score the records as the occasion evaluator does.
     pub(crate) fn of(
         plan: &ExecutableModelPlan,
@@ -340,6 +366,15 @@ impl OccasionReplicas {
         policy: &RuntimePolicy,
         what: &str,
     ) -> Result<Option<Self>> {
+        if let Some(units) = GroupUnits::of(plan, population, policy, what)? {
+            return Ok(Some(Self {
+                plan: units.plan.clone(),
+                population: units.population.clone(),
+                groups: 0,
+                source: plan.clone(),
+                units: Some(units),
+            }));
+        }
         if mantra_engine::latent_structure(plan, what)? != mantra_engine::LatentStructure::Occasion
         {
             return Ok(None);
@@ -390,6 +425,7 @@ impl OccasionReplicas {
             population,
             groups,
             source: plan.clone(),
+            units: None,
         };
         found.check(&schedules, policy, what)?;
         Ok(Some(found))
@@ -403,23 +439,7 @@ impl OccasionReplicas {
         what: &str,
     ) -> Result<()> {
         let solver = policy.generic_ode_solver;
-        // Rules leave an occasion plan of a closed form on the integrator and its lumped form on the
-        // kernel (issue #332): the two then differ by the solver's error.
-        let integrated = |plan: &ExecutableModelPlan| {
-            matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
-        };
-        let agreement = if solved(&self.plan) || integrated(&self.source) || integrated(&self.plan)
-        {
-            SOLVER_AGREEMENT
-        } else {
-            CLOSED_FORM_AGREEMENT
-        };
-        let spread = |lower: &[Vec<f64>]| -> Vec<f64> {
-            lower
-                .iter()
-                .map(|row| row.iter().map(|v| v * v).sum::<f64>().sqrt())
-                .collect()
-        };
+        let agreement = agreement(&self.source, &self.plan);
         let all = spread(self.plan.omega_lower()?);
         let own = self.source.eta_ids.len() + self.source.pi_lower()?.len();
         let per_group = self.source.pi_lower()?.len();
@@ -472,6 +492,9 @@ impl OccasionReplicas {
 
     /// A fitted lowered model in the package's own form.
     pub(crate) fn restored(&self, fitted: &ScientificModel) -> Result<ScientificModel> {
+        if let Some(units) = &self.units {
+            return units.restored(fitted);
+        }
         let mut model = self.source.model.clone();
         for parameter in &mut model.parameters {
             if let Some(found) = fitted.parameters.iter().find(|p| p.id == parameter.id) {
@@ -512,6 +535,9 @@ impl OccasionReplicas {
     /// What a posterior sample says of the form it was drawn in: its population coordinates are
     /// the plan's own.
     pub(crate) fn sampling_note(&self) -> String {
+        if let Some(units) = &self.units {
+            return units.sampling_note();
+        }
         format!(
             "the posterior was sampled on the plan's single-level form, an effect per occasion \
              ({} at most) with one shared covariance: retained effects are named by occasion, and \
@@ -522,6 +548,9 @@ impl OccasionReplicas {
 
     /// What a result says of the form its stage ran on.
     pub(crate) fn note(&self) -> String {
+        if let Some(units) = &self.units {
+            return units.note();
+        }
         format!(
             "the stage ran on the plan's single-level form, an effect per occasion ({} at most) \
              with one shared covariance: its coordinates and effects are named in that form, and \

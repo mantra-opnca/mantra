@@ -196,6 +196,9 @@ impl MuDesign {
             .keys()
             .chain(plan.series_backed_categorical_covariates.keys())
             .collect();
+        // A group's members each have covariates of their own, and the group's effect takes one
+        // shift for them all (issue #494).
+        let of_groups = mantra_engine::subject_unit::of(plan).is_some();
         let mut regressed = BTreeSet::new();
         let mut not_regressed = Vec::new();
         let analyses = if by_class.is_empty() {
@@ -215,6 +218,8 @@ impl MuDesign {
                 let read = mantra_model::mu_reference::covariates_read(&term.regressor);
                 let why = if plan.held_fixed_parameter_ids.contains(coefficient) {
                     Some("it is held".to_string())
+                } else if of_groups {
+                    Some("its regressor may differ between the members of a group".to_string())
                 } else if domain != Some(mantra_model::ParameterDomain::Real) {
                     Some("its domain is not real, so a linear move could leave it".to_string())
                 } else if let Some(varying) = read.iter().find(|c| series.contains(c)) {

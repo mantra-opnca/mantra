@@ -351,6 +351,11 @@ impl Kernel {
             CompiledComponent::MatrixExponential(_) => Self::MatrixExponential,
             other => return Err(ProgramRefusal::Kernel(other.kind_name())),
         };
+        if crate::subject_unit::of(model).is_some() {
+            return Err(ProgramRefusal::Plan(
+                "each subject is a group whose members are scored one by one".into(),
+            ));
+        }
         // Every program, compiled step and device batch asks here first. A program runs the
         // subject's recorded stream, which holds no generated event (issue #332).
         if !model.model_events.is_empty() {

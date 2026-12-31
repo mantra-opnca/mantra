@@ -680,6 +680,9 @@ fn every_listed_optimizer_runs_its_structures_fitter_bit_for_bit_at_any_thread_c
             *kind != OptimizerKind::Rtr
                 && kind.fits_marginal_objective()
                 && !kind.is_population_search()
+                // Needs a request over coefficients these fixtures do not have;
+                // `tests/group_lasso_structured.rs` holds it to the same.
+                && *kind != OptimizerKind::GroupLasso
                 && kind.spec().latent_structures.contains(&structure)
         }) {
             let any = fit_any(optimizer, &plan, &population, &at(1), &config, &settings).unwrap();

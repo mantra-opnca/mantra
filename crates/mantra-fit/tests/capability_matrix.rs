@@ -4,7 +4,9 @@
 //! error the short run ended in. The checked-in matrix (`validation/optimizer_capabilities/`)
 //! is compared here, so that a new optimizer, objective or feature cannot be left out: the
 //! catalog is iterated, and the latent structures and likelihood families are matched
-//! exhaustively. `MANTRA_UPDATE_GOLDEN=1` rewrites it.
+//! exhaustively. `MANTRA_UPDATE_GOLDEN=1` rewrites it;
+//! `MANTRA_MATRIX_FEATURES=a,b` prints the cells of the features whose names hold one of the words,
+//! and compares nothing.
 
 #[path = "support/group_chain.rs"]
 mod chain;
@@ -48,7 +50,7 @@ use mantra_information::construct_replicate_population;
 use mantra_model::held::HeldTarget;
 use mantra_model::{
     load_model_package, CovarianceStructure, ExecutableModelPlan, LikelihoodFamily,
-    ParameterDomain, RandomEffectLevel, RuntimePolicy,
+    ParameterDomain, RuntimePolicy,
 };
 use mantra_types::{MantraError, SemanticId};
 use serde_json::{json, Value};
@@ -365,13 +367,6 @@ fn prior(plan: &ExecutableModelPlan) -> Value {
         })
         .collect();
     for block in &plan.model.random_effects {
-        // A sampler reads a prior on an occasion block's covariance too; no group-level one.
-        if !matches!(
-            block.level,
-            RandomEffectLevel::Subject | RandomEffectLevel::Occasion(_)
-        ) {
-            continue;
-        }
         let units = match &block.structure {
             Some(CovarianceStructure::BlockDiagonal { blocks }) => blocks.clone(),
             None => vec![block.effects.clone()],
@@ -484,6 +479,8 @@ fn request(optimizer: OptimizerKind, plan: &ExecutableModelPlan) -> FitConfig {
         OptimizerKind::Variational => FitConfig {
             variational: Some(mantra_fit::VariationalPolicy {
                 iterations: 1,
+                // Fixed draws need two for each latent coordinate of a whole group.
+                draws: 64,
                 ..Default::default()
             }),
             ..objective(PopulationObjective::GaussianVariationalBound)
@@ -634,9 +631,13 @@ fn the_checked_in_matrix_is_what_every_optimizer_does_with_every_feature() {
         });
         assert!(read, "{row} has no {family:?} endpoint");
     }
+    let asked = std::env::var("MANTRA_MATRIX_FEATURES").ok();
+    let is_asked = |name: &str| {
+        (asked.as_ref()).is_none_or(|words| words.split(',').any(|word| name.contains(word)))
+    };
     let mut matrix: BTreeMap<&str, BTreeMap<&str, String>> = BTreeMap::new();
     let mut unexplained = Vec::new();
-    for (name, fixture) in &features {
+    for (name, fixture) in features.iter().filter(|(name, _)| is_asked(name)) {
         let began = std::time::Instant::now();
         for optimizer in OptimizerKind::ALL {
             let found = verdict(optimizer, fixture);
@@ -652,6 +653,9 @@ fn the_checked_in_matrix_is_what_every_optimizer_does_with_every_feature() {
                 .insert(optimizer.name(), found);
         }
         eprintln!("== {name}: {:.1} s", began.elapsed().as_secs_f64());
+    }
+    if asked.is_some() {
+        return;
     }
     let report = json!({
         "schema_version": "mantra.optimizer-capabilities/v1alpha1",

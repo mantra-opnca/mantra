@@ -26,7 +26,6 @@ use mantra_data::SubjectEvents;
 use mantra_engine::{simulate_subject_predictions, KeyedRng, PredictionRecordState};
 use mantra_exec::Axis;
 use mantra_information::subject_gradient::SubjectGradientRoute;
-use mantra_information::theta_parameter_names;
 use mantra_model::{ExecutableModelPlan, ResidualError};
 use mantra_types::quantile::{quantile, QuantileType};
 use mantra_types::{math, MantraError, Result, SubjectId};
@@ -517,7 +516,7 @@ pub(super) fn frozen_read(
         finite_accepted_point: true,
         total_subjects: population.subjects.len(),
         prior_started_subjects: Vec::new(),
-        parameters: theta_parameter_names(&plan),
+        parameters: crate::geometric_uncertainty::coordinate_labels_of(&plan)?,
         coordinates,
         iterations: Vec::new(),
         posteriors: subject_posteriors,

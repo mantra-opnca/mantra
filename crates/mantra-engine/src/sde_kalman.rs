@@ -39,9 +39,10 @@ use mantra_types::{math, MantraError, Result};
 use crate::matrix_exponential::expm_generic;
 use crate::{objective_decomposition, Prediction, PredictionRecordState};
 
-/// Whether `model` declares process noise, so every scoring path is this module's.
+/// Whether `model` declares process noise, so every scoring path is this module's. A unit of
+/// several subjects (`crate::subject_unit`) is scored member by member, and each member asks.
 pub fn applies(model: &ExecutableModelPlan) -> bool {
-    model.process_noise().is_some()
+    model.process_noise().is_some() && model.binding.units.is_none()
 }
 
 /// Refuses, by name, a path that scores records one by one or has no form for the subject-level

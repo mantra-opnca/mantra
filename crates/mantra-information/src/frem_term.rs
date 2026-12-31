@@ -21,7 +21,7 @@
 //! different algorithm for the same number, which the tests compare.
 
 use mantra_model::frem::{CompiledFremBlock, SubjectFremBinding};
-use mantra_model::{DualNumber, ExecutableModelPlan, GradingPolicy, HigherOrderDual};
+use mantra_model::{DualNumber, ExecutableModelPlan, ForwardValue, GradingPolicy, HigherOrderDual};
 use mantra_types::{MantraError, Result};
 
 /// `g` on any derivative type, from the FREM block's chart coordinates `coordinates` (its own
@@ -339,6 +339,72 @@ pub(crate) fn covariate_term_in_layout(
         slots.push(dimension - 1);
     }
     Ok(term.embed_graded(&slots, dimension, like.d3.grading(), like.d4.grading()))
+}
+
+/// The covariate term of a subject bound on `model` and its gradient, over the FREM block's chart
+/// coordinates and then `w`; `None` on a plan with no FREM block. With `derivatives` off the
+/// gradient is empty and the value the same number.
+fn first_order(
+    model: &ExecutableModelPlan,
+    w: &[f64],
+    derivatives: bool,
+) -> Result<Option<ForwardValue>> {
+    let Some(block) = model.frem() else {
+        return Ok(None);
+    };
+    let binding = model.frem_binding().ok_or_else(|| {
+        MantraError::Validation(
+            "a FREM subject's term was taken without its covariates bound (issue #212)".into(),
+        )
+    })?;
+    let m_f = block.coordinate_dimension();
+    let n = if derivatives { m_f + w.len() } else { 0 };
+    let seeded = |value: f64, at: usize| {
+        let mut derivatives = vec![0.0; n];
+        if let Some(own) = derivatives.get_mut(at) {
+            *own = 1.0;
+        }
+        ForwardValue { value, derivatives }
+    };
+    let coordinates: Vec<ForwardValue> = block
+        .coordinates()
+        .into_iter()
+        .enumerate()
+        .map(|(i, value)| seeded(value, i))
+        .collect();
+    let latent: Vec<ForwardValue> = w
+        .iter()
+        .enumerate()
+        .map(|(j, &value)| seeded(value, m_f + j))
+        .collect();
+    let class = model.frem_bound_class()?;
+    let constant = |value: f64| ForwardValue::constant(value, n);
+    covariate_term(block, binding, class, &coordinates, &latent, &constant).map(Some)
+}
+
+/// The covariate term's value on a plan bound to the subject; zero on a plan with no FREM block.
+pub(crate) fn covariate_value(model: &ExecutableModelPlan, w: &[f64]) -> Result<f64> {
+    Ok(first_order(model, w, false)?.map_or(0.0, |term| term.value))
+}
+
+/// Adds the covariate term and its gradient to `joint`, the records' (issue #494): the FREM block's
+/// coordinates, which the records do not read, end the population gradient. Nothing on a plan with
+/// no FREM block.
+pub(crate) fn add_covariate_gradient(
+    model: &ExecutableModelPlan,
+    w: &[f64],
+    joint: &mut crate::SubjectJointGradient,
+) -> Result<()> {
+    let Some(term) = first_order(model, w, true)? else {
+        return Ok(());
+    };
+    let (by_coordinate, by_latent) = term.derivatives.split_at(term.derivatives.len() - w.len());
+    joint.conditional_nll += term.value;
+    joint.theta_gradient.extend(by_coordinate);
+    for (sum, g) in joint.latent_gradient.iter_mut().zip(by_latent) {
+        *sum += g;
+    }
+    Ok(())
 }
 
 /// `composed` with a FREM subject's covariate term added, on a plan bound to the subject; the

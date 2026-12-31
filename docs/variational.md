@@ -212,9 +212,28 @@ result still gives every posterior on `z = L^-1 eta`. On a linear-Gaussian model
 the structured bound is the exact marginal and both schedules tested reach its maximum
 (`crates/mantra-fit/tests/occasion_em_stages.rs`).
 
+## FREM, mixtures and records that read Omega (issue #494)
+
+These plans are taken too. A subject's data at `w` are then more than its records' term:
+- on a FREM plan, the density of its observed covariates given `w` is added;
+- under a population mixture, the classes are summed out at each draw,
+  $-\ln \sum_k \pi_k \exp(-\mathrm{obs}_k(w))$, over the classes the subject can be of. The posterior is
+  one Gaussian for the whole subject, not one a class, so the bound is looser where two classes read a
+  subject differently. The fitted class weights are coordinates like any other;
+- where an expression reads a free `omega` cell, the read's derivative is part of Omega's gradient.
+
+The closed-form Omega step takes Omega to act through the effects' second moment alone, which none of
+these plans does. The `alternating` schedule leaves it out there, whatever `closed_form` says, and its
+population steps move Omega. That is slower, and with few `posterior_steps` it can move the
+population away from an optimum before the posteriors catch up; `profiled` is the better choice.
+
+On a linear-Gaussian model with Gaussian covariates the structured bound is the exact joint marginal
+and both schedules reach its maximum (`crates/mantra-fit/tests/frem_fit.rs`). On the other plans the
+two schedules are held to one point (`crates/mantra-fit/tests/variational_layers.rs`).
+
 ## Refused
 
-Population mixtures, group and period effects, FREM, a plan
+Group and period effects, a plan
 with no random effect, and uncertainty options. Each is refused by name. So are model-triggered
 events: the step follows the derivative of the likelihood at the draws, which leaves out what the
 bound gains or loses where an event decision changes between draws.

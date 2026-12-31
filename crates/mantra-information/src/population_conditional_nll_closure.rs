@@ -1753,8 +1753,10 @@ pub struct SubjectJointGradient {
 /// gradient at every leapfrog step and never reads a second derivative. The basis is given, not
 /// the chart's precomputed derivatives, since nothing here reads Omega's Jacobian.
 ///
-/// A plan that reads a free `omega` cell is refused by the engine pass (no fold is taken here),
-/// and a FREM plan by name: its covariate term is not part of this objective.
+/// A FREM subject's covariate term is part of the objective (issue #494), as it is of
+/// [`subject_moving_joint_blocks_at`]'s. A plan that reads a free `omega` cell is refused by the
+/// engine pass (no fold is taken here), and a population mixture by name: a subject's term under
+/// one is its classes' together (`subject_gradient::PopulationPoint`).
 pub fn subject_moving_joint_gradient_at(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -1780,12 +1782,24 @@ pub fn subject_moving_joint_gradient_at(
 /// point of a plan whose structure does not change: a sampler's states. It is not carried to
 /// another plan structure or another subject.
 #[derive(Debug, Clone, Default)]
-pub struct SubjectGradientProgram(Option<Option<mantra_engine::kernel_program::SubjectProgram>>);
+pub struct SubjectGradientProgram {
+    own: Option<Option<mantra_engine::kernel_program::SubjectProgram>>,
+    /// Under a population mixture, one a class.
+    classes: Vec<SubjectGradientProgram>,
+}
 
 impl SubjectGradientProgram {
     /// Whether the subject's passes run in a program; `None` before the first call.
     pub fn in_program(&self) -> Option<bool> {
-        self.0.as_ref().map(Option::is_some)
+        self.own.as_ref().map(Option::is_some)
+    }
+
+    /// The program of the subject's class `class`.
+    pub(crate) fn of_class(&mut self, class: usize) -> &mut Self {
+        if self.classes.len() <= class {
+            self.classes.resize_with(class + 1, Self::default);
+        }
+        &mut self.classes[class]
     }
 }
 
@@ -1805,7 +1819,7 @@ pub fn subject_moving_joint_gradient_in_program(
     let plan = seat.plan(model);
     let program = FirstOrderProgram::new(plan, seat.eta.len(), generic_ode_solver).ok();
     let subject_program = program.as_ref().and_then(|program| {
-        held.0
+        held.own
             .get_or_insert_with(|| program.subject(subject).ok())
             .as_mut()
             .map(|subject_program| (program, subject_program))
@@ -1908,10 +1922,10 @@ impl MovingGradientSeat {
         w: &[f64],
         basis: &MovingBasis,
     ) -> Result<Self> {
-        if model.frem().is_some() {
+        if model.population_mixture.is_some() && model.binding.resolved_mixture_class.is_empty() {
             return Err(MantraError::Validation(
-                "the moving-basis joint gradient has no FREM covariate term (issue #212); a FREM \
-                 plan is refused here"
+                "the moving-basis joint gradient is one class's; a plan with a population mixture \
+                 is bound to a class first, or read by `subject_gradient::PopulationPoint`"
                     .into(),
             ));
         }
@@ -1947,7 +1961,8 @@ impl MovingGradientSeat {
 
 /// The moving-basis joint objective's value and gradient from `model`'s observation term at
 /// `eta = B(c) w`: its value and its gradient over `[fixed; residual; eta]`, whichever pass
-/// computed them. `model` has the subject's covariates bound.
+/// computed them. `model` has the subject's covariates bound; on a FREM plan their density given `w`
+/// is added (issue #494).
 pub(crate) fn compose_moving_gradient(
     model: &ExecutableModelPlan,
     w: &[f64],
@@ -1958,7 +1973,7 @@ pub(crate) fn compose_moving_gradient(
     let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
     let composed = basis.compose_gradient(theta_count, w, gradient)?;
     let layout = JetLayout::moving_basis(model, basis.coordinates());
-    Ok(SubjectJointGradient {
+    let mut joint = SubjectJointGradient {
         conditional_nll: value + 0.5 * w.iter().map(|v| v * v).sum::<f64>(),
         theta_gradient: layout.positions.iter().map(|&c| composed[c]).collect(),
         latent_gradient: w
@@ -1966,7 +1981,9 @@ pub(crate) fn compose_moving_gradient(
             .enumerate()
             .map(|(j, value)| composed[layout.latent_offset + j] + value)
             .collect(),
-    })
+    };
+    crate::frem_term::add_covariate_gradient(model, w, &mut joint)?;
+    Ok(joint)
 }
 
 /// The observation term's joint derivative over `[fixed; residual; c; w]` at `eta = B(c) w`, and

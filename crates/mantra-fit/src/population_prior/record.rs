@@ -192,6 +192,17 @@ pub enum PopulationPriorFactorDetails {
         summaries: super::inverse_wishart::InverseWishartSummaries,
     },
     Flat {},
+    /// A Dirichlet over class weights (issue #494): the concentrations by class.
+    Dirichlet {
+        concentration: std::collections::BTreeMap<String, f64>,
+    },
+    /// Normals on an ordinal covariate's thresholds restricted to their order (issue #494);
+    /// normalized for one threshold alone.
+    OrderedNormal {
+        mean: Vec<f64>,
+        sd: Vec<f64>,
+        normalized: bool,
+    },
     /// A network roughness (issue #103): its `tau`, ridge, line and node counts, and how many of
     /// the network's weights are held (read at their values). Never normalized.
     NetworkRoughness {
@@ -244,8 +255,11 @@ impl ResolvedPopulationPrior {
                 | PopulationPriorFactor::MultivariateNormal { measure, .. }
                 | PopulationPriorFactor::Flat { measure, .. } => measure.label().to_string(),
                 PopulationPriorFactor::InverseWishart { .. } => "covariance_entries".into(),
+                PopulationPriorFactor::Dirichlet { .. }
+                | PopulationPriorFactor::OrderedNormal { .. } => "natural".into(),
                 // The weights' identity charts, where the two measures coincide.
                 PopulationPriorFactor::NetworkRoughness { .. }
+                | PopulationPriorFactor::LatentLoadings { .. }
                 | PopulationPriorFactor::RegularizedHorseshoe { .. }
                 | PopulationPriorFactor::BayesianGroupLasso { .. } => "chart".into(),
             };
@@ -321,6 +335,18 @@ impl ResolvedPopulationPrior {
                     summaries: density.summaries(),
                 },
                 (ResolvedFactor::Flat { .. }, _) => PopulationPriorFactorDetails::Flat {},
+                (_, PopulationPriorFactor::Dirichlet { concentration }) => {
+                    PopulationPriorFactorDetails::Dirichlet {
+                        concentration: concentration.clone(),
+                    }
+                }
+                (ResolvedFactor::OrderedNormal { density, .. }, _) => {
+                    PopulationPriorFactorDetails::OrderedNormal {
+                        mean: density.mean.clone(),
+                        sd: density.sd.clone(),
+                        normalized: density.mean.len() == 1,
+                    }
+                }
                 (ResolvedFactor::NetworkRoughness { roughness, .. }, _) => {
                     PopulationPriorFactorDetails::NetworkRoughness {
                         tau: roughness.tau,

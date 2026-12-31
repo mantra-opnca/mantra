@@ -161,10 +161,24 @@ pub fn validate_population_size(
     let omega_held_by_prior = prior
         .as_ref()
         .is_some_and(|prior| prior.resolved.covers_omega_properly(omega_dimension));
-    if population.subjects.len() < omega_dimension
-        && !omega_held_by_prior
-        && !config.allow_fewer_subjects_than_omega_coordinates
-    {
+    let refuses = !omega_held_by_prior && !config.allow_fewer_subjects_than_omega_coordinates;
+    // Issue #494: where a subject is a group, each level's covariance is held against that level's
+    // own draws.
+    if let Some(form) = mantra_engine::subject_unit::of(initial) {
+        let short = (form.levels().iter()).find(|level| level.draws < level.coordinates);
+        return match short.filter(|_| refuses) {
+            None => Ok(()),
+            Some(level) => Err(MantraError::Validation(format!(
+                "the {} level's covariance has {} free log-Cholesky coordinates and the \
+                 population only {} draws of its effects; its estimation is not well-posed with \
+                 fewer draws than free parameters (declare \
+                 `allow_fewer_subjects_than_omega_coordinates`, \
+                 `--allow-fewer-subjects-than-omega-coordinates`, to fit it all the same)",
+                level.level, level.coordinates, level.draws
+            ))),
+        };
+    }
+    if population.subjects.len() < omega_dimension && refuses {
         return Err(MantraError::Validation(format!(
             "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
              population has only {} subjects; population Omega/residual estimation is not \

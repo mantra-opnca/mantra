@@ -39,6 +39,11 @@ fn moved(plan: &ExecutableModelPlan) -> ExecutableModelPlan {
 fn check(label: &str, plan: &ExecutableModelPlan, events: &[u8]) {
     let population =
         compile_event_document(&load_event_document(events).unwrap().document).unwrap();
+    let plan = &mantra_engine::covariates::bind_series_backed_covariates(
+        plan.clone(),
+        &population.declarations,
+    )
+    .unwrap();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(plan).unwrap();
     let basis = MovingBasis::for_omega(plan).unwrap();
     let solver = GenericOdeSolverPolicy::default();
@@ -50,8 +55,12 @@ fn check(label: &str, plan: &ExecutableModelPlan, events: &[u8]) {
             .collect();
         let first = subject_moving_joint_gradient_at(plan, subject, &w, &basis, solver)
             .unwrap_or_else(|e| panic!("{label}: {e}"));
+        // The closure takes a plan whose FREM covariates are the subject's.
+        let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)
+            .unwrap()
+            .unwrap_or_else(|| plan.clone());
         let blocks =
-            subject_moving_joint_blocks_at(plan, subject, &w, &precomputed, solver).unwrap();
+            subject_moving_joint_blocks_at(&bound, subject, &w, &precomputed, solver).unwrap();
         let close = |a: f64, b: f64, what: String| {
             assert!(
                 (a - b).abs() <= 1e-11 * (1.0 + b.abs()),
@@ -151,37 +160,24 @@ fn the_first_order_gradient_is_the_blocks_first_order_on_every_omega_structure()
     );
 }
 
+/// Issue #494: on a FREM plan the gradient has the covariates' density and the FREM block's
+/// coordinates, as the closures' second-order pass does.
 #[test]
-fn a_frem_plan_is_refused_by_name() {
-    let plan = compile(include_bytes!(
-        "../../../fixtures/frem/one_compartment_oral_frem.model.json"
-    ));
-    let basis = MovingBasis::for_omega(&plan).unwrap();
-    let population = compile_event_document(
-        &load_event_document(include_bytes!(
-            "../../../fixtures/frem/one_compartment_oral_frem.events.json"
-        ))
-        .unwrap()
-        .document,
-    )
-    .unwrap();
-    let w = vec![0.0; basis.latent_dimension()];
-    let error = subject_moving_joint_gradient_at(
-        &plan,
-        &population.subjects[0],
-        &w,
-        &basis,
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap_err();
-    assert!(error.to_string().contains("FREM"), "{error}");
+fn a_frem_plan_has_its_covariates_density() {
+    check(
+        "FREM",
+        &moved(&compile(include_bytes!(
+            "../../../fixtures/frem/one_compartment_oral_frem.model.json"
+        ))),
+        include_bytes!("../../../fixtures/frem/one_compartment_oral_frem.events.json"),
+    );
 }
 
 /// Issue #362: the batch a posterior sampler takes at a state is each subject's per-subject
 /// gradient to the bit, its error included, with the engine passes in lanes or not: subjects in
 /// lanes (the oral fixture at several dose levels), a subject the engine refuses among others in
 /// lanes, and
-/// a FREM plan, refused before any engine pass.
+/// a FREM plan, whose covariate term is added to either pass.
 #[test]
 fn the_batch_is_each_subjects_gradient_to_the_bit() {
     use mantra_information::subjects_moving_joint_gradients_at;
@@ -303,7 +299,7 @@ fn the_batch_is_each_subjects_gradient_to_the_bit() {
     assert!(shown.iter().any(|shown| shown.starts_with("error")));
     assert!(shown.iter().any(|shown| !shown.starts_with("error")));
 
-    // A FREM plan: every subject refused before its engine pass.
+    // A FREM plan.
     let plan = compile(include_bytes!(
         "../../../fixtures/frem/one_compartment_oral_frem.model.json"
     ));
@@ -315,8 +311,11 @@ fn the_batch_is_each_subjects_gradient_to_the_bit() {
         .document,
     )
     .unwrap();
-    let shown = check("FREM", &plan, &population, false);
-    assert!(shown.iter().all(|shown| shown.contains("FREM")));
+    let plan =
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+            .unwrap();
+    let shown = check("FREM", &plan, &population, true);
+    assert!(shown.iter().all(|shown| !shown.starts_with("error")));
 }
 
 /// Issue #425: the gradient through a subject's kernel program is the per-subject function's

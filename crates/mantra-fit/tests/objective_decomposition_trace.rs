@@ -275,6 +275,9 @@ fn every_structured_optimizer_decomposes_its_path() {
         for optimizer in OptimizerKind::ALL.into_iter().filter(|kind| {
             kind.fits_marginal_objective()
                 && !kind.is_population_search()
+                // Its request names coefficients these cohorts do not have:
+                // `group_lasso_structured.rs` checks its path.
+                && *kind != OptimizerKind::GroupLasso
                 && kind.spec().latent_structures.contains(&structure)
         }) {
             let result = fit_any(

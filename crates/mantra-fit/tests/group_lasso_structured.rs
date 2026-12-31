@@ -168,6 +168,14 @@ fn record_of<'a>(name: &str, fit: &'a AnyFitResult) -> &'a GroupLassoRecord {
         "{name}: {}",
         record.kkt_residual
     );
+    // The decomposition is the likelihood's, at the point reported.
+    let decomposition = fit.objective_decomposition().unwrap();
+    let last = &decomposition.final_point.as_ref().unwrap().population;
+    assert_eq!(last.total_nll, Some(record.components.likelihood), "{name}");
+    assert!(
+        last.reconciliation.as_ref().unwrap().within_tolerance,
+        "{name}"
+    );
     for pair in record.path.windows(2) {
         assert!(pair[1][0] + pair[1][1] <= pair[0][0] + pair[0][1] + 1e-9);
     }

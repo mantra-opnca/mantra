@@ -20,7 +20,8 @@ use std::sync::Arc;
 pub(crate) enum VectorOrder {
     /// The layout's chart order (`JointCoordinates`'s flat values).
     Chart,
-    /// The closures' theta order (`CoordinateLayout::to_theta_order`): the uncertainty fields'.
+    /// The closures' theta order (`CoordinateLayout::to_theta_order`), a mixture's fitted weights
+    /// after theta: the uncertainty fields'.
     Theta,
 }
 
@@ -119,6 +120,24 @@ pub(super) fn local_term(factor: &ResolvedFactor, x: &[f64], need: Need) -> Resu
                 metric: density.metric(x),
             }
         }
+        ResolvedFactor::Dirichlet { density, .. } => {
+            let (value, gradient, hessian) = density.term(x);
+            LocalTerm {
+                value,
+                gradient,
+                hessian,
+                metric: density.metric(x),
+            }
+        }
+        ResolvedFactor::OrderedNormal { density, .. } => {
+            let (value, gradient, hessian, metric) = density.term(x);
+            LocalTerm {
+                value,
+                gradient,
+                hessian,
+                metric,
+            }
+        }
         ResolvedFactor::NetworkRoughness { roughness, .. } => {
             let term = roughness.term(x, need)?;
             LocalTerm {
@@ -154,7 +173,7 @@ impl BoundPopulationPrior {
                 let kind = address.block.kind();
                 let range = match order {
                     VectorOrder::Chart => layout.range(kind),
-                    VectorOrder::Theta => layout.theta_range(kind),
+                    VectorOrder::Theta => layout.theta_order_range(kind),
                 };
                 if address.offset >= range.len() {
                     return Err(MantraError::Validation(format!(
