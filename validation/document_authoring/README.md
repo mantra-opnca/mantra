@@ -357,15 +357,15 @@ The matrix comes from `mantra document schemas --format json`.
 | both | 5 | 1 | 1 | 0 | 7 |
 | input | 94 | 0 | 0 | 0 | 94 |
 | legacy | 0 | 0 | 3 | 0 | 3 |
-| output | 0 | 0 | 146 | 0 | 146 |
+| output | 0 | 0 | 147 | 0 | 147 |
 | record | 0 | 0 | 26 | 0 | 26 |
 | stream_header | 0 | 0 | 3 | 0 | 3 |
 | stream_row | 0 | 0 | 4 | 0 | 4 |
-| all | 99 | 1 | 183 | 0 | 283 |
+| all | 99 | 1 | 184 | 0 | 284 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 99 contracts built here, 18 describe every field. Over all 283 contracts, 30588 of 55003 fields carry a description.
+Of the 99 contracts built here, 18 describe every field. Over all 284 contracts, 30973 of 55762 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -388,13 +388,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `events` | both | generic | typed, owner_reader, standalone | none | `* --events`; `vpc --reference-events`; `mie-be --scenario`; `generate-events --resample-from`; `* --grouping-events` | 87 of 137 |
 | `data-binding` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --binding`; `project add-data --binding` | 166 of 166 |
 | `adppk-import` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --adppk-request` | 232 of 259 |
-| `identifiability-request` | input | generic | typed | none | `identifiability --request` | 51 of 75 |
+| `identifiability-request` | input | generic | typed | none | `identifiability --request` | 56 of 87 |
 | `structural-identifiability-request` | input | generic | typed | none | `structural-identifiability --request` | 8 of 9 |
 | `effect-sample-request` | input | generic | typed | none | `propose-effect sample --request` | 26 of 44 |
 | `effect-proposal-request` | input | generic | typed | none | `propose-effect propose --request` | 27 of 57 |
 | `effect-refit-request` | input | generic | typed | none | `propose-effect refit --request` | 9 of 27 |
 | `network-edit` | input | generic | typed | none | `model apply-network --request` | 152 of 338 |
-| `transform-operations` | input | generic | typed, standalone, context | model | `project transform --operations`; `model apply --operations` | 634 of 1281 |
+| `transform-operations` | input | generic | typed, standalone, context | model | `project transform --operations`; `model apply --operations` | 636 of 1285 |
 | `model-source` | input | generic | typed | none | `model expand --source`; `* --model-source` | 9 of 15 |
 | `network-replay-request` | input | generic | typed | none | `propose-effect replay --request` | 30 of 37 |
 | `network-proposals` | input | generic | typed | none | `propose-effect replay --proposals` | 157 of 347 |
@@ -402,7 +402,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `aggregation-request` | input | generic | typed | none | `aggregate check --request`; `aggregate moments --request`; `aggregate evaluate --request`; `aggregate fit --request`; `aggregate simulate --request` | 18 of 29 |
 | `qsp-protocol` | input | generic | typed | none | `qsp compile --protocol`; `qsp simulate --protocol`; `qsp fit --protocol`; `qsp profile --protocol`; `qsp cohort --protocol`; `qsp surrogate-cohort --protocol`; `qsp abc --protocol`; `qsp posterior --protocol`; `qsp pareto --protocol`; `qsp sensitivity --protocol`; `reduce trace --protocol`; `reduce limit --protocol`; `exchange omex-export --protocol` | 42 of 61 |
 | `qsp-measurements` | input | generic | typed | none | `qsp compile --measurements`; `qsp simulate --measurements`; `qsp fit --measurements`; `qsp profile --measurements`; `qsp abc --measurements`; `qsp posterior --measurements`; `qsp pareto --measurements`; `exchange omex-export --measurements`; `pbpk calibrate --measurements` | 27 of 37 |
-| `qsp-calibration-request` | input | generic | typed | none | `qsp compile --request`; `qsp simulate --request`; `qsp fit --request`; `qsp profile --request`; `exchange omex-export --request` | 120 of 184 |
+| `qsp-calibration-request` | input | generic | typed | none | `qsp compile --request`; `qsp simulate --request`; `qsp fit --request`; `qsp profile --request`; `exchange omex-export --request` | 128 of 198 |
 | `qsp-cohort-request` | input | generic | typed | none | `qsp cohort --request` | 138 of 327 |
 | `pbpk-system` | input | generic | typed | none | `pbpk compile --system`; `pbpk audit --system`; `pbpk trial --system`; `pbpk population --system`; `pbpk calibrate --system`; `pbpk credibility --system` | 38 of 58 |
 | `pbpk-compound` | input | generic | typed | none | `pbpk compile --compounds`; `pbpk audit --compounds`; `pbpk trial --compounds`; `pbpk population --compounds`; `pbpk calibrate --compounds`; `pbpk credibility --compounds` | 73 of 110 |
@@ -413,20 +413,20 @@ The `execution` layer is never run here; only the consumer runs.
 | `pbpk-credibility-plan` | input | generic | typed | none | `pbpk credibility --plan` | 15 of 36 |
 | `qsp-surrogate-cohort-request` | input | generic | typed | none | `qsp surrogate-cohort --request` | 146 of 336 |
 | `qsp-abc-request` | input | generic | typed | none | `qsp abc --request` | 142 of 329 |
-| `qsp-posterior-request` | input | generic | typed | none | `qsp posterior --request` | 129 of 228 |
-| `qsp-pareto-request` | input | generic | typed | none | `qsp pareto --request` | 25 of 48 |
+| `qsp-posterior-request` | input | generic | typed | none | `qsp posterior --request` | 135 of 237 |
+| `qsp-pareto-request` | input | generic | typed | none | `qsp pareto --request` | 30 of 60 |
 | `reduction-request` | input | generic | typed | none | `reduce trace --request`; `reduce limit --request` | 25 of 56 |
 | `reduction-limit` | input | generic | typed | none | `reduce limit --limit` | 10 of 25 |
 | `qsp-vpop-request` | input | generic | typed | none | `qsp vpop --request` | 7 of 23 |
-| `model-discrimination-request` | input | generic | typed | none | `discriminate check --request`; `discriminate apply --request`; `discriminate study --request`; `discriminate mapped --request`; `discriminate parametric --request`; `discriminate geometry --request` | 153 of 280 |
+| `model-discrimination-request` | input | generic | typed | none | `discriminate check --request`; `discriminate apply --request`; `discriminate study --request`; `discriminate mapped --request`; `discriminate parametric --request`; `discriminate geometry --request` | 159 of 289 |
 | `causal-er-request` | input | generic | typed | none | `causal-er --request` | 236 of 483 |
-| `postre-request` | input | generic | typed | none | `postre bank --request`; `postre surface --request`; `postre select --request`; `postre stepwise --request`; `postre lasso --request`; `postre full-model --request`; `postre frem --request`; `postre search --request`; `postre projpred --request`; `postre library --request`; `postre refit --request`; `postre export --request`; `postre decide --request` | 264 of 424 |
+| `postre-request` | input | generic | typed | none | `postre bank --request`; `postre surface --request`; `postre select --request`; `postre stepwise --request`; `postre lasso --request`; `postre full-model --request`; `postre frem --request`; `postre search --request`; `postre projpred --request`; `postre library --request`; `postre refit --request`; `postre export --request`; `postre decide --request` | 271 of 440 |
 | `held-out-density-request` | input | generic | typed | none | `held-out-density --request` | 8 of 10 |
-| `conventional-trust-region` | input | generic | typed | none | `fit --trust-region-bounds` | 5 of 9 |
+| `conventional-trust-region` | input | generic | typed | none | `fit --trust-region-bounds`; `model coordinates --trust-region-bounds` | 11 of 21 |
 | `evaluation-point` | input | generic | typed | none | `evaluate-point --point` | 4 of 4 |
 | `group-lasso-request` | input | generic | typed | none | `fit --group-lasso-request` | 3 of 7 |
 | `mie-bioequivalence-request` | input | generic | typed, standalone | none | `mie-be --request` | 255 of 255 |
-| `model-averaging-request` | input | generic | typed, standalone | none | `average-models --request` | 367 of 483 |
+| `model-averaging-request` | input | generic | typed, standalone | none | `average-models --request` | 373 of 492 |
 | `geometric-residual-request` | input | generic | typed, standalone | none | `geometric-residuals --request` | 13 of 23 |
 | `mmf-request` | input | generic | typed, standalone | none | `mmf check --request`; `mmf build --request` | 18 of 66 |
 | `mmf-evidence-plan` | input | generic | typed, standalone | none | `mmf check --plan`; `mmf build --plan` | 32 of 55 |
@@ -438,13 +438,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `simulation-draws` | input | generic | typed | none | `simulate --supplied-draws` | 1 of 9 |
 | `output-trace-request` | input | generic | typed | none | `outputs --request`; `fit --output-trace-request` | 58 of 116 |
 | `decision-request` | input | generic | typed | none | `design --request` | 449 of 541 |
-| `surface-exploration-request` | input | generic | typed | none | `explore --request`; `qsp profile --exploration`; `qsp sensitivity --exploration` | 357 of 451 |
+| `surface-exploration-request` | input | generic | typed | none | `explore --request`; `qsp profile --exploration`; `qsp sensitivity --exploration` | 363 of 462 |
 | `unit-definitions` | input | generic | typed | none | `* --unit-definitions` | 13 of 16 |
-| `population-prior` | both | generic | typed, context | model | `fit --population-prior`; `prior check --request`; `prior predictive --request`; `prior policy --base` | 90 of 171 |
-| `prior-policy` | input | generic | typed | none | `prior policy --request` | 73 of 138 |
-| `global-search-request` | input | generic | typed | none | `fit --search-request` | 93 of 140 |
+| `population-prior` | both | generic | typed, context | model | `fit --population-prior`; `prior check --request`; `prior predictive --request`; `prior policy --base` | 96 of 180 |
+| `prior-policy` | input | generic | typed | none | `prior policy --request` | 79 of 147 |
+| `global-search-request` | input | generic | typed | none | `fit --search-request`; `model coordinates --search-request` | 100 of 154 |
 | `local-sensitivity-request` | input | generic | typed | none | `explore-sensitivity --request` | 363 of 466 |
-| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 585 of 808 |
+| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 599 of 827 |
 | `parameter-uncertainty-request` | input | generic | typed | none | `uncertainty --request`; `fit --uncertainty-request` | 11 of 32 |
 | `sir-request` | input | generic | typed | none | `sir --request` | 20 of 44 |
 | `held-parameter-request` | input | generic | typed | none | `* --held-request` | 5 of 13 |
@@ -457,7 +457,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `segmentation-request` | input | generic | typed | none | `* --segmentation-request` | 13 of 18 |
 | `ordered-time-request` | input | generic | typed | none | `inspect-segmentation --ordered-time` | 2 of 2 |
 | `imm-request` | input | generic | typed | none | `imm --imm-request` | 6 of 8 |
-| `screening-request` | input | generic | typed | none | `screen-models --request` | 1256 of 2217 |
+| `screening-request` | input | generic | typed | none | `screen-models --request` | 1263 of 2233 |
 | `covariate-screening-request` | input | generic | typed | none | `screen-covariates --request` | 61 of 87 |
 | `covariate-search-request` | input | generic | typed | none | `search-covariates --request` | 89 of 127 |
 | `frem-construction-request` | input | generic | typed | none | `frem construct --request` | 18 of 21 |
@@ -479,13 +479,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `nca-check-request` | input | generic | typed | none | `nca-check --request` | 32 of 37 |
 | `fit-pipeline-request` | input | generic | typed | none | `fit-pipeline --request` | 18 of 23 |
 | `fit-stage-request` | input | generic | typed | none | `fit --stage-request` | 7 of 11 |
-| `tuning-request` | input | generic | typed | none | `project tune --request` | 678 of 1340 |
+| `tuning-request` | input | generic | typed | none | `project tune --request` | 680 of 1344 |
 | `step-analysis` | input | generic | typed | none | none | 4 of 4 |
 | `ui-agent-response` | input | generic | typed | none | none | 5 of 6 |
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 183 read-only contracts</summary>
+<details><summary>The 184 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
@@ -498,8 +498,8 @@ The `execution` layer is never run here; only the consumer runs.
 | `structural-identifiability-report` | output | a command writes it | typed | 12 of 21 |
 | `effect-samples` | output | a command writes it | typed | 42 of 77 |
 | `effect-proposal` | output | a command writes it | typed | 209 of 489 |
-| `effect-refit-report` | output | a command writes it | typed | 653 of 1351 |
-| `model-expansion` | output | a command writes it | typed | 642 of 1306 |
+| `effect-refit-report` | output | a command writes it | typed | 655 of 1355 |
+| `model-expansion` | output | a command writes it | typed | 644 of 1310 |
 | `network-replay-report` | output | a command writes it | typed | 80 of 138 |
 | `qsp-compilation` | output | a command writes it | typed | 19 of 38 |
 | `qsp-trajectories` | output | a command writes it | typed | 51 of 84 |
@@ -515,13 +515,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `pbpk-certificate` | output | a command writes it | typed | 9 of 34 |
 | `qsp-surrogate-cohort-report` | output | a command writes it | typed | 7 of 26 |
 | `qsp-abc-report` | output | a command writes it | typed | 14 of 41 |
-| `qsp-posterior-result` | output | a command writes it | typed | 264 of 506 |
+| `qsp-posterior-result` | output | a command writes it | typed | 270 of 515 |
 | `qsp-pareto-result` | output | a command writes it | typed | 68 of 135 |
 | `reduction-trace` | output | a command writes it | typed | 17 of 65 |
 | `reduction-report` | output | a command writes it | typed | 16 of 97 |
 | `qsp-vpop` | output | a command writes it | typed | 12 of 32 |
 | `qsp-vpop-simulation` | output | a command writes it | typed | 72 of 155 |
-| `qsp-sensitivity-result` | output | a command writes it | typed | 73 of 240 |
+| `qsp-sensitivity-result` | output | a command writes it | typed | 82 of 252 |
 | `model-discrimination-report` | output | a command writes it | typed | 98 of 243 |
 | `model-discrimination-mapped-report` | output | a command writes it | typed | 48 of 96 |
 | `model-discrimination-parametric-report` | output | a command writes it | typed | 23 of 67 |
@@ -532,47 +532,47 @@ The `execution` layer is never run here; only the consumer runs.
 | `aggregation-evaluation` | output | a command writes it | typed | 2 of 13 |
 | `aggregation-fit` | output | a command writes it | typed | 9 of 35 |
 | `causal-er-report` | output | a command writes it | typed | 352 of 750 |
-| `postre-bank` | output | a command writes it | typed | 54 of 109 |
-| `postre-draw-bank` | output | a command writes it | typed | 44 of 62 |
+| `postre-bank` | output | a command writes it | typed | 61 of 129 |
+| `postre-draw-bank` | output | a command writes it | typed | 53 of 84 |
 | `postre-surface-report` | output | a command writes it | typed | 27 of 65 |
 | `postre-selection` | output | a command writes it | typed | 67 of 147 |
-| `postre-stepwise` | output | a command writes it | typed | 65 of 135 |
-| `postre-lasso` | output | a command writes it | typed | 51 of 109 |
-| `postre-full-model` | output | a command writes it | typed | 26 of 68 |
+| `postre-stepwise` | output | a command writes it | typed | 72 of 147 |
+| `postre-lasso` | output | a command writes it | typed | 60 of 123 |
+| `postre-full-model` | output | a command writes it | typed | 33 of 80 |
 | `postre-frem-bank` | output | a command writes it | typed | 71 of 110 |
 | `postre-projpred` | output | a command writes it | typed | 62 of 159 |
 | `postre-export` | output | a command writes it | typed | 36 of 65 |
 | `postre-decision` | output | a command writes it | typed | 16 of 51 |
 | `held-out-density` | output | a command writes it | typed | 20 of 36 |
 | `point-evaluation` | output | a command writes it | typed | 21 of 26 |
-| `postre-library-search` | output | a command writes it | typed | 81 of 175 |
-| `covariate-search` | output | a command writes it | typed | 89 of 192 |
+| `postre-library-search` | output | a command writes it | typed | 88 of 187 |
+| `covariate-search` | output | a command writes it | typed | 96 of 204 |
 | `postre-refit` | output | a command writes it | typed | 29 of 60 |
 | `postre-bank-check` | output | a command writes it | typed | 5 of 25 |
 | `mie-bioequivalence-report` | output | a command writes it | typed | 296 of 371 |
-| `model-averaging-report` | output | a command writes it | typed | 399 of 567 |
+| `model-averaging-report` | output | a command writes it | typed | 405 of 576 |
 | `geometric-residual-report` | output | a command writes it | typed | 39 of 105 |
 | `mmf-export-manifest` | output | a command writes it | typed | 8 of 29 |
 | `mie-bioequivalence-design-report` | output | a command writes it | typed | 339 of 470 |
 | `fit-benchmark-report` | output | a command writes it | typed | 91 of 197 |
-| `geometry-report` | output | a command writes it | typed | 106 of 398 |
+| `geometry-report` | output | a command writes it | typed | 112 of 409 |
 | `laplace-adequacy-report` | output | a command writes it | typed | 31 of 94 |
 | `derived-metric-report` | output | a command writes it | typed | 424 of 568 |
 | `model-event-trace` | output | a command writes it | typed | 31 of 73 |
 | `output-trace-report` | output | a command writes it | typed | 84 of 188 |
 | `decision-report` | output | a command writes it | typed | 584 of 880 |
 | `decision-sensitivity-report` | output | a command writes it | typed | 24 of 48 |
-| `surface-exploration-report` | output | a command writes it | typed | 70 of 225 |
+| `surface-exploration-report` | output | a command writes it | typed | 79 of 237 |
 | `surface-exploration-point` | stream_row | a line of a stream a command writes | typed | 15 of 33 |
 | `surface-exploration-stream` | stream_header | a line of a stream a command writes | typed | 10 of 13 |
-| `population-prior-check` | output | a command writes it | typed | 20 of 47 |
+| `population-prior-check` | output | a command writes it | typed | 22 of 53 |
 | `population-prior-predictive` | output | a command writes it | typed | 58 of 119 |
 | `posterior-predictive` | output | a command writes it | typed | 62 of 131 |
 | `global-search-candidate` | stream_row | a line of a stream a command writes | typed | 32 of 40 |
 | `global-search-stream` | stream_header | a line of a stream a command writes | typed | 2 of 6 |
 | `local-sensitivity-report` | output | a command writes it | typed | 18 of 54 |
 | `output-trace-sensitivity-report` | output | a command writes it | typed | 67 of 153 |
-| `experimental-design-report` | output | a command writes it | typed | 721 of 1285 |
+| `experimental-design-report` | output | a command writes it | typed | 739 of 1305 |
 | `design-comparison-certificate` | output | a command writes it | typed | 21 of 50 |
 | `simulation-report` | output | a command writes it | typed | 53 of 110 |
 | `parameter-uncertainty-report` | output | a command writes it | typed | 145 of 371 |
@@ -585,13 +585,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `segmentation-report` | output | a command writes it | typed | 26 of 59 |
 | `ordered-time-report` | output | a command writes it | typed | 16 of 33 |
 | `imm-report` | output | a command writes it | typed | 15 of 31 |
-| `diagnostics-report` | output | a command writes it | typed | 119 of 319 |
+| `diagnostics-report` | output | a command writes it | typed | 229 of 613 |
 | `state-decoding-report` | output | a command writes it | typed | 20 of 52 |
 | `mixture-classification-report` | output | a command writes it | typed | 5 of 8 |
 | `run-bundle-manifest` | output | a command writes it | typed | 16 of 47 |
 | `project` | record | a command keeps it | typed | 4 of 7 |
 | `project-refs` | record | a command keeps it | typed | 2 of 5 |
-| `model-revision` | record | a command keeps it | typed | 678 of 1353 |
+| `model-revision` | record | a command keeps it | typed | 680 of 1357 |
 | `data-artifact` | record | a command keeps it | typed | 10 of 23 |
 | `data-view` | record | a command keeps it | typed | 13 of 29 |
 | `analysis` | record | a command keeps it | typed | 10 of 18 |
@@ -614,8 +614,8 @@ The `execution` layer is never run here; only the consumer runs.
 | `frem-prediction-report` | output | a command writes it | typed | 18 of 37 |
 | `frem-simulation-report` | output | a command writes it | typed | 60 of 128 |
 | `covariate-screening-report` | output | a command writes it | typed | 221 of 384 |
-| `screening-report` | output | a command writes it | typed | 1429 of 3189 |
-| `screening-candidate-graph` | output | a command writes it | typed | 887 of 1621 |
+| `screening-report` | output | a command writes it | typed | 1437 of 3204 |
+| `screening-candidate-graph` | output | a command writes it | typed | 889 of 1625 |
 | `project-archive` | record | a command keeps it | typed | 23 of 36 |
 | `data-correction` | record | a command keeps it | typed | 9 of 9 |
 | `staleness-report` | output | a command writes it | typed | 22 of 39 |
@@ -648,18 +648,19 @@ The `execution` layer is never run here; only the consumer runs.
 | `composite-score-report` | output | a command writes it | typed | 14 of 29 |
 | `derived-metric-vpc-summary` | output | a command writes it | typed | 487 of 647 |
 | `nca-check-summary` | output | a command writes it | typed | 57 of 102 |
-| `fit-pipeline-result` | output | a command writes it | typed | 1963 of 3497 |
+| `fit-pipeline-result` | output | a command writes it | typed | 1979 of 3518 |
 | `tuning-plan` | output | a command writes it | typed | 28 of 58 |
 | `tuning-inventory` | output | a command writes it | typed | 33 of 63 |
 | `tuning-report` | output | a command writes it | typed | 33 of 56 |
-| `stage-result` | output | a command writes it | typed | 1927 of 3430 |
+| `stage-result` | output | a command writes it | typed | 1943 of 3451 |
 | `first-order-evaluation` | output | a command writes it | typed | 27 of 89 |
 | `objective-decomposition-report` | output | a command writes it | typed | 89 of 191 |
 | `model-map` | output | a command writes it | typed | 30 of 46 |
 | `model-map-tables` | output | a command writes it | typed | 11 of 64 |
 | `model-map-v1alpha1` | legacy | a read-only migration input | typed | 28 of 44 |
 | `model-map-tables-v1alpha1` | legacy | a read-only migration input | typed | 9 of 62 |
-| `model-review` | output | a command writes it | typed | 109 of 207 |
+| `model-review` | output | a command writes it | typed | 111 of 210 |
+| `model-coordinates` | output | a command writes it | typed | 17 of 27 |
 | `model-review-v1alpha1` | legacy | a read-only migration input | typed | 57 of 112 |
 | `status-snapshot` | record | a command keeps it | typed | 34 of 45 |
 | `ui-diagnostic` | record | a command keeps it | typed | 55 of 80 |
@@ -682,38 +683,38 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 277 | 277 |
-| `$id` | yes | 283 | 283 |
-| `$ref` | yes | 15157 | 277 |
-| `$schema` | yes | 283 | 283 |
-| `additionalProperties` | yes | 12815 | 276 |
-| `anyOf` | yes | 3093 | 194 |
-| `const` | yes | 12435 | 280 |
-| `default` | yes | 1624 | 122 |
-| `description` | yes | 32094 | 283 |
-| `enum` | yes | 1186 | 191 |
-| `format` | yes | 12549 | 258 |
-| `format:double` | yes | 8267 | 219 |
+| `$defs` | yes | 278 | 278 |
+| `$id` | yes | 284 | 284 |
+| `$ref` | yes | 15265 | 278 |
+| `$schema` | yes | 284 | 284 |
+| `additionalProperties` | yes | 13045 | 277 |
+| `anyOf` | yes | 3122 | 196 |
+| `const` | yes | 12607 | 282 |
+| `default` | yes | 1628 | 122 |
+| `description` | yes | 32562 | 284 |
+| `enum` | yes | 1194 | 192 |
+| `format` | yes | 12727 | 259 |
+| `format:double` | yes | 8402 | 220 |
 | `format:int32` | yes | 60 | 39 |
 | `format:int64` | yes | 25 | 13 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 3365 | 203 |
+| `format:uint` | yes | 3407 | 203 |
 | `format:uint16` | yes | 4 | 2 |
 | `format:uint32` | yes | 193 | 62 |
-| `format:uint64` | yes | 603 | 132 |
+| `format:uint64` | yes | 604 | 132 |
 | `format:uint8` | yes | 25 | 18 |
-| `items` | yes | 5823 | 268 |
-| `maxItems` | yes | 172 | 65 |
+| `items` | yes | 6009 | 269 |
+| `maxItems` | yes | 245 | 78 |
 | `maximum` | yes | 36 | 22 |
-| `minItems` | yes | 172 | 65 |
-| `minimum` | yes | 4197 | 238 |
-| `oneOf` | yes | 3129 | 240 |
+| `minItems` | yes | 245 | 78 |
+| `minimum` | yes | 4240 | 238 |
+| `oneOf` | yes | 3166 | 242 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 67 | 27 |
-| `properties` | yes | 13443 | 283 |
-| `required` | yes | 13073 | 283 |
-| `title` | yes | 314 | 283 |
-| `type` | yes | 61192 | 283 |
+| `properties` | yes | 13667 | 284 |
+| `required` | yes | 13297 | 284 |
+| `title` | yes | 315 | 284 |
+| `type` | yes | 62217 | 284 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

@@ -9215,6 +9215,8 @@
       {
         "parameter_id": "CL",
         "eta_id": "ETA_CL",
+        "individual_parameter": "CL_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 2.646866940019044,
         "omega": 0.15917051847851707,
@@ -9234,6 +9236,8 @@
       {
         "parameter_id": "V",
         "eta_id": "ETA_V",
+        "individual_parameter": "V_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 26.564029743174707,
         "omega": 0.009924046909604852,
@@ -9253,6 +9257,8 @@
       {
         "parameter_id": "A0",
         "eta_id": "ETA_A0",
+        "individual_parameter": "A0_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 60.98533866002694,
         "omega": 0.3100784104215724,

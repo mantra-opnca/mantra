@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.plot-spec/v1alpha2",
-  "title": "Posterior draws of exp(log_CL) by chain · metropolis-gibbs",
+  "title": "Posterior draws of CL by chain · metropolis-gibbs",
   "analysis": "posterior_trace",
   "tables": [
     {
@@ -669,7 +669,7 @@
   },
   "notes": [
     "NOT QUALIFIED: bulk ESS of log_CL is 158.2, below 200 (100 per chain); tail ESS of log_CL is 93.3, below 200 (100 per chain); 21 reasons not of this coordinate, in the result",
-    "diagnostics of log_CL (the sampler's coordinate, not its exponential): split R-hat 1.006, bulk ESS 158, tail ESS 93, of 200 draws",
+    "diagnostics of CL (log scale), the sampler's coordinate and not its natural value: split R-hat 1.006, bulk ESS 158, tail ESS 93, of 200 draws",
     "2 chains; 100 warm-up draws per chain are not drawn"
   ],
   "provenance": {

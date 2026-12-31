@@ -2,7 +2,7 @@
   "at_declared_bound_within": 0.001,
   "binding_side": {
     "at_declared_bound": [
-      "estimate_at_declared_bound: log_SIGMA_ADD = -3.4389290212225547 is within 0.001 of its units (1) of its declared lower side -3.4389290212229024; the conventional trust region's box holds it there, not the data, and its uncertainty is not qualified (issue #413)"
+      "estimate_at_declared_bound: SIGMA_ADD (log scale) = -3.4389290212225547 is within 0.001 of its units (1) of its declared lower side -3.4389290212229024; the conventional trust region's box holds it there, not the data, and its uncertainty is not qualified (issue #413)"
     ],
     "converged": true,
     "coordinate": "log_SIGMA_ADD",
@@ -124,20 +124,20 @@
     }
   ],
   "gradient_tolerance": 0.00001,
-  "head": "22dfbfe98683bedbef526e74878b5f8069421306",
+  "head": "9c3c248dffb14b9ba43e7949f4a2f102bcda2d56",
   "issue": 413,
   "schema_version": "mantra.conventional-trust-region-population/v1alpha1",
   "thread_invariance": [
     {
-      "sha256": "110eb30c5ee623d39967259ba6053e085c084bbe687ea6854014773bfaed725f",
+      "sha256": "728ea5a2f62c898150298af8467d8eec32b8577d275ed472b17349c691c704eb",
       "threads": 1
     },
     {
-      "sha256": "110eb30c5ee623d39967259ba6053e085c084bbe687ea6854014773bfaed725f",
+      "sha256": "728ea5a2f62c898150298af8467d8eec32b8577d275ed472b17349c691c704eb",
       "threads": 2
     },
     {
-      "sha256": "110eb30c5ee623d39967259ba6053e085c084bbe687ea6854014773bfaed725f",
+      "sha256": "728ea5a2f62c898150298af8467d8eec32b8577d275ed472b17349c691c704eb",
       "threads": 8
     }
   ],

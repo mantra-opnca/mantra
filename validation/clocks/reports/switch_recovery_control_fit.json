@@ -16519,6 +16519,8 @@
       {
         "parameter_id": "K",
         "eta_id": "ETA_K",
+        "individual_parameter": "K_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 0.31642644492315714,
         "omega": 0.3159815302980253,

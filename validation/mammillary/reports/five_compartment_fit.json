@@ -10870,6 +10870,8 @@
       {
         "parameter_id": "CL",
         "eta_id": "ETA_CL",
+        "individual_parameter": "CL_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 2.174234543012811,
         "omega": 0.2793851401120414,
@@ -10889,6 +10891,8 @@
       {
         "parameter_id": "V",
         "eta_id": "ETA_V",
+        "individual_parameter": "V_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 15.874251124932718,
         "omega": 0.19952273534180634,

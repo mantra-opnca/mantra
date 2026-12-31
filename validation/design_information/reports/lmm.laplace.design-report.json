@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.experimental-design-report/v1alpha2",
   "model_hash": "9bdb3826bd658aa49d1921a56a78c30efc93d4a1eadd9763df6e352117a1fd7a",
-  "request_hash": "f82f3a5a7b67340f2741f8aa0f863100651282a421dc722c3d00d387a0c81bb8",
+  "request_hash": "21500fa1c84d4482194622d91815d9487c8e3b112af883424ed31f7d5f88b68f",
   "template_fingerprint": "30112dbb63dac089c38b7941e6e0e9567d57a494d36149aaef3f8efdd0ea2ad7",
   "information": {
     "operator": "laplace_expected_information/score_outer_product",
@@ -32,27 +32,48 @@
     "local_point": {
       "coordinates": [
         {
-          "label": "A",
+          "target": {
+            "kind": "parameter",
+            "id": "A"
+          },
           "natural_value": 10.0
         },
         {
-          "label": "B",
+          "target": {
+            "kind": "parameter",
+            "id": "B"
+          },
           "natural_value": 0.5
         },
         {
-          "label": "log_SIGMA_ADD",
+          "target": {
+            "kind": "parameter",
+            "id": "SIGMA_ADD"
+          },
           "natural_value": 0.3
         },
         {
-          "label": "omega_log_cholesky_0_0",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_A"
+          },
           "natural_value": 1.0
         },
         {
-          "label": "omega_log_cholesky_1_0",
+          "target": {
+            "kind": "covariance",
+            "effects": [
+              "ETA_B",
+              "ETA_A"
+            ]
+          },
           "natural_value": 0.05
         },
         {
-          "label": "omega_log_cholesky_1_1",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_B"
+          },
           "natural_value": 0.04
         }
       ]
@@ -928,10 +949,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 7.583e-6,
+    "search_wall_seconds": 3.084e-6,
     "comparator_wall_seconds": 0.0,
-    "simulation_estimation_wall_seconds": 0.0,
-    "total_wall_seconds": 1.968442625
+    "simulation_estimation_wall_seconds": 4.2e-8,
+    "total_wall_seconds": 4.6592855
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

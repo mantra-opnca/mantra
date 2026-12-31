@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.experimental-design-report/v1alpha2",
   "model_hash": "9050dd6407224d4e9d10981f7a65b545879d97f7cf9772ea14a0ec3e94ed1ea2",
-  "request_hash": "5c791d70c7aee811c1a9943b5f6cb62591134247d5d9302ad271eb385e9b029a",
+  "request_hash": "dee6d3b3225c5e58b193147295a5b7f27207e4a901b456c2ca2f4f805b481176",
   "template_fingerprint": "7674dab87fefcf78fdfd2a19a4dc89f611a7dd9bbec20550eae8f3f90e4768a6",
   "information": {
     "operator": "individual_expected_fim_at_eta_zero",
@@ -23,15 +23,24 @@
     "local_point": {
       "coordinates": [
         {
-          "label": "log_CL",
+          "target": {
+            "kind": "parameter",
+            "id": "CL"
+          },
           "natural_value": 4.0
         },
         {
-          "label": "log_V",
+          "target": {
+            "kind": "parameter",
+            "id": "V"
+          },
           "natural_value": 20.0
         },
         {
-          "label": "log_Ka",
+          "target": {
+            "kind": "parameter",
+            "id": "Ka"
+          },
           "natural_value": 1.2
         }
       ]
@@ -24664,6 +24673,10 @@
         "summaries": [
           {
             "parameter": "log_CL",
+            "target": {
+              "kind": "parameter",
+              "id": "CL"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -24700,6 +24713,10 @@
           },
           {
             "parameter": "log_V",
+            "target": {
+              "kind": "parameter",
+              "id": "V"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -24736,6 +24753,10 @@
           },
           {
             "parameter": "log_Ka",
+            "target": {
+              "kind": "parameter",
+              "id": "Ka"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -24779,7 +24800,7 @@
         ],
         "empirical_log_det_covariance": -9.973660684288523,
         "runtime": {
-          "wall_seconds": 8.456892709,
+          "wall_seconds": 4.029620041,
           "fit_iterations": 5216
         }
       },
@@ -31615,6 +31636,10 @@
         "summaries": [
           {
             "parameter": "log_CL",
+            "target": {
+              "kind": "parameter",
+              "id": "CL"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -31651,6 +31676,10 @@
           },
           {
             "parameter": "log_V",
+            "target": {
+              "kind": "parameter",
+              "id": "V"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -31687,6 +31716,10 @@
           },
           {
             "parameter": "log_Ka",
+            "target": {
+              "kind": "parameter",
+              "id": "Ka"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -31730,7 +31763,7 @@
         ],
         "empirical_log_det_covariance": -19.934128424576624,
         "runtime": {
-          "wall_seconds": 6.996989917,
+          "wall_seconds": 3.4837155,
           "fit_iterations": 3651
         }
       },
@@ -38566,6 +38599,10 @@
         "summaries": [
           {
             "parameter": "log_CL",
+            "target": {
+              "kind": "parameter",
+              "id": "CL"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -38602,6 +38639,10 @@
           },
           {
             "parameter": "log_V",
+            "target": {
+              "kind": "parameter",
+              "id": "V"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -38638,6 +38679,10 @@
           },
           {
             "parameter": "log_Ka",
+            "target": {
+              "kind": "parameter",
+              "id": "Ka"
+            },
             "scale": "log",
             "converged_only": {
               "count": 400,
@@ -38681,7 +38726,7 @@
         ],
         "empirical_log_det_covariance": -19.934128430956576,
         "runtime": {
-          "wall_seconds": 6.9592360840000005,
+          "wall_seconds": 3.537029875,
           "fit_iterations": 3651
         }
       }
@@ -38724,10 +38769,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 1.024298833,
-    "comparator_wall_seconds": 0.818404833,
-    "simulation_estimation_wall_seconds": 22.413610041,
-    "total_wall_seconds": 23.446008083
+    "search_wall_seconds": 1.211373584,
+    "comparator_wall_seconds": 0.898432541,
+    "simulation_estimation_wall_seconds": 11.050814375,
+    "total_wall_seconds": 12.270528875
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

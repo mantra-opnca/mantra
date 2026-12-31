@@ -38,9 +38,9 @@
     }
   ],
   "epsilon_shrinkage": {
-    "sd_shrinkage_fraction": 0.0,
-    "sd_shrinkage_percent": 0.0,
-    "sd_iwres": 1.0,
+    "sd_shrinkage_fraction": null,
+    "sd_shrinkage_percent": null,
+    "sd_iwres": null,
     "sd_npde": null,
     "observation_count": 0
   },
@@ -76,7 +76,7 @@
         98.18795871282217,
         97.17490725006155
       ],
-      "information_distance": 0.0,
+      "information_distance": null,
       "mean_leverage": null
     },
     {
@@ -110,7 +110,7 @@
         98.49969719913125,
         97.39178551849446
       ],
-      "information_distance": 0.0,
+      "information_distance": null,
       "mean_leverage": null
     }
   ],
@@ -344,6 +344,8 @@
     {
       "parameter_id": "CL",
       "eta_id": "ETA_CL",
+      "individual_parameter": "CL_i",
+      "basis": "population_parameter_chart",
       "domain": "positive",
       "typical_value": 4.0,
       "omega": 0.3,
@@ -363,15 +365,17 @@
     {
       "parameter_id": "V",
       "eta_id": "ETA_V",
+      "individual_parameter": "V_i",
+      "basis": "population_parameter_chart",
       "domain": "positive",
       "typical_value": 20.0,
       "omega": 0.3,
       "intrinsic_riemannian_dispersion": 0.3,
-      "conventional_integration_cv_percent": 30.687828809677875,
+      "conventional_integration_cv_percent": 30.687828809677963,
       "conventional_delta_cv_percent": 30.0,
       "natural_mean": 20.920557198174347,
-      "natural_variance": 41.2172317666396,
-      "natural_standard_deviation": 6.420064779006486,
+      "natural_variance": 41.21723176663983,
+      "natural_standard_deviation": 6.420064779006504,
       "provenance": {
         "chart": "log_positive",
         "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -382,21 +386,29 @@
     {
       "parameter_id": "Ka",
       "eta_id": "ETA_KA",
+      "individual_parameter": "Ka_i",
+      "basis": "population_parameter_chart",
       "domain": "positive",
       "typical_value": 1.2,
       "omega": 0.4,
       "intrinsic_riemannian_dispersion": 0.4,
-      "conventional_integration_cv_percent": 41.65463611554049,
+      "conventional_integration_cv_percent": 41.65463611554058,
       "conventional_delta_cv_percent": 40.0,
-      "natural_mean": 1.2999444812099512,
-      "natural_variance": 0.2932083264155698,
-      "natural_standard_deviation": 0.5414871433520558,
+      "natural_mean": 1.2999444812099508,
+      "natural_variance": 0.29320832641557093,
+      "natural_standard_deviation": 0.5414871433520568,
       "provenance": {
         "chart": "log_positive",
         "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
         "quadrature_nodes": 32,
         "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
       }
+    }
+  ],
+  "unavailable_sections": [
+    {
+      "section": "epsilon_shrinkage",
+      "reason": "no observed record has an individually weighted residual"
     }
   ],
   "eta_level_diagnostics_computed": true

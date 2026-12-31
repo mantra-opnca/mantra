@@ -1435,7 +1435,7 @@
     "real.grid_overlay",
     "real.grid_failed_gradient"
   ],
-  "head": "12fa3ab09efb08144937c306a78afcca316d69a6",
+  "head": "9c3c248dffb14b9ba43e7949f4a2f102bcda2d56",
   "raising": [
     {
       "components": [
@@ -1688,7 +1688,7 @@
           "point": "the geometry report's evaluation point"
         },
         "chart": "log-positive",
-        "digest": "sha256:cc046b1af8d0b947cae39e54edfcef613798551f995649354c70812789101262",
+        "digest": "sha256:8b8eb9f9b8d6361c7d11d130c9c915e0b56ae0efd0450b55616ec3d4757aafd3",
         "expectation": "continuous observation model at eta=0",
         "kind": "individual_expected_fim_at_eta_zero",
         "random_effect_treatment": "conditional point eta=0; no marginalization",
@@ -1816,5 +1816,5 @@
   ],
   "schema": "mantra.vectors-evidence/v1alpha1",
   "tangent_and_displacement_lengths_differ": true,
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }

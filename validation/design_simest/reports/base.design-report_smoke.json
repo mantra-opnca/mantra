@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.experimental-design-report/v1alpha2",
   "model_hash": "ac36485605586b58e4d1c71d54e40905f929b90f15cd73fd8fcaa6ddfe66ac97",
-  "request_hash": "3a9a5535eaf16e39359138297a455b36c06fc85834e06f88d284ab45dc2be1da",
+  "request_hash": "f13b3fb2d1fe10e875c18de4719f2e9d51fa6bfab68ccd3f44b667b77f75023a",
   "template_fingerprint": "9c02fe3fc84ecd0ee7d830a617fc1a52ac7ad7f46324f37481a05c46bb3ad2f7",
   "information": {
     "operator": "first_order_fisher_rao/full",
@@ -32,47 +32,89 @@
     "local_point": {
       "coordinates": [
         {
-          "label": "log_CL",
+          "target": {
+            "kind": "parameter",
+            "id": "CL"
+          },
           "natural_value": 4.0
         },
         {
-          "label": "log_V",
+          "target": {
+            "kind": "parameter",
+            "id": "V"
+          },
           "natural_value": 20.0
         },
         {
-          "label": "log_Ka",
+          "target": {
+            "kind": "parameter",
+            "id": "Ka"
+          },
           "natural_value": 1.2
         },
         {
-          "label": "log_SIGMA_ADD",
+          "target": {
+            "kind": "parameter",
+            "id": "SIGMA_ADD"
+          },
           "natural_value": 0.1
         },
         {
-          "label": "log_SIGMA_PROP",
+          "target": {
+            "kind": "parameter",
+            "id": "SIGMA_PROP"
+          },
           "natural_value": 0.15
         },
         {
-          "label": "omega_log_cholesky_0_0",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_CL"
+          },
           "natural_value": 0.09
         },
         {
-          "label": "omega_log_cholesky_1_0",
+          "target": {
+            "kind": "covariance",
+            "effects": [
+              "ETA_V",
+              "ETA_CL"
+            ]
+          },
           "natural_value": 0.03
         },
         {
-          "label": "omega_log_cholesky_1_1",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_V"
+          },
           "natural_value": 0.04
         },
         {
-          "label": "omega_log_cholesky_2_0",
+          "target": {
+            "kind": "covariance",
+            "effects": [
+              "ETA_KA",
+              "ETA_CL"
+            ]
+          },
           "natural_value": 0.0
         },
         {
-          "label": "omega_log_cholesky_2_1",
+          "target": {
+            "kind": "covariance",
+            "effects": [
+              "ETA_KA",
+              "ETA_V"
+            ]
+          },
           "natural_value": 0.0
         },
         {
-          "label": "omega_log_cholesky_2_2",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_KA"
+          },
           "natural_value": 0.25
         }
       ]
@@ -4778,6 +4820,10 @@
         "summaries": [
           {
             "parameter": "log_CL",
+            "target": {
+              "kind": "parameter",
+              "id": "CL"
+            },
             "scale": "log",
             "converged_only": {
               "count": 6,
@@ -4824,6 +4870,10 @@
           },
           {
             "parameter": "log_V",
+            "target": {
+              "kind": "parameter",
+              "id": "V"
+            },
             "scale": "log",
             "converged_only": {
               "count": 6,
@@ -4870,6 +4920,10 @@
           },
           {
             "parameter": "log_Ka",
+            "target": {
+              "kind": "parameter",
+              "id": "Ka"
+            },
             "scale": "log",
             "converged_only": {
               "count": 6,
@@ -4916,6 +4970,10 @@
           },
           {
             "parameter": "log_SIGMA_ADD",
+            "target": {
+              "kind": "parameter",
+              "id": "SIGMA_ADD"
+            },
             "scale": "log",
             "converged_only": {
               "count": 6,
@@ -4957,6 +5015,10 @@
           },
           {
             "parameter": "log_SIGMA_PROP",
+            "target": {
+              "kind": "parameter",
+              "id": "SIGMA_PROP"
+            },
             "scale": "log",
             "converged_only": {
               "count": 6,
@@ -4998,6 +5060,10 @@
           },
           {
             "parameter": "omega_log_cholesky_0_0",
+            "target": {
+              "kind": "variance",
+              "effect": "ETA_CL"
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 6,
@@ -5039,6 +5105,13 @@
           },
           {
             "parameter": "omega_log_cholesky_1_0",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_V",
+                "ETA_CL"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 6,
@@ -5080,6 +5153,13 @@
           },
           {
             "parameter": "omega_log_cholesky_1_1",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_V",
+                "ETA_V"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 6,
@@ -5121,6 +5201,13 @@
           },
           {
             "parameter": "omega_log_cholesky_2_0",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_KA",
+                "ETA_CL"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 6,
@@ -5162,6 +5249,13 @@
           },
           {
             "parameter": "omega_log_cholesky_2_1",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_KA",
+                "ETA_V"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 6,
@@ -5203,6 +5297,13 @@
           },
           {
             "parameter": "omega_log_cholesky_2_2",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_KA",
+                "ETA_KA"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 6,
@@ -5258,7 +5359,7 @@
           ]
         ],
         "runtime": {
-          "wall_seconds": 0.846573625,
+          "wall_seconds": 0.515459584,
           "fit_iterations": 91
         }
       },
@@ -5480,6 +5581,10 @@
         "summaries": [
           {
             "parameter": "log_CL",
+            "target": {
+              "kind": "parameter",
+              "id": "CL"
+            },
             "scale": "log",
             "converged_only": {
               "count": 5,
@@ -5526,6 +5631,10 @@
           },
           {
             "parameter": "log_V",
+            "target": {
+              "kind": "parameter",
+              "id": "V"
+            },
             "scale": "log",
             "converged_only": {
               "count": 5,
@@ -5572,6 +5681,10 @@
           },
           {
             "parameter": "log_Ka",
+            "target": {
+              "kind": "parameter",
+              "id": "Ka"
+            },
             "scale": "log",
             "converged_only": {
               "count": 5,
@@ -5618,6 +5731,10 @@
           },
           {
             "parameter": "log_SIGMA_ADD",
+            "target": {
+              "kind": "parameter",
+              "id": "SIGMA_ADD"
+            },
             "scale": "log",
             "converged_only": {
               "count": 5,
@@ -5659,6 +5776,10 @@
           },
           {
             "parameter": "log_SIGMA_PROP",
+            "target": {
+              "kind": "parameter",
+              "id": "SIGMA_PROP"
+            },
             "scale": "log",
             "converged_only": {
               "count": 5,
@@ -5700,6 +5821,10 @@
           },
           {
             "parameter": "omega_log_cholesky_0_0",
+            "target": {
+              "kind": "variance",
+              "effect": "ETA_CL"
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 5,
@@ -5741,6 +5866,13 @@
           },
           {
             "parameter": "omega_log_cholesky_1_0",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_V",
+                "ETA_CL"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 5,
@@ -5782,6 +5914,13 @@
           },
           {
             "parameter": "omega_log_cholesky_1_1",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_V",
+                "ETA_V"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 5,
@@ -5823,6 +5962,13 @@
           },
           {
             "parameter": "omega_log_cholesky_2_0",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_KA",
+                "ETA_CL"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 5,
@@ -5864,6 +6010,13 @@
           },
           {
             "parameter": "omega_log_cholesky_2_1",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_KA",
+                "ETA_V"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 5,
@@ -5905,6 +6058,13 @@
           },
           {
             "parameter": "omega_log_cholesky_2_2",
+            "target": {
+              "kind": "covariance_factor",
+              "effects": [
+                "ETA_KA",
+                "ETA_KA"
+              ]
+            },
             "scale": "log_cholesky",
             "converged_only": {
               "count": 5,
@@ -5960,7 +6120,7 @@
           ]
         ],
         "runtime": {
-          "wall_seconds": 3.535384584,
+          "wall_seconds": 1.886846917,
           "fit_iterations": 365
         }
       }
@@ -5998,10 +6158,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.048517084,
-    "comparator_wall_seconds": 2.92e-7,
-    "simulation_estimation_wall_seconds": 4.382448583,
-    "total_wall_seconds": 4.470380625
+    "search_wall_seconds": 0.05346925,
+    "comparator_wall_seconds": 1.67e-7,
+    "simulation_estimation_wall_seconds": 2.403324458,
+    "total_wall_seconds": 2.502871958
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

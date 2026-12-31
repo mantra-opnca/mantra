@@ -10305,6 +10305,8 @@
       {
         "parameter_id": "CL_RENAL",
         "eta_id": "ETA_CL_RENAL",
+        "individual_parameter": "CL_RENAL_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 1.8835761735058625,
         "omega": 6.343587528131975e-7,

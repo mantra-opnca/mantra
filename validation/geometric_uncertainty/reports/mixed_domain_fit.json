@@ -14715,19 +14715,20 @@
     },
     "variability": [
       {
-        "parameter_id": "LOG_CL",
+        "parameter_id": "CL_i",
         "eta_id": "ETA_CL",
-        "domain": "real",
-        "typical_value": 0.567074435429071,
+        "individual_parameter": "CL_i",
+        "basis": "individual_parameter_expression",
+        "typical_value": 1.763101431857276,
         "omega": 0.30984246813034333,
         "intrinsic_riemannian_dispersion": 0.30984246813034333,
-        "conventional_integration_cv_percent": 54.6387649966806,
-        "conventional_delta_cv_percent": 54.63876499668059,
-        "natural_mean": 0.5670744354290712,
-        "natural_variance": 0.09600235505710292,
-        "natural_standard_deviation": 0.3098424681303435,
+        "conventional_integration_cv_percent": 31.742976600735425,
+        "conventional_delta_cv_percent": 30.98424681303433,
+        "natural_mean": 1.8497964628520778,
+        "natural_variance": 0.3447808906849877,
+        "natural_standard_deviation": 0.5871804583643666,
         "provenance": {
-          "chart": "identity_euclidean",
+          "chart": "the individual parameter's own expression",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
           "quadrature_nodes": 32,
           "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
@@ -14736,6 +14737,8 @@
       {
         "parameter_id": "V",
         "eta_id": "ETA_V",
+        "individual_parameter": "V_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 15.833812871614295,
         "omega": 0.18311911479046672,

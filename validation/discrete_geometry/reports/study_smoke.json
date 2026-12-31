@@ -3,7 +3,7 @@
  "issue": 57,
  "mode": "smoke",
  "provenance": {
-  "head": "93b0ff04adb74a418bb8174d6058a0e836b40274",
+  "head": "9c3c248dffb14b9ba43e7949f4a2f102bcda2d56",
   "working_tree_dirty": false
  },
  "seed": 57,
@@ -1137,7 +1137,7 @@
      "conditional_at_modes": {
       "class": "unavailable",
       "failed_outcomes": 162,
-      "first_failure": "weight, which endpoint Y does not have: its likelihood reads the state at the record (issue #197), so its information is not a weight in the prediction, and its expected information is a Monte Carlo score outer product (the `monte_carlo_expected_fim` information kind) or, given the random effects, an integral over the event's time (the `event_time_expected_information_at_eta_zero` kind, issue #57)"
+      "first_failure": "information_at_eta_zero` kind, issue #57); the --kind values that serve this model, each a different quantity, are event_time_expected_information_at_eta_zero, population_observed_hessian, population_laplace_nll_observed_hessian, population_conditional_nll_observed_hessian, subject_score_outer_product, monte_carlo_expected_fim (with --samples and --seed), complete_data_louis (with --louis-request)"
      },
      "laplace_score": {
       "information": [

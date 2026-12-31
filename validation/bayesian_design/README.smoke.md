@@ -307,11 +307,11 @@ All are equal bit for bit, the failures included.
 <!-- invariance:start -->
 | cell | max iterations | replicates | failed replicates | no posterior | 1 thread | 2 threads | 8 threads | equal |
 |---|---:|---:|---:|---:|---|---|---|---|
-| ped_variance_boundary_age0.2 | 200 | 8 | 0 | 0 | ab6a52389d945f39 | ab6a52389d945f39 | ab6a52389d945f39 | yes |
-| rare_n6_imbalanced_beta0 | 200 | 8 | 0 | 0 | 816b11ee8a12fa23 | 816b11ee8a12fa23 | 816b11ee8a12fa23 | yes |
-| rare_n12_balanced_beta0.405 (nuts) | 200 | 3 | 0 | 1 | 151736ff8d2b2324 | 151736ff8d2b2324 | 151736ff8d2b2324 | yes |
-| rare_n12_balanced_beta0.405 (metropolis-gibbs) | 200 | 3 | 0 | 0 | 42628e2c09a1da61 | 42628e2c09a1da61 | 42628e2c09a1da61 | yes |
-| ped_rich_12_broad_age0.2 | 3 | 8 | 8 | 8 | 566900dbcbe12db2 | 566900dbcbe12db2 | 566900dbcbe12db2 | yes |
+| ped_variance_boundary_age0.2 | 200 | 8 | 0 | 0 | fb4d3441cb597081 | fb4d3441cb597081 | fb4d3441cb597081 | yes |
+| rare_n6_imbalanced_beta0 | 200 | 8 | 0 | 0 | 8d881b5dafee1325 | 8d881b5dafee1325 | 8d881b5dafee1325 | yes |
+| rare_n12_balanced_beta0.405 (nuts) | 200 | 3 | 0 | 1 | 554b457e15efb24e | 554b457e15efb24e | 554b457e15efb24e | yes |
+| rare_n12_balanced_beta0.405 (metropolis-gibbs) | 200 | 3 | 0 | 0 | d51d2acc025f1d98 | d51d2acc025f1d98 | d51d2acc025f1d98 | yes |
+| ped_rich_12_broad_age0.2 | 3 | 8 | 8 | 8 | 7e20ff21b54c51e8 | 7e20ff21b54c51e8 | 7e20ff21b54c51e8 | yes |
 <!-- invariance:end -->
 
 <!-- evidence-tier: smoke -->

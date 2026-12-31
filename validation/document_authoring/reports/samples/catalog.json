@@ -136,13 +136,16 @@
     },
     {
       "key": "identifiability-request",
-      "schema_id": "mantra.identifiability-request/v1alpha1",
+      "schema_id": "mantra.identifiability-request/v1alpha2",
       "title": "MANTRA identifiability request",
       "role": "input",
       "authoring": {
         "kind": "generic"
       },
       "owner_type": "mantra_identifiability::request::IdentifiabilityRequest",
+      "legacy_versions": [
+        "mantra.identifiability-request/v1alpha1"
+      ],
       "layers": {
         "typed": true,
         "owner_reader": false,
@@ -156,8 +159,8 @@
           "argument": "request"
         }
       ],
-      "fields": 75,
-      "described_fields": 51
+      "fields": 87,
+      "described_fields": 56
     },
     {
       "key": "structural-identifiability-request",
@@ -316,8 +319,8 @@
           "argument": "operations"
         }
       ],
-      "fields": 1281,
-      "described_fields": 634
+      "fields": 1285,
+      "described_fields": 636
     },
     {
       "key": "model-source",
@@ -632,8 +635,8 @@
           "argument": "request"
         }
       ],
-      "fields": 184,
-      "described_fields": 120
+      "fields": 198,
+      "described_fields": 128
     },
     {
       "key": "qsp-cohort-request",
@@ -983,8 +986,8 @@
           "argument": "request"
         }
       ],
-      "fields": 228,
-      "described_fields": 129
+      "fields": 237,
+      "described_fields": 135
     },
     {
       "key": "qsp-pareto-request",
@@ -1008,8 +1011,8 @@
           "argument": "request"
         }
       ],
-      "fields": 48,
-      "described_fields": 25
+      "fields": 60,
+      "described_fields": 30
     },
     {
       "key": "reduction-request",
@@ -1132,8 +1135,8 @@
           "argument": "request"
         }
       ],
-      "fields": 280,
-      "described_fields": 153
+      "fields": 289,
+      "described_fields": 159
     },
     {
       "key": "causal-er-request",
@@ -1230,8 +1233,8 @@
           "argument": "request"
         }
       ],
-      "fields": 424,
-      "described_fields": 264
+      "fields": 440,
+      "described_fields": 271
     },
     {
       "key": "held-out-density-request",
@@ -1260,7 +1263,7 @@
     },
     {
       "key": "conventional-trust-region",
-      "schema_id": "mantra.conventional-trust-region/v1alpha1",
+      "schema_id": "mantra.conventional-trust-region/v1alpha2",
       "title": "MANTRA box and units of rtr's conventional trust-region step (issue #413)",
       "role": "input",
       "authoring": {
@@ -1278,10 +1281,14 @@
         {
           "command": "fit",
           "argument": "trust_region_bounds"
+        },
+        {
+          "command": "model coordinates",
+          "argument": "trust_region_bounds"
         }
       ],
-      "fields": 9,
-      "described_fields": 5
+      "fields": 21,
+      "described_fields": 11
     },
     {
       "key": "evaluation-point",
@@ -1380,8 +1387,8 @@
           "argument": "request"
         }
       ],
-      "fields": 483,
-      "described_fields": 367
+      "fields": 492,
+      "described_fields": 373
     },
     {
       "key": "geometric-residual-request",
@@ -1688,13 +1695,16 @@
     },
     {
       "key": "surface-exploration-request",
-      "schema_id": "mantra.surface-exploration-request/v1alpha1",
+      "schema_id": "mantra.surface-exploration-request/v1alpha2",
       "title": "MANTRA surface-exploration request: slices and profiles (issue #65)",
       "role": "input",
       "authoring": {
         "kind": "generic"
       },
       "owner_type": "mantra_explore::request::ExplorationRequest",
+      "legacy_versions": [
+        "mantra.surface-exploration-request/v1alpha1"
+      ],
       "layers": {
         "typed": true,
         "owner_reader": false,
@@ -1716,8 +1726,8 @@
           "argument": "exploration"
         }
       ],
-      "fields": 451,
-      "described_fields": 357
+      "fields": 462,
+      "described_fields": 363
     },
     {
       "key": "unit-definitions",
@@ -1766,18 +1776,21 @@
           "argument": "request"
         }
       ],
-      "fields": 138,
-      "described_fields": 73
+      "fields": 147,
+      "described_fields": 79
     },
     {
       "key": "global-search-request",
-      "schema_id": "mantra.global-search-request/v1alpha1",
+      "schema_id": "mantra.global-search-request/v1alpha2",
       "title": "MANTRA global search request: gage, cma-es or multistart over a declared box of chart coordinates (issue #306)",
       "role": "input",
       "authoring": {
         "kind": "generic"
       },
       "owner_type": "mantra_fit::global_search::request::GlobalSearchRequest",
+      "legacy_versions": [
+        "mantra.global-search-request/v1alpha1"
+      ],
       "layers": {
         "typed": true,
         "owner_reader": false,
@@ -1789,10 +1802,14 @@
         {
           "command": "fit",
           "argument": "search_request"
+        },
+        {
+          "command": "model coordinates",
+          "argument": "search_request"
         }
       ],
-      "fields": 140,
-      "described_fields": 93
+      "fields": 154,
+      "described_fields": 100
     },
     {
       "key": "local-sensitivity-request",
@@ -1821,13 +1838,16 @@
     },
     {
       "key": "experimental-design-request",
-      "schema_id": "mantra.experimental-design-request/v1alpha2",
+      "schema_id": "mantra.experimental-design-request/v1alpha3",
       "title": "MANTRA experimental-design request: D-optimal observation times (issue #45)",
       "role": "input",
       "authoring": {
         "kind": "generic"
       },
       "owner_type": "mantra_design::sampling::request::ExperimentalDesignRequest",
+      "legacy_versions": [
+        "mantra.experimental-design-request/v1alpha2"
+      ],
       "layers": {
         "typed": true,
         "owner_reader": false,
@@ -1841,8 +1861,8 @@
           "argument": "request"
         }
       ],
-      "fields": 808,
-      "described_fields": 585
+      "fields": 827,
+      "described_fields": 599
     },
     {
       "key": "parameter-uncertainty-request",
@@ -2182,8 +2202,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2217,
-      "described_fields": 1256
+      "fields": 2233,
+      "described_fields": 1263
     },
     {
       "key": "covariate-screening-request",
@@ -2749,8 +2769,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1340,
-      "described_fields": 678
+      "fields": 1344,
+      "described_fields": 680
     },
     {
       "key": "step-analysis",
@@ -2807,7 +2827,7 @@
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 4975,
+      "nodes": 5010,
       "entries": 92
     },
     {
@@ -2819,7 +2839,7 @@
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 4460,
+      "nodes": 4551,
       "entries": 94
     },
     {
@@ -2831,37 +2851,37 @@
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 4610,
-      "entries": 92
+      "nodes": 4664,
+      "entries": 93
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 736,
+      "nodes": 734,
       "entries": 54
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 10135,
+      "nodes": 10272,
       "entries": 94
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 423,
+      "nodes": 427,
       "entries": 72
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 3087,
+      "nodes": 3122,
       "entries": 87
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 2246,
+      "nodes": 2281,
       "entries": 85
     },
     {
@@ -2903,14 +2923,14 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 1296,
+      "nodes": 1360,
       "entries": 89
     },
     {
       "keyword": "maxItems",
       "supported": true,
-      "nodes": 33,
-      "entries": 13
+      "nodes": 69,
+      "entries": 18
     },
     {
       "keyword": "maximum",
@@ -2921,8 +2941,8 @@
     {
       "keyword": "minItems",
       "supported": true,
-      "nodes": 33,
-      "entries": 13
+      "nodes": 69,
+      "entries": 18
     },
     {
       "keyword": "minimum",
@@ -2933,19 +2953,19 @@
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 1114,
+      "nodes": 1130,
       "entries": 86
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 4753,
+      "nodes": 4840,
       "entries": 94
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 4610,
+      "nodes": 4697,
       "entries": 94
     },
     {
@@ -2957,7 +2977,7 @@
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 18104,
+      "nodes": 18394,
       "entries": 94
     },
     {

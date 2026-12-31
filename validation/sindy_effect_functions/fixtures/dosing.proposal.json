@@ -4,11 +4,11 @@
  "method": "SINDy-style sparse symbolic regression",
  "surrogate": "SparseLibraryLeastSquares",
  "label": "exploratory",
- "samples_digest": "sha256:59997cece79fb25de16629592aca2472bfd6bc76a5b1f8a4b4b3b34c798227d1",
+ "samples_digest": "sha256:dcd5ee5d5525e960101be403e365a6eddbe80ac30511bd827a60e3e329778249",
  "teacher": {
   "kind": "rational_polynomial_expansion",
   "model_hash": "006a1a4a3242622e4db35905a289844725ab5c653d7784de5e7aa27f8f03ace2",
-  "fit_digest": "sha256:6adbf1abf458cd2674c8df48a442b4b6b5e428842c92f835139ab5370e85d8b0",
+  "fit_digest": "sha256:cdb3f85ee23ecc9da5e473cea6cd6c42ff033422dbf1a45dff0de562a87643a7",
   "events_digest": "4f629082a8d2f0e6fdb4f94490660d7a3b92c06d95f5806ab32e4cf0e4aaa053",
   "latent": "typical",
   "cross_fitting": {

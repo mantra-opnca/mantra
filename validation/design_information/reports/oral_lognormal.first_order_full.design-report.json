@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.experimental-design-report/v1alpha2",
   "model_hash": "779b431f400a5747b885316f8029030a2ffb4981e6ff73e00aca9ca40949b97d",
-  "request_hash": "2c1d57c735e1d3ad40bb9f08ea97076ba30c143c721dc3d6ea42f2f67c1a0cbc",
+  "request_hash": "c5244e43bac8d3cdfac1ae9eb5ab678f0ebb7657864ab0b0accd50f2c8926216",
   "template_fingerprint": "0b4a77690807cb1dd8cead51cd6b37bffa1ee786a78473b34da45abb222711a1",
   "information": {
     "operator": "first_order_fisher_rao/full",
@@ -31,43 +31,82 @@
     "local_point": {
       "coordinates": [
         {
-          "label": "log_CL",
+          "target": {
+            "kind": "parameter",
+            "id": "CL"
+          },
           "natural_value": 4.0
         },
         {
-          "label": "log_V",
+          "target": {
+            "kind": "parameter",
+            "id": "V"
+          },
           "natural_value": 20.0
         },
         {
-          "label": "log_Ka",
+          "target": {
+            "kind": "parameter",
+            "id": "Ka"
+          },
           "natural_value": 1.2
         },
         {
-          "label": "log_SIGMA_LOG",
+          "target": {
+            "kind": "parameter",
+            "id": "SIGMA_LOG"
+          },
           "natural_value": 0.2
         },
         {
-          "label": "omega_log_cholesky_0_0",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_CL"
+          },
           "natural_value": 0.09
         },
         {
-          "label": "omega_log_cholesky_1_0",
+          "target": {
+            "kind": "covariance",
+            "effects": [
+              "ETA_V",
+              "ETA_CL"
+            ]
+          },
           "natural_value": 0.03
         },
         {
-          "label": "omega_log_cholesky_1_1",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_V"
+          },
           "natural_value": 0.04
         },
         {
-          "label": "omega_log_cholesky_2_0",
+          "target": {
+            "kind": "covariance",
+            "effects": [
+              "ETA_KA",
+              "ETA_CL"
+            ]
+          },
           "natural_value": 0.0
         },
         {
-          "label": "omega_log_cholesky_2_1",
+          "target": {
+            "kind": "covariance",
+            "effects": [
+              "ETA_KA",
+              "ETA_V"
+            ]
+          },
           "natural_value": 0.0
         },
         {
-          "label": "omega_log_cholesky_2_2",
+          "target": {
+            "kind": "variance",
+            "effect": "ETA_KA"
+          },
           "natural_value": 0.25
         }
       ]
@@ -1178,10 +1217,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 3.958e-6,
+    "search_wall_seconds": 2.92e-7,
     "comparator_wall_seconds": 0.0,
-    "simulation_estimation_wall_seconds": 4.2e-8,
-    "total_wall_seconds": 0.008391542
+    "simulation_estimation_wall_seconds": 4.1e-8,
+    "total_wall_seconds": 0.009461541
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

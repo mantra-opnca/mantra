@@ -506,6 +506,7 @@ validation/mie_bioequivalence/reports/design_report_smoke.json
 validation/mie_bioequivalence/reports/study_smoke.json
 validation/mixed_likelihoods/reports/evidence.json
 validation/mixture_geometry/reports/evidence.json
+validation/model_authoring/reports/coordinates_box.json
 validation/model_authoring/reports/model_authoring.json
 validation/model_authoring/reports/review_covariate_events.json
 validation/model_authoring/reports/review_oral.json
@@ -526,6 +527,7 @@ validation/model_events/reports/recovery.json
 validation/model_events/reports/rescue_trace.json
 validation/model_events/structured/reports/structured_recovery_smoke.json
 validation/model_map/reports/model_map.json
+validation/model_text/reports/model_text.json
 validation/multi_endpoint/reports/diagnostics.json
 validation/multi_endpoint/reports/evidence.json
 validation/multi_endpoint/reports/fit.json

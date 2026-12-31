@@ -4,11 +4,11 @@
  "method": "SINDy-style sparse symbolic regression",
  "surrogate": "SparseLibraryLeastSquares",
  "label": "exploratory",
- "samples_digest": "sha256:b6e608731c23294f94bce287cb0448fe79a2d712f26064625a7c9f45ba79db51",
+ "samples_digest": "sha256:01dd89dcfaa8800ea28fa1987e74d8605df6ca164b7c58269788bf96708f31c0",
  "teacher": {
   "kind": "spline",
   "model_hash": "01780e39682c76d3263665ae93496e5afafcc6559fbb1e756e087afec69f1e19",
-  "fit_digest": "sha256:43c5b1c81d5e19a2e69e5a05ab8a6e7b01602ff428ae07a4c69daace272e754d",
+  "fit_digest": "sha256:0a16232824974a65e6c3545ef8470b55edb70592bd34938d8923f245056f83ae",
   "events_digest": "223e1b3df260cc03924fdb8f7c244442dd38fb69d0e3dd82be0891c3007d61da",
   "latent": "typical",
   "cross_fitting": {

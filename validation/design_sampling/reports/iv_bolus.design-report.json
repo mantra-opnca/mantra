@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.experimental-design-report/v1alpha2",
   "model_hash": "182343e4440f23f0fd14bab85865674ab239572858f74f2e649522d81fdce9f0",
-  "request_hash": "842fd15bfec12d7664469605edd31a3c08b63a6cea9b907e9496379f70458301",
+  "request_hash": "900235138acf7322c27888189b065f425a9c3395e483e86c15c5ba1d23010960",
   "template_fingerprint": "5e839d44ede5e4743d02ca545502c5f4028c5c18ee97d7ca6d1b083b34d305c9",
   "information": {
     "operator": "individual_expected_fim_at_eta_zero",
@@ -22,11 +22,17 @@
     "local_point": {
       "coordinates": [
         {
-          "label": "log_CL",
+          "target": {
+            "kind": "parameter",
+            "id": "CL"
+          },
           "natural_value": 4.0
         },
         {
-          "label": "log_V",
+          "target": {
+            "kind": "parameter",
+            "id": "V"
+          },
           "natural_value": 20.0
         }
       ]
@@ -3629,10 +3635,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.141461125,
-    "comparator_wall_seconds": 0.033185958,
-    "simulation_estimation_wall_seconds": 4.2e-8,
-    "total_wall_seconds": 0.146663167
+    "search_wall_seconds": 0.30410975,
+    "comparator_wall_seconds": 0.085465041,
+    "simulation_estimation_wall_seconds": 4.1e-8,
+    "total_wall_seconds": 0.310727958
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

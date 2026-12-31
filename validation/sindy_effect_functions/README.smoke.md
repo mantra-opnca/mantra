@@ -5,10 +5,10 @@
 <!-- stamp:start -->
 Reports and the revision each was made at:
 
-- `engine`: `73ecdf75`
-- `population`: `73ecdf75`
-- `dosing`: `73ecdf75`
-- `series`: `73ecdf75`
+- `engine`: `9c3c248d`
+- `population`: `9c3c248d`
+- `dosing`: `9c3c248d`
+- `series`: `9c3c248d`
 <!-- stamp:end -->
 
 <!-- outcome:start -->
@@ -34,7 +34,7 @@ The smoke tier runs every experiment at a size that gates nothing. The limits be
 | refit | `held_out_vs_teacher_median` | <= 0.02 | -0.005 | pass | 1 |  |
 | refit | `relative_function_error_vs_truth_after_refit_met_fraction` | >= 0.8 within 0.2 | 0.000 | fail | 1 |  |
 | refit | `confirmation_split_interval_coverage` | in [0.88, 0.99] | n/a | not_evaluated | 0 | the cell is not in this tier |
-| operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.005 | pass | 5811 | enumeration extrapolated from a sample |
+| operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.006 | pass | 5811 | enumeration extrapolated from a sample |
 <!-- gates:end -->
 
 <!-- engine:start -->
@@ -113,18 +113,18 @@ Wall time on a machine that was not quiet; the fit counts are beside it. The enu
 
 | Quantity (base cell, medians) | Value |
 |:---|---:|
-| Teacher fits (every subject and each fold), s | 0.711 |
-| Sampling, s | 0.064 |
-| Proposal search under both rules, with resamples, s | 1.926 |
-| Refits and held-out training fits, s | 1.232 |
-| Discovery, total, s | 3.933 |
+| Teacher fits (every subject and each fold), s | 0.688 |
+| Sampling, s | 0.072 |
+| Proposal search under both rules, with resamples, s | 1.958 |
+| Refits and held-out training fits, s | 0.993 |
+| Discovery, total, s | 3.711 |
 | Population fits per replicate | 27 |
 | Library terms | 13 |
 | Supports up to the largest retained proposal's size | 5811 |
 | Supports refitted directly (a keyed sample) | 6 |
-| Seconds per direct refit | 0.124 |
-| Enumeration, s (extrapolated) | 720.774 |
-| Discovery over enumeration | 0.005 |
+| Seconds per direct refit | 0.106 |
+| Enumeration, s (extrapolated) | 617.876 |
+| Discovery over enumeration | 0.006 |
 | Threads | 4 |
 <!-- cost:end -->
 

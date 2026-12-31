@@ -102,7 +102,7 @@
         ],
         "subjects": 24
       },
-      "wall_time_s": 0.218621042
+      "wall_time_s": 0.271998208
     },
     "guards": {
       "result": {
@@ -136,7 +136,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890644179727133,
                 "variant": "relative_screening_tol_0_01",
-                "wall_time_s": 0.013177417
+                "wall_time_s": 0.013156875
               },
               {
                 "budget_reruns": 0,
@@ -148,7 +148,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890644179727133,
                 "variant": "nats_screening_tol_0_01",
-                "wall_time_s": 0.01273575
+                "wall_time_s": 0.01315025
               },
               {
                 "budget_reruns": 0,
@@ -160,7 +160,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890644179727133,
                 "variant": "nats_screening_mode_guard_6",
-                "wall_time_s": 0.013900375
+                "wall_time_s": 0.013871958
               },
               {
                 "budget_reruns": 0,
@@ -172,7 +172,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890644179727133,
                 "variant": "nats_screening_mode_guard_4",
-                "wall_time_s": 0.013299708
+                "wall_time_s": 0.013997541
               },
               {
                 "budget_reruns": 0,
@@ -184,7 +184,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890644179727133,
                 "variant": "nats_screening_mode_guard_3",
-                "wall_time_s": 0.01328875
+                "wall_time_s": 0.013242625
               },
               {
                 "budget_reruns": 0,
@@ -196,7 +196,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890644179727133,
                 "variant": "nats_screening_population_budget",
-                "wall_time_s": 0.014910291
+                "wall_time_s": 0.015064958
               },
               {
                 "budget_reruns": 0,
@@ -208,7 +208,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890644179727133,
                 "variant": "nats_screening_mode_guard_and_budget",
-                "wall_time_s": 0.013896333
+                "wall_time_s": 0.013244042
               }
             ]
           },
@@ -233,7 +233,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.01661157909074973,
                 "variant": "relative_screening_tol_0_01",
-                "wall_time_s": 0.019001916
+                "wall_time_s": 0.022456
               },
               {
                 "budget_reruns": 0,
@@ -245,7 +245,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.01661157909074973,
                 "variant": "nats_screening_tol_0_01",
-                "wall_time_s": 0.018001166
+                "wall_time_s": 0.023227667
               },
               {
                 "budget_reruns": 0,
@@ -257,7 +257,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.01661157909074973,
                 "variant": "nats_screening_mode_guard_6",
-                "wall_time_s": 0.018411958
+                "wall_time_s": 0.022960417
               },
               {
                 "budget_reruns": 0,
@@ -269,7 +269,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.01661157909074973,
                 "variant": "nats_screening_mode_guard_4",
-                "wall_time_s": 0.018232083
+                "wall_time_s": 0.025037625
               },
               {
                 "budget_reruns": 0,
@@ -281,7 +281,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.01661157909074973,
                 "variant": "nats_screening_mode_guard_3",
-                "wall_time_s": 0.017595167
+                "wall_time_s": 0.048535166
               },
               {
                 "budget_reruns": 0,
@@ -293,7 +293,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.01661157909074973,
                 "variant": "nats_screening_population_budget",
-                "wall_time_s": 0.020285875
+                "wall_time_s": 0.021189209
               },
               {
                 "budget_reruns": 0,
@@ -305,7 +305,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.01661157909074973,
                 "variant": "nats_screening_mode_guard_and_budget",
-                "wall_time_s": 0.017779209
+                "wall_time_s": 0.029129667
               }
             ]
           }
@@ -313,7 +313,7 @@
         "screening_nats_threshold": 0.001,
         "subjects": 24
       },
-      "wall_time_s": 0.25988925
+      "wall_time_s": 0.327855375
     },
     "information": {
       "result": {
@@ -961,7 +961,7 @@
           }
         ]
       },
-      "wall_time_s": 0.904970792
+      "wall_time_s": 0.998871875
     },
     "linear_control": {
       "result": {
@@ -1103,7 +1103,7 @@
         },
         "subjects": 12
       },
-      "wall_time_s": 0.281967125
+      "wall_time_s": 0.348027792
     },
     "oracle_profile": {
       "result": {
@@ -1168,7 +1168,7 @@
         ],
         "subjects": 8
       },
-      "wall_time_s": 4.819656875
+      "wall_time_s": 4.825876458
     },
     "profile_smoothness": {
       "result": {
@@ -1275,7 +1275,7 @@
         },
         "subjects": 24
       },
-      "wall_time_s": 0.284036625
+      "wall_time_s": 0.332070458
     },
     "recovery": {
       "result": {
@@ -1306,7 +1306,7 @@
                       "fallback_subject_evaluations": 131,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.479797375
+                    "wall_time_s": 0.505750833
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -1323,7 +1323,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.288873708
+                    "wall_time_s": 0.320400417
                   }
                 },
                 "iiv_only": {
@@ -1349,7 +1349,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.291234208
+                    "wall_time_s": 0.307374584
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -1366,7 +1366,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.2683445
+                    "wall_time_s": 0.263390042
                   }
                 },
                 "iiv_only": {
@@ -1403,7 +1403,7 @@
                       "fallback_subject_evaluations": 1,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.291018417
+                    "wall_time_s": 0.309025875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -1420,7 +1420,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.252754583
+                    "wall_time_s": 0.252358625
                   }
                 },
                 "iiv_only": {
@@ -1446,7 +1446,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.298107167
+                    "wall_time_s": 0.314144
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -1463,7 +1463,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.254188917
+                    "wall_time_s": 0.259226542
                   }
                 },
                 "iiv_only": {
@@ -1478,7 +1478,7 @@
           }
         ]
       },
-      "wall_time_s": 1.415645083
+      "wall_time_s": 1.45708025
     }
   },
   "settings": {
@@ -1503,5 +1503,5 @@
     "tolerance": 1e-6
   },
   "stage": 2,
-  "wall_time_s": 8.185162542
+  "wall_time_s": 8.562232792
 }

@@ -17077,6 +17077,8 @@
       {
         "parameter_id": "K",
         "eta_id": "ETA_K",
+        "individual_parameter": "K_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 0.33072253539848406,
         "omega": 0.3045847044010008,
@@ -17096,6 +17098,8 @@
       {
         "parameter_id": "TLAG",
         "eta_id": "ETA_T",
+        "individual_parameter": "TLAG_i",
+        "basis": "population_parameter_chart",
         "domain": "positive",
         "typical_value": 5.86749197228539,
         "omega": 0.18383061506214465,

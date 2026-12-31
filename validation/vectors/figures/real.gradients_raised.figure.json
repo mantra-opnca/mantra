@@ -757,7 +757,7 @@
             "kind": "frozen_at",
             "point": "the geometry report's evaluation point"
           },
-          "digest": "sha256:cc046b1af8d0b947cae39e54edfcef613798551f995649354c70812789101262"
+          "digest": "sha256:8b8eb9f9b8d6361c7d11d130c9c915e0b56ae0efd0450b55616ec3d4757aafd3"
         },
         "restriction": "restricted_then_raised",
         "sampled_field": true,
@@ -819,7 +819,7 @@
       },
       {
         "kind": "geometry_report",
-        "digest": "sha256:cc046b1af8d0b947cae39e54edfcef613798551f995649354c70812789101262"
+        "digest": "sha256:8b8eb9f9b8d6361c7d11d130c9c915e0b56ae0efd0450b55616ec3d4757aafd3"
       }
     ]
   }

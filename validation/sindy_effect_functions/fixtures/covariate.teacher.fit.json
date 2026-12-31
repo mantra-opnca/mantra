@@ -7243,27 +7243,10 @@
   },
   "variability": [
    {
-    "parameter_id": "CL",
-    "eta_id": "ETA_CL",
-    "domain": "positive",
-    "typical_value": 4.486502746034132,
-    "omega": 0.26989833621120457,
-    "intrinsic_riemannian_dispersion": 0.26989833621120457,
-    "conventional_integration_cv_percent": 27.48889447529911,
-    "conventional_delta_cv_percent": 26.989833621120457,
-    "natural_mean": 4.652925007756969,
-    "natural_variance": 1.6359372983429985,
-    "natural_standard_deviation": 1.279037645397116,
-    "provenance": {
-     "chart": "log_positive",
-     "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
-     "quadrature_nodes": 32,
-     "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
-    }
-   },
-   {
     "parameter_id": "V",
     "eta_id": "ETA_V",
+    "individual_parameter": "V_i",
+    "basis": "population_parameter_chart",
     "domain": "positive",
     "typical_value": 20.18560709140408,
     "omega": 0.1884459914892191,
@@ -7279,6 +7262,14 @@
      "quadrature_nodes": 32,
      "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
     }
+   }
+  ],
+  "unavailable_variability": [
+   {
+    "eta_id": "ETA_CL",
+    "omega": 0.26989833621120457,
+    "individual_parameter": "CL_i",
+    "reason": "validation error: CL_i is not a population parameter with the effect added on its chart, and it reads the covariate CRCL, so it has no one law over the effect"
    }
   ],
   "eta_level_diagnostics_computed": true

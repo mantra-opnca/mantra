@@ -61,7 +61,7 @@ gradient, per frame and at 1, 2 and 8 threads), and `crates/mantra-cli/tests/plo
 | Renders the same bytes twice (SVG and PNG) | 34 / 34 |
 | Refusals named | 5 / 5 |
 | Real-artifact figures | 11 |
-| MANTRA revision | a working tree based at `12fa3ab09e` with uncommitted changes to the code |
+| MANTRA revision | `9c3c248dff` |
 <!-- summary:end -->
 
 ## Fixtures

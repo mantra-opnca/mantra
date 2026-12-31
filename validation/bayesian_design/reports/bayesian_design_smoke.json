@@ -254,11 +254,11 @@
     "passed": true,
     "detail": {
      "map": [
-      1.1096527018111184,
-      0.49089916571767733
+      1.1096527018111182,
+      0.4908991657176774
      ],
      "gls": [
-      1.1096526999239082,
+      1.109652699923908,
       0.4908991635789081
      ]
     }
@@ -270,21 +270,21 @@
      "mantra": [
       [
        195.4660059350295,
-       -46.87500000000001
+       -46.874999999999986
       ],
       [
-       -46.87500000000001,
-       217.86350233804188
+       -46.874999999999986,
+       217.86350233804194
       ]
      ],
      "oracle": [
       [
-       195.46600593502936,
-       -46.87499999999999
+       195.46600593502944,
+       -46.875
       ],
       [
        -46.875,
-       217.86350233804188
+       217.8635023380419
       ]
      ]
     }
@@ -297,7 +297,7 @@
    {
     "check": "MAP fit: the contrast's variance is its covariance's",
     "passed": true,
-    "detail": 0.029483832662161605
+    "detail": 0.029483832662161598
    }
   ],
   "cases": {
@@ -394,16 +394,16 @@
    },
    "map_fit": {
     "map": [
-     1.1096527018111184,
-     0.49089916571767733
+     1.1096527018111182,
+     0.4908991657176774
     ],
     "gls_posterior_mean": [
-     1.1096526999239082,
+     1.109652699923908,
      0.4908991635789081
     ],
     "contrast_x": 2.0,
-    "contrast_sd": 0.17170856898291828,
-    "contrast_sd_given_variances": 0.1714520665662147,
+    "contrast_sd": 0.17170856898291825,
+    "contrast_sd_given_variances": 0.17145206656621467,
     "note": "the second holds the variance parameters at their estimates; the first carries their uncertainty through the observed metric's cross terms"
    }
   }
@@ -976,9 +976,9 @@
      "covariance_failed": 0,
      "boundary_or_runaway": 0
     },
-    "wall_seconds": 0.1157927920576185,
-    "runtime_max_rss_bytes": 46972928,
-    "report_digest": "f9bbca33d9a66c647d0661fb243cef9958fe0b8daa8cddf1583eb5d7ef4070d3",
+    "wall_seconds": 0.10930841600929853,
+    "runtime_max_rss_bytes": 49823744,
+    "report_digest": "06ecfccb2432966184d2fea7060b6203ae7a1c4249b89b2b3d8f5592ddb5382f",
     "parameters": [
      {
       "parameter": "log_CL",
@@ -1028,7 +1028,7 @@
     },
     "decision": {
      "id": "age_cl_beyond_0.05",
-     "target": "the chart coordinate AGE_CL",
+     "target": "AGE_CL (natural scale)",
      "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
      "truth": "fixed",
      "counts": {
@@ -1137,9 +1137,9 @@
      "covariance_failed": 0,
      "boundary_or_runaway": 0
     },
-    "wall_seconds": 0.15069720800966024,
-    "runtime_max_rss_bytes": 47038464,
-    "report_digest": "5a9ede16b5c2e7d9a76e6313a9b97e29c51074be430930df067f92a852ea8e89",
+    "wall_seconds": 0.20692808300373144,
+    "runtime_max_rss_bytes": 50380800,
+    "report_digest": "88ae83cf211b8478681967eeec43d719a4d5a815427fd1b03b9c72d96bd37c0f",
     "parameters": [
      {
       "parameter": "log_CL",
@@ -1189,7 +1189,7 @@
     },
     "decision": {
      "id": "age_cl_beyond_0.05",
-     "target": "the chart coordinate AGE_CL",
+     "target": "AGE_CL (natural scale)",
      "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
      "truth": "fixed",
      "counts": {
@@ -1298,9 +1298,9 @@
      "covariance_failed": 0,
      "boundary_or_runaway": 0
     },
-    "wall_seconds": 0.17249166616238654,
-    "runtime_max_rss_bytes": 49364992,
-    "report_digest": "200e2ed0166323708d180d1c21e7e0a576d09c9b4cf4cf38b20912ebc26c0186",
+    "wall_seconds": 0.17428400000790134,
+    "runtime_max_rss_bytes": 52723712,
+    "report_digest": "f6f953eebca89b6ec33590bc78112964b45466c022f9a1598a3626c824deb12c",
     "parameters": [
      {
       "parameter": "log_CL",
@@ -1359,7 +1359,7 @@
     },
     "decision": {
      "id": "age_cl_beyond_0.05",
-     "target": "the chart coordinate AGE_CL",
+     "target": "AGE_CL (natural scale)",
      "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
      "truth": "fixed",
      "counts": {
@@ -1469,9 +1469,9 @@
      "covariance_failed": 0,
      "boundary_or_runaway": 0
     },
-    "wall_seconds": 0.09494141698814929,
-    "runtime_max_rss_bytes": 43270144,
-    "report_digest": "31df09e686c2111385529f89f71908eca75011584946d83fa571cf29206ba68b",
+    "wall_seconds": 0.08319820799806621,
+    "runtime_max_rss_bytes": 47104000,
+    "report_digest": "83308e79fb1ce1b24640db1752d68f8c333cd08b2069958eddfe617f0609eb99",
     "parameters": [
      {
       "parameter": "log_CL",
@@ -1512,7 +1512,7 @@
     },
     "decision": {
      "id": "beta_g_beyond_0.223144",
-     "target": "the chart coordinate BETA_G",
+     "target": "BETA_G (natural scale)",
      "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
      "truth": "fixed",
      "counts": {
@@ -1583,9 +1583,9 @@
      "covariance_failed": 0,
      "boundary_or_runaway": 0
     },
-    "wall_seconds": 0.10993787506595254,
-    "runtime_max_rss_bytes": 43302912,
-    "report_digest": "56ab2d4e33a6240cdd348866daf0a7548f14490593305dccd9a04370ca2532f9",
+    "wall_seconds": 0.10159208301047329,
+    "runtime_max_rss_bytes": 47693824,
+    "report_digest": "13fc574a5ea0e4d2885f84b01f5c200ae0ace2747e4838b649cf5af86de000a4",
     "parameters": [
      {
       "parameter": "log_CL",
@@ -1626,7 +1626,7 @@
     },
     "decision": {
      "id": "shift_beyond_0.182322",
-     "target": "the chart coordinate SHIFT",
+     "target": "SHIFT (natural scale)",
      "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
      "truth": "fixed",
      "counts": {
@@ -1713,9 +1713,9 @@
      "covariance_failed": 0,
      "boundary_or_runaway": 0
     },
-    "wall_seconds": 0.09580404101870954,
-    "runtime_max_rss_bytes": 42549248,
-    "report_digest": "3c83e7bb4591288311f1878ae0bfdbf0b0f5e2e2539ae50ea572b0f04046e3e5",
+    "wall_seconds": 0.07586933299899101,
+    "runtime_max_rss_bytes": 46186496,
+    "report_digest": "1f5677ac1682804efb41a6170c00658de263b2e370aace280a0f44a591d7f2ec",
     "parameters": [
      {
       "parameter": "log_CL",
@@ -1819,9 +1819,9 @@
       "covariance_failed": 0,
       "boundary_or_runaway": 0
      },
-     "wall_seconds": 0.0710622079204768,
-     "runtime_max_rss_bytes": 40321024,
-     "report_digest": "e797388b3f2757465e4a54bec6f9888fe26acfabad05c53764ed47595357b3d1",
+     "wall_seconds": 0.06523949999245815,
+     "runtime_max_rss_bytes": 47415296,
+     "report_digest": "f31446f1d3d2c460138de176b803b5a65377585dfcc25224bb9bec582a92cdd5",
      "parameters": [
       {
        "parameter": "log_CL",
@@ -1862,7 +1862,7 @@
      },
      "decision": {
       "id": "beta_g_beyond_0.223144",
-      "target": "the chart coordinate BETA_G",
+      "target": "BETA_G (natural scale)",
       "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
       "truth": "fixed",
       "counts": {
@@ -1936,9 +1936,9 @@
        "covariance_failed": 0,
        "boundary_or_runaway": 0
       },
-      "wall_seconds": 17.71797716594301,
-      "runtime_max_rss_bytes": 48283648,
-      "report_digest": "af3d46e9a9b47ae87df5d811f72082f5729897210afc1aab46d8963eaf84758a",
+      "wall_seconds": 14.929084332994535,
+      "runtime_max_rss_bytes": 53166080,
+      "report_digest": "fd3ca7912cbe0c4168aa8aaf6ed7727ef7b7afbb588b636600757a485ca4ee7b",
       "parameters": [
        {
         "parameter": "log_CL",
@@ -1979,7 +1979,7 @@
       },
       "decision": {
        "id": "beta_g_beyond_0.223144",
-       "target": "the chart coordinate BETA_G",
+       "target": "BETA_G (natural scale)",
        "approximation": "BayesianJointContinuous draws by nuts, qualified samples only",
        "truth": "fixed",
        "counts": {
@@ -2062,9 +2062,9 @@
        "covariance_failed": 0,
        "boundary_or_runaway": 0
       },
-      "wall_seconds": 34.08152350015007,
-      "runtime_max_rss_bytes": 122388480,
-      "report_digest": "ded95e61038ad6b39bed9759ad7995610cab2d8aad339ffe37badf78e4cbc93e",
+      "wall_seconds": 32.27455654199002,
+      "runtime_max_rss_bytes": 136282112,
+      "report_digest": "fcc0ce37bc5bc301a469a9c55472b4c77e1048262fab6285686a7e73f1ac2a44",
       "parameters": [
        {
         "parameter": "log_CL",
@@ -2105,7 +2105,7 @@
       },
       "decision": {
        "id": "beta_g_beyond_0.223144",
-       "target": "the chart coordinate BETA_G",
+       "target": "BETA_G (natural scale)",
        "approximation": "BayesianJointContinuous draws by metropolis-gibbs, qualified samples only",
        "truth": "fixed",
        "counts": {
@@ -2178,9 +2178,9 @@
     "max_iterations": 200,
     "replicates": 8,
     "digests": {
-     "1": "ab6a52389d945f395dd72ccd0112c03a6d0adb6f0ff92d3af6a82abbb3fce61f",
-     "2": "ab6a52389d945f395dd72ccd0112c03a6d0adb6f0ff92d3af6a82abbb3fce61f",
-     "8": "ab6a52389d945f395dd72ccd0112c03a6d0adb6f0ff92d3af6a82abbb3fce61f"
+     "1": "fb4d3441cb597081398fd7c487c575bc32b52c8424c9ceb39bc0bfcda52166f6",
+     "2": "fb4d3441cb597081398fd7c487c575bc32b52c8424c9ceb39bc0bfcda52166f6",
+     "8": "fb4d3441cb597081398fd7c487c575bc32b52c8424c9ceb39bc0bfcda52166f6"
     },
     "no_posterior": 0,
     "failed_replicates": 0,
@@ -2192,9 +2192,9 @@
     "max_iterations": 200,
     "replicates": 8,
     "digests": {
-     "1": "816b11ee8a12fa23a3275b9f243a372b33fe5482c64a83ced0bb3faee48ffdf0",
-     "2": "816b11ee8a12fa23a3275b9f243a372b33fe5482c64a83ced0bb3faee48ffdf0",
-     "8": "816b11ee8a12fa23a3275b9f243a372b33fe5482c64a83ced0bb3faee48ffdf0"
+     "1": "8d881b5dafee1325287e3523b4ceec57524c65e13aa2318c19b4221cfcad6899",
+     "2": "8d881b5dafee1325287e3523b4ceec57524c65e13aa2318c19b4221cfcad6899",
+     "8": "8d881b5dafee1325287e3523b4ceec57524c65e13aa2318c19b4221cfcad6899"
     },
     "no_posterior": 0,
     "failed_replicates": 0,
@@ -2206,9 +2206,9 @@
     "max_iterations": 200,
     "replicates": 3,
     "digests": {
-     "1": "151736ff8d2b2324f14d368ad599cd41c974585283f8633a6b369fb404020196",
-     "2": "151736ff8d2b2324f14d368ad599cd41c974585283f8633a6b369fb404020196",
-     "8": "151736ff8d2b2324f14d368ad599cd41c974585283f8633a6b369fb404020196"
+     "1": "554b457e15efb24e8348bc19e56b4406a36f12efe320cd0ce8909dcb9255bd2d",
+     "2": "554b457e15efb24e8348bc19e56b4406a36f12efe320cd0ce8909dcb9255bd2d",
+     "8": "554b457e15efb24e8348bc19e56b4406a36f12efe320cd0ce8909dcb9255bd2d"
     },
     "no_posterior": 1,
     "failed_replicates": 0,
@@ -2220,9 +2220,9 @@
     "max_iterations": 200,
     "replicates": 3,
     "digests": {
-     "1": "42628e2c09a1da610fbe1200539a876fad122e26ea86974f2c9e50d0e6fad1e5",
-     "2": "42628e2c09a1da610fbe1200539a876fad122e26ea86974f2c9e50d0e6fad1e5",
-     "8": "42628e2c09a1da610fbe1200539a876fad122e26ea86974f2c9e50d0e6fad1e5"
+     "1": "d51d2acc025f1d981c000824ab59d381c8a1ca1bacafcbda4f7880178f792de1",
+     "2": "d51d2acc025f1d981c000824ab59d381c8a1ca1bacafcbda4f7880178f792de1",
+     "8": "d51d2acc025f1d981c000824ab59d381c8a1ca1bacafcbda4f7880178f792de1"
     },
     "no_posterior": 0,
     "failed_replicates": 0,
@@ -2234,9 +2234,9 @@
     "max_iterations": 3,
     "replicates": 8,
     "digests": {
-     "1": "566900dbcbe12db28050b35b2a29fd00d2b210f74b12219b12d5e31a422fec76",
-     "2": "566900dbcbe12db28050b35b2a29fd00d2b210f74b12219b12d5e31a422fec76",
-     "8": "566900dbcbe12db28050b35b2a29fd00d2b210f74b12219b12d5e31a422fec76"
+     "1": "7e20ff21b54c51e87fec45bc3d57b4d337d5bca5fc7ac67d410f74ca79551381",
+     "2": "7e20ff21b54c51e87fec45bc3d57b4d337d5bca5fc7ac67d410f74ca79551381",
+     "8": "7e20ff21b54c51e87fec45bc3d57b4d337d5bca5fc7ac67d410f74ca79551381"
     },
     "no_posterior": 8,
     "failed_replicates": 8,
@@ -2244,6 +2244,6 @@
    }
   ]
  },
- "head": "54014a915e0175339630fae3c9d2517932e27d97",
+ "head": "9c3c248dffb14b9ba43e7949f4a2f102bcda2d56",
  "working_tree_dirty": false
 }
