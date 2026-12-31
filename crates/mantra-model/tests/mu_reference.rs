@@ -308,3 +308,48 @@ fn a_covariate_term_of_one_class_is_that_classs() {
     assert_eq!(terms.len(), 1, "{classes:?}");
     assert_eq!(terms[0].coefficient, id("BETA"));
 }
+
+/// Issue #494: a categorical FREM covariate's shift of an effect, `eta' + delta_k` in every read,
+/// leaves each parameter its mu-reference within every cell. On the identity chart the compiled
+/// plan's own analysis cannot say which of the two added parameters is the mean.
+#[test]
+fn a_shifted_effect_is_mu_referenced_within_the_frem_cells() {
+    let mut document = fixture("frem/one_compartment_oral_frem_categorical.model.json");
+    let parameters = document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap();
+    let volume = parameters.iter_mut().find(|p| p["id"] == "V_i").unwrap();
+    volume["expression"] = json!({"op": "add", "args": [
+        {"op": "fixed", "id": "V"}, {"op": "random_effect", "id": "ETA_V"}]});
+    let declared = document["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap();
+    let volume = declared.iter_mut().find(|p| p["id"] == "V").unwrap();
+    volume["domain"] = json!("real");
+    let plan = compile(&document);
+    let populations = |analysis: &mantra_model::mu_reference::MuReferenceAnalysis| {
+        let referenced = analysis.referenced.iter();
+        referenced
+            .map(|r| (r.population.0.clone(), r.effect.0.clone(), r.chart))
+            .collect::<Vec<_>>()
+    };
+    let within = mantra_model::mu_reference::within_frem_cells(&plan.model)
+        .unwrap()
+        .unwrap();
+    let expected = vec![
+        ("CL".into(), "ETA_CL".into(), MuChart::Log),
+        ("V".into(), "ETA_V".into(), MuChart::Identity),
+        ("Ka".into(), "ETA_KA".into(), MuChart::Log),
+    ];
+    assert_eq!(populations(&within), expected);
+    assert_ne!(populations(&plan.mu_reference), expected);
+    // No cell table, nothing within one.
+    for name in [
+        "one_compartment_oral.model.json",
+        "frem/linear_ordinal.model.json",
+    ] {
+        let plain = compile(&fixture(name));
+        let none = mantra_model::mu_reference::within_frem_cells(&plain.model).unwrap();
+        assert!(none.is_none(), "{name}");
+    }
+}

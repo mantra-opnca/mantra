@@ -40,6 +40,9 @@ pub struct SupportLikelihoods {
     pub log_psi: Vec<Vec<f64>>,
     /// Per point, its failure, if it failed.
     pub failed: Vec<Option<FailedSupportPoint>>,
+    /// The subjects at points whose nested mode search stopped short
+    /// ([`support_log_likelihoods_over`]); zero where nothing is integrated.
+    pub unconverged_modes: usize,
 }
 
 impl SupportLikelihoods {
@@ -72,7 +75,6 @@ pub fn support_log_likelihoods(
         Ok(value) => Ok(-value),
         Err(error) => Err(error.to_string()),
     };
-    type Row = Vec<std::result::Result<f64, String>>;
     let rows: Vec<Result<Row>> = if crate::ode_batch::is_installed() {
         let bound = mantra_exec::try_map(Axis::Subject, &population.subjects, |subject| {
             crate::covariates::bind_subject_covariates(plan, subject)
@@ -121,11 +123,80 @@ pub fn support_log_likelihoods(
                 .collect())
         })
     };
+    collected(population, rows, points.len())
+}
+
+/// `ln Psi_ik` where `plan` has effects after a point's coordinates, integrated under their own
+/// Gaussian law by `grid` ([`crate::occasion_integral`], issue #494): a point has one entry per
+/// given effect. A record with no density at the integrand's mode, or a mode whose Hessian has no
+/// Cholesky factor, fails the point.
+pub fn support_log_likelihoods_over(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    points: &[Vec<f64>],
+    grid: &crate::occasion_integral::NestedGrid,
+    policy: &mantra_model::RuntimePolicy,
+) -> Result<SupportLikelihoods> {
+    if let Some(point) = points.iter().find(|p| p.len() != grid.given()) {
+        return Err(MantraError::Validation(format!(
+            "a support point of {} coordinates for {} random effects",
+            point.len(),
+            grid.given()
+        )));
+    }
+    let rows: Vec<Result<(Row, usize)>> =
+        mantra_exec::map(Axis::Subject, &population.subjects, |subject| {
+            let bound = crate::covariates::bind_subject_covariates(plan, subject)?;
+            let plan = bound.as_ref().unwrap_or(plan);
+            let mut value = crate::kernel_program::SubjectValue::of_bound_plan(
+                plan,
+                subject,
+                policy.generic_ode_solver,
+            );
+            let mut short = 0;
+            let row = points
+                .iter()
+                .map(|given| {
+                    let found = grid
+                        .integrate(plan, subject, given, policy, &mut value, |_, _, _| {})
+                        .map_err(|error| error.to_string())?;
+                    short += usize::from(!found.converged);
+                    Ok(found.log_likelihood)
+                })
+                .collect();
+            Ok((row, short))
+        });
+    let mut unconverged_modes = 0;
+    let rows = rows
+        .into_iter()
+        .map(|row| {
+            row.map(|(row, short)| {
+                unconverged_modes += short;
+                row
+            })
+        })
+        .collect();
+    let found = collected(population, rows, points.len())?;
+    Ok(SupportLikelihoods {
+        unconverged_modes,
+        ..found
+    })
+}
+
+/// One subject's entries, or why each has none.
+type Row = Vec<std::result::Result<f64, String>>;
+
+/// The rows as a matrix, a point failed at its first subject without an entry.
+fn collected(
+    population: &SegmentedPopulation,
+    rows: Vec<Result<Row>>,
+    points: usize,
+) -> Result<SupportLikelihoods> {
     let mut log_psi = Vec::with_capacity(rows.len());
-    let mut failed: Vec<Option<FailedSupportPoint>> = vec![None; points.len()];
+    let mut failed: Vec<Option<FailedSupportPoint>> = vec![None; points];
     for (subject, row) in population.subjects.iter().zip(rows) {
         let row = row?;
-        let mut values = Vec::with_capacity(points.len());
+        let mut values = Vec::with_capacity(points);
         for (k, entry) in row.into_iter().enumerate() {
             match entry {
                 Ok(value) => values.push(value),
@@ -142,7 +213,11 @@ pub fn support_log_likelihoods(
         }
         log_psi.push(values);
     }
-    Ok(SupportLikelihoods { log_psi, failed })
+    Ok(SupportLikelihoods {
+        log_psi,
+        failed,
+        unconverged_modes: 0,
+    })
 }
 
 /// A box of random-effect coordinates, one interval per effect.

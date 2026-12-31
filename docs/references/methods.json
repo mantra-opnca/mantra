@@ -269,7 +269,7 @@
         }
       ],
       "doc": "docs/first-order-recovery.md",
-      "variant": "Each subject's records as y_i ~ N(f_i(theta,0), J_i Omega J_i^T + R_i), linearized in the random effects at eta = 0, with R_i the observation variance Var(y|mu) at the population prediction (never the working variance a Laplace metric uses); exact score and the full same-law Fisher information, optimized only by full-fisher-rao-trust-region. A fit is a final estimate of this named law with its own covariance, never an estimate of a marginal objective; MANTRA states it is not LaplaceContinuous, not a lower-order Laplace term and not FOCE/FOCEI, and makes no compatibility claim. On occasion-level plans every kappa is linearized at zero too.",
+      "variant": "Each subject's records as y_i ~ N(f_i(theta,0), J_i Omega J_i^T + R_i), linearized in the random effects at eta = 0, with R_i the observation variance Var(y|mu) at the population prediction (never the working variance a Laplace metric uses); exact score and the full same-law Fisher information, optimized only by full-fisher-rao-trust-region. A fit is a final estimate of this named law with its own covariance, never an estimate of a marginal objective; MANTRA states it is not LaplaceContinuous, not a lower-order Laplace term and not FOCE/FOCEI, and makes no compatibility claim. On occasion-level plans every kappa is linearized at zero too, lumped occasion effects act in their own occasions' records, a free omega or sigma read is differentiated with the law, continuous FREM covariates are records of the joint law, and process noise with an exact Kalman law gives R its joint covariance.",
       "credits": [
         {
           "key": "sheiner1977",
@@ -436,7 +436,7 @@
         }
       ],
       "doc": "docs/iterative-two-stage.md",
-      "variant": "An EM-type recovery stage: each E-step is one complete production LaplaceContinuous evaluation read as a Gaussian at each subject's mode, with covariance W^-1 from the exact observed whitened conditional Hessian of the Laplace term's own factor; the M-step (shared unchanged with SAEM and importance EM) updates Omega in closed form through its factor (L chol(S_w)), mu-referenced population parameters by GLS in the whitened basis, and everything else by a conditional-maximization step on the declared ConditionalGaussianMomentSurrogate. Every iterate is evaluated by LaplaceContinuous; it is an initializer with no uncertainty, and MANTRA states it is not LaplaceContinuous, FOCE/FOCEI or NONMEM's METHOD=ITS.",
+      "variant": "An EM-type recovery stage: each E-step is one complete production LaplaceContinuous evaluation read as a Gaussian at each subject's mode, with covariance W^-1 from the exact observed whitened conditional Hessian of the Laplace term's own factor; the M-step (shared unchanged with SAEM and importance EM) updates Omega in closed form through its factor (L chol(S_w)), mu-referenced population parameters by GLS in the whitened basis, and everything else by a conditional-maximization step on the declared ConditionalGaussianMomentSurrogate, which also moves Omega where the model reads a covariance cell in an expression. Ordinal FREM covariates enter by their latent coordinates' truncated normal moments, and the M-step moves those coordinates' mean and scale freely before it restores their definition, which moves the thresholds. Every iterate is evaluated by LaplaceContinuous; it is an initializer with no uncertainty, and MANTRA states it is not LaplaceContinuous, FOCE/FOCEI or NONMEM's METHOD=ITS.",
       "credits": [
         {
           "key": "steimer1984",
@@ -462,6 +462,13 @@
           "quote": "replacing a complicated M-step of EM with several computationally simpler CM-steps",
           "status": "pending",
           "pending_reason": "abstract read only through a summarizing web fetch; needs a direct read of the text"
+        },
+        {
+          "key": "liu1998",
+          "role": "variant_implemented",
+          "claim": "The parameter-expanded EM (PX-EM) algorithm: an M-step over a model expanded by a parameter the data do not identify, mapped back to the original model; MANTRA's M-step for ordinal FREM covariates expands the latent coordinate's mean and scale.",
+          "status": "pending",
+          "pending_reason": "text not read; need PDF"
         },
         {
           "key": "bauer2019",
@@ -782,7 +789,7 @@
         }
       ],
       "doc": "docs/nonparametric.md",
-      "variant": "Nonparametric maximum likelihood of a discrete random-effect distribution: fixed-grid weights by Burke's primal-dual interior point as Yamada et al. (2021) Appendix A states it, and support locations by the paper's adaptive grid (Algorithms 1-3, its default tolerances), with an Owen-scrambled Sobol' initial grid where the paper uses Faure points, and residual and non-mu-referenced fixed effects updated between cycles by an exact EM step. MANTRA's npag scores every record with the package's residual error evaluated at the prediction, unlike Pmetrics (and its pharmsol backend), which evaluates the assay-error polynomial at the observation; a MANTRA npag result is an NPML of the package's likelihood, not a Pmetrics NPAG estimate.",
+      "variant": "Nonparametric maximum likelihood of a discrete random-effect distribution: fixed-grid weights by Burke's primal-dual interior point as Yamada et al. (2021) Appendix A states it, and support locations by the paper's adaptive grid (Algorithms 1-3, its default tolerances), with an Owen-scrambled Sobol' initial grid where the paper uses Faure points, and residual and non-mu-referenced fixed effects updated between cycles by an exact EM step. On a plan with occasion effects the support is over the subject-level effects, and each occasion's effects are integrated under their Gaussian law by adaptive Gauss-Hermite quadrature, their covariance one of the shared parameters. MANTRA's npag scores every record with the package's residual error evaluated at the prediction, unlike Pmetrics (and its pharmsol backend), which evaluates the assay-error polynomial at the observation; a MANTRA npag result is an NPML of the package's likelihood, not a Pmetrics NPAG estimate.",
       "credits": [
         {
           "key": "lindsay1983",

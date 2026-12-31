@@ -6,6 +6,11 @@
 //! ([`mantra_model::mu_reference::by_mixture_class`]); Omega reads every point, because the classes
 //! share one distribution of the effects; the surrogate evaluates each point under its class; and
 //! the class weights are the mean over subjects of `P(k | y_i)`, the complete-data maximizer.
+//!
+//! A FREM plan's categorical covariates are such a mixture over the cells of its cell table (issue
+//! #494): a subject has points of the cells its observed categories allow and no other, a cell's
+//! level shifts are columns of the same regression ([`super::m_step::MuDesign::shifts`]), and a
+//! point's covariate coordinates are lifted under its own cell ([`super::frem`]).
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{PopulationEvaluation, SubjectEvaluation};
@@ -18,13 +23,6 @@ pub(crate) fn refuse_unsupported_mixture(plan: &ExecutableModelPlan, what: &str)
     let Some(mixture) = &plan.population_mixture else {
         return Ok(());
     };
-    if plan.frem().is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "{what}: a FREM model's covariate categories are a mixture whose classes shift the \
-             joint mean of the effects and covariates, and the M-step's closed form has one mean \
-             for every class; `rtr` fits it"
-        )));
-    }
     if let Some(class) = mixture
         .classes
         .iter()
@@ -37,6 +35,16 @@ pub(crate) fn refuse_unsupported_mixture(plan: &ExecutableModelPlan, what: &str)
         )));
     }
     Ok(())
+}
+
+/// The position of the class `id` in the plan's mixture. An evaluation lists the classes a subject
+/// can be of, which for a categorical FREM plan are not all of them.
+pub(crate) fn class_position(
+    plan: &ExecutableModelPlan,
+    id: &mantra_types::SemanticId,
+) -> Option<usize> {
+    let mixture = plan.population_mixture.as_ref()?;
+    mixture.classes.iter().position(|class| class.id == *id)
 }
 
 /// `plan` bound to each class, in the classes' order; empty without a mixture.

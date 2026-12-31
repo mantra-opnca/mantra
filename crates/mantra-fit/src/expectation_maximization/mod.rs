@@ -11,18 +11,20 @@ mod group_units;
 pub mod held_cell;
 pub mod m_step;
 pub(crate) mod occasion_replicas;
+pub mod omega_read;
 pub mod statistics;
 pub mod surrogate;
 
 pub use m_step::{
     closed_form_m_step, latent_centering, ClosedFormUpdate, MuDesign, PopulationMove,
 };
+pub use omega_read::OmegaMoments;
 pub use statistics::{
     BlockStatistics, LatentPoint, PointClasses, SubjectLatentSet, SubjectUpdateFailure,
     SufficientStatistics,
 };
 pub use surrogate::{
-    ConditionalSurrogate, SurrogateCoordinate, SurrogatePoint, SurrogateValue,
+    ConditionalSurrogate, SurrogateBlock, SurrogateCoordinate, SurrogatePoint, SurrogateValue,
     CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 
@@ -164,10 +166,12 @@ fn censoring_refusal(
     }
 }
 
-/// Refuses, by name, a plan whose expressions read a free Omega cell (issues #97, #308). The
-/// guard shared with the Laplace chain passes such a plan, because that chain folds the read onto
-/// the covariance chart; nothing here does. A `sigma` read is folded inside the engine's joint
-/// passes, which every stage here differentiates through.
+/// Refuses, by name, a plan whose expressions read a free Omega cell (issues #97, #308) where the
+/// consumer does not differentiate the read. The guard shared with the Laplace chain passes such a
+/// plan, because that chain folds the read onto the covariance chart, and so does the EM M-step's
+/// surrogate (issue #494, [`omega_read`]); a FREM plan's M-step updates Omega with the covariate
+/// rows of the joint factor, which that surrogate does not move. A `sigma` read is folded inside
+/// the engine's joint passes, which every stage here differentiates through.
 fn refuse_free_omega_reads(
     plan: &ExecutableModelPlan,
     what: &str,
@@ -188,8 +192,11 @@ fn refuse_free_omega_reads(
     }
     let why = match consumer {
         Consumer::MomentMStep | Consumer::DrawMStep => {
-            "its Omega update is the effects' second moment, which leaves out how the records \
-             depend on Omega once the effects are given"
+            if plan.frem().is_none() {
+                return Ok(());
+            }
+            "a FREM plan's M-step updates Omega with the covariates' joint second moments, which \
+             leave out how the records depend on Omega once the effects are given"
         }
         // Issue #494: `subject_gradient` folds the read onto Omega's chart.
         Consumer::PosteriorSampling | Consumer::Variational => return Ok(()),

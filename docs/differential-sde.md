@@ -65,8 +65,8 @@ path refuses it with recorded codes (`drift_not_affine`, `state_dependent_diffus
 **Records.** Each record's objective-decomposition term is its one-step-ahead innovation density
 and its residual the standardized innovation `v / sqrt(S)` (`sde_kalman::innovations`). Readers
 that need records independent given the random effects refuse by name: population diagnostics,
-the first-order laws, the factored joint pass, first-order lanes and the expected-curvature
-closure. Censored, aggregate and zero-variance records are refused under the law.
+the conditional and prior-moment first-order laws, the factored joint pass, first-order lanes and
+the expected-curvature closure. Censored, aggregate and zero-variance records are refused under the law.
 
 **Expected information** is exact by two routes that compute the same matrix
 (`RuntimePolicy::sde_information_route`, `--sde-information-route`):
@@ -108,6 +108,10 @@ independent records, with the records' joint covariance `S` in place of the work
 
 `S` is always the joint covariance the joint-covariance route builds, whatever the route, because
 the marginal law needs it whole.
+
+`FirstOrderGaussianContinuous` (#494, `docs/first-order-recovery.md`) is the same marginal law with `S`
+and `J` at `eta = 0` in place of the mode, with its exact score and its full information, fitted by
+`full-fisher-rao-trust-region`.
 
 **Confounding.** With sparse records the process and measurement noise are nearly
 indistinguishable. Every single-level fit of such a plan reports `process_noise_confounding`: the

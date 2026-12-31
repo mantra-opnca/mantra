@@ -23,6 +23,7 @@ mod factored_adjoint;
 mod moving_basis;
 pub use moving_basis::MovingBasis;
 mod omega_cell_fold;
+pub use omega_cell_fold::OmegaCellFold;
 mod perturbed_plans;
 mod subject_axis;
 mod third_order_jet_memo;
@@ -176,6 +177,7 @@ pub use laplace_hessian_vector::{
 
 pub mod declared_limits;
 pub mod expected_curvature_closure;
+mod first_order_extensions;
 pub mod first_order_gaussian;
 pub mod first_order_marginal;
 mod frem_term;

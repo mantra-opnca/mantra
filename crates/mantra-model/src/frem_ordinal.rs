@@ -365,6 +365,71 @@ impl RectangleNll {
         }
     }
 
+    /// [`Self::at`] with the derivatives in the bounds instead: each interval's lower bound, then its
+    /// upper one, an infinite bound's zero (issue #494).
+    pub fn by_bounds(
+        means: &[f64],
+        sds: &[f64],
+        rho: f64,
+        bounds: &[(Option<f64>, Option<f64>)],
+    ) -> Result<Self> {
+        let k = 2 * means.len();
+        let standard = |i: usize| {
+            let of = |bound: Option<f64>| bound.map(|b| (b - means[i]) / sds[i]);
+            (of(bounds[i].0), of(bounds[i].1))
+        };
+        // The value, and `P`'s derivatives in the standardized bounds over `P`.
+        let value = Self::at(means, sds, rho, bounds)?.value;
+        let over = |x: f64, others: f64| math::exp(ln_phi(x) + value) * others;
+        let mut first = vec![0.0; k];
+        let mut second = vec![vec![0.0; k]; k];
+        if means.len() == 1 {
+            for (a, bound) in [standard(0).0, standard(0).1].into_iter().enumerate() {
+                let Some(x) = bound else { continue };
+                first[a] = [-1.0, 1.0][a] * over(x, 1.0);
+                second[a][a] = -x * first[a];
+            }
+        } else {
+            let r = (1.0 - rho * rho).sqrt();
+            let sides = [standard(0), standard(1)];
+            // `P = sum sign Phi_2(h, k)`: an infinite upper bound's corner is the other margin, an
+            // infinite lower one's is zero.
+            for (i, j) in [(0, 1), (1, 0)] {
+                for (a, bound) in [sides[i].0, sides[i].1].into_iter().enumerate() {
+                    let Some(h) = bound else { continue };
+                    let at = 2 * i + a;
+                    for (b, other) in [sides[j].0, sides[j].1].into_iter().enumerate() {
+                        let sign = if a == b { 1.0 } else { -1.0 };
+                        let Some(other) = other else {
+                            if b == 1 {
+                                first[at] += sign * over(h, 1.0);
+                                second[at][at] -= sign * h * over(h, 1.0);
+                            }
+                            continue;
+                        };
+                        let u = (other - rho * h) / r;
+                        let (inside, density) = (normal_cdf(u), math::exp(ln_phi(u)));
+                        first[at] += sign * over(h, inside);
+                        second[at][at] -= sign * over(h, h * inside + rho / r * density);
+                        second[at][2 * j + b] += sign * over(h, density / r);
+                    }
+                }
+            }
+        }
+        let scale = |a: usize| sds[a / 2];
+        Ok(Self {
+            value,
+            gradient: (0..k).map(|a| -first[a] / scale(a)).collect(),
+            hessian: (0..k)
+                .map(|a| {
+                    let of =
+                        |b: usize| (first[a] * first[b] - second[a][b]) / (scale(a) * scale(b));
+                    (0..k).map(of).collect()
+                })
+                .collect(),
+        })
+    }
+
     fn one(m: f64, s: f64, (lower, upper): (Option<f64>, Option<f64>)) -> Result<Self> {
         let alpha = lower.map(|a| (a - m) / s);
         let beta = upper.map(|b| (b - m) / s);
@@ -715,5 +780,63 @@ mod tests {
                 .unwrap_err()
                 .to_string();
         assert!(error.contains("supported for one and two"), "{error}");
+    }
+
+    /// Issue #494: the derivatives in the bounds are central differences of the value, an infinite
+    /// bound's are zero, and moving both of an interval's bounds together is moving its mean back.
+    #[test]
+    fn the_derivatives_in_the_bounds_are_the_values_differences() {
+        type Case = (Vec<f64>, Vec<f64>, f64, Vec<(Option<f64>, Option<f64>)>);
+        let cases: Vec<Case> = vec![
+            (vec![0.3], vec![1.2], 0.0, vec![(Some(-0.5), Some(1.0))]),
+            (vec![-1.0], vec![0.7], 0.0, vec![(Some(1.0), None)]),
+            (vec![2.0], vec![0.9], 0.0, vec![(None, Some(-0.2))]),
+            (
+                vec![0.2, -0.4],
+                vec![1.1, 0.8],
+                0.55,
+                vec![(Some(-0.3), Some(0.9)), (None, Some(0.1))],
+            ),
+            (
+                vec![0.1, 0.6],
+                vec![0.9, 1.3],
+                -0.8,
+                vec![(Some(0.2), None), (Some(-1.0), Some(1.4))],
+            ),
+        ];
+        for (means, sds, rho, bounds) in cases {
+            let k = 2 * means.len();
+            let found = RectangleNll::by_bounds(&means, &sds, rho, &bounds).unwrap();
+            let moved = |by: &[(usize, f64)]| {
+                let mut bounds = bounds.clone();
+                for &(a, step) in by {
+                    let side = if a % 2 == 0 {
+                        &mut bounds[a / 2].0
+                    } else {
+                        &mut bounds[a / 2].1
+                    };
+                    *side = side.map(|b| b + step);
+                }
+                RectangleNll::at(&means, &sds, rho, &bounds).unwrap()
+            };
+            let h = 1e-4;
+            for a in 0..k {
+                let slope = (moved(&[(a, h)]).value - moved(&[(a, -h)]).value) / (2.0 * h);
+                assert!((found.gradient[a] - slope).abs() < 1e-6, "{a}: {slope}");
+                for b in 0..k {
+                    let corner = |s: f64, t: f64| moved(&[(a, s * h), (b, t * h)]).value;
+                    let mixed = (corner(1.0, 1.0) - corner(1.0, -1.0) - corner(-1.0, 1.0)
+                        + corner(-1.0, -1.0))
+                        / (4.0 * h * h);
+                    let entry = found.hessian[a][b];
+                    assert!((entry - mixed).abs() < 1e-5, "{a} {b}: {entry} vs {mixed}");
+                }
+            }
+            let at = RectangleNll::at(&means, &sds, rho, &bounds).unwrap();
+            for i in 0..means.len() {
+                let together = found.gradient[2 * i] + found.gradient[2 * i + 1];
+                assert!((together + at.gradient[i]).abs() < 1e-9);
+            }
+        }
     }
 }

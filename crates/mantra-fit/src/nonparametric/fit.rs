@@ -14,12 +14,19 @@
 //! search ran at its values, so the reported support is the grid's maximum for the reported shared
 //! parameters.
 //!
-//! Omega is never read. Every evaluation is a value-only observation term per subject and support
+//! Omega is never read. On a plan with occasion effects ([`super::occasions`], issue #494) each
+//! subject's term is integrated over them under their own `N(0, Pi)`, and `Pi` is one more shared
+//! parameter.
+//!
+//! Every evaluation is a value-only observation term per subject and support
 //! point on the subject axis, and every sum over subjects goes through `Accumulator`, so the result
 //! is the same bits at any thread count.
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::support_likelihood::{sobol_grid, support_log_likelihoods, SupportLikelihoods};
+use mantra_engine::occasion_integral::NestedGrid;
+use mantra_engine::support_likelihood::{
+    sobol_grid, support_log_likelihoods, support_log_likelihoods_over, SupportLikelihoods,
+};
 use mantra_exec::reduce::Accumulator;
 use mantra_model::parameter_relations::RelationTarget;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy, SemanticId};
@@ -27,7 +34,11 @@ use mantra_types::{math, MantraError, ReductionOrder, Result};
 
 use super::grid::{adaptive_grid, GridOutcome};
 use super::interior_point::{directional_derivative_at, scale_rows, solve_fixed_grid};
-use super::policy::{BootstrapMode, SupportDistributionPolicy, DISCRETE_MIXING_OBJECTIVE};
+use super::occasions::OccasionForm;
+use super::policy::{
+    BootstrapMode, SupportDistributionPolicy, DEFAULT_OCCASION_NODES_PER_EFFECT,
+    DISCRETE_MIXING_OBJECTIVE,
+};
 use super::result::{
     BootstrapReplicate, BootstrapReport, GridCertificate, OffGridProbes, SharedRound, SharedStop,
     SubjectPosterior, SupportDistributionResult, SupportMoments, WeightedSupportPoint,
@@ -61,8 +72,22 @@ pub fn fit_support_distribution(
         let result = fit_support_distribution(held.plan(), population, policy, &held.config)?;
         return held.support_distribution(result);
     }
+    // Issue #494: a plan with occasion effects runs in its single-level form.
+    let nodes = config
+        .support_distribution
+        .as_ref()
+        .map_or(DEFAULT_OCCASION_NODES_PER_EFFECT, |rules| {
+            rules.occasion_nodes_per_effect
+        });
+    if let Some(form) = OccasionForm::of(&bound, population, policy, nodes, NAME)? {
+        let subjects = &form.replicas.population.subjects;
+        return mantra_engine::prepared::region(subjects, policy.num_threads, || {
+            let (plan, population) = (&form.replicas.plan, &form.replicas.population);
+            fit_in_region(plan, population, policy, config, Some(&form))
+        })?;
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_in_region(initial, population, policy, config)
+        fit_in_region(initial, population, policy, config, None)
     })?
 }
 
@@ -100,13 +125,27 @@ fn held_as_reference(plan: &ExecutableModelPlan) -> Vec<(SemanticId, f64)> {
         .collect()
 }
 
-fn evaluate(
-    plan: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    points: &[Vec<f64>],
-    policy: &RuntimePolicy,
-) -> Result<SupportLikelihoods> {
-    support_log_likelihoods(plan, population, points, policy.generic_ode_solver)
+/// What a support point's likelihoods are read from: the subjects, and the grid over the occasion
+/// effects of a plan that has some.
+#[derive(Clone, Copy)]
+struct Records<'a> {
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    occasions: Option<&'a NestedGrid>,
+}
+
+impl Records<'_> {
+    fn evaluate(
+        &self,
+        plan: &ExecutableModelPlan,
+        points: &[Vec<f64>],
+    ) -> Result<SupportLikelihoods> {
+        let (population, policy) = (self.population, self.policy);
+        match self.occasions {
+            None => support_log_likelihoods(plan, population, points, policy.generic_ode_solver),
+            Some(grid) => support_log_likelihoods_over(plan, population, points, grid, policy),
+        }
+    }
 }
 
 /// Each subject's `ln sum_k p_k Psi_ik` from `ln Psi` and weights, by its own largest term.
@@ -166,6 +205,7 @@ fn fit_in_region(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
+    form: Option<&OccasionForm>,
 ) -> Result<SupportDistributionResult> {
     crate::first_order::validate_population_objective(crate::OptimizerKind::Npag, config)?;
     policy.generic_ode_solver.tolerances.validate()?;
@@ -186,10 +226,20 @@ fn fit_in_region(
     let start = bound.as_ref();
     crate::catalog::validate_plan_structure(start, ENTRY_POINT)?;
     refuse(start, population)?;
-    rules.validate(start.eta_dimension(), population.subjects.len())?;
+    let dimension = form.map_or(start.eta_dimension(), |form| form.effects);
+    rules.validate(dimension, population.subjects.len())?;
+    let grid = form.map(|form| form.grid(policy, 0)).transpose()?;
+    let records = Records {
+        population,
+        policy,
+        occasions: grid.as_ref(),
+    };
     let order = policy.execution.reduction();
     let names = subject_names(population);
-    let held = held_as_reference(start);
+    let held = match form {
+        Some(form) => form.held_as_reference()?,
+        None => held_as_reference(start),
+    };
     let shared_ids: Vec<String> =
         crate::expectation_maximization::surrogate::coordinates_after(start, &held)
             .iter()
@@ -200,9 +250,10 @@ fn fit_in_region(
     let mut rounds = Vec::new();
     let mut evaluated = 0;
     let mut failed_points = Vec::new();
-    let moving = rules.shared.update && !shared_ids.is_empty();
+    let covariance_moves = rules.shared.update && form.is_some();
+    let moving = rules.shared.update && (!shared_ids.is_empty() || form.is_some());
     let search = |plan: &ExecutableModelPlan, from: Vec<Vec<f64>>| -> Result<GridOutcome> {
-        let evaluator = |points: &[Vec<f64>]| evaluate(plan, population, points, policy);
+        let evaluator = |points: &[Vec<f64>]| records.evaluate(plan, points);
         adaptive_grid(
             from,
             &rules.region,
@@ -237,28 +288,18 @@ fn fit_in_region(
             &outcome.solution.weights,
             &outcome.solution.subject_log_densities,
         );
-        let points: Vec<Vec<SurrogatePoint>> = posterior
-            .iter()
-            .map(|row| {
-                row.iter()
-                    .zip(&outcome.support)
-                    .filter(|(w, _)| **w > 0.0)
-                    .map(|(w, point)| SurrogatePoint {
-                        eta: point.eta.clone(),
-                        weight: *w,
-                        covariance: None,
-                        class: None,
-                        predictions: None,
-                    })
-                    .collect()
-            })
-            .collect();
+        let etas: Vec<Vec<f64>> = outcome.support.iter().map(|p| p.eta.clone()).collect();
+        let (base, points) = match form {
+            Some(form) => form.expectation(&plan, &etas, &posterior, policy, order)?,
+            None => (plan.clone(), points_of(&posterior, &etas)),
+        };
         let step = conditional_maximization(
-            plan.clone(),
+            base,
             population,
             policy,
             points,
             &held,
+            None,
             None,
             rules.shared.steps,
             rules.shared.gradient_tolerance,
@@ -270,8 +311,7 @@ fn fit_in_region(
         })?;
         record.surrogate_before = step.before;
         record.surrogate_after = step.after;
-        let etas: Vec<Vec<f64>> = outcome.support.iter().map(|p| p.eta.clone()).collect();
-        let after = evaluate(&step.plan, population, &etas, policy)?;
+        let after = records.evaluate(&step.plan, &etas)?;
         evaluated += etas.len();
         if let Some((k, failure)) = after
             .failed
@@ -320,7 +360,10 @@ fn fit_in_region(
     };
 
     let solution = &outcome.solution;
-    let effects: Vec<String> = plan.eta_ids.iter().map(|id| id.0.clone()).collect();
+    let effects: Vec<String> = plan.eta_ids[..dimension]
+        .iter()
+        .map(|id| id.0.clone())
+        .collect();
     let support_points: Vec<WeightedSupportPoint> = outcome
         .support
         .iter()
@@ -338,7 +381,7 @@ fn fit_in_region(
         rules.seed,
     )?[rules.initial_points..]
         .to_vec();
-    let probes = probe(&plan, population, policy, &probe_points, solution, order)?;
+    let probes = probe(&plan, records, &probe_points, solution, order)?;
     evaluated += probe_points.len();
     let posterior = posterior_weights(
         &outcome.log_psi,
@@ -368,7 +411,7 @@ fn fit_in_region(
     let bootstrap = match &rules.bootstrap {
         None => None,
         Some(declared) => Some(bootstrap(
-            &plan, population, policy, &rules, &outcome, declared, order,
+            &plan, records, &rules, &effects, &outcome, declared, order,
         )?),
     };
     let mut boundary_diagnostics = Vec::new();
@@ -401,14 +444,53 @@ fn fit_in_region(
          the support"
             .into(),
     );
+    let mut occasion_integral = None;
+    let mut model = plan.model.clone();
+    if let Some(form) = form {
+        let closer = form.grid(policy, 2)?;
+        let etas: Vec<Vec<f64>> = support_points.iter().map(|p| p.eta.clone()).collect();
+        let closer = Records {
+            occasions: Some(&closer),
+            ..records
+        }
+        .evaluate(&plan, &etas)?;
+        let value = match closer.failed.iter().flatten().next() {
+            Some(failure) => {
+                return Err(MantraError::Numerical(format!(
+                    "{NAME}: with two more nodes an occasion effect the reported support failed \
+                     for subject {}: {}",
+                    failure.subject, failure.reason
+                )))
+            }
+            None => total(
+                &subject_log_likelihoods(&closer.log_psi, &solution.weights),
+                order,
+            ),
+        };
+        let report = form.report(policy, covariance_moves, closer.unconverged_modes, value)?;
+        if report.unconverged_modes > 0 {
+            boundary_diagnostics.push(format!(
+                "{} mode searches over the occasion effects stopped short at the reported support",
+                report.unconverged_modes
+            ));
+        }
+        occasion_integral = Some(report);
+        // Held, the package's own document: nothing was written that could round.
+        model = if moving {
+            form.restored(&model)?
+        } else {
+            form.package().clone()
+        };
+    }
     Ok(SupportDistributionResult {
         held: None,
         held_zero_form: None,
+        occasion_integral,
         schema_version: SUPPORT_DISTRIBUTION_SCHEMA.into(),
         objective_name: DISCRETE_MIXING_OBJECTIVE.into(),
         optimizer: NAME.into(),
         rules: rules.clone(),
-        model: plan.model.clone(),
+        model,
         effects,
         region: rules.region.clone(),
         log_likelihood: solution.log_likelihood,
@@ -440,15 +522,34 @@ fn fit_in_region(
     })
 }
 
+/// Each subject's support points of positive posterior weight, as the surrogate reads them.
+fn points_of(posterior: &[Vec<f64>], support: &[Vec<f64>]) -> Vec<Vec<SurrogatePoint>> {
+    posterior
+        .iter()
+        .map(|row| {
+            row.iter()
+                .zip(support)
+                .filter(|(w, _)| **w > 0.0)
+                .map(|(w, eta)| SurrogatePoint {
+                    eta: eta.clone(),
+                    weight: *w,
+                    covariance: None,
+                    class: None,
+                    predictions: None,
+                })
+                .collect()
+        })
+        .collect()
+}
+
 fn probe(
     plan: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
+    records: Records<'_>,
     points: &[Vec<f64>],
     solution: &super::interior_point::FixedGridSolution,
     order: ReductionOrder,
 ) -> Result<OffGridProbes> {
-    let values = evaluate(plan, population, points, policy)?;
+    let values = records.evaluate(plan, points)?;
     let mut failed = 0;
     let mut best: Option<(f64, usize)> = None;
     for k in 0..points.len() {
@@ -505,18 +606,18 @@ fn moments(effects: &[String], support: &[WeightedSupportPoint]) -> SupportMomen
 #[allow(clippy::too_many_arguments)]
 fn bootstrap(
     plan: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
+    records: Records<'_>,
     rules: &SupportDistributionPolicy,
+    effects: &[String],
     outcome: &GridOutcome,
     declared: &super::policy::BootstrapRules,
     order: ReductionOrder,
 ) -> Result<BootstrapReport> {
+    let population = records.population;
     let n = population.subjects.len();
-    let effects: Vec<String> = plan.eta_ids.iter().map(|id| id.0.clone()).collect();
     let replicates = mantra_exec::map_outer(
         mantra_exec::Axis::Replicate,
-        policy.num_threads,
+        records.policy.num_threads,
         declared.replicates,
         |r| {
             let mut rng = mantra_engine::KeyedRng::new(
@@ -548,7 +649,7 @@ fn bootstrap(
                             })
                             .collect();
                         let kept = fit.weights.iter().filter(|w| **w > 0.0).count();
-                        Ok((fit.log_likelihood, moments(&effects, &support).mean, kept))
+                        Ok((fit.log_likelihood, moments(effects, &support).mean, kept))
                     }
                     BootstrapMode::Adaptive => {
                         let subjects: Vec<_> = rows
@@ -566,8 +667,11 @@ fn bootstrap(
                             declarations: population.declarations.clone(),
                         };
                         let names = subject_names(&resampled);
-                        let evaluator =
-                            |points: &[Vec<f64>]| evaluate(plan, &resampled, points, policy);
+                        let resampled = Records {
+                            population: &resampled,
+                            ..records
+                        };
+                        let evaluator = |points: &[Vec<f64>]| resampled.evaluate(plan, points);
                         let start: Vec<Vec<f64>> =
                             outcome.support.iter().map(|p| p.eta.clone()).collect();
                         let fit = adaptive_grid(
@@ -591,7 +695,7 @@ fn bootstrap(
                             .collect();
                         Ok((
                             fit.solution.log_likelihood,
-                            moments(&effects, &support).mean,
+                            moments(effects, &support).mean,
                             support.len(),
                         ))
                     }

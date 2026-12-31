@@ -53,14 +53,48 @@ rows. The prior is read block by block (`linearization::linearized_covariance_bl
 dense matrix of the whole latent width, and `d V / d pi_c = sum_g J_g (d Pi / d pi_c) J_g^T`. The
 Pi (and Rho) log-Cholesky coordinates follow Omega's, in the closures' theta order. With no
 occasion block every sum is the single-level law's arithmetic, bit for bit. A conditional or
-prior-moment law, a group level, `iov_lumped` and an occasion-level residual binding stay refused
-by name.
+prior-moment law, a group level and an occasion-level residual binding stay refused by name.
 
 Evidence: the occasion law reduces exactly to the single-level law with `omega + pi` when each
 subject has one occasion, and its score is the gradient of its value on every block, Pi's included
 (`crates/mantra-information/tests/first_order_occasion.rs`); the independent 50-digit oracle
 (`validation/first_order_gaussian`) carries two occasion fixtures with carry-over and a
 correlated two-effect Pi; `validation/occasion_first_order` holds the recovery-stage evidence.
+
+### Lumped occasions, Omega and sigma reads, FREM and process noise (issue #494)
+
+The law at zero also covers four features of a single-level plan. Each is exact for the first-order
+law it states, in the value, the score and the full Fisher information
+(`mantra-information/src/first_order_extensions.rs`):
+
+- **Lumped occasion effects** (`iov_lumped`). An occasion's copy of the effect acts in the records
+  after its occasion starts, carry-over included, so `J_i` comes from the same occasion-aware pass and
+  the prior stays the subject block with its `same` replicas.
+- **A free `omega` or `sigma` read in an expression** (#97). The read moves the mean, `J` and `R` as
+  well as the prior. It is differentiated as a coordinate of its own and folded onto the coordinate it
+  reads, `T' s` and `T' F T`. The `block_diagonal` information is refused by name here: one parameter
+  is then in the mean and in the covariance.
+- **Continuous baseline covariates of a FREM plan.** The records and the observed covariates'
+  coordinates are one Gaussian vector, `N([f; mu], J_+ S J_+' + diag(R, 0))`, with `S` the joint
+  covariance of effects and covariates. A missing covariate is left out, which is its marginalization.
+  The covariate means and the joint factor's covariate rows are the layout's `frem` block, after
+  Omega's.
+- **Process noise with an exact Kalman law.** Given `eta = 0` the records have a dense joint covariance
+  (`docs/differential-sde.md`), which takes the place of the diagonal `R`, with its derivatives in the
+  diffusion and measurement parameters. Beside lumped or occasion effects or an `omega`/`sigma` read
+  it is refused by name.
+
+The conditional and prior-moment laws, and the designs that read the first-order information, refuse
+all four as before.
+
+Evidence: `crates/mantra-information/tests/first_order_extensions.rs` writes each law out as a dense
+normal density, with the oral kernel's superposition or the diffusion's covariance in closed form and
+`J` by differences, and holds the value, the score and every Fisher entry to it. It rejects, in turn,
+an occasion effect that acts in every record, a read held constant, covariates taken as independent
+of the effects, and process noise left out of the covariance.
+`crates/mantra-fit/tests/first_order_features.rs` fits four models that are linear in their effects,
+where this law and the marginal likelihood are one, and ends at the optimum `rtr` finds for
+`LaplaceContinuous`.
 
 Value, score and Fisher come from one differentiated-law assembly:
 `mantra-information/src/first_order_gaussian.rs` over `first_order_marginal.rs`'s `subject_law`.
@@ -86,13 +120,15 @@ couples them across endpoints. A first-order fit's objective decomposition (issu
 Before any subject is evaluated, the objective refuses by name every plan whose density has a
 term the first-order law does not:
 
-- **Hierarchy:** group-level random effects, `iov_lumped`, a population mixture. Occasion- and
-  period-level effects are linearized with `eta` (above); the conditional and prior-moment laws
+- **Hierarchy:** group-level random effects, a population mixture. Occasion- and period-level
+  effects and `iov_lumped` are linearized with `eta` (above); the conditional and prior-moment laws
   refuse them.
 - **Likelihoods:** custom likelihoods, which include transform-both-sides, sample-size-scaled,
   mixed, hidden-Markov, library-distribution and aggregate likelihoods (all desugar to custom).
-- **Plan features:** residual-effect bindings, observed lags, FREM covariate densities, free
-  omega/sigma leaf reads.
+- **Plan features:** residual-effect bindings, observed lags, categorical and ordinal FREM
+  covariates (a cell mixture and an interval probability are not Gaussian), process noise with no
+  exact Kalman law. The conditional and prior-moment laws also refuse every FREM covariate, free
+  omega/sigma read and process noise.
 
 A censored record, in any direction, fails its subject by name with its source rows. Missing and
 excluded records contribute nothing and are counted. Dose records shape the predictions and are

@@ -42,6 +42,7 @@ use mantra_types::{math, ExecutionProvenance, MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::first_order_extensions::{covariate_records, process_noise_law, LeafFold};
 use crate::first_order_marginal::{
     law_information, law_scale, record_terms_at, require_first_order_law, solve,
     subject_law_tiered, subject_records_at, subject_records_tiered, FirstOrderInformationVariant,
@@ -140,6 +141,8 @@ pub enum FirstOrderBlock {
     Fixed,
     Residual,
     Omega,
+    /// A FREM plan's covariate means and the joint factor's covariate rows (issue #494).
+    Frem,
     /// The occasion block's Pi (issue #315).
     Pi,
     /// The period block's Rho (issue #315).
@@ -296,6 +299,10 @@ pub fn first_order_gaussian_declaration(
             scale: match law_scale(model.endpoint_residual(endpoint)) {
                 Some(LawScale::Log) => "log",
                 Some(LawScale::Natural) => "natural",
+                // A Kalman innovation law's records (issue #494).
+                None if point == LinearizationPoint::Zero && model.process_noise().is_some() => {
+                    "natural"
+                }
                 None => "unsupported",
             }
             .into(),
@@ -306,7 +313,13 @@ pub fn first_order_gaussian_declaration(
         data); log_scale_value omits it"
         .into();
     let occasions = point == LinearizationPoint::Zero && model.occasion_block.is_some();
-    let supported_hierarchy = if occasions {
+    let extensions = point == LinearizationPoint::Zero;
+    let covariates = extensions && model.frem().is_some();
+    let process_noise = extensions && model.process_noise().is_some();
+    let supported_hierarchy = if covariates {
+        "single-level subject Gaussian random effects, jointly Gaussian with the coordinates of the \
+         continuous baseline covariates (issue #494)"
+    } else if occasions {
         "subject Gaussian random effects with occasion-level (and period-level) Gaussian random \
          effects nested within the subject (issue #315)"
     } else {
@@ -325,7 +338,12 @@ pub fn first_order_gaussian_declaration(
                 point.description()
             }
             .into(),
-            random_effect_treatment: if occasions {
+            random_effect_treatment: if covariates {
+                "marginalized to first order: linearized in eta at eta = 0, the records and the \
+                 observed covariates' coordinates jointly N([f; mu], J S J^T + R) with S the joint \
+                 covariance of effects and coordinates, a missing covariate marginalized; not the \
+                 Laplace marginal"
+            } else if occasions {
                 "marginalized to first order: linearized in eta and every occasion's (and \
                  period's) kappa at zero, V = J blockdiag(Omega, Pi x K, Rho x M) J^T + R over \
                  the subject's K occasion and M period groups, carry-over between occasions in J; \
@@ -336,9 +354,14 @@ pub fn first_order_gaussian_declaration(
             }
             .into(),
             supported_hierarchy,
-            residual_variance: "R = diag(Var(y | mu)) at eta = 0, the observation variance; not \
+            residual_variance: if process_noise {
+                "R = the records' joint covariance given eta = 0 under the exact Kalman law, process \
+                 and measurement noise together; not diagonal"
+            } else {
+                "R = diag(Var(y | mu)) at eta = 0, the observation variance; not \
                 the 1 / fisher_weight working variance"
-                .into(),
+            }
+            .into(),
             laplace_blocks: "none (FirstOrderGaussianContinuous has no conditional-mode search)"
                 .into(),
             model_fisher_source: "expected Fisher information of this first-order Gaussian law, \
@@ -439,7 +462,8 @@ pub fn first_order_gaussian_layout(
     }
     let p = layout.p();
     let r = layout.free_residual.len();
-    let omega_end = p + r + model.omega_coordinate_dimension();
+    let response_end = p + r + model.omega_coordinate_dimension();
+    let omega_end = response_end + model.frem_coordinate_dimension();
     let mut blocks = vec![
         FirstOrderBlockSpan {
             block: FirstOrderBlock::Fixed,
@@ -454,7 +478,7 @@ pub fn first_order_gaussian_layout(
         FirstOrderBlockSpan {
             block: FirstOrderBlock::Omega,
             start: p + r,
-            end: omega_end,
+            end: response_end,
         },
     ];
     let mut chart = format!(
@@ -462,6 +486,16 @@ pub fn first_order_gaussian_layout(
         model.free_fixed_chart_description(),
         model.free_residual_coordinate_labels().join(", ")
     );
+    if omega_end > response_end {
+        blocks.push(FirstOrderBlockSpan {
+            block: FirstOrderBlock::Frem,
+            start: response_end,
+            end: omega_end,
+        });
+        chart.push_str(
+            "; frem: covariate means, then the joint factor's covariate rows, log-cholesky",
+        );
+    }
     // The occasion and period tiers' coordinates after Omega's (issue #315), as the closures'
     // theta order puts them.
     let pi_end = omega_end
@@ -525,8 +559,8 @@ pub fn gaussian_law_evaluation(
     want: FirstOrderWant,
     policy: &RuntimePolicy,
 ) -> Result<FirstOrderEvaluation> {
-    // The law at `eta = 0` linearizes every occasion's kappa too (issue #315); the conditional
-    // and prior-moment laws are single-level.
+    // The law at `eta = 0` linearizes every occasion's kappa too (issue #315) and has the terms of
+    // `first_order_extensions` (issue #494); the conditional and prior-moment laws have neither.
     require_first_order_law(
         model,
         law.objective_name(),
@@ -548,6 +582,21 @@ pub fn gaussian_law_evaluation(
         (GaussianLaw::PriorMoment(rule), Some(basis)) => Some((rule, basis)),
         _ => None,
     };
+    // A free `omega` or `sigma` read is a coordinate of its own, folded back below (issue #494).
+    let leaves = if law == GaussianLaw::Linearized(LinearizationPoint::Zero) {
+        LeafFold::new(model)?
+    } else {
+        None
+    };
+    if leaves.is_some() && variant == FirstOrderInformationVariant::BlockDiagonal {
+        return Err(MantraError::Unsupported(format!(
+            "{}: the block_diagonal information leaves out what couples the mean and the covariance \
+             parameters, and a free omega or sigma read puts one parameter in both; declare the \
+             full information",
+            law.objective_name()
+        )));
+    }
+    let differentiated = leaves.as_ref().map_or(model, |leaves| &leaves.plan);
     let results =
         mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
             mantra_exec::map(
@@ -555,7 +604,7 @@ pub fn gaussian_law_evaluation(
                 &population.subjects,
                 |subject| {
                     subject_outcome(
-                        model,
+                        differentiated,
                         subject,
                         precomputed.as_ref(),
                         prior,
@@ -576,7 +625,11 @@ pub fn gaussian_law_evaluation(
     let mut failures = Vec::new();
     for result in results {
         match result {
-            Ok(outcome) => {
+            Ok(mut outcome) => {
+                if let (Some(leaves), Some(information)) = (&leaves, &outcome.information) {
+                    outcome.contribution.score = leaves.vector(&outcome.contribution.score)?;
+                    outcome.information = Some(leaves.matrix(information)?);
+                }
                 counts.add(&outcome.contribution.counts);
                 value.add(&outcome.contribution.value);
                 log_scale_value.add(&outcome.contribution.log_scale_value);
@@ -623,7 +676,12 @@ pub fn gaussian_law_evaluation(
                 ),
                 GaussianLaw::Linearized(LinearizationPoint::Zero) => format!(
                     "Fisher information of each subject's first-order Gaussian marginal law of \
-                     its observed records ({} variant), exact in theta",
+                     its observed records{} ({} variant), exact in theta",
+                    if model.frem().is_some() {
+                        " and observed covariates"
+                    } else {
+                        ""
+                    },
                     variant.name()
                 ),
                 GaussianLaw::Linearized(LinearizationPoint::ConditionalMode) => format!(
@@ -853,7 +911,34 @@ fn subject_outcome(
             let mut terms: Vec<RecordTerms<f64>> = Vec::with_capacity(records.jets.len());
             let mut residuals = Vec::with_capacity(records.jets.len());
             let mut jacobian = 0.0;
+            let correlated = if model.process_noise().is_some() {
+                match process_noise_law(model, subject, &layout, &records.jets) {
+                    Ok((given, covariance)) => {
+                        terms = given;
+                        Some(covariance)
+                    }
+                    Err(error) => {
+                        return fail(Code::SubjectEvaluation, Vec::new(), error.to_string())
+                    }
+                }
+            } else {
+                None
+            };
             for (index, jets) in records.jets.iter().enumerate() {
+                if correlated.is_some() {
+                    let Some(observation) = jets.observation else {
+                        return fail(
+                            Code::MissingObservation,
+                            vec![jets.source_row],
+                            format!(
+                                "row {} of {} is observed but has no value",
+                                jets.source_row, id.0
+                            ),
+                        );
+                    };
+                    residuals.push(observation - terms[index].mean);
+                    continue;
+                }
                 let linearized = match &conditional {
                     None => record_terms_at(plan, &layout, jets, None),
                     Some((mode, at_mode)) => record_terms_at(
@@ -915,7 +1000,22 @@ fn subject_outcome(
                 residuals.push(residual);
                 terms.push(terms_of);
             }
-            let law = match subject_law_tiered(&layout, &terms, id, derivatives, tiers) {
+            if let Some(block) = plan.frem() {
+                match covariate_records(plan, block, &layout, &mut terms, &mut residuals) {
+                    Ok(scale) => jacobian += scale,
+                    Err(error) => {
+                        return fail(Code::SubjectEvaluation, Vec::new(), error.to_string())
+                    }
+                }
+            }
+            let law = match subject_law_tiered(
+                &layout,
+                &terms,
+                id,
+                derivatives,
+                tiers,
+                correlated.as_ref(),
+            ) {
                 Ok(law) => law,
                 Err(error) => {
                     let message = error.to_string();

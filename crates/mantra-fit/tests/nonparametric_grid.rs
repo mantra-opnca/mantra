@@ -64,7 +64,11 @@ fn evaluate(y: &[f64], points: &[Vec<f64>], fails_above: f64) -> SupportLikeliho
                 .collect()
         })
         .collect();
-    SupportLikelihoods { log_psi, failed }
+    SupportLikelihoods {
+        log_psi,
+        failed,
+        unconverged_modes: 0,
+    }
 }
 
 fn region() -> SupportBox {

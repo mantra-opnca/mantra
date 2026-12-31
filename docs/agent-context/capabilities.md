@@ -68,7 +68,12 @@ variance `Var(y | mu)`, its exact score and full same-law Fisher from one assemb
 whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`); on an occasion-level plan
 (issue #315) every kappa is linearized at zero with `eta`, `V = J blockdiag(Omega, Pi x K, Rho x M) J^T
 + R` read block by block (`linearization::linearized_covariance_blocks`), Pi's and Rho's log-Cholesky
-coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused. Issue #222 (`docs/lower-laplace.md`)
+coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused.
+Issue #494 (`mantra-information`'s `first_order_extensions.rs`) gave the law at zero lumped occasion
+effects, free `omega`/`sigma` reads (a read is its own coordinate, folded `T' F T`), continuous FREM
+covariates (records of the joint law, a `frem` layout block after Omega's) and process noise with an
+exact Kalman law (a dense `R`); the conditional and prior-moment laws and the designs refuse all four.
+Issue #222 (`docs/lower-laplace.md`)
 added `FirstOrderConditionalGaussianContinuous`, the same law linearized at each subject's exact
 conditional mode and differentiated through it (residual variance at the population prediction),
 through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller
@@ -105,7 +110,15 @@ mixture (issue #308, all three EM stages; `expectation_maximization/classes.rs`)
 every class weighted by `P(k | y_i)`, one regression unit per subject and class
 (`MuDesign::of_plan`, `mu_reference::by_mixture_class`: a typical value one class alone reads is
 mu-referenced within it) and class weights at the mean posterior probability; a class with its own
-covariance and FREM's categorical cells are refused. Its stops are
+covariance is refused. FREM's categorical cells are such classes (issue #494): only a subject's
+admissible ones have points, each lifted about its own cell's covariate means, and the level shifts
+are columns of the same regression (`MuDesign::shifts`, `mu_reference::within_frem_cells`); a class
+is found in an evaluation by its id, never by its place, because an evaluation lists the admissible
+ones alone. `tests/frem_categorical_em_stages.rs` holds the step to a dense EM step. An ordinal covariate
+(issue #494) enters by its latent coordinate's truncated moments (`frem.rs`'s `SubjectLift`), and the
+M-step moves the latent mean and scale freely and then restores their definition, which moves the
+thresholds (`restore_latent_scales`; a third gap by `move_thresholds`); the two-stage stage's fixed
+point is then near the exact optimum, not at it (`tests/frem_ordinal_em_stages.rs`). Its stops are
 named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_subject_update`,
 ...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
 latent seed that a following stage uses by default (`StageRequest::latent_seed`,
@@ -161,8 +174,11 @@ each family's written-out density. A custom likelihood's record derivatives are 
 (`mantra_model::binary_scale`, #356). Model-triggered events are taken where every free structural
 parameter is mu-referenced: any other moves a jump of the likelihood, whose boundary term an average
 over draws leaves out; value-only stages take events on any plan and `variational` refuses them. A
-free `omega` read is refused (`refuse_free_omega_reads`: the shared Laplace guard passes one, and
-these stages drop its term). Issue #308 gave the EM stages and the
+free `omega` read is taken by the three EM stages since #494 (`expectation_maximization/omega_read.rs`,
+`tests/omega_read_em_stages.rs`): the closed form's second moments are not the maximizer there, so the
+surrogate moves Omega's chart beside every other free coordinate, the effects' own term and the prior
+included, and `ClosedFormUpdate::omega_moments` says so. Refused beside FREM and under importance EM's
+`first_order` maximization. Issue #308 gave the EM stages and the
 importance evaluation two structures: a FREM block of continuous covariates
 (`expectation_maximization/frem.rs`, moments over the effects and covariates together) and occasion
 effects (`occasion_replicas.rs`: the plan's single-level form, one `same` copy of the occasion block
@@ -272,7 +288,9 @@ their retained effects (`posterior_sampling::posterior_predictive`,
 `mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;
 `validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). `DiscreteMixingContinuous` (issue #304, `docs/nonparametric.md`, `docs/extended-inference.md` section 6;
 optimizer `npag`, `--support-request`, `mantra-fit`'s `nonparametric/`, the matrix in `mantra-engine`'s
-`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects on a support in a
+`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects (on an occasion-level
+plan the subject-level ones, with each occasion's integrated under `N(0, Pi)` by a declared quadrature and `Pi`
+a shared parameter, #494: `nonparametric/occasions.rs`, `mantra-engine`'s `occasion_integral.rs`) on a support in a
 declared box (the package's Omega never read; each record scored by the package's residual error at the prediction, as Yamada et al. 2021 write the likelihood; a departure from Pmetrics's implementation, whose assay error is evaluated at the observation, stated as such in `docs/nonparametric.md`), by Burke's primal-dual interior point on each grid
 (`interior_point.rs`, the `N x N` system, rows scaled, a certificate on the grid and off-grid probes never
 called one) and Yamada et al.'s adaptive grid (`grid.rs`: condense, expand, the `eps` schedule, named stops),

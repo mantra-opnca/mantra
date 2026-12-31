@@ -5159,6 +5159,11 @@
           "type": "string"
         },
         {
+          "const": "frem",
+          "description": "A FREM plan's covariate means and the joint factor's covariate rows (issue #494).",
+          "type": "string"
+        },
+        {
           "const": "pi",
           "description": "The occasion block's Pi (issue #315).",
           "type": "string"
@@ -14750,6 +14755,65 @@
         }
       ]
     },
+    "OccasionIntegralReport": {
+      "additionalProperties": false,
+      "description": "How the occasion effects were integrated, and what the grid leaves out.",
+      "properties": {
+        "approximation": {
+          "type": "string"
+        },
+        "covariance_moved": {
+          "description": "Whether the EM step moved the occasion covariance.",
+          "type": "boolean"
+        },
+        "effects": {
+          "description": "The package's occasion effects, whose law stays Gaussian with the covariance in `model`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "log_likelihood_two_more_nodes": {
+          "description": "The log-likelihood at the reported support, weights and parameters with two more nodes an\neffect: its distance from `log_likelihood` is what the grid leaves out.",
+          "format": "double",
+          "type": "number"
+        },
+        "nodes": {
+          "description": "The nodes of a subject at one support point.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nodes_per_effect": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "occasions": {
+          "description": "The most occasions of a subject. One with fewer has its absent ones at their prior.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unconverged_modes": {
+          "description": "Subjects at support points, over the reported support, whose mode search stopped short: the\ngrid is then centred where the search ended.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "approximation",
+        "nodes_per_effect",
+        "effects",
+        "occasions",
+        "nodes",
+        "covariance_moved",
+        "unconverged_modes",
+        "log_likelihood_two_more_nodes"
+      ],
+      "type": "object"
+    },
     "OccasionKey": {
       "oneOf": [
         {
@@ -23005,6 +23069,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "occasion_nodes_per_effect": {
+          "description": "The Gauss-Hermite nodes per effect of the integral over a plan's occasion effects (issue\n#494). Read only where the plan has some.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "probes": {
           "default": 256,
           "description": "Scrambled Sobol' points in the box, off the support, at which the directional derivative is\nprobed after the search: a lower bound on its supremum, never a certificate.",
@@ -23137,6 +23207,17 @@
         },
         "objective_name": {
           "type": "string"
+        },
+        "occasion_integral": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionIntegralReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a plan's occasion effects were integrated (issue #494): they are no coordinate of the\nsupport, and their covariance in `model` is a shared parameter."
         },
         "optimizer": {
           "type": "string"

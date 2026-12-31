@@ -7,11 +7,13 @@
 pub mod fit;
 pub mod grid;
 pub mod interior_point;
+pub mod occasions;
 pub mod policy;
 pub mod predictive;
 pub mod result;
 
 pub use fit::fit_support_distribution;
+pub use occasions::OccasionIntegralReport;
 pub use policy::{
     BootstrapMode, BootstrapRules, SharedParameterRules, SupportDistributionPolicy,
     DISCRETE_MIXING_OBJECTIVE,

@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_engine::solve_cholesky_forward_substitution;
 use mantra_exec::reduce::Accumulator;
+use mantra_model::frem_categorical::ShiftTarget;
 use mantra_model::mu_reference::{MuChart, MuReferenceAnalysis};
 use mantra_model::{cholesky, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, ReductionOrder, Result};
@@ -57,6 +58,10 @@ pub struct ClosedFormUpdate {
     pub free_factor: Vec<Vec<f64>>,
     /// A FREM plan's new covariate means and covariate rows of the joint factor (issue #308).
     pub frem: Option<super::frem::FremUpdate>,
+    /// The effects' centred second moments where the records read a free Omega cell (issue #494).
+    /// `free_factor` is then no maximizer and is written nowhere: the surrogate moves Omega, and
+    /// `plan` keeps the E-step's.
+    pub omega_moments: Option<super::omega_read::OmegaMoments>,
 }
 
 impl ClosedFormUpdate {
@@ -65,11 +70,15 @@ impl ClosedFormUpdate {
         &self.shift[subject * self.classes + class.unwrap_or(0)]
     }
 
-    /// `plan` with the new covariance: Omega's free factor, and a FREM plan's covariate block.
+    /// `plan` with the new covariance: Omega's free factor, and a FREM plan's covariate block. A
+    /// plan whose records read Omega comes from the surrogate with its own.
     pub(crate) fn with_covariance(
         &self,
         plan: &ExecutableModelPlan,
     ) -> Result<ExecutableModelPlan> {
+        if self.omega_moments.is_some() {
+            return Ok(plan.clone());
+        }
         let moved = plan.with_free_omega_factor(&self.free_factor)?;
         match &self.frem {
             Some(frem) => frem.apply_to(&moved),
@@ -89,7 +98,7 @@ fn product_lower(left: &[Vec<f64>], right: &[Vec<f64>]) -> Vec<Vec<f64>> {
     out
 }
 
-fn congruence(factor: &[Vec<f64>], middle: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub(super) fn congruence(factor: &[Vec<f64>], middle: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let n = factor.len();
     let mut out = vec![vec![0.0; n]; n];
     for i in 0..n {
@@ -153,8 +162,13 @@ pub struct MuDesign {
     /// The coefficients left to the surrogate, each with why.
     pub not_regressed: Vec<(SemanticId, String)>,
     /// Each mixture class's mu-references, in the classes' order; empty without a population
-    /// mixture (issue #308, [`mantra_model::mu_reference::by_mixture_class`]).
+    /// mixture (issue #308, [`mantra_model::mu_reference::by_mixture_class`]). The classes of a
+    /// categorical FREM plan are its cells, which share one analysis
+    /// ([`mantra_model::mu_reference::within_frem_cells`]).
     pub by_class: Vec<MuReferenceAnalysis>,
+    /// The categorical FREM level shifts the regression moves, as positions in the cell table's
+    /// shifts (issue #494): every free one.
+    pub shifts: Vec<usize>,
 }
 
 impl MuDesign {
@@ -168,8 +182,26 @@ impl MuDesign {
         plan: &ExecutableModelPlan,
         covariates: Vec<BTreeMap<SemanticId, f64>>,
     ) -> Result<Self> {
-        let by_class = mantra_model::mu_reference::by_mixture_class(&plan.model)?;
-        Ok(Self::with_classes(plan, covariates, by_class))
+        let Some(categories) = plan.frem().and_then(|block| block.categories.as_ref()) else {
+            let by_class = mantra_model::mu_reference::by_mixture_class(&plan.model)?;
+            return Ok(Self::with_classes(plan, covariates, by_class));
+        };
+        let within = mantra_model::mu_reference::within_frem_cells(&plan.model)?
+            .ok_or_else(|| MantraError::Validation("a cell table with no model of it".into()))?;
+        let by_class = vec![within; categories.cells.len()];
+        let mut design = Self::with_classes(plan, covariates, by_class);
+        let free_fixed = plan.free_fixed_parameter_ids();
+        let free_coordinates = categories.free_coordinate_shifts();
+        design.shifts = (0..categories.shifts.len())
+            .filter(|&index| {
+                let shift = &categories.shifts[index];
+                match shift.target {
+                    ShiftTarget::Response(_) => free_fixed.contains(&shift.parameter),
+                    ShiftTarget::Coordinate(_) => free_coordinates.contains(&index),
+                }
+            })
+            .collect();
+        Ok(design)
     }
 
     /// The regression's units per subject: the mixture's classes, or one.
@@ -256,6 +288,7 @@ impl MuDesign {
             regressed,
             not_regressed,
             by_class,
+            shifts: Vec::new(),
         }
     }
 }
@@ -268,6 +301,10 @@ pub(crate) struct Column {
     /// The FREM covariate whose mean this is, where it is one: `effect` is then the covariate's
     /// position in the joint block.
     pub(crate) covariate_mean: Option<usize>,
+    /// The categorical FREM level shift of a covariate's mean this is, where it is one, as its
+    /// position in the cell table's shifts: a coordinate of the FREM block. A shift of a response
+    /// effect is a fixed effect of the plan and has none.
+    pub(crate) covariate_shift: Option<usize>,
     /// An intercept's mu-reference chart.
     chart: Option<MuChart>,
     /// The regressor per subject (one for an intercept); under a population mixture per subject
@@ -319,9 +356,22 @@ impl MeanRegression {
                 coefficient: block.covariates[k].mean.clone(),
                 intercept: true,
                 covariate_mean: Some(k),
+                covariate_shift: None,
                 chart: None,
                 values: vec![1.0; subject_first.len()],
             }));
+            // So is the latent mean of an ordinal covariate with free thresholds, which take it over
+            // (`super::frem::restore_latent_scales`).
+            columns.extend(block.free_thresholds().into_iter().map(|k| Column {
+                effect: block.response_dimension + k,
+                coefficient: block.covariates[k].effect.clone(),
+                intercept: true,
+                covariate_mean: Some(k),
+                covariate_shift: None,
+                chart: None,
+                values: vec![1.0; subject_first.len()],
+            }));
+            columns.extend(shift_columns(block, design, subject_first.len()));
         }
         let moved: BTreeSet<usize> = mu_referenced_effects(plan)
             .iter()
@@ -408,6 +458,43 @@ impl MeanRegression {
     }
 }
 
+/// A categorical FREM plan's level shifts as columns over the joint block: one for each moved shift,
+/// one in the units whose cell it applies to and zero in the others (issue #494).
+fn shift_columns(
+    block: &mantra_model::frem::CompiledFremBlock,
+    design: &MuDesign,
+    units: usize,
+) -> Vec<Column> {
+    let Some(categories) = &block.categories else {
+        return Vec::new();
+    };
+    let classes = design.classes();
+    design
+        .shifts
+        .iter()
+        .map(|&index| {
+            let shift = &categories.shifts[index];
+            let (effect, covariate_shift) = match shift.target {
+                ShiftTarget::Response(effect) => (effect, None),
+                ShiftTarget::Coordinate(row) => (block.response_dimension + row, Some(index)),
+            };
+            Column {
+                effect,
+                coefficient: shift.parameter.clone(),
+                intercept: false,
+                covariate_mean: None,
+                covariate_shift,
+                chart: None,
+                values: (0..units)
+                    .map(|unit| {
+                        f64::from(u8::from(categories.matches(&shift.term, unit % classes)))
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
 /// The mean regression's columns: each moved effect's intercept, then its regressed terms. A
 /// coefficient several mixture classes read is one column over all of them.
 fn mean_columns(plan: &ExecutableModelPlan, design: &MuDesign) -> Result<Vec<Column>> {
@@ -433,6 +520,7 @@ fn mean_columns(plan: &ExecutableModelPlan, design: &MuDesign) -> Result<Vec<Col
                 coefficient: coefficient.clone(),
                 intercept: chart.is_some(),
                 covariate_mean: None,
+                covariate_shift: None,
                 chart,
                 values: vec![0.0; subjects * classes],
             };
@@ -703,14 +791,34 @@ pub(crate) fn closed_form_m_step_with_prior(
     let mut frem = joint.map(|block| super::frem::FremUpdate {
         means: block.means.clone(),
         rows: free_factor[block.response_dimension..].to_vec(),
+        shifts: Vec::new(),
+        latents: Vec::new(),
     });
+    let mut latent_means = vec![0.0; joint.map_or(0, |block| block.dimension())];
     for (column, d) in columns.iter().zip(&delta) {
         if let (Some(k), Some(frem), Some(block)) = (column.covariate_mean, &mut frem, joint) {
+            if block.is_ordinal(k) {
+                latent_means[k] = *d;
+                continue;
+            }
             let from = block.means[k];
             frem.means[k] = from + d;
             moves.push(PopulationMove {
                 population: column.coefficient.clone(),
                 effect: block.covariates[k].effect.clone(),
+                from,
+                to: from + d,
+            });
+            continue;
+        }
+        if let (Some(index), Some(frem), Some(block)) = (column.covariate_shift, &mut frem, joint) {
+            let from = parameter_value(plan, &column.coefficient)?;
+            frem.shifts.push((index, from + d));
+            moves.push(PopulationMove {
+                population: column.coefficient.clone(),
+                effect: block.covariates[column.effect - block.response_dimension]
+                    .effect
+                    .clone(),
                 from,
                 to: from + d,
             });
@@ -735,6 +843,9 @@ pub(crate) fn closed_form_m_step_with_prior(
         });
         values.push((column.coefficient.clone(), to));
     }
+    if let (Some(block), Some(frem)) = (joint, &mut frem) {
+        frem.latents = super::frem::restore_latent_scales(block, &mut frem.rows, &latent_means);
+    }
     let with_values = with_fixed_values(plan, &values)?;
     let free_factor = match joint {
         Some(block) => {
@@ -756,6 +867,7 @@ pub(crate) fn closed_form_m_step_with_prior(
         values,
         free_factor,
         frem,
+        omega_moments: super::omega_read::moments_of(plan, basis, &centered, n),
     };
     update.plan = update.with_covariance(&update.base)?;
     Ok(update)
@@ -939,24 +1051,41 @@ fn penalized_regression(
     let point = crate::read_coordinates(plan)?;
     let fixed = point.layout().range(crate::ParameterBlockKind::Fixed);
     let free_ids = plan.free_fixed_parameter_ids();
-    let index: Vec<usize> = columns
+    // None for an ordinal covariate's latent mean, which is no coordinate of the fit's.
+    let index: Vec<Option<usize>> = columns
         .iter()
         .map(|column| {
             if let (Some(k), Some(block)) = (column.covariate_mean, plan.frem()) {
+                if block.is_ordinal(k) {
+                    return Ok(None);
+                }
                 // The FREM chart's first coordinates are the free covariate means.
                 let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
                 let position = block.free_means().iter().position(|&free| free == k);
-                return position.map(|offset| start + offset).ok_or_else(|| {
+                return position.map(|offset| Some(start + offset)).ok_or_else(|| {
                     MantraError::Numerical(format!(
                         "the covariate mean {} has no free coordinate",
                         column.coefficient.0
                     ))
                 });
             }
+            if let (Some(shift), Some(block)) = (column.covariate_shift, plan.frem()) {
+                // Then the free level shifts of the covariates' means (issue #302).
+                let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
+                let position = block.free_shifts().iter().position(|&free| free == shift);
+                return position
+                    .map(|offset| Some(start + block.free_means().len() + offset))
+                    .ok_or_else(|| {
+                        MantraError::Numerical(format!(
+                            "the level shift {} has no free coordinate",
+                            column.coefficient.0
+                        ))
+                    });
+            }
             free_ids
                 .iter()
                 .position(|id| *id == column.coefficient)
-                .map(|offset| fixed.start + offset)
+                .map(|offset| Some(fixed.start + offset))
                 .ok_or_else(|| {
                     MantraError::Numerical(format!(
                         "the mu-referenced coefficient {} has no free coordinate",
@@ -969,8 +1098,10 @@ fn penalized_regression(
     let k = columns.len();
     let at = |delta: &[f64]| -> Vec<f64> {
         let mut x = x0.clone();
-        for (c, &i) in index.iter().enumerate() {
-            x[i] += delta[c];
+        for (at, d) in index.iter().zip(delta) {
+            if let Some(i) = *at {
+                x[i] += d;
+            }
         }
         x
     };
@@ -991,14 +1122,17 @@ fn penalized_regression(
         let gradient: Vec<f64> = (0..k)
             .map(|c| {
                 (0..k).map(|d| gram[c][d] * delta[d]).sum::<f64>() - rhs[c]
-                    + term.gradient[index[c]]
+                    + index[c].map_or(0.0, |i| term.gradient[i])
             })
             .collect();
         let with = |matrix: &[Vec<f64>]| -> Vec<Vec<f64>> {
             (0..k)
                 .map(|c| {
                     (0..k)
-                        .map(|d| gram[c][d] + matrix[index[c]][index[d]])
+                        .map(|d| {
+                            let prior = index[c].zip(index[d]).map_or(0.0, |(i, j)| matrix[i][j]);
+                            gram[c][d] + prior
+                        })
                         .collect()
                 })
                 .collect()

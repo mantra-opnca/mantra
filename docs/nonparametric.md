@@ -67,6 +67,38 @@ not to be reported as one.
   where the support lies. It is held at its package value as the support's reference, and named.
   The package's Omega is not read and not estimated.
 
+### Occasion effects (issue #494)
+
+On a plan with an occasion-level block the mixing distribution is still a distribution of the
+**subject-level** effects alone. An occasion's effects `kappa` stay Gaussian, a fresh draw of
+`N(0, Pi)` in each occasion, and a support point's likelihood integrates them:
+
+```text
+Psi_ik = int p(y_i | eta_k, kappa_i) prod_g N(kappa_ig; 0, Pi) dkappa_i
+```
+
+So the stage estimates a discrete law of the subject-level effects beside a Gaussian law between
+occasions. A support over every occasion's effects together would be another estimand, and it would
+say nothing of an occasion that was not observed.
+
+- **The integral** is over all of a subject's occasions at once, because what one occasion leaves in
+  the body is read by the next. The rule is adaptive Gauss-Hermite quadrature, a tensor grid of
+  `occasion_nodes_per_effect` nodes centred at the integrand's mode in `kappa` and scaled by its
+  Hessian there (`mantra_engine::occasion_integral`). It is exact where the records are linear in
+  `kappa` with Gaussian errors. A grid with more points per subject than the runtime policy allows is
+  refused.
+- **`Pi` is a shared parameter.** The EM step at fixed support sets it to the posterior second moment
+  of the occasion effects, pooled over occasions and over each subject's support points. The residual
+  parameters and the free fixed effects move by the surrogate over the same points.
+- **What is held** is read from the model with every `kappa` at zero, so a fixed effect with a
+  subject-level effect is the support's reference, whether or not an occasion effect acts on it too.
+- **The result** has `occasion_integral`: the rule, its nodes, the effects and occasions integrated,
+  the mode searches that stopped short, and the log-likelihood at the reported point with two more
+  nodes per effect. Its distance from `log_likelihood` is what the grid leaves out. `model` has the
+  estimated `Pi`, and the package's own Omega.
+- Simulation from such a support is refused by name: the simulator draws from supplied effects on
+  single-level plans only.
+
 The initial grid is a prefix of an Owen-scrambled Sobol' sequence (`mantra_engine::sobol`, at most
 20 effects) in the box. The paper uses Faure points; both are low-discrepancy and nested.
 
@@ -76,7 +108,7 @@ The initial grid is a prefix of an Owen-scrambled Sobol' sequence (`mantra_engin
 
 | Field | Default | Meaning |
 |---|---|---|
-| `box` | required | `{lower, upper}`, one interval per random effect in the plan's order |
+| `box` | required | `{lower, upper}`, one interval per subject-level random effect in the plan's order |
 | `initial_points` | 2048 | the Sobol' prefix the first search starts from |
 | `seed` | 20261304 | the Sobol' scramble's seed |
 | `grid` | the paper's | `initial_eps` 0.2, `eps_floor` 1e-4, `likelihood_tolerance` 1e-4, `restart_tolerance` 1e-2, `minimum_distance` 1e-4, `condensation` 1e-3, `max_cycles` 1000 |
@@ -85,6 +117,7 @@ The initial grid is a prefix of an Owen-scrambled Sobol' sequence (`mantra_engin
 | `max_subjects` | 2000 | the subject limit: the interior point's `N x N` factor is the cost |
 | `probes` | 256 | Sobol' points off the support at which the directional derivative is probed |
 | `bootstrap` | none | `{replicates, seed, mode}`, the mode `fixed_support` or `adaptive` |
+| `occasion_nodes_per_effect` | 5 | Gauss-Hermite nodes per occasion effect, on a plan with occasion effects |
 
 The defaults that are not the paper's were decided at gate GC (2026-11-20): 2048 initial points,
 2000 subjects, no bootstrap unless declared. No column-pivoted QR condensation follows the weight
@@ -115,6 +148,8 @@ v1alpha1`):
 - **`subjects`**: each subject's `ln (Psi p)_i` and posterior weights over the support.
 - **`moments`**: the support's mean and covariance, labelled as summaries. They are not an Omega,
   and they enter a parametric stage only where a request declares them.
+- **`occasion_integral`**: how a plan's occasion effects were integrated (above); absent on every
+  other plan.
 - **`bootstrap`**: each replicate's log-likelihood, mean and support size, or its failure, kept
   and counted. Support labels are not expected to agree between replicates.
 
@@ -158,9 +193,10 @@ points (`tests/stochastic_parallel_invariance.rs`, `just stochastic-invariance-s
 ## What it refuses
 
 By name:
-- occasion, group, mixture and FREM plans (a mixture's classes would be a second mixing
+- group, mixture and FREM plans, and period effects or a held `Pi` on an occasion plan (a mixture's classes would be a second mixing
   distribution over the same support), and a free `omega` cell read by an
-  expression (occasion effects declared as `iov_lumped` are coordinates of the support; an effect
+  expression (occasion effects declared as `iov_lumped` are coordinates of the support, where those of
+  an occasion-level block are integrated; an effect
   held at zero is not one: its box must contain zero, and the support is over the others, issue #494);
 - process noise whose drift, diffusion or read-out has no exact Kalman law
   ([`differential-sde.md`](differential-sde.md)), and a censored record whose likelihood defines no probability for it;
@@ -186,7 +222,12 @@ unique where columns are dependent (`tests/nonparametric_fixed_grid.rs`). The ad
 reaches a 6001-point fine grid's maximum with no more points than subjects
 (`tests/nonparametric_grid.rs`). On the calibration study's IV bolus with clearances from two
 atoms, the stage recovers the atoms' locations and shares and moves the residual scale to the truth
-(`tests/nonparametric_stage.rs`). `validation/nonparametric/` is the study, with nlmixr2's and
+(`tests/nonparametric_stage.rs`). With occasion effects (`tests/nonparametric_occasions.rs`) every
+subject's density equals the dense normal mixture written out in the test, that likelihood is
+stationary in `Pi` and the residual variance at the reported support, and the largest directional
+derivative over a grid of the box, which bounds what weight on those points could gain, is under 0.1
+nats; leaving the occasion effects at zero, or drawing one per record, gives another
+value. `validation/nonparametric/` is the study, with nlmixr2's and
 Pmetrics's NPAG on the same data on demand. Pmetrics's assay error is computed from the observation,
 not the prediction, so its NPAG maximizes another likelihood; the study scores every support under
 both.

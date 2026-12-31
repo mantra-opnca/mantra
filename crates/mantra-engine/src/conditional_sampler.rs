@@ -33,6 +33,7 @@ use crate::prior_whitening::PriorWhitening;
 use crate::residual_term::HeldPredictions;
 use crate::rng::KeyedRng;
 use crate::SubjectEvents;
+use mantra_model::frem::FremSubjectTerm;
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{math, MantraError, Result};
 use schemars::JsonSchema;
@@ -159,26 +160,40 @@ fn observation(
     z: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
-    observation_through(model, whitening, z, |eta| {
-        subject_observation_nll(model, subject, eta, solver)
+    observation_through(model, shared_covariate_term, whitening, z, |eta| {
+        subject_observation_nll(model, subject, z, eta, solver)
     })
 }
 
-/// `model` bound to each class of its population mixture beside the log of the class's weight, in
-/// the classes' order (issue #308); empty for a plan with no mixture or already of one class. A
-/// class with a covariance of its own is refused: a chain's state is whitened by one Omega.
-pub fn class_plans(model: &ExecutableModelPlan) -> Result<Vec<(f64, ExecutableModelPlan)>> {
+/// A plan bound to one class of its population mixture, as a subject's target reads it.
+pub struct SubjectClass {
+    /// The class's position in the mixture.
+    pub class: usize,
+    pub log_weight: f64,
+    pub plan: ExecutableModelPlan,
+    /// A FREM subject's observed covariates given the effects, under the class: a cell of a
+    /// categorical covariate shifts their means (issue #494).
+    covariates: Option<FremSubjectTerm>,
+}
+
+/// `model`, the plan bound to `subject`'s covariates, bound to each class of its population mixture
+/// the subject can be of ([`crate::frem::admissible_classes`]), in the classes' order (issue #308);
+/// empty for a plan with no mixture or already of one class. A class with a covariance of its own
+/// is refused: a chain's state is whitened by one Omega.
+pub fn class_plans(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<SubjectClass>> {
     let Some(mixture) = &model.population_mixture else {
         return Ok(Vec::new());
     };
     if !model.binding.resolved_mixture_class.is_empty() {
         return Ok(Vec::new());
     }
-    mixture
-        .classes
-        .iter()
-        .zip(mixture.weights.values())
-        .map(|(class, weight)| {
+    crate::frem::admissible_classes(model, subject)?
+        .into_iter()
+        .map(|index| {
+            let (class, weight) = (&mixture.classes[index], mixture.weights.values()[index]);
             if !class.random_effect_covariance_overrides.is_empty() {
                 return Err(MantraError::Unsupported(format!(
                     "conditional sampler: mixture class {} has a covariance of its own, and a \
@@ -186,35 +201,60 @@ pub fn class_plans(model: &ExecutableModelPlan) -> Result<Vec<(f64, ExecutableMo
                     class.id.0
                 )));
             }
-            Ok((math::ln(*weight), crate::bind_mixture_class(model, class)?))
+            let plan = crate::bind_mixture_class(model, class)?;
+            Ok(SubjectClass {
+                class: index,
+                log_weight: math::ln(weight),
+                covariates: plan.frem_subject_term()?,
+                plan,
+            })
         })
         .collect()
 }
 
+/// The covariate term every class shares: that of a FREM plan with no cell table, or of one bound
+/// to a cell. With a cell table each class has its own ([`SubjectClass`]).
+fn shared_covariate_term(model: &ExecutableModelPlan) -> Result<Option<FremSubjectTerm>> {
+    let has_cells = model.frem().is_some_and(|block| block.categories.is_some());
+    if has_cells && model.binding.resolved_mixture_class.is_empty() {
+        return Ok(None);
+    }
+    model.frem_subject_term()
+}
+
 /// `ln w_k + ln p(y | eta, k)` of every class of [`class_plans`], each class's observation term
-/// taken from `term` by its position. Their exponentials' shares are the class's posterior
-/// probabilities given the records and `eta`, and minus their log-sum is the target's
-/// observation term.
+/// taken from `term` by its place in the list; on a FREM plan with a cell table the observed
+/// covariates' density at the whitened state `z` is part of it. Their exponentials' shares are the
+/// class's posterior probabilities given the subject's data and `eta`, and minus their log-sum is
+/// the target's observation term.
 fn class_log_terms_through(
-    classes: &[(f64, ExecutableModelPlan)],
+    classes: &[SubjectClass],
+    z: &[f64],
     mut term: impl FnMut(usize) -> Result<f64>,
 ) -> Result<Vec<f64>> {
     classes
         .iter()
         .enumerate()
-        .map(|(k, (log_weight, _))| Ok(log_weight - term(k)?))
+        .map(|(k, class)| {
+            let records = class.log_weight - term(k)?;
+            Ok(match &class.covariates {
+                Some(covariates) => records - covariates.value(z),
+                None => records,
+            })
+        })
         .collect()
 }
 
 /// [`class_log_terms_through`] with each class's term by the per-subject function.
 pub fn class_log_terms(
-    classes: &[(f64, ExecutableModelPlan)],
+    classes: &[SubjectClass],
     subject: &SubjectEvents,
+    z: &[f64],
     eta: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
-    class_log_terms_through(classes, |k| {
-        crate::observation_nll_at_eta(&classes[k].1, subject, eta, solver)
+    class_log_terms_through(classes, z, |k| {
+        crate::observation_nll_at_eta(&classes[k].plan, subject, eta, solver)
     })
 }
 
@@ -223,20 +263,23 @@ pub fn class_log_terms(
 fn subject_observation_nll(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
+    z: &[f64],
     eta: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
-    let classes = class_plans(model)?;
+    let classes = class_plans(model, subject)?;
     if classes.is_empty() {
         return crate::observation_nll_at_eta(model, subject, eta, solver);
     }
-    let terms = class_log_terms(&classes, subject, eta, solver)?;
+    let terms = class_log_terms(&classes, subject, z, eta, solver)?;
     Ok(-math::log_sum_exp(&terms))
 }
 
-/// The target's observation term at `z`, its `observation_nll_at_eta` taken from `term`.
+/// The target's observation term at `z`, its `observation_nll_at_eta` taken from `term` and the
+/// covariate term beside it from `covariates`.
 fn observation_through(
     model: &ExecutableModelPlan,
+    covariates: fn(&ExecutableModelPlan) -> Result<Option<FremSubjectTerm>>,
     whitening: &PriorWhitening,
     z: &[f64],
     term: impl FnOnce(&[f64]) -> Result<f64>,
@@ -246,7 +289,7 @@ fn observation_through(
     // density given the effects is part of the target, `p(eta | y, c_O)` (issue #213). The term
     // is a function of the whitened state itself, and a FREM plan that was not bound to its
     // subject fails here by name.
-    if let Some(term) = model.frem_subject_term()? {
+    if let Some(term) = covariates(model)? {
         value += term.value(z);
     }
     if value.is_nan() {
@@ -313,7 +356,8 @@ impl ConditionalChain {
         solver: GenericOdeSolverPolicy,
     ) -> Result<Option<HeldPredictions>> {
         let mut held = None;
-        let value = observation_through(model, whitening, &self.z, |eta| {
+        let of_plan = ExecutableModelPlan::frem_subject_term;
+        let value = observation_through(model, of_plan, whitening, &self.z, |eta| {
             held = HeldPredictions::at(model, subject, eta, solver);
             match held.as_ref().and_then(|h| h.observation_nll(model, eta)) {
                 Some(value) => Ok(value),
@@ -437,9 +481,9 @@ impl ConditionalChain {
         // where it has one (issue #425), which is `observation_nll_at_eta` bit for bit and
         // error for error with the subject's rows and columns made once.
         // A population mixture has one per class (issue #308).
-        let classes = class_plans(model);
+        let classes = class_plans(model, subject);
         let plans: Vec<&ExecutableModelPlan> = match &classes {
-            Ok(classes) if !classes.is_empty() => classes.iter().map(|(_, plan)| plan).collect(),
+            Ok(classes) if !classes.is_empty() => classes.iter().map(|class| &class.plan).collect(),
             _ => vec![model],
         };
         let programs: Vec<_> = plans
@@ -463,7 +507,7 @@ impl ConditionalChain {
                 if classes.is_empty() {
                     return of_plan(0, eta);
                 }
-                let terms = class_log_terms_through(classes, |k| of_plan(k, eta))?;
+                let terms = class_log_terms_through(classes, z, |k| of_plan(k, eta))?;
                 Ok(-math::log_sum_exp(&terms))
             })
         };
@@ -491,7 +535,7 @@ fn target_term(
     solver: GenericOdeSolverPolicy,
     term: impl FnOnce(&[f64]) -> Result<f64>,
 ) -> Result<f64> {
-    match observation_through(model, whitening, z, term) {
+    match observation_through(model, shared_covariate_term, whitening, z, term) {
         Err(error)
             if settings.zero_variance_is_zero_density
                 && crate::zero_variance::is_zero_density(
@@ -696,7 +740,7 @@ pub fn sweep_together(
             let (model, subject) = subjects[items[item]];
             let (whitening, z) = (whitenings[items[item]], &ready[item].1.candidate);
             target_term(model, subject, whitening, z, settings, solver, |eta| {
-                subject_observation_nll(model, subject, eta, solver)
+                subject_observation_nll(model, subject, z, eta, solver)
             })
         })?;
         for ((at, proposal), term) in ready.into_iter().zip(terms) {

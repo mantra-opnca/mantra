@@ -8,7 +8,9 @@
 //! The objective, its coordinates and its minimum are the same; only the path differs, so an EM
 //! driver declares which it takes.
 
-use super::surrogate::{coordinates_after, ConditionalMaximization, ConditionalSurrogate};
+use super::surrogate::{
+    coordinates_after, ConditionalMaximization, ConditionalSurrogate, SurrogateBlock,
+};
 use crate::bfgs::{dot, l2_norm, QuasiNewton};
 use mantra_data::SegmentedPopulation;
 use mantra_exec::reduce::Accumulator;
@@ -51,7 +53,14 @@ fn evaluate(
     let slots: Vec<usize> = surrogate
         .coordinates()
         .iter()
-        .map(|c| c.free_position + if c.residual { fixed } else { 0 })
+        .map(|c| {
+            c.free_position
+                + if c.block == SurrogateBlock::Residual {
+                    fixed
+                } else {
+                    0
+                }
+        })
         .collect();
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
     let terms = mantra_exec::try_map(Axis::Subject, &indices, |&i| -> Result<(f64, Vec<f64>)> {
@@ -122,7 +131,7 @@ pub(crate) fn conditional_maximization(
     let surrogate =
         ConditionalSurrogate::new(base.clone(), population, policy, no_points, coordinates)?
             .with_population_prior(prior);
-    let mut x = surrogate.start();
+    let mut x = surrogate.start()?;
     let mut plan = base;
     let (mut value, mut gradient) = match evaluate(&surrogate, &plan, population, policy, draws) {
         Ok(found) if found.0.is_finite() => found,
