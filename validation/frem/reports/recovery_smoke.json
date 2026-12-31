@@ -248,10 +248,10 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.8596979580033803,
-    "base_fit_seconds_median": 0.35445762499875855,
-    "frem_peak_rss_bytes_median": 45236224.0,
-    "base_peak_rss_bytes_median": 42123264.0
+    "frem_fit_seconds_median": 0.5329988340090495,
+    "base_fit_seconds_median": 0.3207505000027595,
+    "frem_peak_rss_bytes_median": 67469312.0,
+    "base_peak_rss_bytes_median": 62062592.0
    }
   },
   {
@@ -421,10 +421,10 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.8708954579924466,
-    "base_fit_seconds_median": 0.40454437500739004,
-    "frem_peak_rss_bytes_median": 45498368.0,
-    "base_peak_rss_bytes_median": 42172416.0
+    "frem_fit_seconds_median": 0.5369798750034533,
+    "base_fit_seconds_median": 0.3225183340109652,
+    "frem_peak_rss_bytes_median": 68059136.0,
+    "base_peak_rss_bytes_median": 62537728.0
    },
    "ffem": {
     "replicates": 3,
@@ -483,7 +483,7 @@
   },
   {
    "command": "classify",
-   "outcome": "failed",
+   "outcome": "refused by name",
    "message": "Error: classify requires a model declaring population_mixture (or gauss_hermite_cohort, which desugars into one)"
   },
   {
