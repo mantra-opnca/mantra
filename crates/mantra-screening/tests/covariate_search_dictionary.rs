@@ -708,3 +708,29 @@ fn the_marginalizing_rule_evaluates_forms_at_the_nodes_or_refuses_nodes_outside_
     assert_eq!(log.value(&columns[0], 0, Some(3)), form.columns[0][0]);
     close(form.columns[0][0], math::ln(1.0 / 40.0));
 }
+
+/// A form of another vocabulary (a sparse-library term) carries neither a covariate term nor an
+/// operation, and asking for either names the form instead of writing an empty effect.
+#[test]
+fn a_form_that_is_no_covariate_term_is_refused_by_its_label() {
+    let built = build(
+        &log_axes(),
+        &request(
+            vec![group("CL_i", "WT", "multiplicative", json!([linear(70.0)]))],
+            &[],
+            refuse(),
+        ),
+    );
+    let mut form = built.groups[0].forms[0].clone();
+    assert!(form.covariate_term().is_ok() && form.covariate_operation().is_ok());
+    (form.label, form.term, form.operation) = ("sin(WT)".into(), None, None);
+    for error in [
+        form.covariate_term().unwrap_err().to_string(),
+        form.covariate_operation().unwrap_err().to_string(),
+    ] {
+        assert!(
+            error.contains("`sin(WT)` is a library term, not a covariate term"),
+            "{error}"
+        );
+    }
+}

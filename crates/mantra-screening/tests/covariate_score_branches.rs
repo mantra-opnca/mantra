@@ -148,6 +148,13 @@ fn a_request_is_refused_by_name_before_anything_is_evaluated() {
             "{message}"
         );
     }
+    let message = refused(&|r| {
+        r.gate.reference = serde_json::from_value(serde_json::json!(
+            {"kind": "weighted_chi_square", "bootstrap": {"draws": 0, "seed": 1}}
+        ))
+        .unwrap()
+    });
+    assert!(message.contains("at least one draw"), "{message}");
     let message = refused(&|r| r.candidates.clear());
     assert!(message.contains("declares no candidate"), "{message}");
     let message = refused(&|r| r.candidates[0].forms.clear());

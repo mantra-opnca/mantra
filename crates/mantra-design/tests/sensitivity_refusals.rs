@@ -149,7 +149,7 @@ fn a_zero_error_is_a_kink_for_a_mean_absolute_error_and_has_no_rmse_derivative()
 }
 
 #[test]
-fn a_point_must_name_every_decision_with_its_arity() {
+fn a_point_must_name_every_decision_with_its_arity_and_a_natural_value() {
     let criteria = vec![json!({"id": "auc", "role": "objective",
         "statistic": {"kind": "target_loss", "metric": metric(json!({"kind": "integral"})),
                       "error": "log_ratio", "target": 12.0, "reduction": "rmse"}})];
@@ -167,6 +167,14 @@ fn a_point_must_name_every_decision_with_its_arity() {
         .to_string();
     assert!(
         error.contains("decision `dose` needs 1 value(s), assignment has 2"),
+        "{error}"
+    );
+    let negative = Assignment::from([("dose".to_string(), vec![-10.0])]);
+    let error = sensitivities(request(criteria.clone()), Some(&negative))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("value -10 is outside the natural domain"),
         "{error}"
     );
     let right = Assignment::from([("dose".to_string(), vec![10.0])]);

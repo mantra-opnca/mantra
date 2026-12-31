@@ -179,3 +179,34 @@ fn a_bound_with_the_first_versions_sides_is_its_chart_range() {
     );
     assert_ne!(both, open);
 }
+
+/// A caller's own objective brings no metric, and a metric that jumps has no surface of values.
+#[test]
+fn an_evaluand_without_a_metric_or_a_smooth_value_is_refused_where_one_is_read() {
+    let supplied = json!({"id": "cost", "kind": "supplied_objective",
+        "supplied": {"name": "Cost", "likelihood_scale": false}});
+    assert_refused(
+        "cl_held.request.json",
+        |r| {
+            r["evaluands"][0] = supplied.clone();
+            r["evaluands"][0]["metric"] = json!("observed_laplace_hessian");
+        },
+        "a supplied_objective evaluand takes no `metric` or `derived_metric`",
+    );
+    assert_refused(
+        "radial_observed_chart.request.json",
+        |r| {
+            r["evaluands"][0] = supplied.clone();
+            r["summaries"] = json!([]);
+        },
+        "the supplied objective Cost has none here",
+    );
+    assert_refused(
+        "evaluand_auc.request.json",
+        |r| {
+            r["evaluands"][0]["derived_metric"]["request"]["metrics"][0] = json!({"id": "auc",
+                "kind": "crossing_count", "threshold": 1.0, "direction": "either"});
+        },
+        "derived_metric \"auc\" is not a real-valued metric",
+    );
+}

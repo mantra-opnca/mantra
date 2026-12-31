@@ -251,3 +251,39 @@ fn failed_proposals_are_counted_and_a_chain_that_cannot_start_is_named() {
         "{error}"
     );
 }
+
+/// A parameter tied to another is its source's function and locates nothing of its own, so it is no
+/// covariate axis; the source of a relation stays one.
+#[test]
+fn a_parameter_tied_to_another_is_not_a_covariate_axis_and_its_source_is() {
+    let related = |dependent: &str, source: &str, reference: f64| {
+        let operations: Vec<mantra_authoring::TransformOperation> =
+            serde_json::from_value(serde_json::json!([
+                {"kind": "add_parameter", "id": "B_REF", "domain": "real", "value": reference,
+                 "unit": "mg/h", "role": "structural"},
+                {"kind": "relate_parameters", "id": "ABOVE", "relation": "gt",
+                 "dependent": [dependent], "source": [source], "auxiliary": "GAP",
+                 "form": "difference"}
+            ]))
+            .unwrap();
+        let path = format!("{}/../../{LMM_MODEL}", env!("CARGO_MANIFEST_DIR"));
+        let gate = mantra_authoring::Gate::Compile;
+        let bytes = std::fs::read(path).unwrap();
+        let edited = mantra_authoring::apply_operations(&bytes, &operations, gate).unwrap();
+        let loaded = mantra_model::load_model_package(&edited.bytes).unwrap();
+        loaded.package.compile().unwrap()
+    };
+    let axes = |plan: &_| -> Vec<String> {
+        let located = located_axes(plan).into_iter();
+        located.map(|axis| axis.population).collect()
+    };
+    assert_eq!(axes(&plan(LMM_MODEL)), ["A", "B"]);
+    assert_eq!(axes(&related("B_REF", "B", 0.8)), ["A", "B"]);
+    let tied = related("B", "B_REF", 0.2);
+    assert_eq!(axes(&tied), ["A"]);
+    let error = locate_axis(&tied, "B").unwrap_err().to_string();
+    assert!(
+        error.contains("axis_not_population_location: `B`"),
+        "{error}"
+    );
+}
