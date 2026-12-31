@@ -351,3 +351,23 @@ fn each_projpred_number_is_checked_in_its_own_words() {
         assert!(why.contains(wording), "{edit}: {why}");
     }
 }
+
+/// An older request's map of labels to chart limits opens as the list it means, so that each label
+/// is refused where it is resolved, with what to write in its place.
+#[test]
+fn limits_written_by_label_open_as_a_list_of_labels() {
+    let shared = |limits: Value| {
+        let mut bank = bank_with(covariance_design());
+        bank["shared"] = json!({"coordinates": {"kind": "all"}, "limits": limits});
+        parse(document(bank)).bank.shared.unwrap().limits
+    };
+    let by_label = shared(json!({"log_Ka": [-1.0, 2.0]}));
+    assert_eq!(
+        serde_json::to_value(&by_label).unwrap(),
+        json!([{"target": "log_Ka", "range": {"chart": [-1.0, 2.0]}}])
+    );
+    let target = json!({"kind": "parameter", "id": "Ka"});
+    let listed = shared(json!([{"target": target, "range": {"chart": [-1.0, 2.0]}}]));
+    assert_eq!(listed[0].range, by_label[0].range);
+    assert_ne!(listed[0].target, by_label[0].target);
+}

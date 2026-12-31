@@ -159,3 +159,23 @@ fn a_summary_names_a_declared_evaluand_and_a_design_it_applies_to() {
         "bootstrap needs 100 <= resamples <= 100000 and a level in (0, 1)",
     );
 }
+
+/// A bound written with the first version's chart sides opens as the same bound its typed form is;
+/// a side left out is open.
+#[test]
+fn a_bound_with_the_first_versions_sides_is_its_chart_range() {
+    use mantra_explore::ChartBound;
+    let bound = |value: Value| serde_json::from_value::<ChartBound>(value).unwrap();
+    let target = json!({"kind": "parameter", "id": "V"});
+    let both = bound(json!({"coordinate": target, "min": 1.0, "max": 3.0}));
+    assert_eq!(
+        both,
+        bound(json!({"target": target, "range": {"chart": [1.0, 3.0]}}))
+    );
+    let open = bound(json!({"coordinate": target, "max": 3.0}));
+    assert_eq!(
+        open,
+        bound(json!({"target": target, "range": {"chart": [null, 3.0]}}))
+    );
+    assert_ne!(both, open);
+}

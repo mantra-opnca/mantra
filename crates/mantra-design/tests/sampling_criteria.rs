@@ -94,6 +94,9 @@ fn an_a_weight_must_be_positive_semidefinite_and_in_the_criterion_chart() {
     let foreign = json!({"kind": "a", "weight": {"targets": [{"kind": "parameter", "id": "Ka"}], "values": [[1.0]]}});
     let error = run(&request(foreign, parameters.clone(), None)).unwrap_err();
     assert!(error.contains("not a parameter of interest"), "{error}");
+    let twice = json!({"kind": "a", "weight": {"targets": [{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "CL"}], "values": [[1.0, 0.0], [0.0, 1.0]]}});
+    let error = run(&request(twice, parameters.clone(), None)).unwrap_err();
+    assert!(error.contains("CL is repeated"), "{error}");
     let unknown = json!({"kind": "d"});
     let error = run(&request(
         unknown,

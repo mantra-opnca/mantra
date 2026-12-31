@@ -454,3 +454,54 @@ fn an_uncertainty_step_that_is_not_applicable_or_ended_in_an_error_is_said_with_
         format!("normal(CL, natural)  -log pi {}", fmt_num(1.25))
     );
 }
+
+/// A diagnostics report says which subjects it could not evaluate, each with its reason, and what
+/// the model does not define, with the command that supplies it where one does (issue #512).
+#[test]
+fn a_diagnostics_report_shows_its_failed_subjects_and_what_the_model_does_not_define() {
+    let shown = |name: &str, report: &Value| -> Vec<String> {
+        let app = App::open(vec![edited(name, report)], plain());
+        assert_eq!(
+            app.selected_entry().unwrap().kind_word(),
+            "diagnostics report"
+        );
+        mantra_tui::views::details::lines(&app)
+            .iter()
+            .map(|line| line.spans.iter().map(|s| s.content.as_ref()).collect())
+            .collect()
+    };
+    let whole = read(&root().join("validation/diagnostics/reports/oral_diagnostics.json"));
+    let lines = shown("diagnostics-whole.json", &whole);
+    assert!(
+        !lines
+            .iter()
+            .any(|l| l.contains("FAILED SUBJECTS") || l.contains("NOT DEFINED")),
+        "{lines:?}"
+    );
+    let mut partial = whole.clone();
+    partial["evaluation_failures"] = json!({
+        "total_subjects": 9, "evaluated_subjects": 7, "failed_subjects": 2,
+        "subjects": [
+            {"subject": "s-03", "reason": "no Cholesky factor at the mode"},
+            {"subject": "s-08", "reason": "the solve did not finish"}
+        ]
+    });
+    partial["unavailable_sections"] = json!([
+        {"section": "npde", "reason": "the records are scored together",
+         "supported_command": "mantra vpc"},
+        {"section": "geometric_leverage", "reason": "no record has a weight of its own"}
+    ]);
+    let lines = shown("diagnostics-partial.json", &partial);
+    let failed = at(&lines, "-- FAILED SUBJECTS (2 OF 9) ");
+    assert!(lines[failed + 1].ends_with("s-03: no Cholesky factor at the mode"));
+    assert!(lines[failed + 2].ends_with("s-08: the solve did not finish"));
+    let undefined = at(&lines, "-- NOT DEFINED FOR THIS MODEL ");
+    assert_eq!(
+        lines[undefined + 1],
+        "npde: the records are scored together (mantra vpc)"
+    );
+    assert_eq!(
+        lines[undefined + 2],
+        "geometric_leverage: no record has a weight of its own"
+    );
+}

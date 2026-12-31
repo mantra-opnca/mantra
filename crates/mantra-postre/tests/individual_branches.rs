@@ -638,6 +638,22 @@ fn the_exact_objective_at_the_base_point_is_the_base_fits() {
     for (term, subject) in terms.iter().zip(&bank.subjects) {
         assert!((term.unwrap() - subject.laplace_nll).abs() < 1e-6);
     }
+    // A bank whose Omega coordinates do not say what they move cannot be read at another point.
+    let mut older = bank.clone();
+    older.omega.targets.clear();
+    let unnamed = IndividualObjective::new(&older, &prepared.dictionary, &none, ORDER);
+    let error = exact_at(
+        &base.package,
+        &base.fit,
+        &base.population,
+        &policy,
+        &unnamed,
+        &none,
+        &x,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("build it again"), "{error}");
     // Away from the base fit's optimum on a location and a variance, with a weight effect.
     let weight = [1, 0];
     let objective = IndividualObjective::new(bank, &prepared.dictionary, &weight, ORDER);

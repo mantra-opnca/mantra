@@ -5512,6 +5512,7 @@ mod tests {
     ) -> Vec<Vec<f64>> {
         let coordinates = model.residual_log_coordinates();
         let n = coordinates.len();
+        assert_eq!(n, 1, "only the diagonal is differenced here");
         let objective = |candidate: &ExecutableModelPlan| -> f64 {
             mantra_engine::evaluate_population(candidate, population, policy)
                 .unwrap()
@@ -5529,27 +5530,6 @@ mod tests {
                 - 2.0 * center
                 + objective(&model.with_residual_log_coordinates(&minus).unwrap()))
                 / step.powi(2);
-            for j in 0..i {
-                let mut pp = coordinates.clone();
-                let mut pm = coordinates.clone();
-                let mut mp = coordinates.clone();
-                let mut mm = coordinates.clone();
-                pp[i] += step;
-                pp[j] += step;
-                pm[i] += step;
-                pm[j] -= step;
-                mp[i] -= step;
-                mp[j] += step;
-                mm[i] -= step;
-                mm[j] -= step;
-                let value = (objective(&model.with_residual_log_coordinates(&pp).unwrap())
-                    - objective(&model.with_residual_log_coordinates(&pm).unwrap())
-                    - objective(&model.with_residual_log_coordinates(&mp).unwrap())
-                    + objective(&model.with_residual_log_coordinates(&mm).unwrap()))
-                    / (4.0 * step.powi(2));
-                hessian[i][j] = value;
-                hessian[j][i] = value;
-            }
         }
         hessian
     }

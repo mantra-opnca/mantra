@@ -594,3 +594,225 @@ fn a_transfer_refuses_a_mapping_that_is_not_source_equals_target() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// A diagnostics request of one structure is refused for a model of another, naming both
+/// (issue #512): the flag was once ignored, and the report looked as if it had been read.
+#[test]
+fn a_diagnostics_request_of_another_structure_names_both_structures() {
+    let dir = scratch("structure-requests");
+    let write = |name: &str, text: &str| {
+        let path = dir.join(name);
+        fs::write(&path, text).unwrap();
+        path.display().to_string()
+    };
+    let occasion = write(
+        "occasion.json",
+        r#"{"schema_version": "mantra.occasion-diagnostics-request/v1alpha1", "candidates": ["pooled"]}"#,
+    );
+    let group = write(
+        "group.json",
+        r#"{"schema_version": "mantra.group-diagnostics-request/v1alpha1", "candidates": ["pooled"]}"#,
+    );
+    let both = write(
+        "both.json",
+        r#"{"schema_version": "mantra.group-occasion-diagnostics-request/v1alpha1", "occasion_candidates": ["pooled"], "group_candidates": ["pooled"]}"#,
+    );
+    for (model, events, flag, request, reads, has) in [
+        (
+            MODEL,
+            EVENTS,
+            "--group-diagnostics-request",
+            &group,
+            "group effects and no occasion effect",
+            "neither occasion nor group effects",
+        ),
+        (
+            IOV_MODEL,
+            IOV_EVENTS,
+            "--group-occasion-diagnostics-request",
+            &both,
+            "occasion and group effects",
+            "occasion effects and no group effect",
+        ),
+        (
+            GROUP_OCCASION_MODEL,
+            GROUP_OCCASION_EVENTS,
+            "--occasion-diagnostics-request",
+            &occasion,
+            "occasion effects and no group effect",
+            "occasion and group effects",
+        ),
+    ] {
+        let args = ["diagnostics", model, events, flag, request];
+        let said = refusal_of(mantra(&args), &args);
+        assert!(
+            said.contains(&format!(
+                "{flag} is read for a model with {reads}, and this one has {has}"
+            )),
+            "{said}"
+        );
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// `inspect-model` lists a spatial field's mesh and what each sensor reads: weights that sum to one
+/// over the cells of its own part of the domain, and the end whose value the parameters imply.
+#[test]
+fn a_spatial_field_is_listed_with_its_mesh_and_sensors() {
+    let report = json(&[
+        "inspect-model",
+        "validation/differential_classes/slices/pde/tissue.model.json",
+    ]);
+    let field = &report["spatial_fields"][0];
+    assert_eq!(field["id"], "TISSUE");
+    assert_eq!(field["cells"], 32);
+    assert_eq!(field["cell_width"], 1.0 / 32.0);
+    assert_eq!(field["endpoints"], serde_json::json!(["C"]));
+    let sensors = field["sensors"].as_array().unwrap();
+    let codes: Vec<_> = sensors.iter().map(|s| (&s["id"], &s["code"])).collect();
+    assert_eq!(
+        serde_json::json!(codes),
+        serde_json::json!([["SURFACE", 1], ["MIDDLE", 2], ["CORE", 3]])
+    );
+    assert_eq!(sensors[0]["reads_robin_boundary"], true);
+    assert_eq!(sensors[0]["cell_weights"], serde_json::json!([]));
+    for (sensor, from, to) in [(&sensors[1], 12, 13), (&sensors[2], 16, 31)] {
+        assert_eq!(sensor["reads_robin_boundary"], false);
+        let weights = sensor["cell_weights"].as_array().unwrap();
+        assert_eq!(weights.first().unwrap()[0], from);
+        assert_eq!(weights.last().unwrap()[0], to);
+        let sum: f64 = weights.iter().map(|w| w[1].as_f64().unwrap()).sum();
+        assert!((sum - 1.0).abs() < 1e-12, "{sum}");
+    }
+}
+
+/// An information over a model with event rules says at which random effects its events were found.
+#[test]
+fn an_information_counts_the_events_at_the_effects_it_is_taken_at() {
+    let events_at = |kind: &str| {
+        let report = json(&[
+            "information",
+            "validation/model_events/fixtures/rescue.model.json",
+            "validation/model_events/fixtures/rescue.events.json",
+            "--kind",
+            kind,
+        ]);
+        let events = &report["model_events"];
+        assert_eq!(events["counts"]["applied"], 1, "{events}");
+        events["random_effects"].as_str().unwrap().to_owned()
+    };
+    assert!(events_at("population_observed_hessian").contains("conditional mode"));
+    assert!(events_at("individual_expected_fim_at_eta_zero").starts_with("zero"));
+}
+
+#[test]
+fn a_matrix_free_check_of_a_kind_without_that_form_names_those_that_have_one() {
+    let args = [
+        "information",
+        MODEL,
+        EVENTS,
+        "--matrix-free-check",
+        "--kind",
+        "subject_score_outer_product",
+    ];
+    let said = refusal_of(mantra(&args), &args);
+    assert!(said.contains("has no matrix-free form"), "{said}");
+    assert!(said.contains("population_observed_hessian"), "{said}");
+}
+
+/// `model coordinates` shows the limits a search request resolves to, and no limit without one.
+#[test]
+fn the_coordinates_listing_reads_a_search_requests_limits() {
+    let dir = scratch("coordinates");
+    let request = dir.join("search.json");
+    let mut document: Value = serde_json::from_slice(
+        &fs::read(
+            root().join("validation/execution/fixtures/multistart.global-search-request.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    document["coordinates"] = serde_json::json!([
+        {"target": {"kind": "parameter", "id": "CL"}, "range": {"natural": [2.1, 8.4]}}]);
+    fs::write(&request, document.to_string()).unwrap();
+    let listed = json(&[
+        "model",
+        "coordinates",
+        MODEL,
+        "--search-request",
+        request.to_str().unwrap(),
+    ]);
+    assert_eq!(listed["limits_of"], "global_search");
+    let first = &listed["coordinates"][0];
+    assert_eq!(
+        first["target"],
+        serde_json::json!({"kind": "parameter", "id": "CL"})
+    );
+    assert_eq!(first["limits"]["natural"], serde_json::json!([2.1, 8.4]));
+    assert_eq!(first["limits"]["start_inside"], true);
+    assert!(listed["coordinates"][1].get("limits").is_none());
+
+    let text = mantra(&["model", "coordinates", MODEL, "--format", "text"]);
+    assert!(text.status.success());
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert!(text.contains("  CL: log scale, starts at 4.2 "), "{text}");
+    assert!(text.contains("the variance of ETA_CL"), "{text}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_state_assignment_is_added_as_text_and_a_broken_one_writes_nothing() {
+    let dir = scratch("assignment");
+    let model = dir.join("model.json");
+    fs::copy(root().join("fixtures/reactions/binding.model.json"), &model).unwrap();
+    let before = fs::read(&model).unwrap();
+    let path = model.to_str().unwrap();
+    let args = [
+        "model",
+        "add-assignment",
+        path,
+        "--assignment",
+        "{id = wash, values = ",
+    ];
+    let said = refusal_of(mantra(&args), &args);
+    assert!(said.contains("--assignment: column 1"), "{said}");
+    assert_eq!(fs::read(&model).unwrap(), before);
+    json(&[
+        "model",
+        "add-assignment",
+        path,
+        "--assignment",
+        "{id = wash, values = {L = literal(value = 0)}}",
+    ]);
+    let edited: Value = serde_json::from_slice(&fs::read(&model).unwrap()).unwrap();
+    assert_eq!(
+        edited["scientific_model"]["components"][0]["assignments"],
+        serde_json::json!([{"id": "wash",
+            "values": {"L": {"source": "literal", "value": 0.0}}}])
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_block_schedule_and_a_hyperparameter_that_name_nothing_are_refused() {
+    let args = [
+        "fit",
+        MODEL,
+        EVENTS,
+        "--optimizer",
+        "lbfgs",
+        "--block-schedule",
+        "5",
+    ];
+    let said = refusal_of(mantra(&args), &args);
+    assert!(said.contains("takes two step counts"), "{said}");
+    let args = [
+        "plot",
+        "posterior-trace",
+        "validation/plotting/fixtures/posterior_nuts.json",
+        "--hyperparameter",
+        "tau",
+    ];
+    let said = refusal_of(mantra(&args), &args);
+    assert!(said.contains("no hyperparameter `tau`"), "{said}");
+}

@@ -153,3 +153,35 @@ fn a_recycled_fit_with_shared_axes_is_the_exact_objective_at_its_point() {
     .unwrap();
     assert!((held.unwrap() - exact).abs() > 1e-6);
 }
+
+/// A shared axis is named once, and its limits are an axis's: each refusal names the coordinate.
+#[test]
+fn a_repeated_shared_axis_or_a_limit_on_another_coordinate_is_refused() {
+    let refused = |edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut document = serde_json::to_value(request()).unwrap();
+        edit(&mut document["bank"]["shared"]);
+        let request: PostreRequest = serde_json::from_value(document).unwrap();
+        let base = base();
+        let inputs = mantra_postre::BankInputs {
+            package: &base.package,
+            fit: (&base.fit).into(),
+            population: &base.population,
+            policy: &RuntimePolicy::default(),
+            parent: None,
+        };
+        mantra_postre::bank::build_bank(&inputs, &request)
+            .map(|_| ())
+            .unwrap_err()
+            .to_string()
+    };
+    let ka = json!({"kind": "parameter", "id": "Ka"});
+    let message = refused(&|shared| shared["coordinates"]["targets"] = json!([ka, ka]));
+    assert!(
+        message.contains("shared axis Ka is named twice"),
+        "{message}"
+    );
+    let elsewhere = json!([{"target": {"kind": "covariance_factor", "effects": ["ETA_V", "ETA_V"]},
+                            "range": {"chart": [-1.0, 1.0]}}]);
+    let message = refused(&|shared| shared["limits"] = elsewhere.clone());
+    assert!(message.contains("which is not a shared axis"), "{message}");
+}

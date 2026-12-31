@@ -617,3 +617,20 @@ fn an_adaptive_grid_leaves_the_coarse_grid_once_the_score_rises() {
     assert_eq!(report.lambda_min, cycle.best);
     assert_eq!(report.path.len(), record.coarse + 2);
 }
+
+/// A value on an axis of a bank written before its axes carried their parameters' domains is
+/// given on the chart alone, and says why there is no natural one.
+#[test]
+fn an_axis_without_its_domain_gives_no_natural_value() {
+    let mut axes = bank().axes.clone();
+    let known = mantra_postre::methods::shared_values(&axes, &[0], &[0.5]);
+    assert!(known[0].natural_unavailable.is_none());
+    (axes[0].target, axes[0].law) = (None, None);
+    let lost = mantra_postre::methods::shared_values(&axes, &[0], &[0.5]);
+    let why = lost[0].natural_unavailable.as_deref().unwrap();
+    assert!(why.contains("build it again"), "{why}");
+    assert_ne!(
+        serde_json::to_value(&known[0]).unwrap(),
+        serde_json::to_value(&lost[0]).unwrap()
+    );
+}
