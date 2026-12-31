@@ -64,7 +64,7 @@ random effect and residual drawn. No record is censored or missing.
 
 The population objective is `LaplaceContinuous` over each subject's six effects. A lumped plan is a
 single-level plan, so `mantra fit` runs the ordinary single-level fitter (`rtr`), and `information`,
-`diagnostics` and `geometry`, which refuse an occasion-level plan, take this one. The two forms are
+whose default kind refuses an occasion-level plan, and `geometry` take this one. The two forms are
 one model: fitted to the same records they reach the same objective and estimates
 (`crates/mantra-cli/tests/iov_lumped_cli.rs`).
 

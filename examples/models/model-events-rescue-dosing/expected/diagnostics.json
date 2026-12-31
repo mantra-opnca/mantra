@@ -1,0 +1,60 @@
+{
+ "epsilon_shrinkage": {
+  "observation_count": 144,
+  "sd_iwres": 0.8482843353913465,
+  "sd_npde": null,
+  "sd_shrinkage_fraction": 0.1517156646086535,
+  "sd_shrinkage_percent": 15.17156646086535
+ },
+ "eta_shrinkage": [
+  {
+   "empirical_mean": -0.07606829142594904,
+   "empirical_sd": 0.19569379921832428,
+   "mean_individual_shrinkage_percent": 97.75831245511883,
+   "name": "ETA_CL",
+   "population_sd": 0.2,
+   "sample_excess_kurtosis": 1.88063529360418,
+   "sample_skewness": -1.3095017179145276,
+   "sd_shrinkage_fraction": 0.0215310039083787,
+   "sd_shrinkage_percent": 2.15310039083787,
+   "shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
+   "shash_decision_test": "likelihood_ratio_after_score_gate",
+   "shash_delta": 0.6628669890888327,
+   "shash_delta_standard_error": 0.2320924384810765,
+   "shash_deviance": 4.789465876280202,
+   "shash_epsilon": -0.35054035828638036,
+   "shash_epsilon_standard_error": 0.27004744760075294,
+   "shash_location": 0.006658593235407503,
+   "shash_optimization_status": "trust_region_newton_converged",
+   "shash_optimizer_evaluations": 11,
+   "shash_optimizer_iterations": 5,
+   "shash_p_value": 0.09119703091940294,
+   "shash_scale": 0.07811372066922344,
+   "shash_score_p_value": 0.012948064370356801,
+   "shash_score_rejects_gaussian": true,
+   "shash_score_statistic": 8.693617942957564,
+   "var_shrinkage_fraction": 0.04259842368745448,
+   "var_shrinkage_percent": 4.259842368745447
+  },
+  {
+   "empirical_mean": -0.011717596412204894,
+   "empirical_sd": 0.1140025426079651,
+   "mean_individual_shrinkage_percent": 78.13914202973329,
+   "name": "ETA_V",
+   "population_sd": 0.1,
+   "sd_shrinkage_fraction": -0.14002542607965096,
+   "sd_shrinkage_percent": -14.002542607965097,
+   "shash_failure": "numerical failure: SHASH trust-region Newton did not converge in 60 iterations",
+   "var_shrinkage_fraction": -0.29965797210808964,
+   "var_shrinkage_percent": -29.965797210808965
+  }
+ ],
+ "model_events.counts": {
+  "applied": 16,
+  "beyond_horizon": 0,
+  "emitted": 16,
+  "refused": 0,
+  "resolved": 16,
+  "subjects": 16
+ }
+}

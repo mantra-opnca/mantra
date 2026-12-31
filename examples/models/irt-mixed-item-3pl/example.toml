@@ -57,7 +57,7 @@ tier = "quick"
 description = "The weighted-Jacobian expected information is refused by name for the ordered item LNG; the 3PL mixtures pass (their Fisher weight is enumerated exactly)."
 args = ["information", "{model}", "{events}", "--threads", "1"]
 expect_exit = 1
-expect_stderr = "weighted-Jacobian expected information needs closed-form expected information, which endpoint LNG does not have"
+expect_stderr = "needs closed-form expected information, which endpoint LNG does not have"
 
 [[workflows]]
 name = "fit"

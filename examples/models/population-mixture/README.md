@@ -81,7 +81,7 @@ target/release/mantra simulate examples/models/population-mixture/model.json exa
 target/release/mantra evaluate-population examples/models/population-mixture/model.json examples/models/population-mixture/events.json
 target/release/mantra classify examples/models/population-mixture/model.json examples/models/population-mixture/events.json
 target/release/mantra fit start.model.json examples/models/population-mixture/events.json --threads 1 --output fit.json
-target/release/mantra diagnostics examples/models/population-mixture/model.json examples/models/population-mixture/events.json   # refused
+target/release/mantra diagnostics examples/models/population-mixture/model.json examples/models/population-mixture/events.json
 ```
 
 `start.model.json` is the package with `CL_EM = 7`, `CL_PM = 3.5`, `V = 40` and `Ka = 0.7` (the fit
@@ -112,8 +112,8 @@ Laplace Hessian; the note that the fit's own metric was a Monte Carlo score oute
 `fit_metric_provenance`, which says how the fit moved, not where it stopped, so it does not
 unqualify the report (issue #390; before it, this report was `warning`).
 
-The last workflow is a declared refusal: residual diagnostics (IWRES, CWRES, NPDE, epsilon
-shrinkage) assume one continuous eta per subject and refuse a `population_mixture` model by name.
+`mantra diagnostics` gives the posterior class probabilities and one report per class, each
+conditional on the subject belonging to it. No subject is given the residuals of its likeliest class.
 
 ## Predictive check
 

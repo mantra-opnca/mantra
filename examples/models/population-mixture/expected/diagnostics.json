@@ -1,0 +1,76 @@
+{
+ "mixture.classes[0].eta_shrinkage": [
+  {
+   "empirical_mean": 0.0405005488297716,
+   "empirical_sd": 0.24483183815663317,
+   "mean_individual_shrinkage_percent": 93.79603471372494,
+   "name": "ETA_CL",
+   "population_sd": 0.2,
+   "sd_shrinkage_fraction": -0.2241591907831657,
+   "sd_shrinkage_percent": -22.41591907831657,
+   "var_shrinkage_fraction": -0.49856572437889524,
+   "var_shrinkage_percent": -49.856572437889525
+  },
+  {
+   "empirical_mean": 0.05993893176145653,
+   "empirical_sd": 0.22068363565143195,
+   "mean_individual_shrinkage_percent": 78.7932790146548,
+   "name": "ETA_V",
+   "population_sd": 0.2,
+   "sd_shrinkage_fraction": -0.10341817825715971,
+   "sd_shrinkage_percent": -10.341817825715971,
+   "var_shrinkage_fraction": -0.21753167610834923,
+   "var_shrinkage_percent": -21.75316761083492
+  },
+  {
+   "empirical_mean": -0.04983225797195616,
+   "empirical_sd": 0.18341367474286815,
+   "mean_individual_shrinkage_percent": 74.13275391240823,
+   "name": "ETA_KA",
+   "population_sd": 0.3,
+   "sd_shrinkage_fraction": 0.3886210841904395,
+   "sd_shrinkage_percent": 38.86210841904395,
+   "var_shrinkage_fraction": 0.6262158213035263,
+   "var_shrinkage_percent": 62.62158213035263
+  }
+ ],
+ "mixture.classes[1].eta_shrinkage": [
+  {
+   "empirical_mean": -0.020635957796292202,
+   "empirical_sd": 0.18136899167466175,
+   "mean_individual_shrinkage_percent": 92.97722858079986,
+   "name": "ETA_CL",
+   "population_sd": 0.2,
+   "sd_shrinkage_fraction": 0.0931550416266913,
+   "sd_shrinkage_percent": 9.31550416266913,
+   "var_shrinkage_fraction": 0.17763222147291202,
+   "var_shrinkage_percent": 17.763222147291202
+  },
+  {
+   "empirical_mean": 0.007956487500048157,
+   "empirical_sd": 0.11683433875824996,
+   "mean_individual_shrinkage_percent": 90.87306084968368,
+   "name": "ETA_V",
+   "population_sd": 0.2,
+   "sd_shrinkage_fraction": 0.4158283062087502,
+   "sd_shrinkage_percent": 41.58283062087502,
+   "var_shrinkage_fraction": 0.6587434321730623,
+   "var_shrinkage_percent": 65.87434321730623
+  },
+  {
+   "empirical_mean": -0.11215084184729611,
+   "empirical_sd": 0.2012660406352959,
+   "mean_individual_shrinkage_percent": 82.42221920575935,
+   "name": "ETA_KA",
+   "population_sd": 0.3,
+   "sd_shrinkage_fraction": 0.32911319788234694,
+   "sd_shrinkage_percent": 32.91131978823469,
+   "var_shrinkage_fraction": 0.5499108987443491,
+   "var_shrinkage_percent": 54.991089874434905
+  }
+ ],
+ "mixture.classification.class_counts": {
+  "EM": 23,
+  "PM": 7
+ }
+}

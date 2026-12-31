@@ -70,12 +70,13 @@ rtol = 1e-7
 atol = 1e-9
 
 [[workflows]]
-name = "diagnostics-refused"
+name = "diagnostics"
 tier = "quick"
-description = "Per-record residual diagnostics (IWRES, CWRES, NPDE) are refused by name for a hidden chain; decode is the replacement."
-args = ["diagnostics", "{model}", "{events}"]
-expect_exit = 1
-expect_stderr = "compute_population_diagnostics does not support a hidden-Markov likelihood (hidden_markov_likelihood)"
+description = "The report of a hidden chain: the random effects' shrinkage, and the decoding and forward pseudo-residuals in place of residuals the chain's records do not have."
+args = ["diagnostics", "{model}", "{events}", "--output", "{out}"]
+summary = ["eta_shrinkage", "hidden_chains.endpoints[0].summary", "unavailable_sections"]
+rtol = 1e-6
+atol = 1e-8
 
 [[workflows]]
 name = "fit"

@@ -84,7 +84,7 @@ tier = "quick"
 description = "The default information kind (weighted-Jacobian expected information) is refused by name: ordered_logistic has no closed-form Fisher weight."
 args = ["information", "{model}", "{events}", "--threads", "1"]
 expect_exit = 1
-expect_stderr = "weighted-Jacobian expected information needs closed-form expected information, which endpoint LNG does not have"
+expect_stderr = "needs closed-form expected information, which endpoint LNG does not have"
 
 [[workflows]]
 name = "information-monte-carlo"

@@ -118,8 +118,8 @@ workflow raises it. It converges in under 2 s:
 
 Every estimate is within about one standard error of its generating value (16 subjects).
 
-The last workflow is a declared refusal: `mantra information` does not take an occasion-level plan
-and says so by name (`does not support occasion-level random effects`). The occasion-aware expected
+The last workflow is a declared refusal: the default kind of `mantra information` does not take an
+occasion-level plan and says so by name (`does not support occasion-level random effects`). The occasion-aware expected
 information is reached through the fit's uncertainty report instead.
 
 ## Predictive check
@@ -145,8 +145,9 @@ percentile of 21 lies inside its interval.
 
 - At most one occasion-level block (plus an optional period block nested in it) and exactly one
   subject-level block are supported; a likelihood may not read an occasion effect.
-- `information`, `diagnostics` and `geometry` refuse occasion-level plans; the occasion fitter's
-  uncertainty report is the information quantity available here.
+- `geometry` and the default `information` kind refuse occasion-level plans. The refusal of
+  `information` lists the kinds that serve one, each at a declared value of the random effects; the
+  occasion fitter's uncertainty report is the marginal quantity.
 - Inter-occasion variability in bioavailability, which Karlsson and Sheiner did not study, is not
   shown.
 - The occasion fitter's observed-Hessian uncertainty metric does not exist (see

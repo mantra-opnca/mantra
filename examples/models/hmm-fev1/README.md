@@ -80,9 +80,9 @@ The endpoint is a `hidden_markov_likelihood`: each subject's likelihood is the f
 marginal over state paths, not a sum of per-record terms. It has no per-record Fisher weight
 (`ExpectedInformationSupport::MonteCarloScore`), so `rtr` (the default optimizer) fits on the Monte
 Carlo score outer product, a noisy preconditioner, and every expected-information consumer that needs
-a per-record weight refuses the model. Per-record residual diagnostics are refused by name (workflow
-`diagnostics-refused`); `mantra decode` gives state probabilities, the Viterbi path and forward
-pseudo-residuals instead.
+a per-record weight refuses the model. A record of the chain has no residual against one prediction, so
+`mantra diagnostics` gives the forward pseudo-residuals, state probabilities and occupancy in their
+place and names what it leaves out; `mantra decode` adds the Viterbi path.
 
 `evaluate` reports `LaplaceContinuous`. The fit is **`AdaptiveGaussHermiteContinuous` with 11 nodes
 per dimension** (`--agq-nodes 11`, 121 nodes per subject), because the Laplace term is not adequate
@@ -102,7 +102,7 @@ target/release/mantra simulate $D/model.json $D/events.json --seed 13 --threads 
 target/release/mantra evaluate-population $D/model.json $D/events.json
 target/release/mantra laplace-adequacy $D/model.json $D/events.json --agq-nodes 11
 target/release/mantra decode $D/model.json $D/events.json
-target/release/mantra diagnostics $D/model.json $D/events.json      # refused: use decode
+target/release/mantra diagnostics $D/model.json $D/events.json
 target/release/mantra fit $D/model.json $D/events.json --agq-nodes 11 --threads 1 --output fit.json
 target/release/mantra decode $D/model.json $D/events.json --fit-result fit.json
 ```

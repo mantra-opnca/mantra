@@ -154,9 +154,9 @@ own variables in the summary's `frem` section (`expected/vpc.json`), not drawn i
   the general location model (`validation/frem/categorical/`). Neither is shown.
 - Missing covariates are marginalized under the model; that is valid only where missingness is
   ignorable (MCAR or MAR), which holds here by construction.
-- `mantra simulate`, `diagnostics` and other commands not taught the joint objective refuse a FREM
-  package; `evaluate-population`, `fit`, `uncertainty`, `sir`, `explore`, `information` and `frem`
-  support it.
+- `mantra simulate` and other commands not taught the joint objective refuse a FREM
+  package; `evaluate-population`, `fit`, `uncertainty`, `sir`, `explore`, `information`, `diagnostics`
+  and `frem` support it.
 - No comparison with a stepwise covariate search or a full fixed-effects model is made here.
 
 ## References
