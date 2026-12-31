@@ -48,6 +48,7 @@ fn fit_flag_ids() -> BTreeSet<String> {
         "inexact_inner_max_iterations",
         "occasion_metric",
         "logdet_finite_difference_step",
+        "occasion_logdet",
     ]
     .into_iter()
     .map(String::from)
@@ -181,6 +182,61 @@ mod tests {
 
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// What `FitFlags` reads of a `fit` command line with `flag` added, `None` where it does not
+    /// parse.
+    fn read_with(flag: &[String]) -> Option<String> {
+        let cli = Cli::try_parse_from(fit_argv(flag)).ok()?;
+        Some(format!("{:?}", FitFlags::of(&cli.command)?))
+    }
+
+    /// Every flag of `mantra fit` is given alone, and those `FitFlags` reads differently for it are
+    /// the ones a stage request replaces: a flag added to the one and not the other fails here.
+    #[test]
+    fn the_replaced_flags_are_exactly_those_the_fit_flags_read() {
+        let plain = read_with(&[]).unwrap();
+        let ids = fit_flag_ids();
+        let root = Cli::command();
+        let fit = root.find_subcommand("fit").unwrap();
+        let mut read = BTreeSet::new();
+        let mut tried = 0;
+        for argument in fit.get_arguments() {
+            let Some(long) = argument.get_long() else {
+                continue;
+            };
+            let named: Vec<String> = argument
+                .get_possible_values()
+                .iter()
+                .map(|value| value.get_name().to_string())
+                .collect();
+            let guesses = ["7", "0.25", "1e-3", "word"].map(String::from);
+            let values = if named.is_empty() {
+                &guesses[..]
+            } else {
+                &named[..]
+            };
+            let changed = values.iter().filter_map(|value| {
+                let flag = if argument.get_action().takes_values() {
+                    format!("--{long}={value}")
+                } else {
+                    format!("--{long}")
+                };
+                read_with(&[flag])
+            });
+            let changed: Vec<bool> = changed.map(|text| text != plain).collect();
+            tried += usize::from(!changed.is_empty());
+            if changed.contains(&true) {
+                read.insert(argument.get_id().to_string());
+            }
+        }
+        assert!(tried > 60, "only {tried} flags parse alone");
+        // Runtime policy, kept beside a stage request.
+        assert!(read.remove("max_quadrature_points"));
+        let unread: Vec<_> = ids.difference(&read).collect();
+        let missed: Vec<_> = read.difference(&ids).collect();
+        assert!(missed.is_empty(), "read and not replaced: {missed:?}");
+        assert!(unread.is_empty(), "replaced and not read alone: {unread:?}");
     }
 
     #[test]

@@ -3804,6 +3804,7 @@ fn population_objective_of(
 /// read from its file by the command). One construction serves the command and the stage request
 /// a tuning sweep writes from a base analysis's flags (issue #176), so the two never set a field
 /// differently.
+#[derive(Debug)]
 pub(crate) struct FitFlags<'a> {
     max_iterations: usize,
     optimizer: &'a str,
