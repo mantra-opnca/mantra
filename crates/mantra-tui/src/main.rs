@@ -66,7 +66,7 @@ struct Args {
     #[arg(long)]
     no_mouse: bool,
     /// A coding agent behind the palette (`@TEXT`): a command that reads a
-    /// `mantra.ui-agent-request/v1alpha1` on stdin and answers with proposed commands, which run
+    /// `mantra.ui-agent-request/v1alpha2` on stdin and answers with proposed commands, which run
     /// only when accepted. Also `MANTRA_UI_AGENT`; none by default.
     #[arg(long)]
     agent: Option<String>,
