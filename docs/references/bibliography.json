@@ -503,14 +503,13 @@
       "pages": "143-151",
       "doi": "10.1208/s12248-011-9255-z",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-18",
+        "checked_on": "2026-12-31",
         "text_read": {
-          "kind": "abstract_only",
-          "url": "https://link.springer.com/article/10.1208/s12248-011-9255-z"
-        },
-        "pending_reason": "abstract read; full text paywalled (Springer); PMC3085712 refused automated fetch; need PDF for the equation"
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3085712/"
+        }
       }
     },
     {
@@ -1439,10 +1438,13 @@
       "pages": "236-244",
       "doi": "10.1080/10618600.1996.10474708",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-18",
-        "pending_reason": "paywalled: Taylor & Francis; no reachable OA copy; need PDF"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "https://gksmyth.github.io/pubs/residual.pdf"
+        }
       }
     },
     {
@@ -1595,10 +1597,13 @@
       "pages": "315-324",
       "doi": "10.1016/j.cor.2009.05.003",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-20",
-        "pending_reason": "paywalled (Elsevier); the reference-set construction and the stagnation rule (n_change = 20) are cited to it by pyscat's source, which was read; the article itself was not"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "https://www.uv.es/rmarti/paper/docs/complex4.pdf"
+        }
       }
     },
     {
@@ -1830,10 +1835,13 @@
       "pages": "177-219",
       "doi": "10.1007/BF00934767",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-18",
-        "pending_reason": "paywalled: Springer; need PDF"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "technical_report_version",
+          "url": "https://inria.hal.science/inria-00076552"
+        }
       }
     },
     {
@@ -4918,10 +4926,13 @@
       "publisher": "Elsevier BV",
       "doi": "10.1016/j.cpc.2009.09.018",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-18",
-        "pending_reason": "paywalled: Elsevier (Comput Phys Commun); JRC repository record JRC52955 has no full text; need PDF"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "author_copy",
+          "url": "http://www.andreasaltelli.eu/file/repository/PUBLISHED_PAPER.pdf"
+        }
       }
     },
     {
@@ -5623,10 +5634,13 @@
       "pages": "770-775",
       "doi": "10.1016/j.camwa.2011.06.002",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-18",
-        "pending_reason": "ScienceDirect refused the automated fetch; need PDF."
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "http://users.uoa.gr/~tsitourasc/RK54_new_v2.pdf"
+        }
       }
     },
     {
@@ -6044,10 +6058,13 @@
       "pages": "385-416",
       "doi": "10.1162/evco.2008.16.3.385",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-18",
-        "pending_reason": "paywalled: MIT Press; need PDF"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "repository_copy",
+          "url": "http://bura.brunel.ac.uk/bitstream/2438/5804/2/Fulltext.pdf"
+        }
       }
     },
     {
@@ -6630,10 +6647,13 @@
       "year": 2026,
       "doi": "10.64898/2026.12.17.774778",
       "verification": {
-        "status": "pending",
-        "metadata_source": "issue_455",
-        "checked_on": "2026-12-23",
-        "pending_reason": "text not read: bioRxiv refused the request (HTTP 429); metadata as cited in issue #455, not checked against a record"
+        "status": "verified",
+        "metadata_source": "preprint_title_page",
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "owner_supplied_pdf",
+          "url": "https://doi.org/10.64898/2026.12.17.774778"
+        }
       }
     },
     {
@@ -6696,10 +6716,13 @@
       "pages": "720-755",
       "doi": "10.1137/S0895479895291765",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-20",
-        "pending_reason": "SIAM journal, paywalled; text not read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "technical_report_version",
+          "url": "http://www.netlib.org/lapack/lawnspdf/lawn103.pdf"
+        }
       }
     },
     {
@@ -6754,10 +6777,13 @@
       "pages": "735-755",
       "doi": "10.1006/jsco.2002.0532",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-20",
-        "pending_reason": "Elsevier journal, paywalled; no open preprint located; text not read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "preprint",
+          "url": "https://arxiv.org/pdf/math/0010045"
+        }
       }
     },
     {
@@ -6816,10 +6842,13 @@
       "pages": "983-990",
       "doi": "10.1093/biomet/asp052",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-20",
-        "pending_reason": "text not read; an arXiv preprint is said to exist and was not located and read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "preprint",
+          "url": "https://arxiv.org/pdf/0805.2256"
+        }
       }
     },
     {
@@ -6900,10 +6929,13 @@
       "publisher": "The MIT Press",
       "doi": "10.7551/mitpress/3206.001.0001",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-20",
-        "pending_reason": "text not read; the authors' free copy was not read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "book_pages",
+          "url": "https://gaussianprocess.org/gpml/chapters/RW5.pdf"
+        }
       }
     },
     {
@@ -7041,10 +7073,13 @@
       "pages": "307-357",
       "doi": "10.1098/rsta.1911.0009",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-21",
-        "pending_reason": "not fetched; metadata from Crossref; text not read (#22 slices)"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "public_domain_scan",
+          "url": "https://archive.org/details/philtrans04693161"
+        }
       }
     },
     {
@@ -7592,6 +7627,38 @@
         {
           "family": "Mehta",
           "given": "Yash"
+        },
+        {
+          "family": "Singh",
+          "given": "Chandan"
+        },
+        {
+          "family": "Xu",
+          "given": "Weijia"
+        },
+        {
+          "family": "Antonello",
+          "given": "Richard J."
+        },
+        {
+          "family": "Flinker",
+          "given": "Adeen"
+        },
+        {
+          "family": "Mesgarani",
+          "given": "Nima"
+        },
+        {
+          "family": "Bonner",
+          "given": "Michael F."
+        },
+        {
+          "family": "Jojic",
+          "given": "Nebojsa"
+        },
+        {
+          "family": "Gao",
+          "given": "Jianfeng"
         }
       ],
       "title": "Interpretable weight-space programming builds transparent transformers and brain encoding models",
@@ -7599,10 +7666,13 @@
       "year": 2026,
       "url": "https://arxiv.org/abs/2611.18114v1",
       "verification": {
-        "status": "pending",
-        "metadata_source": "catalogue",
-        "checked_on": "2026-12-22",
-        "pending_reason": "title, first author, version and date from issue #447 alone; the arXiv record and the co-authors were not read"
+        "status": "verified",
+        "metadata_source": "arxiv",
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "preprint",
+          "url": "https://arxiv.org/pdf/2611.18114"
+        }
       }
     },
     {
@@ -7684,10 +7754,13 @@
       "year": 2026,
       "doi": "10.1007/s40262-026-01714-5",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-26",
-        "pending_reason": "Springer page answered 503 to an automated read on 2026-12-26; the text was not read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "owner_supplied_pdf",
+          "url": "https://doi.org/10.1007/s40262-026-01714-5"
+        }
       }
     },
     {
@@ -7880,10 +7953,13 @@
       "issue": "1",
       "doi": "10.1002/psp4.70382",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-27",
-        "pending_reason": "the publisher's page answered 403 to an automated read on 2026-12-27; the text was not read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "owner_supplied_pdf",
+          "url": "https://doi.org/10.1002/psp4.70382"
+        }
       }
     },
     {
@@ -7942,10 +8018,13 @@
       "pages": "846-857",
       "doi": "10.1080/01621459.2021.1955691",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-27",
-        "pending_reason": "paywalled (Taylor & Francis); metadata from the DOI record, the text not read; the arXiv version (2006.01366) is to be read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "preprint",
+          "url": "https://arxiv.org/pdf/2006.01366"
+        }
       }
     },
     {
@@ -8062,10 +8141,13 @@
       "pages": "1199-1236",
       "doi": "10.1002/sim.8471",
       "verification": {
-        "status": "pending",
+        "status": "verified",
         "metadata_source": "crossref",
-        "checked_on": "2026-12-27",
-        "pending_reason": "paywalled (Wiley); metadata from the DOI record, the text not read; the PMC version (PMC7033010) is to be read"
+        "checked_on": "2026-12-31",
+        "text_read": {
+          "kind": "preprint",
+          "url": "https://arxiv.org/pdf/1806.06136"
+        }
       }
     },
     {

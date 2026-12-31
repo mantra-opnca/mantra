@@ -756,10 +756,10 @@
         {
           "key": "goyal2026",
           "role": "pharmacometric_introduction",
-          "claim": "Parallax, amortized inference for population models by an encoder trained once and read on new subjects; issue #488's frozen read, verification and encoder inputs were scoped from it. MANTRA does not rebuild its network, training curriculum or posterior flow.",
-          "locator": "pending",
-          "status": "pending",
-          "pending_reason": "the publisher's page answered 403 to an automated read on 2026-12-27; the text was not read"
+          "claim": "Parallax, amortized variational inference for population models by one encoder that reads population-weighted residuals and, once frozen, is read on clinical studies it was not trained on; issue #488's frozen read, verification and encoder inputs were scoped from it. MANTRA does not rebuild its network, training curriculum or posterior flow.",
+          "locator": "Section 2; holdout validation of the veliparib case study",
+          "quote": "the amortized encoder extracts subject-specific information from PWRES even on subsets from entirely unseen clinical studies",
+          "status": "verified"
         }
       ]
     },
@@ -1182,9 +1182,10 @@
         {
           "key": "gabay1982",
           "role": "origin",
-          "claim": "Early quasi-Newton (BFGS) method on manifolds (using parallel transport on submanifolds of R^n), which later Riemannian BFGS methods generalize.",
-          "status": "pending",
-          "pending_reason": "paywalled: Springer (J Optim Theory Appl); attribution read only in secondary sources (Absil et al. 2008 Ch. 8 notes; Huang et al. 2015 Section 1; Ring and Wirth 2012 Section 1)"
+          "claim": "Early quasi-Newton (BFGS-type) method along geodesics of a constraint manifold, carrying vectors by parallel translation, which later Riemannian BFGS methods generalize.",
+          "locator": "Section 4, Eq. 4.66 (INRIA research report RR-0009, 1980)",
+          "quote": "we call (4.66) the Generalized BFGS update formula for constrained minimization",
+          "status": "verified"
         },
         {
           "key": "ringwirth2012",
@@ -1321,9 +1322,10 @@
         {
           "key": "yang2008",
           "role": "variant_implemented",
-          "claim": "Elitism-based immigrants (MANTRA's docs cite it for archive reinsertion of the best-ever candidates).",
-          "status": "pending",
-          "pending_reason": "paywalled: MIT Press (Evolutionary Computation); need PDF"
+          "claim": "Elitism-based immigrants: the previous generation's elite is mutated into immigrants that replace the worst individuals (MANTRA's docs cite it for archive reinsertion of the best-ever candidates, which is its own variant).",
+          "locator": "Section 3.2",
+          "quote": "from the previous generation is used as the base to generate a set of",
+          "status": "verified"
         },
         {
           "key": "pillai2017",
@@ -1445,10 +1447,10 @@
         {
           "key": "egea2010",
           "role": "origin",
-          "claim": "The enhanced scatter search (eSS): reference set, combination, intensification by local search and stagnation replacement.",
-          "locator": "pending",
-          "status": "pending",
-          "pending_reason": "paywalled; attribution taken from pyscat's source, which cites it as EgeaMar2010 for the initial reference set and the stagnation count"
+          "claim": "An evolutionary method drawing on scatter search and path relinking: a small reference set, combination in biased hyper-rectangles, the go-beyond intensification and replacement of members stuck for more than n_change iterations. The article's method has no local search.",
+          "locator": "Section 2 (author manuscript)",
+          "quote": "we consider that this solution is stuck in a local optima and we replace it with another solution",
+          "status": "verified"
         },
         {
           "key": "egea2009",
@@ -2815,9 +2817,10 @@
         {
           "key": "saltelli2010",
           "role": "variant_implemented",
-          "claim": "To check against the text: the A, B, A_B^(i) design and the first-order estimator (1/N) sum f(B)(f(A_B^(i)) - f(A)), which MANTRA uses with a pooled-mean centring. The doc and code cite 'Saltelli (2010)'.",
-          "status": "pending",
-          "pending_reason": "paywalled: Elsevier (Comput Phys Commun); need PDF"
+          "claim": "Recommends the A, B, A_B^(i) design with the first-order estimator (1/N) sum f(B)(f(A_B^(i)) - f(A)), which MANTRA uses with a pooled-mean centring.",
+          "locator": "Section 4, Table 2, formula (b)",
+          "quote": "uses the triplet A, B and",
+          "status": "verified"
         },
         {
           "key": "jansen1999",
@@ -3128,9 +3131,10 @@
         {
           "key": "tandar2026",
           "role": "pharmacometric_introduction",
-          "claim": "To check against the text: multi-objective optimization of dosing regimens over one simulated population, with a choice relative to a reference regimen.",
-          "status": "pending",
-          "pending_reason": "Springer page answered 503 to an automated read on 2026-12-26; the text was not read"
+          "claim": "Optimized population-level dosing regimens for several objectives over Monte Carlo-sampled individuals, with a gate optimization that seeks a design no worse than a reference regimen on any objective.",
+          "locator": "Sections 2.1 and 2.6",
+          "quote": "identification of an improved, Pareto-efficient treatment design relative to the reference regimen",
+          "status": "verified"
         }
       ]
     },
@@ -3194,18 +3198,17 @@
           "key": "bergstrand2011",
           "role": "origin",
           "claim": "Introduced the prediction-corrected VPC (pcVPC): observed and simulated values normalised by the typical population prediction relative to that of the bin, to remove variability from binning across dose and covariates.",
-          "locator": "abstract",
-          "quote": "In a pcVPC, the variability coming from binning across independent variables is removed by normalizing the observed and simulated dependent variable based on the typical population prediction for the median independent variable in the bin.",
-          "status": "pending",
-          "pending_reason": "abstract read; full text paywalled (Springer); PMC3085712 refused automated fetch; need PDF for the equation"
+          "locator": "Materials and Methods, pcVPC",
+          "quote": "Prediction correction aims to correct for the differences within a bin coming from independent variables (time, dose, and other covariate values) in the model",
+          "status": "verified"
         },
         {
           "key": "bergstrand2011",
           "role": "variant_implemented",
           "claim": "The lower-bound form Y_pc = lb + (Y - lb)(PRED_bin - lb)/(PRED - lb) with PRED_bin the median PRED of the bin, as MANTRA implements.",
-          "locator": "Methods (equation not read)",
-          "status": "pending",
-          "pending_reason": "paywalled: Springer (AAPS J); the PMC copy PMC3085712 refused automated fetch (browser check); need PDF"
+          "locator": "Materials and Methods, Eq. 1 (equation image)",
+          "quote": "Prediction correction (PRED correction) for dependent variable",
+          "status": "verified"
         },
         {
           "key": "karlsson2008",
@@ -3798,10 +3801,10 @@
         {
           "key": "dunn1996",
           "role": "origin",
-          "claim": "Randomized quantile residuals: for discrete responses, a uniform draw within the jump of the CDF mapped through Phi^-1, exactly normal under the model.",
-          "locator": "Section 3 (not read)",
-          "status": "pending",
-          "pending_reason": "paywalled: Taylor & Francis (JCGS); no reachable OA copy; need PDF"
+          "claim": "Randomized quantile residuals: for discrete responses, a uniform draw within the jump of the CDF mapped through Phi^-1, exactly standard normal apart from the sampling variability of the estimated parameters.",
+          "locator": "Section 3",
+          "quote": "Our definition includes some randomization to achieve continuous residuals when the response variable is discrete.",
+          "status": "verified"
         }
       ]
     },
@@ -3855,10 +3858,10 @@
         {
           "key": "dunn1996",
           "role": "variant_implemented",
-          "claim": "Randomisation within the jump for discrete emissions.",
-          "locator": "Section 3 (not read)",
-          "status": "pending",
-          "pending_reason": "paywalled: Taylor & Francis (JCGS); need PDF"
+          "claim": "Randomisation within the jump of the CDF for discrete responses (stated for regression models; MANTRA applies it to discrete emissions).",
+          "locator": "Section 3",
+          "quote": "is a uniform random variable on the interval",
+          "status": "verified"
         }
       ]
     },
@@ -4785,8 +4788,9 @@
           "key": "tsitouras2011",
           "role": "origin",
           "claim": "Derived the Runge-Kutta 5(4) pair (the 'Tsit5' coefficients) that diffsol's `tsit45` tableau holds.",
-          "status": "pending",
-          "pending_reason": "Elsevier open archive (bronze OA per Semantic Scholar) but sciencedirect.com refused the automated fetch; need PDF to confirm the tableau and the 5(4) pairing."
+          "locator": "Section 3, Table 1",
+          "quote": "The coefficients of the new pair.",
+          "status": "verified"
         },
         {
           "key": "robinson2026",
@@ -4962,8 +4966,9 @@
           "key": "tsitouras2011",
           "role": "origin",
           "claim": "Source of the 5(4) pair whose coefficients the jet stepper holds.",
-          "status": "pending",
-          "pending_reason": "Elsevier open archive but sciencedirect.com refused the automated fetch; need PDF."
+          "locator": "Section 3, Table 1",
+          "quote": "The coefficients of the new pair.",
+          "status": "verified"
         }
       ]
     },
@@ -5421,9 +5426,9 @@
           "key": "mehta2026",
           "role": "origin",
           "claim": "An agent states a network's weights directly and revises them against a fixed evaluator and visible feedback, with a separate hidden evaluation.",
-          "locator": "pending: section 2 and Fig. 1, as issue #447 cites them",
-          "status": "pending",
-          "pending_reason": "not read for this entry; the claim is issue #447's description of arXiv:2611.18114v1"
+          "locator": "Section 1, Fig. 1; Section 2",
+          "quote": "they never saw during the iterative loop",
+          "status": "verified"
         }
       ]
     },
@@ -5498,9 +5503,10 @@
         {
           "key": "vandebeek2026",
           "role": "origin",
-          "claim": "Proposes contracting the higher-order sensitivities of the Laplace population likelihood so that its gradient takes one forward and one adjoint solve.",
-          "status": "pending",
-          "pending_reason": "text not read: bioRxiv refused the request (HTTP 429)"
+          "claim": "Proposes replacing the higher-order forward sensitivities of the exact gradient and observed information of the Laplace family of population likelihoods by adjoint states, with contracted second-order states under the full Laplacian method, computed by backward sweeps.",
+          "locator": "Methods, Backward sweep; Eq. 24",
+          "quote": "The backward sweep replaces the p blocks of mixed sensitivities",
+          "status": "verified"
         }
       ]
     },
@@ -5534,8 +5540,9 @@
           "key": "demmel1999",
           "role": "variant_implemented",
           "claim": "Gives the supernodal sparse LU with partial pivoting (SuperLU), the supernodal branch faer's LU takes.",
-          "status": "pending",
-          "pending_reason": "text not read: paywalled"
+          "locator": "Section 1, Introduction",
+          "quote": "We describe a new code called SuperLU",
+          "status": "verified"
         },
         {
           "key": "davis2004colamd",
@@ -5562,8 +5569,9 @@
           "key": "sedoglavic2002",
           "role": "variant_implemented",
           "claim": "Gives a probabilistic polynomial-time test of local algebraic observability and identifiability by computing output power series modulo a prime at random points.",
-          "status": "pending",
-          "pending_reason": "text not read: paywalled"
+          "locator": "Section 1 (Theorem) and Section 3 (arXiv preprint)",
+          "quote": "If the computations are done modulo a prime number p > 2D",
+          "status": "verified"
         },
         {
           "key": "bellman1970",
@@ -5590,8 +5598,9 @@
           "key": "beaumont2009",
           "role": "variant_implemented",
           "claim": "Gives the population Monte Carlo ABC sampler whose importance weights correct for the perturbation kernel, with a Gaussian kernel at twice the previous generation's weighted variance.",
-          "status": "pending",
-          "pending_reason": "text not read"
+          "locator": "Section 3.1, the population Monte Carlo ABC algorithm",
+          "quote": "twice the weighted empirical variance of the",
+          "status": "verified"
         }
       ]
     },
@@ -5644,8 +5653,9 @@
           "key": "rasmussen2005",
           "role": "variant_implemented",
           "claim": "Gives Gaussian-process regression with its predictive mean and variance and the marginal likelihood used to choose kernel hyperparameters.",
-          "status": "pending",
-          "pending_reason": "text not read"
+          "locator": "Section 2.2, Eqs. 2.23-2.24; Section 5.4.1, Eq. 5.8",
+          "quote": "it becomes clear why we call eq. (5.8) the log marginal likelihood",
+          "status": "verified"
         }
       ]
     },
@@ -5818,8 +5828,9 @@
           "key": "richardson1911",
           "role": "origin",
           "claim": "Extrapolation of finite-difference solutions computed on successively refined meshes, using the known order of the discretization error.",
-          "status": "pending",
-          "pending_reason": "Royal Society journal, not fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+          "locator": "Section 1.2, Errors due to Finite Differences",
+          "quote": "extrapolation on the supposition that the error is of this form will give numbers very close to the infinitesimal integral",
+          "status": "verified"
         },
         {
           "key": "roache1994",
@@ -6084,10 +6095,10 @@
         {
           "key": "diaz2023",
           "role": "variant_implemented",
-          "claim": "To check against the text: defined longitudinal modified treatment policies (a -> d(a, h)) for continuous exposures and their doubly robust estimators through density ratios g(d^-1(a) | h) / g(a | h); MANTRA's shift regime is the additive policy a -> a + delta.",
-          "locator": "not read",
-          "status": "pending",
-          "pending_reason": "paywalled (Taylor & Francis); the arXiv version is to be read"
+          "claim": "Defined longitudinal modified treatment policies (a -> d(a, h)), including a shift of a continuous exposure by delta, and a targeted minimum loss-based estimator using the density ratios g^d(a | h) / g(a | h). The article's shift applies a + delta only where that stays within the conditional support; MANTRA's shift regime is the additive policy a -> a + delta.",
+          "locator": "Section 2, Definition 1 and Example 2; Section 5.2",
+          "quote": "we develop a targeted minimum loss-based estimator (TMLE), which is a natural extension of the estimator of van der Laan and Gruber",
+          "status": "verified"
         }
       ]
     },
@@ -6116,10 +6127,10 @@
         {
           "key": "diaz2023",
           "role": "variant_implemented",
-          "claim": "To check against the text: the sequentially doubly robust estimator of a longitudinal modified treatment policy through density ratios; MANTRA's shift regime is the additive policy.",
-          "locator": "not read",
-          "status": "pending",
-          "pending_reason": "paywalled (Taylor & Francis); the arXiv version is to be read"
+          "claim": "Gives a sequentially doubly robust estimator of a longitudinal modified treatment policy by sequential regression of a multiply robust transformation built from density ratios. The article's shift applies a + delta only where that stays within the conditional support; MANTRA's shift regime is the additive policy.",
+          "locator": "Section 5.3; Section 2, Example 2",
+          "quote": "This lemma motivates the construction of the sequential regression estimator by iteratively regressing an estimate of the data transformation",
+          "status": "verified"
         }
       ]
     },
@@ -6140,10 +6151,10 @@
         {
           "key": "young2020",
           "role": "origin",
-          "claim": "To check against the text: defined the total effect and the controlled direct effect of a treatment on a failure-time outcome with competing events as distinct causal estimands with distinct identification conditions, the total effect identified through cause-specific hazards.",
-          "locator": "not read",
-          "status": "pending",
-          "pending_reason": "paywalled (Wiley); the PMC version is to be read"
+          "claim": "Defined the total effect and the (controlled) direct effect of a treatment on a failure-time outcome with competing events as distinct counterfactual risk contrasts with distinct identification conditions, and showed that a form of the total effect's g-formula is written with the observed cause-specific hazards of both events.",
+          "locator": "Sections 4, 6 and 8.2",
+          "quote": "the assumptions required to identify total effects are weaker than those required to identify direct effects",
+          "status": "verified"
         }
       ]
     },
@@ -6318,6 +6329,10 @@
     {
       "command": "commands",
       "reason": "prints the command catalog"
+    },
+    {
+      "command": "update-check",
+      "reason": "asks whether a newer release is published"
     },
     {
       "command": "references",
