@@ -48,6 +48,7 @@ pub(crate) struct TrajectoryRequest<'a> {
     pub form: &'a TrajectoryForm,
     pub parameters: &'a [NewParameter],
     pub random_effects: &'a [TrajectoryEffect],
+    pub block: Option<&'a str>,
     pub measurement: &'a TrajectoryMeasurement,
     pub output: &'a str,
     pub endpoint: &'a str,
@@ -310,6 +311,7 @@ fn add_effects(
     curve: &str,
     effects: &[TrajectoryEffect],
     associated: &[String],
+    named: Option<&str>,
 ) -> Step<()> {
     if effects.is_empty() {
         if !associated.is_empty() {
@@ -331,7 +333,7 @@ fn add_effects(
                 return Err("the model has no subject block holding the associated effects".into());
             }
             blocks.push(RandomEffectBlock {
-                id: id(&format!("{curve}_IIV")),
+                id: named.map_or_else(|| id(&format!("{curve}_IIV")), id),
                 effects: Vec::new(),
                 covariance: Vec::new(),
                 covariance_cholesky: None,
@@ -560,6 +562,7 @@ pub(crate) fn add_trajectory(document: &mut Value, request: &TrajectoryRequest) 
             request.curve,
             request.random_effects,
             request.associated_effects,
+            request.block,
         )?;
         let model = &mut package.scientific_model;
         let frem = model.frem.get_or_insert_with(|| FremDeclaration {

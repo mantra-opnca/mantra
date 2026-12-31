@@ -21,7 +21,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-use mantra_model::ModelPackage;
+use mantra_model::chart_coordinate::ChartCoordinate;
+use mantra_model::{ModelPackage, SemanticId};
 
 use crate::expression_text::{parse, print_value, Declarations};
 use crate::macros::Mapping;
@@ -72,6 +73,15 @@ pub struct ParameterReview {
     pub value: f64,
     pub unit: String,
     pub domain: Value,
+    /// The scale a fit steps it on, read from its domain (`log scale`), and its start there;
+    /// absent for a parameter a relation determines, and in reviews written before issue #507.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated_on: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_on_that_scale: Option<f64>,
+    /// The parameter relation that determines it, so that no fit estimates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub determined_by: Option<String>,
     pub role: String,
     /// Every declaration that reads it, directly or through individual parameters, outputs and
     /// networks.
@@ -576,10 +586,27 @@ pub(crate) fn project(package: &ModelPackage) -> (ModelReview, Claims) {
                 "parameters",
             );
             let id = p["id"].as_str().unwrap_or_default().to_string();
+            let value = p["value"].as_f64().unwrap_or(f64::NAN);
+            let determined_by = package
+                .scientific_model
+                .parameter_relations
+                .iter()
+                .find(|relation| relation.dependent.iter().any(|dependent| dependent.0 == id))
+                .map(|relation| relation.id.0.clone());
+            let coordinate = serde_json::from_value(p["domain"].clone())
+                .ok()
+                .filter(|_| determined_by.is_none())
+                .map(|domain| ChartCoordinate::of_parameter(&SemanticId(id.clone()), domain));
             ParameterReview {
-                value: p["value"].as_f64().unwrap_or(f64::NAN),
+                value,
                 unit: unit(p).unwrap_or_default(),
                 domain: p["domain"].clone(),
+                estimated_on: coordinate.as_ref().map(|c| c.scale_name().to_string()),
+                start_on_that_scale: coordinate
+                    .as_ref()
+                    .and_then(|c| c.chart_of_natural(value).ok())
+                    .filter(|start| start.is_finite()),
+                determined_by,
                 role: p["role"].as_str().unwrap_or_default().to_string(),
                 readers: index.readers(IdClass::Parameter, &id),
                 id,
@@ -1266,9 +1293,17 @@ pub fn render(review: &ModelReview) -> String {
         .iter()
         .filter(|p| !weights.contains(p.id.as_str()))
     {
+        let estimated = match (&p.determined_by, &p.estimated_on, p.start_on_that_scale) {
+            (Some(relation), ..) => format!("; determined by relation {relation}"),
+            (None, Some(scale), Some(start)) if start != p.value => {
+                format!("; estimated on the {scale}, from {start}")
+            }
+            (None, Some(scale), _) => format!("; estimated on the {scale}"),
+            (None, None, _) => String::new(),
+        };
         let _ = writeln!(
             out,
-            "  {} = {} [{}]  role: {}; read by {}",
+            "  {} = {} [{}]  role: {}{estimated}; read by {}",
             p.id,
             p.value,
             p.unit,

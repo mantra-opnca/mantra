@@ -132,8 +132,7 @@ pub(crate) fn add_population_mixture(
                 classes.len()
             ));
         }
-        for (class, value) in classes.iter().zip(&entry.values) {
-            let id = format!("{parameter}_{class}");
+        for (id, value) in entry.class_ids(classes)?.into_iter().zip(&entry.values) {
             if declared.contains(&id) || added.iter().any(|(a, _): &(String, Value)| a == &id) {
                 return Err(format!("`{id}` is already declared in the model"));
             }
@@ -147,14 +146,14 @@ pub(crate) fn add_population_mixture(
         .as_object_mut()
         .ok_or("the scientific model is not an object")?;
     for entry in split {
-        let last = format!("{}_{}", entry.parameter, classes[classes.len() - 1]);
-        let mut chain = json!({"op": "fixed", "id": last});
-        for class in classes[..classes.len() - 1].iter().rev() {
+        let ids = entry.class_ids(classes)?;
+        let mut chain = json!({"op": "fixed", "id": ids[classes.len() - 1]});
+        for (class, id) in classes.iter().zip(&ids).rev().skip(1) {
             chain = json!({
                 "op": "mixture_select",
                 "mixture": mixture,
                 "class": class,
-                "then": {"op": "fixed", "id": format!("{}_{class}", entry.parameter)},
+                "then": {"op": "fixed", "id": id},
                 "otherwise": chain,
             });
         }

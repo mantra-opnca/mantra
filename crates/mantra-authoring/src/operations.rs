@@ -196,10 +196,13 @@ pub enum TransformOperation {
     /// Adds a peripheral compartment. A `one_compartment_linear` becomes the
     /// `mammillary_linear` with one peripheral that has the same central disposition and dose
     /// handling; a `mammillary_linear` gains one more peripheral. Each new parameter is read
-    /// through an individual parameter `<id>_i` with no random effect.
+    /// through an individual parameter with no random effect: `individuals` names the clearance's
+    /// and the volume's, which are `<id>_i` where it is left out.
     AddPeripheral {
         clearance: NewParameter,
         volume: NewParameter,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        individuals: Option<[String; 2]>,
     },
     /// Replaces an endpoint's residual error with one of the five built-in normal kinds,
     /// adding the residual parameters it names that do not exist; a residual parameter no
@@ -405,7 +408,8 @@ pub enum TransformOperation {
         source: DoseValueSource,
     },
     /// Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta
-    /// per occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level
+    /// per occasion group, `effects` in occasion order or, where they are not named,
+    /// `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level
     /// `block` with `variance` and tied to the first by `same`, the parameter multiplied by
     /// `exp` of their sum, and the `iov_lumped` declaration that masks each record to its own
     /// occasion's eta under `rule`. Each eta is a group of its own in the block's covariance
@@ -417,6 +421,8 @@ pub enum TransformOperation {
         rule: OccasionRule,
         max_groups: usize,
         variance: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        effects: Option<Vec<String>>,
     },
     /// Adds an occasion-level random effect (issue #52) to an individual parameter: `effect`
     /// with `variance` in the occasion-level block `block` (declared under `rule` if the model has
@@ -462,6 +468,10 @@ pub enum TransformOperation {
         curve: String,
         /// The curve's unit symbol: the measured covariate's unit.
         unit: String,
+        /// The subject-level block the effects start in a model that has none: `<curve>_IIV` where
+        /// it is left out. A model with a subject-level block takes the effects into it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        block: Option<String>,
         /// A clock leaf (`{"op": "time", "unit": ...}`, `time_since`, ...).
         clock: Expression,
         form: TrajectoryForm,
@@ -486,7 +496,7 @@ pub enum TransformOperation {
     },
     /// Introduces a population mixture (issue #176: a mixture's class count is a tuning axis):
     /// classes `classes`, in order, with `weights`. Each parameter in `split` becomes one
-    /// parameter per class, `<parameter>_<class>` with the class's value and the parameter's unit,
+    /// parameter per class, by the ids it names or `<parameter>_<class>`, with the class's value and the parameter's unit,
     /// domain and role. Every read of the parameter becomes a `mixture_select` over the classes,
     /// the last class the final branch, and the parameter itself is removed. A model that has a
     /// mixture, a parameter that no expression reads, or one a relation names is refused by name.
@@ -535,6 +545,28 @@ pub struct MixtureSplit {
     pub parameter: String,
     /// One value per class, in class order.
     pub values: Vec<f64>,
+    /// The class parameters' ids, in class order; `<parameter>_<class>` where left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ids: Option<Vec<String>>,
+}
+
+impl MixtureSplit {
+    /// The class parameters' ids, one for each of `classes`.
+    pub(crate) fn class_ids(&self, classes: &[String]) -> std::result::Result<Vec<String>, String> {
+        match &self.ids {
+            Some(ids) if ids.len() != classes.len() => Err(format!(
+                "`{}` names {} class parameters for {} classes",
+                self.parameter,
+                ids.len(),
+                classes.len()
+            )),
+            Some(ids) => Ok(ids.clone()),
+            None => Ok(classes
+                .iter()
+                .map(|class| format!("{}_{class}", self.parameter))
+                .collect()),
+        }
+    }
 }
 
 impl TransformOperation {

@@ -61,7 +61,7 @@ revision.
 | `set_block_structure {block, structure?}` | a subject-level block's covariance structure (issue #396; `set-block-structure`): `block_diagonal {blocks}`, groups that partition its effects, or absent for the dense block; every covariance between two groups must already be exactly zero, in the matrix and in a declared factor, and a nonzero cell is refused by name (the compiler's own check, `RandomEffectBlock::check_covariance_structure`), never set to zero |
 | `set_covariate_imputation {covariate, imputation}` | a covariate's imputation between its series values (issue #396; `set-imputation`): the grammar's `step_forward`, `step_backward` or `smooth {curve}`, replacing a declaration the covariate has; `step_forward` is written as an entry too, though it is the default |
 | `set_block_level {block, level}` | the level a block is drawn at (issue #396; `set-level`): `subject`, `occasion {rule}`, `period {rule}`, `inferred_occasion {process}` or `group {covariate, parent?}`; a second occasion-tier block is refused, and so is a non-subject level for a block with `same` groups or a covariance structure (both subject level only) |
-| `add_iov_lumped {id, individual_parameter, block, rule, max_groups, variance}` | lumped inter-occasion variability (issue #183; `mantra model add-iov-lumped`): `<id>_OCC1` .. `<id>_OCC<max_groups>` added to the subject block with `variance`, each a group of its own in the block's covariance structure (declared if the block has none, its other effects staying one group; issue #506), and tied by `same`, the parameter multiplied by `exp` of their sum, and the `iov_lumped` declaration under the occasion `rule`; issue #50's catalog v2 screens it |
+| `add_iov_lumped {id, individual_parameter, block, rule, max_groups, variance, effects?}` | lumped inter-occasion variability (issue #183; `mantra model add-iov-lumped`): one effect per occasion (named in `effects`, else `<id>_OCC1` .. `<id>_OCC<max_groups>`) added to the subject block with `variance`, each a group of its own in the block's covariance structure (declared if the block has none, its other effects staying one group; issue #506), and tied by `same`, the parameter multiplied by `exp` of their sum, and the `iov_lumped` declaration under the occasion `rule`; issue #50's catalog v2 screens it |
 | `add_trajectory {covariate, curve, unit, clock, form, parameters, random_effects?, measurement, output, endpoint, domain, window, time_origin, associated_effects?, structural_parameters?, replace_covariate_reads?}` | a FREM curve trajectory (issue #216, `docs/covariate-trajectories.md`): the covariate measured with error over time as an explicit curve in `clock` (a clock leaf). `form` is `linear` (intercept, slope), `exponential` (initial, asymptote, rate), `logistic` (lower, upper, rate, midpoint), `emax` (initial, emax, t50, hill; `x^h / (1 + x^h)`, `x = tau / t50`, defined from time zero) or `restricted_cubic_spline {knots}` (intercept, slope, one coefficient per interior knot, in the clock's unit; each knot is a solver stop where the curve is read by the dynamics); `parameters` gives the slots in that order (rates, t50 and hill `positive`); each of `random_effects` (`{parameter, effect, variance, entry}`, `multiplicative` or `additive`) goes in the subject block as its own block-diagonal group, merged with the groups of `associated_effects`; the curve, an output port that is exactly it, the measurement endpoint with `measurement {scale, error}` (`additive_normal` or `log_normal`) and the `frem.trajectories` entry are written; `structural_parameters` makes it structural, and `replace_covariate_reads` turns every `covariate` read of it into a read of the curve and removes its data declaration and input port |
 
 The typed operations read the document as a `ModelPackage`, change it through the grammar's own
@@ -107,7 +107,7 @@ mantra model add-individual MODEL ID --unit U --expression TEXT
 mantra model set-expression MODEL ID --expression TEXT
 mantra model remove-individual MODEL ID
 mantra model add-component MODEL KIND ID [--set KEY=VALUE]... [--state S]... [--derivative S=TEXT]...
-                                         [--dosing SPEC] [--json JSON|@FILE] [--scaffold ID=VALUE:UNIT[:DOMAIN]]...
+                                         [--dosing SPEC] [--json JSON|@FILE] [--scaffold ID[,INDIVIDUAL]=VALUE:UNIT[:DOMAIN]]...
 mantra model add-endpoint MODEL ID --component C --prediction P --likelihood KIND|TEXT [--residual KEY=ID]...
                                          [--new-residual KEY=ID=VALUE:UNIT[:DOMAIN]]...
                                          [--likelihood-json JSON|@FILE] [--unit U]
@@ -137,7 +137,7 @@ mantra model set-level MODEL BLOCK subject|group:COVARIATE[:PARENT]|occasion|per
     [--trigger T --sharing S --before-first-boundary P [--missing-value M]] [--process JSON|@FILE]
 mantra model add-occasion-effect MODEL EFFECT INDIVIDUAL --block B --variance V
     --trigger T --sharing S --before-first-boundary P [--missing-value M]
-mantra model add-iov-lumped MODEL ID INDIVIDUAL --block B --variance V --max-groups N
+mantra model add-iov-lumped MODEL ID INDIVIDUAL --block B --variance V --max-groups N [--effects A,B,...]
     --trigger T --sharing S --before-first-boundary P [--missing-value M]
 mantra model add-hidden-chain MODEL --chain TEXT|@FILE
 mantra model remove-hidden-chain MODEL ID
@@ -149,7 +149,7 @@ mantra model remove-model-event MODEL ID
 mantra model add-model-event-register MODEL ID --initial X
 mantra model remove-model-event-register MODEL ID
 mantra model add-mixture MODEL ID --class C... --weights W,... [--fixed-weights]
-    --split PARAMETER=V1,V2,...
+    --split PARAMETER=[ID:]V1,[ID:]V2,...
 mantra model remove-mixture MODEL --keep CLASS
 mantra model rename MODEL --class C FROM TO
 mantra model relate MODEL ID same|factor|lt|le|gt|ge --dependent B... --source A... [--auxiliary D]
@@ -463,6 +463,22 @@ digest writes exactly the previewed package, and refuses if the model or the bat
 between. The batch file is the operations, replayable as a revision by `mantra project transform
 --op @FILE`; no text of the model is stored anywhere.
 
+## Names a builder makes
+
+An id carries no meaning in MANTRA (issue #507): nothing reads what a declaration is from how its id
+is spelled. An edit that creates a few declarations takes their names, and the diff it prints shows
+what it wrote.
+
+| Edit | What it names | Your names | Otherwise |
+| --- | --- | --- | --- |
+| `add-component --scaffold` | the individual parameter a slot reads | `--scaffold VMAX,vmax_of_subject=10:mg/h` | `VMAX_i` |
+| `add_peripheral` | the clearance's and the volume's individual parameters | `individuals: [a, b]` | `<id>_i` |
+| `add-mixture --split` | each class's parameter | `--split CL=quick:3,poor:5` | `CL_<class>` |
+| `add-iov-lumped` | each occasion's effect | `--effects first_visit,second_visit` | `<id>_OCC<k>` |
+| `add-trajectory` | the block of the curve's effects | `--block GROWTH` | `<curve>_IIV` |
+
+Where an edit makes several, name all of them or none; a list of another length is refused.
+
 ## The intent review
 
 `mantra model review MODEL` (`mantra.model-review/v1alpha2`,
@@ -478,6 +494,15 @@ JSON are two renderings of one projection; neither infers what the other does no
   (`endpoint CONC prediction.output via output CP`). The walk is transitive through individual
   parameters, outputs and networks and names a cycle. "unused" is said only when the walk
   classified every string of the package; otherwise the listing says it may be incomplete.
+- Each population parameter's value, and the scale a fit steps it on with its start there
+  (`CL = 4 [L/h] ... estimated on the log scale, from 1.386`), or the relation that determines it.
+  `mantra model coordinates MODEL` lists everything a fit would step, random effects' variances
+  included, each named as a request names it (`{"kind": "parameter", "id": "CL"}`, `{"kind":
+  "variance", "effect": "ETA_CL"}`), and the parameters it would not estimate with why.
+  `--held-request` reads the model as the fit would; `--trust-region-bounds` or `--search-request`
+  adds the limits that request resolves to, in the model's units and on the coordinate's scale, and
+  whether the start is inside them. It evaluates nothing and calls the fit's own resolver, so what it
+  refuses a fit refuses.
 - Each individual parameter's expression with its `mapping`, recognized only where the expression
   is exactly a named form (`exp(ETA) * CL` is `other`, not a guess).
 - Each block's level and each effect's **variance, labelled a variance**, with its standard

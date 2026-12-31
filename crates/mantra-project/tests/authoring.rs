@@ -71,6 +71,7 @@ fn manifest_files(dir: &Path) -> BTreeSet<String> {
 
 fn peripheral(q: f64) -> TransformOperation {
     TransformOperation::AddPeripheral {
+        individuals: None,
         clearance: NewParameter {
             id: "Q".into(),
             value: q,
