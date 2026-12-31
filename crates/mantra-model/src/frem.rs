@@ -296,40 +296,6 @@ impl CompiledFremBlock {
         coordinates
     }
 
-    /// Names of the chart coordinates: `frem_mean_<covariate>`, then
-    /// `frem_log_cholesky_<i>_<j>` in joint indices.
-    pub fn coordinate_labels(&self) -> Vec<String> {
-        let mut labels: Vec<String> = self
-            .free_means()
-            .iter()
-            .map(|&k| format!("frem_mean_{}", self.covariates[k].covariate.0))
-            .collect();
-        if let Some(categories) = &self.categories {
-            labels.extend(
-                self.free_shifts()
-                    .iter()
-                    .map(|&index| format!("frem_shift_{}", categories.shifts[index].parameter.0)),
-            );
-        }
-        for k in self.free_thresholds() {
-            let covariate = &self.covariates[k].covariate.0;
-            let count = self.covariates[k]
-                .ordinal
-                .as_ref()
-                .expect("ordinal")
-                .values
-                .len();
-            labels.push(format!("frem_threshold_{covariate}_1"));
-            labels.extend((2..=count).map(|t| format!("frem_threshold_log_gap_{covariate}_{t}")));
-        }
-        labels.extend(
-            self.factor_entries
-                .iter()
-                .map(|(i, j)| format!("frem_log_cholesky_{i}_{j}")),
-        );
-        labels
-    }
-
     /// This block at a chart point.
     pub fn at_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
         if coordinates.len() != self.coordinate_dimension() {
@@ -1009,8 +975,9 @@ impl ExecutableModelPlan {
     }
 
     pub fn frem_coordinate_labels(&self) -> Vec<String> {
-        self.frem()
-            .map_or_else(Vec::new, CompiledFremBlock::coordinate_labels)
+        crate::chart_coordinate::labels_of(
+            &self.chart_coordinates(&[crate::chart_coordinate::ChartBlock::Frem]),
+        )
     }
 
     /// This plan with the FREM block at a chart point: the covariate rows of the joint factor
@@ -1941,7 +1908,7 @@ mod tests {
         );
         assert_eq!(frem.coordinate_dimension(), 9);
         assert_eq!(
-            frem.coordinate_labels()[..3],
+            plan.frem_coordinate_labels()[..3],
             ["frem_mean_WT", "frem_mean_AGE", "frem_log_cholesky_3_0"]
         );
         // The plan's model is the authored one: a written fit is the FREM package.

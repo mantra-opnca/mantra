@@ -4,6 +4,7 @@ use mantra_types::math;
 mod affine_state;
 pub mod algebraic;
 pub mod binary_scale;
+pub mod chart_coordinate;
 pub mod clock_switches;
 pub mod clocks;
 mod individual_tape;
