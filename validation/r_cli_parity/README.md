@@ -66,8 +66,10 @@ those paths, `model` and `output`, differ by construction and are masked the sam
 package itself is compared byte for byte. `mantra commands` names its build (issue #465), whose
 `features` differ because the binary links the kernel compiler and the R library does not; the
 commit is compared. The R library is also built without `mantra dsl` (issue #503), so those commands
-are taken out of the binary's listing before the two are compared, and the case names them. The table names every masked key, and `verify_r_cli_parity.py` fails if a masked
-key is anything but a wall-clock time, a model case's two path keys or that one.
+are taken out of the binary's listing before the two are compared, and the case names them; `surface`,
+the digest of that listing, is masked with `features`. The table names every masked key, and
+`verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock time, a model case's two
+path keys or those two.
 
 `validation/r_cli_parity/fixtures/` holds what no other study commits, written by
 `generate_fixtures.py`:

@@ -2015,8 +2015,9 @@ parity_cases <- function() {
       # Issue #465: the build's optional features. The binary links the kernel compiler and the R
       # library does not, so this one key of the build record differs; the commit and tree do not.
       # Issue #503: the R library is built without `mantra dsl`, so the binary lists its leaves
-      # beside the ones both have. They are taken out of its listing and named in the result.
-      report = "stdout", volatile = "features", binary_only = "^dsl "),
+      # beside the ones both have. They are taken out of its listing and named in the result, and `surface`, the digest
+      # of the listing, differs with them.
+      report = "stdout", volatile = "^(features|surface)$", binary_only = "^dsl "),
     # Issue #427: the credited methods, one by name and the whole list as JSON.
     case("references", "references",
       function(out) mantra::mantra_references("npag"),

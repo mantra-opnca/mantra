@@ -99,9 +99,9 @@ def main():
             return True
         return key == "wall_seconds" or key.endswith("_wall_seconds")
 
-    claim("only wall-clock keys, a case's own output-path keys and the build's features are masked",
+    claim("only wall-clock keys, a case's own output-path keys and the build's features and surface are masked",
           all(wall_clock_key(case["command"], key) or key in own_path_keys(case["command"])
-              or (case["command"], key) == ("commands", "features")
+              or (case["command"] == "commands" and key in ("features", "surface"))
               for case in cases for key in case["volatile_keys_removed"]))
     claim("the only commands the binary has and R lacks are those of `mantra dsl`",
           all(case["command"] == "commands" and name.split(" ")[0] == "dsl"
