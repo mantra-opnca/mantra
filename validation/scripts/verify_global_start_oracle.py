@@ -275,7 +275,13 @@ def verify_gage(case):
     p_m = main_spec["mutation"]["per_gene_probability"]
     split = main_spec["crossover"]["split"]
     fixed_fraction = main_spec["crossover"]["kind"] == "fixed_fraction"
-    seeds = {s["seed"]["provenance"]["label"]: (s, [v["value"] for v in s["seed"]["values"]])
+
+    def seed_point(seed):
+        # Each value names its coordinate by target, on the chart; the point is in the box's order.
+        chart = {json.dumps(v["target"], sort_keys=True): v["value"]["chart"] for v in seed["values"]}
+        return [chart[json.dumps(c["target"], sort_keys=True)] for c in request["coordinates"]]
+
+    seeds = {s["seed"]["provenance"]["label"]: (s, seed_point(s["seed"]))
              for s in main_engineering.get("seeded_injection", [])}
     pilot_winners = []
     for run, steps in by_run.items():
@@ -523,8 +529,8 @@ def replay_ess(name, case, spec, archive, steps, worker):
     replay yields each time it has completed `worker["pause_at"]` iterations, with its reference
     set in `worker`, and goes on from what the exchange made of it."""
     b, proximity, stagnation = spec["refset_size"], spec["proximity"], spec["stagnation"]
-    low = np.array([c["range"]["absolute"][0] for c in case["request"]["coordinates"]], dtype=float)
-    high = np.array([c["range"]["absolute"][1] for c in case["request"]["coordinates"]], dtype=float)
+    low = np.array([c["range"]["chart"][0] for c in case["request"]["coordinates"]], dtype=float)
+    high = np.array([c["range"]["chart"][1] for c in case["request"]["coordinates"]], dtype=float)
     rows = sorted(archive, key=lambda r: r["id"])
     for row in rows:
         row["value"] = row["outcome"]["value"] if row["outcome"]["kind"] == "finite" else None

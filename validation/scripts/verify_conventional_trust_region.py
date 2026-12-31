@@ -25,6 +25,7 @@ from evidence_tier import add_mode_argument  # noqa: E402
 
 OBJECTIVE_AGREEMENT = 1e-4
 LABEL = "[trust_region=conventional]"
+BINDING_SIDE = "SIGMA_ADD (log scale)"
 STRUCTURES = {"single_level", "occasion", "group", "group_occasion", "group_chain"}
 
 
@@ -63,7 +64,8 @@ def check(root):
     if b["objective_above_unconstrained"] <= 0:
         failures.append("binding side: the held fit is not above rtr's optimum")
     lines = b["at_declared_bound"]
-    if len(lines) != 1 or not lines[0].startswith(f"estimate_at_declared_bound: {b['coordinate']} = "):
+    # The report's `coordinate` is a label, which nothing reads back; the line names the parameter (#507).
+    if len(lines) != 1 or not lines[0].startswith(f"estimate_at_declared_bound: {BINDING_SIDE} = "):
         failures.append(f"binding side: named {lines}")
 
     digests = {entry["sha256"] for entry in population["thread_invariance"]}
