@@ -212,7 +212,7 @@ fn run(optimizer: OptimizerKind, plan: &ExecutableModelPlan, threads: usize) -> 
 }
 
 /// What a held result says that the other does not, or a hash of it.
-const OWN: [&str; 11] = [
+const OWN: [&str; 12] = [
     "held",
     "held_zero_form",
     "wall_seconds",
@@ -221,6 +221,7 @@ const OWN: [&str; 11] = [
     "structure",
     "individual_parameters",
     "variability",
+    "unavailable_variability",
     // The header's identities: the held block is listed apart.
     "active",
     "bounded_variability",

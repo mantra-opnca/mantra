@@ -324,6 +324,9 @@ pub struct PopulationDiagnostics {
     pub unavailable_residuals: Vec<UnavailableResidual>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variability: Vec<crate::variability::ParameterVariabilityDiagnostic>,
+    /// Effects whose spread on a parameter's natural scale is not reported, and why (issue #508).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable_variability: Vec<crate::effect_variability::UnavailableParameterVariability>,
     /// Occasion-level kappa shrinkage/EBE diagnostics (issue #52 Stage 4). `None` means the model
     /// has no occasion-level block at all — structurally inapplicable, not "computed and empty."
     /// `Some(report)` with an empty inner `report.kappa_shrinkage` means an occasion block exists
@@ -1650,7 +1653,10 @@ pub fn compute_population_diagnostics(
         residual_definitions: Some(RESIDUAL_DEFINITIONS.into()),
     };
 
-    let variability = extract_parameter_variabilities(model);
+    let crate::effect_variability::ParameterVariabilities {
+        reported: variability,
+        unavailable: unavailable_variability,
+    } = crate::effect_variability::extract_parameter_variabilities(model);
 
     let iov_lumped_groups = model
         .iov_lumped
@@ -1679,6 +1685,7 @@ pub fn compute_population_diagnostics(
         provenance,
         unavailable_residuals: notes.into_report(),
         variability,
+        unavailable_variability,
         kappa_shrinkage: None,
         kappa_group_shrinkage: None,
         eta_level_diagnostics_computed: true,
@@ -1777,6 +1784,7 @@ pub fn compute_population_diagnostics_for_occasion_block(
         provenance,
         unavailable_residuals: Vec::new(),
         variability: Vec::new(),
+        unavailable_variability: Vec::new(),
         kappa_shrinkage: Some(report),
         // This function only ever runs on a model with no group-level block (the CLI's own
         // dispatch routes a group-bearing occasion model to
@@ -1913,6 +1921,7 @@ pub fn compute_population_diagnostics_for_group_block(
         provenance,
         unavailable_residuals: Vec::new(),
         variability: Vec::new(),
+        unavailable_variability: Vec::new(),
         kappa_shrinkage: None,
         kappa_group_shrinkage: Some(report),
         eta_level_diagnostics_computed: false,
@@ -2212,6 +2221,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         provenance,
         unavailable_residuals: Vec::new(),
         variability: Vec::new(),
+        unavailable_variability: Vec::new(),
         kappa_shrinkage: Some(occasion_report),
         kappa_group_shrinkage: Some(group_report),
         eta_level_diagnostics_computed: false,
@@ -2236,199 +2246,6 @@ fn group_informativeness(
         crate::group_diagnostics::GroupInformativeness::DirectlyObserved
     } else {
         crate::group_diagnostics::GroupInformativeness::StructurallyNonInformative
-    }
-}
-
-#[allow(clippy::needless_range_loop)]
-pub fn extract_parameter_variabilities(
-    model: &mantra_model::ExecutableModelPlan,
-) -> Vec<crate::variability::ParameterVariabilityDiagnostic> {
-    let mut diagnostics = Vec::new();
-    let q = model.eta_dimension();
-    let omega = &model.omega;
-
-    let param_map: std::collections::BTreeMap<String, &mantra_model::PopulationParameter> = model
-        .model
-        .parameters
-        .iter()
-        .map(|p| (p.id.0.clone(), p))
-        .collect();
-
-    // Every declared random-effect transform's shape-parameter values, looked up by fixed-id --
-    // shared across every eta below rather than rebuilt per-eta, since
-    // `evaluate_random_effect_transform_value` only reads the ids a given transform references.
-    let fixed_values: std::collections::BTreeMap<mantra_types::SemanticId, f64> = model
-        .model
-        .parameters
-        .iter()
-        .map(|p| (p.id.clone(), p.value))
-        .collect();
-
-    for k in 0..q {
-        let eta_id = &model.eta_ids[k].0;
-        let omega_sd = omega[k][k].sqrt();
-
-        // A `bounded_variability` declaration (issue #109) states the eta-to-parameter link
-        // directly: the declared parameter's expression is a bare `fixed(population)` leaf, so the
-        // expression scan below would find no eta in it.
-        let mut matched_param = model
-            .model
-            .bounded_variability
-            .iter()
-            .find(|declaration| declaration.effects.iter().any(|e| &e.0 == eta_id))
-            .and_then(|declaration| {
-                let target = model
-                    .model
-                    .individual_parameters
-                    .iter()
-                    .find(|ip| ip.id == declaration.parameter)?;
-                match &target.expression {
-                    mantra_model::Expression::Fixed { id } => param_map.get(&id.0).copied(),
-                    _ => None,
-                }
-            });
-        for ip in &model.model.individual_parameters {
-            if matched_param.is_some() {
-                break;
-            }
-            let mut fixed_ids = Vec::new();
-            let mut random_ids = Vec::new();
-            collect_expression_ids(&ip.expression, &mut fixed_ids, &mut random_ids);
-            if random_ids.iter().any(|r| &r.0 == eta_id) {
-                for f in fixed_ids {
-                    if let Some(&p) = param_map.get(&f.0) {
-                        matched_param = Some(p);
-                        break;
-                    }
-                }
-            }
-            if matched_param.is_some() {
-                break;
-            }
-        }
-
-        if matched_param.is_none() {
-            let stripped = eta_id.strip_prefix("ETA_").unwrap_or(eta_id.as_str());
-            if let Some(&p) = param_map.get(stripped) {
-                matched_param = Some(p);
-            }
-        }
-
-        let declared_transform = model
-            .random_effect_transforms
-            .iter()
-            .find(|t| &t.effect.0 == eta_id)
-            .map(|t| (&t.transform, &fixed_values));
-
-        if let Some(param) = matched_param {
-            if let Ok(diag) = crate::variability::compute_parameter_variability(
-                &param.id.0,
-                eta_id,
-                &param.domain,
-                param.value,
-                omega_sd,
-                32,
-                declared_transform,
-            ) {
-                diagnostics.push(diag);
-            }
-        } else if let Ok(diag) = crate::variability::compute_parameter_variability(
-            eta_id,
-            eta_id,
-            &mantra_model::ParameterDomain::Positive,
-            1.0,
-            omega_sd,
-            32,
-            declared_transform,
-        ) {
-            diagnostics.push(diag);
-        }
-    }
-    diagnostics
-}
-
-fn collect_expression_ids(
-    expr: &mantra_model::Expression,
-    fixed: &mut Vec<mantra_types::SemanticId>,
-    random: &mut Vec<mantra_types::SemanticId>,
-) {
-    use mantra_model::Expression::*;
-    match expr {
-        Fixed { id } => fixed.push(id.clone()),
-        RandomEffect { id } => random.push(id.clone()),
-        LinearAlgebra(la) => {
-            for child in la.children() {
-                collect_expression_ids(child, fixed, random);
-            }
-        }
-        // A network's inputs, not its weights: a weight is no individual parameter's typical
-        // value (issue #56).
-        Network(call) => {
-            for child in call.children() {
-                collect_expression_ids(child, fixed, random);
-            }
-        }
-        Add { args } | Multiply { args } | Logsumexp { args } => {
-            for a in args {
-                collect_expression_ids(a, fixed, random);
-            }
-        }
-        Select {
-            lhs,
-            rhs,
-            then,
-            otherwise,
-            ..
-        } => {
-            for child in [lhs, rhs, then, otherwise] {
-                collect_expression_ids(child, fixed, random);
-            }
-        }
-        Subtract { left, right }
-        | Divide {
-            numerator: left,
-            denominator: right,
-        }
-        | Pow {
-            base: left,
-            exponent: right,
-        }
-        | Min { left, right }
-        | Max { left, right }
-        | Lbeta { left, right } => {
-            collect_expression_ids(left, fixed, random);
-            collect_expression_ids(right, fixed, random);
-        }
-        Exp { arg }
-        | Log { arg }
-        | Sin { arg }
-        | Cos { arg }
-        | Tan { arg }
-        | Asin { arg }
-        | Acos { arg }
-        | Atan { arg }
-        | Sinh { arg }
-        | Cosh { arg }
-        | Tanh { arg }
-        | Asinh { arg }
-        | Acosh { arg }
-        | Atanh { arg }
-        | Logit { arg }
-        | Expit { arg }
-        | Lgamma { arg }
-        | Digamma { arg }
-        | Log1p { arg }
-        | Expm1 { arg }
-        | Erf { arg }
-        | LogNdtr { arg }
-        | Sqrt { arg }
-        | Abs { arg }
-        | Negate { arg }
-        | Softplus { arg }
-        | Relu { arg } => {
-            collect_expression_ids(arg, fixed, random);
-        }
-        _ => {}
     }
 }
 

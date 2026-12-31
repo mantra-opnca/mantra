@@ -87,13 +87,57 @@ pub struct VariabilityProvenance {
     pub literature_reference: String,
 }
 
-/// Comprehensive variability diagnostic for an individual random effect and its associated structural parameter.
+impl VariabilityProvenance {
+    pub(crate) fn by_quadrature(chart: &str, nodes: usize) -> Self {
+        Self {
+            chart: chart.into(),
+            quadrature_method: "Gauss-Hermite (Golub-Welsch)".into(),
+            quadrature_nodes: nodes,
+            literature_reference:
+                "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2".into(),
+        }
+    }
+}
+
+/// `100 sd / |center|`, or not a number (written `null`) where the center is zero and a
+/// coefficient of variation has no meaning.
+pub(crate) fn percent_of(sd: f64, center: f64) -> f64 {
+    if center.abs() > 1e-12 {
+        100.0 * (sd / center.abs())
+    } else {
+        f64::NAN
+    }
+}
+
+/// What a row's law is read from (issue #508).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VariabilityBasis {
+    /// A `bounded_variability` declaration: the population parameter on its declared chart.
+    DeclaredChart,
+    /// The individual parameter was proved to be the population parameter with the effect added on
+    /// its chart; covariate terms are at zero.
+    PopulationParameterChart,
+    /// The individual parameter's own expression, every other effect at zero.
+    IndividualParameterExpression,
+}
+
+/// The natural-scale spread one random effect gives one parameter.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ParameterVariabilityDiagnostic {
+    /// The parameter whose law this is: a population parameter, or under
+    /// `individual_parameter_expression` the individual parameter itself.
     pub parameter_id: String,
     pub eta_id: String,
-    pub domain: ParameterDomain,
+    /// The individual parameter that reads the effect; absent from an earlier report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub individual_parameter: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basis: Option<VariabilityBasis>,
+    /// The population parameter's domain; an individual parameter's own expression has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<ParameterDomain>,
     pub typical_value: f64,
     pub omega: f64,
     // A moment that overflows at a large Omega is not finite, which JSON writes as `null`: read
@@ -171,11 +215,7 @@ pub fn compute_parameter_variability(
 
     let variance = (mean_sq - mean * mean).max(0.0);
     let standard_deviation = variance.sqrt();
-    let conventional_integration_cv_percent = if mean > 1e-12 {
-        100.0 * (standard_deviation / mean)
-    } else {
-        0.0
-    };
+    let conventional_integration_cv_percent = percent_of(standard_deviation, mean);
 
     // 2. Linearized delta-method CV% at typical value. The declared transform's local slope at
     // the raw latent's mode (z=0) replaces plain `omega` as the effective raw-coordinate
@@ -190,27 +230,19 @@ pub fn compute_parameter_variability(
         omega
     };
     let (d1, _, _, _) = domain.coordinate_derivatives(typical_value);
-    let conventional_delta_cv_percent = if typical_value.abs() > 1e-12 {
-        100.0 * (d1.abs() * effective_omega.abs() / typical_value.abs())
-    } else {
-        0.0
-    };
+    let conventional_delta_cv_percent = percent_of(d1.abs() * effective_omega.abs(), typical_value);
 
     // 3. Intrinsic Riemannian dispersion (scale- and transformation-invariant)
     let intrinsic_riemannian_dispersion = omega;
 
-    let provenance = VariabilityProvenance {
-        chart: domain.chart_name().into(),
-        quadrature_method: "Gauss-Hermite (Golub-Welsch)".into(),
-        quadrature_nodes: rule.nodes.len(),
-        literature_reference: "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
-            .into(),
-    };
+    let provenance = VariabilityProvenance::by_quadrature(domain.chart_name(), rule.nodes.len());
 
     Ok(ParameterVariabilityDiagnostic {
         parameter_id: parameter_id.into(),
         eta_id: eta_id.into(),
-        domain: *domain,
+        individual_parameter: None,
+        basis: None,
+        domain: Some(*domain),
         typical_value,
         omega,
         intrinsic_riemannian_dispersion,

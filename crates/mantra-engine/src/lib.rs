@@ -22,6 +22,7 @@ pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
 pub mod dose_route;
+pub mod effect_variability;
 pub mod eval_counts;
 #[cfg(test)]
 #[path = "../../support/evidence_provenance.rs"]
@@ -171,7 +172,7 @@ pub use simulate::{
 pub use variability::{
     compute_iov_variance_decomposition, compute_parameter_variability, evaluate_shash_diagnostics,
     GaussHermiteRule, IovVarianceDecomposition, ParameterVariabilityDiagnostic, ShashDecisionTest,
-    ShashEbeDiagnostic, ShashOptimizationStatus, VariabilityProvenance,
+    ShashEbeDiagnostic, ShashOptimizationStatus, VariabilityBasis, VariabilityProvenance,
 };
 
 pub mod custom_likelihood;
