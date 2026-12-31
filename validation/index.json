@@ -366,6 +366,12 @@
     "runs": "`just validation` (`mantra diagnostics` with 100 NPDE replicates, `diagnostics_independent_oracle_validation`, `verify_diagnostics_oracle.py`, `generalized_residuals_evidence`, plots)"
   },
   {
+    "dir": "diagnostics_capabilities",
+    "evidence": "What `mantra diagnostics`, `information`, `uncertainty`, `simulate`, `vpc`, `outputs`, `metrics` and `explore` give for each kind of model (issue #512): every one run on a model per structure, likelihood family and feature pair, with what a diagnostics report leaves out and the text of each refusal; generated, and failing on a model with no diagnostics report or a refusal that gives no reason.",
+    "tier": "tests",
+    "runs": "`crates/mantra-cli/tests/diagnostics_capabilities.rs` (`just check-heavy`)"
+  },
+  {
     "dir": "differential_classes",
     "evidence": "Research spikes (issue #22): index-1 DAEs by nested elimination against Radau and closed forms, with the SBML algebraic-rule classes; a 1D reaction-diffusion PDE lowered to `generic_ode` against series solutions; constant-lag DDEs by the method of steps against closed forms and RK4; affine constant-diffusion SDEs, Euler-Maruyama orders and the exact Kalman law against the joint Gaussian.",
     "tier": "on demand",
