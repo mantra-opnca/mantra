@@ -2339,11 +2339,11 @@
    "seconds": 45.8
   },
   "structured-optimizers": {
-   "head": "f1dfe50ac80db43bca92aedb51a93a8bb6949974",
+   "head": "a412a525018bbe57bff527d773ef05e8faba32c4",
    "reports": [
     "validation/structured_optimizers/reports/structured_optimizers.json"
    ],
-   "seconds": 333.7
+   "seconds": 1975.1
   },
   "surface-browser": {
    "head": "9b9b9d7da3b40214b3b40becad3a4622c5733152",

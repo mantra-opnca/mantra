@@ -199,7 +199,7 @@ def main():
              f"{report['max_iterations']} iterations, objective agreement {report['objective_agreement']:g} nats.")
     own = [row for case in report["cases"] for row in case["rows"]
            if not reaches(row, report) and ends_at_its_own_point(row, report)]
-    joint = (f"{len(own)} more, all `{JOINT}`, converge at that method's own stationary point, at most "
+    joint = (f"`{JOINT}` converges at its own stationary point on {len(own)} more, at most "
              f"{max(row['objective_gap'] for row in own):.1e} nats above; " if own else "")
     outcome = (f"**{reached} of {total}** optimizer-structure pairs reach `rtr`'s optimum; {joint}the other "
                f"{total - reached - len(own)} stop short of it and none of them reports convergence.{refusals(refused)}")

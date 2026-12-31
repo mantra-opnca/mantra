@@ -13,7 +13,7 @@
           "objective": 60.109662817402956,
           "objective_gap": 0.0,
           "optimizer": "rtr",
-          "wall_seconds": 0.130818459
+          "wall_seconds": 0.136519083
         },
         {
           "collapsed_variances": [],
@@ -26,11 +26,11 @@
           "objective": 60.10966283190887,
           "objective_gap": 1.4505914691653743e-8,
           "optimizer": "natural-gradient",
-          "wall_seconds": 3.131546291
+          "wall_seconds": 3.328591458
         },
         {
           "collapsed_variances": [
-            "collapsed_variance_reopened: the line search had carried pi_log_cholesky_0_0 to where its log chart is flat and its gradient test passed there, but the objective is lower with it raised (61.047015 to 60.556076), so the fit went on from there (issue #494)"
+            "collapsed_variance_reopened: the line search had carried the variance of KAPPA_CL (log standard deviation) to where its log chart is flat and its gradient test passed there, but the objective is lower with it raised (61.047015 to 60.556076), so the fit went on from there (issue #494)"
           ],
           "converged": false,
           "final_gradient_norm": 0.0016167342734940175,
@@ -41,7 +41,7 @@
           "objective": 60.10966285647217,
           "objective_gap": 3.906921364205118e-8,
           "optimizer": "fisher",
-          "wall_seconds": 3.399459541
+          "wall_seconds": 3.613195792
         },
         {
           "collapsed_variances": [],
@@ -54,7 +54,7 @@
           "objective": 60.109860211825605,
           "objective_gap": 0.0001973944226492108,
           "optimizer": "euclidean",
-          "wall_seconds": 6.152373625
+          "wall_seconds": 6.565728541
         },
         {
           "collapsed_variances": [],
@@ -67,7 +67,7 @@
           "objective": 60.1096628174045,
           "objective_gap": 1.5418777365994174e-12,
           "optimizer": "bfgs",
-          "wall_seconds": 0.159568916
+          "wall_seconds": 0.167943167
         },
         {
           "collapsed_variances": [],
@@ -80,7 +80,7 @@
           "objective": 60.10966281740956,
           "objective_gap": 6.600942015211331e-12,
           "optimizer": "lbfgs",
-          "wall_seconds": 0.150178334
+          "wall_seconds": 0.162333916
         },
         {
           "collapsed_variances": [
@@ -95,7 +95,20 @@
           "objective": 60.109667366198074,
           "objective_gap": 4.548795118353155e-6,
           "optimizer": "rbfgs",
-          "wall_seconds": 0.140149916
+          "wall_seconds": 0.149468084
+        },
+        {
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 0.00006214372773674362,
+          "iterations": 16,
+          "largest_chart_coordinate": "IOV_CL[0]",
+          "largest_chart_difference": 0.003612541798310609,
+          "listed": true,
+          "objective": 60.10967587881933,
+          "objective_gap": 0.000013061416375137469,
+          "optimizer": "joint-simultaneous",
+          "wall_seconds": 0.035268417
         },
         {
           "collapsed_variances": [],
@@ -108,7 +121,7 @@
           "objective": 60.10966281740898,
           "objective_gap": 6.0254023992456496e-12,
           "optimizer": "gage",
-          "wall_seconds": 0.124700833
+          "wall_seconds": 0.13191325
         },
         {
           "collapsed_variances": [],
@@ -121,7 +134,7 @@
           "objective": 60.1096628174057,
           "objective_gap": 2.7426949600339867e-12,
           "optimizer": "cma-es",
-          "wall_seconds": 0.089670292
+          "wall_seconds": 0.095618625
         },
         {
           "collapsed_variances": [],
@@ -134,21 +147,20 @@
           "objective": 60.10966281740295,
           "objective_gap": -7.105427357601002e-15,
           "optimizer": "multistart",
-          "wall_seconds": 0.368295667
+          "wall_seconds": 0.411284042
         },
         {
-          "converged": false,
-          "error": "unsupported feature: group-lasso fits single-level plans only; this plan is occasion-level: its penalized step follows the single-level Laplace objective's gradient over independent subjects under one covariance block (issue #368). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
-          "optimizer": "group-lasso",
-          "wall_seconds": 2.125e-6
-        },
-        {
-          "converged": false,
-          "error": "unsupported feature: ess fits single-level plans only; this plan is occasion-level: the local fits inside its search run on the single-level route only (issue #418). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 5.06535849987964e-6,
+          "iterations": 16,
+          "largest_chart_coordinate": "IOV_CL[0]",
+          "largest_chart_difference": 2.6364739227346945e-6,
+          "listed": true,
+          "objective": 60.109662817425665,
+          "objective_gap": 2.2708945834892802e-11,
           "optimizer": "ess",
-          "wall_seconds": 2.791e-6
+          "wall_seconds": 0.095007166
         }
       ],
       "structure": "occasion"
@@ -166,7 +178,7 @@
           "objective": 44.95999766824396,
           "objective_gap": 0.0,
           "optimizer": "rtr",
-          "wall_seconds": 0.065712084
+          "wall_seconds": 0.066252042
         },
         {
           "collapsed_variances": [],
@@ -179,7 +191,7 @@
           "objective": 44.96047712524347,
           "objective_gap": 0.00047945699951412735,
           "optimizer": "natural-gradient",
-          "wall_seconds": 3.568221417
+          "wall_seconds": 4.186853292
         },
         {
           "collapsed_variances": [],
@@ -192,7 +204,7 @@
           "objective": 44.96046978435368,
           "objective_gap": 0.00047211610971942264,
           "optimizer": "fisher",
-          "wall_seconds": 3.611491375
+          "wall_seconds": 3.791760792
         },
         {
           "collapsed_variances": [],
@@ -205,7 +217,7 @@
           "objective": 44.96029488380478,
           "objective_gap": 0.0002972155608205185,
           "optimizer": "euclidean",
-          "wall_seconds": 33.307526
+          "wall_seconds": 38.199943042
         },
         {
           "collapsed_variances": [],
@@ -218,7 +230,7 @@
           "objective": 44.95999766826256,
           "objective_gap": 1.8602008822199423e-11,
           "optimizer": "bfgs",
-          "wall_seconds": 0.193967041
+          "wall_seconds": 0.288019208
         },
         {
           "collapsed_variances": [],
@@ -231,7 +243,7 @@
           "objective": 44.959997668294776,
           "objective_gap": 5.0818016461562365e-11,
           "optimizer": "lbfgs",
-          "wall_seconds": 0.220483125
+          "wall_seconds": 0.376341416
         },
         {
           "collapsed_variances": [],
@@ -244,7 +256,20 @@
           "objective": 44.95999766969982,
           "objective_gap": 1.4558594330082997e-9,
           "optimizer": "rbfgs",
-          "wall_seconds": 0.115749833
+          "wall_seconds": 0.259240708
+        },
+        {
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 0.0007697293601683108,
+          "iterations": 11,
+          "largest_chart_coordinate": "IIV_CL[0]",
+          "largest_chart_difference": 0.00209389069554744,
+          "listed": true,
+          "objective": 44.960033488344486,
+          "objective_gap": 0.000035820100528383136,
+          "optimizer": "joint-simultaneous",
+          "wall_seconds": 0.064089084
         },
         {
           "collapsed_variances": [],
@@ -257,7 +282,7 @@
           "objective": 44.95999766823664,
           "objective_gap": -7.318590178329032e-12,
           "optimizer": "gage",
-          "wall_seconds": 0.071851708
+          "wall_seconds": 0.137463708
         },
         {
           "collapsed_variances": [],
@@ -270,7 +295,7 @@
           "objective": 44.959997668237676,
           "objective_gap": -6.281197784119286e-12,
           "optimizer": "cma-es",
-          "wall_seconds": 0.066626833
+          "wall_seconds": 0.072118375
         },
         {
           "collapsed_variances": [],
@@ -283,21 +308,20 @@
           "objective": 44.95999766823704,
           "objective_gap": -6.920686246303376e-12,
           "optimizer": "multistart",
-          "wall_seconds": 0.253944917
+          "wall_seconds": 0.438216375
         },
         {
-          "converged": false,
-          "error": "unsupported feature: group-lasso fits single-level plans only; this plan is group-level: its penalized step follows the single-level Laplace objective's gradient over independent subjects under one covariance block (issue #368). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
-          "optimizer": "group-lasso",
-          "wall_seconds": 1.917e-6
-        },
-        {
-          "converged": false,
-          "error": "unsupported feature: ess fits single-level plans only; this plan is group-level: the local fits inside its search run on the single-level route only (issue #418). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 1.786549313114845e-9,
+          "iterations": 9,
+          "largest_chart_coordinate": "IOG_STUDY[0]",
+          "largest_chart_difference": 2.1806987937633693e-8,
+          "listed": true,
+          "objective": 44.959997668236745,
+          "objective_gap": -7.212008767965017e-12,
           "optimizer": "ess",
-          "wall_seconds": 1.791e-6
+          "wall_seconds": 0.126206292
         }
       ],
       "structure": "group"
@@ -315,7 +339,7 @@
           "objective": 47.35466290858837,
           "objective_gap": 0.0,
           "optimizer": "rtr",
-          "wall_seconds": 0.11610625
+          "wall_seconds": 0.173030083
         },
         {
           "collapsed_variances": [],
@@ -328,7 +352,7 @@
           "objective": 47.356878055927645,
           "objective_gap": 0.0022151473392781895,
           "optimizer": "natural-gradient",
-          "wall_seconds": 6.669462833
+          "wall_seconds": 8.180686
         },
         {
           "collapsed_variances": [],
@@ -341,7 +365,7 @@
           "objective": 47.35678180340367,
           "objective_gap": 0.0021188948153039178,
           "optimizer": "fisher",
-          "wall_seconds": 6.651585042
+          "wall_seconds": 6.765939167
         },
         {
           "collapsed_variances": [],
@@ -354,7 +378,7 @@
           "objective": 47.37607720953682,
           "objective_gap": 0.021414300948450204,
           "optimizer": "euclidean",
-          "wall_seconds": 58.229130166
+          "wall_seconds": 59.889870791999996
         },
         {
           "collapsed_variances": [],
@@ -367,7 +391,7 @@
           "objective": 47.35466291010579,
           "objective_gap": 1.5174208556345548e-9,
           "optimizer": "bfgs",
-          "wall_seconds": 0.439928
+          "wall_seconds": 0.457978917
         },
         {
           "collapsed_variances": [],
@@ -380,7 +404,7 @@
           "objective": 47.354662911658366,
           "objective_gap": 3.0699993658345193e-9,
           "optimizer": "lbfgs",
-          "wall_seconds": 0.388091292
+          "wall_seconds": 0.39864925
         },
         {
           "collapsed_variances": [
@@ -395,7 +419,20 @@
           "objective": 47.35466295498118,
           "objective_gap": 4.639281314666732e-8,
           "optimizer": "rbfgs",
-          "wall_seconds": 0.381252
+          "wall_seconds": 0.374168417
+        },
+        {
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 0.0006821387315344752,
+          "iterations": 12,
+          "largest_chart_coordinate": "IOV_CL[0]",
+          "largest_chart_difference": 0.0031942973341267944,
+          "listed": true,
+          "objective": 47.354672091436356,
+          "objective_gap": 9.182847989563925e-6,
+          "optimizer": "joint-simultaneous",
+          "wall_seconds": 0.046295667
         },
         {
           "collapsed_variances": [],
@@ -408,7 +445,7 @@
           "objective": 47.354662908588935,
           "objective_gap": 5.684341886080801e-13,
           "optimizer": "gage",
-          "wall_seconds": 0.187070916
+          "wall_seconds": 0.187529041
         },
         {
           "collapsed_variances": [],
@@ -421,7 +458,7 @@
           "objective": 47.35466290858673,
           "objective_gap": -1.6342482922482304e-12,
           "optimizer": "cma-es",
-          "wall_seconds": 0.256291167
+          "wall_seconds": 0.263310834
         },
         {
           "collapsed_variances": [],
@@ -434,21 +471,20 @@
           "objective": 47.35466290858329,
           "objective_gap": -5.073275133327115e-12,
           "optimizer": "multistart",
-          "wall_seconds": 0.526149542
+          "wall_seconds": 0.522257875
         },
         {
-          "converged": false,
-          "error": "unsupported feature: group-lasso fits single-level plans only; this plan is group- and occasion-level: its penalized step follows the single-level Laplace objective's gradient over independent subjects under one covariance block (issue #368). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
-          "optimizer": "group-lasso",
-          "wall_seconds": 2.375e-6
-        },
-        {
-          "converged": false,
-          "error": "unsupported feature: ess fits single-level plans only; this plan is group- and occasion-level: the local fits inside its search run on the single-level route only (issue #418). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 4.707474161649395e-6,
+          "iterations": 10,
+          "largest_chart_coordinate": "IOV_CL[0]",
+          "largest_chart_difference": 3.041334002418239e-7,
+          "listed": true,
+          "objective": 47.35466290858332,
+          "objective_gap": -5.044853423896711e-12,
           "optimizer": "ess",
-          "wall_seconds": 3.666e-6
+          "wall_seconds": 0.180518917
         }
       ],
       "structure": "group_occasion"
@@ -466,7 +502,7 @@
           "objective": 74.5144244716971,
           "objective_gap": 0.0,
           "optimizer": "rtr",
-          "wall_seconds": 0.154019167
+          "wall_seconds": 0.164350042
         },
         {
           "collapsed_variances": [],
@@ -479,7 +515,7 @@
           "objective": 74.90207188245844,
           "objective_gap": 0.3876474107613461,
           "optimizer": "natural-gradient",
-          "wall_seconds": 6.943512333
+          "wall_seconds": 7.047318333
         },
         {
           "collapsed_variances": [],
@@ -492,7 +528,7 @@
           "objective": 74.52951558361522,
           "objective_gap": 0.015091111918124511,
           "optimizer": "fisher",
-          "wall_seconds": 6.895129958
+          "wall_seconds": 7.008248292
         },
         {
           "collapsed_variances": [],
@@ -505,7 +541,7 @@
           "objective": 74.59979193164087,
           "objective_gap": 0.08536745994376815,
           "optimizer": "euclidean",
-          "wall_seconds": 59.654224083
+          "wall_seconds": 75.034316375
         },
         {
           "collapsed_variances": [],
@@ -518,7 +554,7 @@
           "objective": 74.51442447170089,
           "objective_gap": 3.794298208958935e-12,
           "optimizer": "bfgs",
-          "wall_seconds": 0.579759667
+          "wall_seconds": 0.590534583
         },
         {
           "collapsed_variances": [],
@@ -531,7 +567,7 @@
           "objective": 74.51442447270371,
           "objective_gap": 1.0066116828966187e-9,
           "optimizer": "lbfgs",
-          "wall_seconds": 0.561804958
+          "wall_seconds": 0.571825208
         },
         {
           "collapsed_variances": [],
@@ -544,7 +580,20 @@
           "objective": 74.5144244801632,
           "objective_gap": 8.466102485726879e-9,
           "optimizer": "rbfgs",
-          "wall_seconds": 0.249593375
+          "wall_seconds": 0.435104667
+        },
+        {
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 6.563843065164847e-6,
+          "iterations": 21,
+          "largest_chart_coordinate": "IIV_CL[0]",
+          "largest_chart_difference": 0.017800429805604256,
+          "listed": true,
+          "objective": 74.51584400019985,
+          "objective_gap": 0.0014195285027511773,
+          "optimizer": "joint-simultaneous",
+          "wall_seconds": 0.130134291
         },
         {
           "collapsed_variances": [],
@@ -557,7 +606,7 @@
           "objective": 74.51442447173872,
           "objective_gap": 4.162359346082667e-11,
           "optimizer": "gage",
-          "wall_seconds": 0.180394375
+          "wall_seconds": 0.290937334
         },
         {
           "collapsed_variances": [],
@@ -570,7 +619,7 @@
           "objective": 74.51442447169939,
           "objective_gap": 2.2879476091475226e-12,
           "optimizer": "cma-es",
-          "wall_seconds": 0.17837
+          "wall_seconds": 0.189830417
         },
         {
           "collapsed_variances": [],
@@ -583,27 +632,26 @@
           "objective": 74.51442447169711,
           "objective_gap": 1.4210854715202004e-14,
           "optimizer": "multistart",
-          "wall_seconds": 0.707530541
+          "wall_seconds": 1.313845792
         },
         {
-          "converged": false,
-          "error": "unsupported feature: group-lasso fits single-level plans only; this plan is group-chain: its penalized step follows the single-level Laplace objective's gradient over independent subjects under one covariance block (issue #368). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
-          "optimizer": "group-lasso",
-          "wall_seconds": 3.125e-6
-        },
-        {
-          "converged": false,
-          "error": "unsupported feature: ess fits single-level plans only; this plan is group-chain: the local fits inside its search run on the single-level route only (issue #418). The optimizers that fit it: natural-gradient, fisher, euclidean, bfgs, lbfgs, rbfgs, rtr, gage, cma-es, multistart (issue #314)",
-          "listed": false,
+          "collapsed_variances": [],
+          "converged": true,
+          "final_gradient_norm": 3.828071001543994e-6,
+          "iterations": 13,
+          "largest_chart_coordinate": "IOG_SITE[0]",
+          "largest_chart_difference": 2.37980168904528e-7,
+          "listed": true,
+          "objective": 74.51442447169678,
+          "objective_gap": -3.126388037344441e-13,
           "optimizer": "ess",
-          "wall_seconds": 3.5e-6
+          "wall_seconds": 0.231238625
         }
       ],
       "structure": "group_chain"
     }
   ],
-  "head": "e3c36d9ea37d22bfde805c647e0935ba38d87807",
+  "head": "a412a525018bbe57bff527d773ef05e8faba32c4",
   "issue": 314,
   "max_iterations": 600,
   "objective_agreement": 0.0001,
