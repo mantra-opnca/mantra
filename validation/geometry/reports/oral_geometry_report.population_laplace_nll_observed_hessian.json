@@ -108,6 +108,67 @@
       "value": -0.916290731874155
     }
   ],
+  "coordinate_targets": [
+    {
+      "kind": "parameter",
+      "id": "CL"
+    },
+    {
+      "kind": "parameter",
+      "id": "V"
+    },
+    {
+      "kind": "parameter",
+      "id": "Ka"
+    },
+    {
+      "kind": "parameter",
+      "id": "SIGMA_ADD"
+    },
+    {
+      "kind": "parameter",
+      "id": "SIGMA_PROP"
+    },
+    {
+      "kind": "variance",
+      "effect": "ETA_CL"
+    },
+    {
+      "kind": "covariance_factor",
+      "effects": [
+        "ETA_V",
+        "ETA_CL"
+      ]
+    },
+    {
+      "kind": "covariance_factor",
+      "effects": [
+        "ETA_V",
+        "ETA_V"
+      ]
+    },
+    {
+      "kind": "covariance_factor",
+      "effects": [
+        "ETA_KA",
+        "ETA_CL"
+      ]
+    },
+    {
+      "kind": "covariance_factor",
+      "effects": [
+        "ETA_KA",
+        "ETA_V"
+      ]
+    },
+    {
+      "kind": "covariance_factor",
+      "effects": [
+        "ETA_KA",
+        "ETA_KA"
+      ]
+    }
+  ],
   "information": {
     "kind": "population_laplace_nll_observed_hessian",
     "parameters": [

@@ -84,6 +84,20 @@
       "value": 3.912023005428146
     }
   ],
+  "coordinate_targets": [
+    {
+      "kind": "parameter",
+      "id": "VMAX"
+    },
+    {
+      "kind": "parameter",
+      "id": "KM"
+    },
+    {
+      "kind": "parameter",
+      "id": "V"
+    }
+  ],
   "information": {
     "kind": "individual_expected_fim_at_eta_zero",
     "parameters": [

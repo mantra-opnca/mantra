@@ -76,6 +76,20 @@
       "value": 0.1823215567939546
     }
   ],
+  "coordinate_targets": [
+    {
+      "kind": "parameter",
+      "id": "CL"
+    },
+    {
+      "kind": "parameter",
+      "id": "V"
+    },
+    {
+      "kind": "parameter",
+      "id": "Ka"
+    }
+  ],
   "information": {
     "kind": "subject_score_outer_product",
     "parameters": [

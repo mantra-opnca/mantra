@@ -12,6 +12,7 @@ use mantra_api::engine::output_trace::OutputTraceReport;
 use mantra_api::engine::SimulationReport;
 use mantra_api::fit::uncertainty::ParameterUncertaintyReport as UncertaintyReport;
 use mantra_api::interop::bundle::{self, RunBundleManifest};
+use mantra_api::model::CoordinateTarget;
 use mantra_api::plot::diagnostics::{PredictionKind, ResidualAxis, ResidualKind};
 use mantra_api::plot::theme::{resolve, Theme};
 use mantra_api::plot::{self, BuilderId, Figure, RenderFormat, RenderRecord, Scale, SourceRef};
@@ -271,7 +272,8 @@ pub struct VectorsArgs {
     /// `--from gradients` reads its points.
     #[arg(long)]
     points: Option<PathBuf>,
-    /// The two coordinates to plot, `A,B` (default: the source's only two).
+    /// The two coordinates to plot, `A,B` (default: the source's only two): each a parameter by its
+    /// declared id (`CL`), or `variance(EFFECT)`, `factor(EFFECT, EFFECT)`, `weight(CLASS)`.
     #[arg(long)]
     axes: Option<String>,
     #[command(flatten)]
@@ -1951,6 +1953,33 @@ fn pair<T: std::str::FromStr>(text: &str, flag: &str) -> Result<[T; 2]> {
     }
 }
 
+/// `--axes`' two targets: the text cut at the one comma that is inside no parenthesis or brace, so
+/// `factor(A, B)` and a target written as JSON stay whole.
+fn axis_targets(text: &str) -> Result<[CoordinateTarget; 2]> {
+    let mut depth = 0i32;
+    let mut parts = vec![String::new()];
+    for c in text.chars() {
+        match c {
+            '(' | '{' | '[' => depth += 1,
+            ')' | '}' | ']' => depth -= 1,
+            _ => {}
+        }
+        if c == ',' && depth == 0 {
+            parts.push(String::new());
+        } else if let Some(part) = parts.last_mut() {
+            part.push(c);
+        }
+    }
+    let [a, b] = parts.as_slice() else {
+        bail!("--axes takes two values `A,B`; `{text}` is not that");
+    };
+    let target = |part: &str| {
+        part.parse::<CoordinateTarget>()
+            .map_err(|reason| anyhow!("--axes takes two values `A,B`: {reason}"))
+    };
+    Ok([target(a)?, target(b)?])
+}
+
 /// An exploration report with its verified point table.
 fn exploration_points(
     source: &Path,
@@ -2041,7 +2070,7 @@ fn differential_display(
 fn exploration_differentials(
     report: &mantra_api::explore::ExplorationReport,
     rows: &[mantra_api::explore::PointRecord],
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
     draw: &VectorDrawArgs,
     extra: &mut Vec<SourceRef>,
 ) -> Result<plot::vector_sources::ReportVectors> {
@@ -2053,7 +2082,7 @@ fn exploration_differentials(
 fn differentials_shown(
     report: &mantra_api::explore::ExplorationReport,
     rows: &[mantra_api::explore::PointRecord],
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
     draw: &VectorDrawArgs,
     extra: &mut Vec<SourceRef>,
     lifted: bool,
@@ -2147,11 +2176,7 @@ fn vector_request(
 /// The figure of `plot vectors` and where it is written.
 fn vectors_figure(args: VectorsArgs) -> Result<(Figure, Option<PathBuf>)> {
     use plot::vector_sources as sources;
-    let axes: Option<[String; 2]> = args
-        .axes
-        .as_deref()
-        .map(|text| pair(text, "--axes"))
-        .transpose()?;
+    let axes = args.axes.as_deref().map(axis_targets).transpose()?;
     let from_exploration = matches!(
         args.from,
         VectorSourceArg::Gradients | VectorSourceArg::Radial

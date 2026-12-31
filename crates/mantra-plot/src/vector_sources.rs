@@ -12,9 +12,10 @@ use crate::{
     MetricBase, MetricDeclaration, Qualification, Representation, Restriction, Scale, Sense,
     SourceRef, VectorKind,
 };
-use mantra_explore::{ExplorationReport, PointRecord, PointStatus, SummaryResult};
+use mantra_explore::{ExplorationReport, PointRecord, PointStatus, ResolvedAxis, SummaryResult};
 use mantra_geometry::GeometryReport;
 use mantra_information::InformationMatrix;
+use mantra_model::{ChartCoordinate, ChartLaw, CoordinateTarget};
 use mantra_types::Status;
 
 /// A source assembled by one of this module's adapters.
@@ -49,34 +50,93 @@ impl VectorLayerSource for ReportVectors {
     }
 }
 
-/// The two plotted coordinates' positions among `names`: the ones asked for, or the only two.
+/// What each coordinate a report plots is, by declared id (issue #507): `None` where the report
+/// was written before it said so.
+type Targets = Vec<Option<CoordinateTarget>>;
+
+/// The two plotted coordinates' positions: the ones asked for, by the declared thing each moves, or
+/// the only two. `names` are the report's own display names, which name nothing.
 fn plotted(
     names: &[String],
-    asked: Option<&[String; 2]>,
+    targets: &Targets,
+    asked: Option<&[CoordinateTarget; 2]>,
     what: &str,
 ) -> Result<[usize; 2], String> {
+    let listed = || {
+        names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| match targets.get(i) {
+                Some(Some(target)) => target.to_string(),
+                _ => name.clone(),
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let Some(asked) = asked else {
         return match names {
             [_, _] => Ok([0, 1]),
             _ => Err(format!(
                 "{what} has {} coordinates ({}): name the two to plot",
                 names.len(),
-                names.join(", ")
+                listed()
             )),
         };
     };
-    if asked[0] == asked[1] {
-        return Err(format!("`{}` is named for both axes", asked[0]));
+    if targets.len() != names.len() || targets.iter().all(Option::is_none) {
+        return Err(format!(
+            "{what} was written before a report recorded which declared parameter or effect each \
+             coordinate moves: write the report again to choose its axes"
+        ));
     }
-    let find = |name: &String| {
-        names.iter().position(|n| n == name).ok_or_else(|| {
-            format!(
-                "`{name}` is not a coordinate of {what} ({})",
-                names.join(", ")
-            )
-        })
+    let find = |target: &CoordinateTarget| {
+        targets
+            .iter()
+            .position(|own| own.as_ref().is_some_and(|own| names_it(own, target)))
+            .ok_or_else(|| {
+                format!(
+                    "{what} has no coordinate for {target} (it has {})",
+                    listed()
+                )
+            })
     };
-    Ok([find(&asked[0])?, find(&asked[1])?])
+    let at = [find(&asked[0])?, find(&asked[1])?];
+    if at[0] == at[1] {
+        return Err(format!("{} is named for both axes", asked[0]));
+    }
+    Ok(at)
+}
+
+/// Whether `asked` names the coordinate that moves `own`, by the one rule every reader takes.
+fn names_it(own: &CoordinateTarget, asked: &CoordinateTarget) -> bool {
+    ChartCoordinate {
+        target: own.clone(),
+        law: ChartLaw::FactorEntry,
+        label: String::new(),
+    }
+    .is_named_by(asked)
+}
+
+/// What a scanned axis moves. An exploration written before its axes said so still lists the
+/// natural name of each coordinate, which is the parameter's id; a covariance coordinate has none.
+fn axis_target(report: &ExplorationReport, axis: &ResolvedAxis) -> Option<CoordinateTarget> {
+    axis.target.clone().or_else(|| {
+        // The charts of a covariance, a threshold gap and a class weight are no one parameter's.
+        (!["spd_log_cholesky", "log_threshold_gap", "simplex_alr"].contains(&axis.chart.as_str()))
+            .then(|| report.natural_parameter_names.get(axis.coordinate_index))
+            .flatten()
+            .map(CoordinateTarget::parameter)
+    })
+}
+
+/// What each of a geometry report's coordinates moves.
+fn report_targets(report: &GeometryReport) -> Targets {
+    report
+        .coordinate_targets
+        .iter()
+        .cloned()
+        .map(Some)
+        .collect()
 }
 
 fn omitted(names: &[String], plotted: [usize; 2]) -> Vec<usize> {
@@ -115,7 +175,7 @@ pub enum DifferentialDisplay<'a> {
 pub fn exploration_gradients(
     report: &ExplorationReport,
     points: &[PointRecord],
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
     display: &DifferentialDisplay,
 ) -> Result<ReportVectors, String> {
     differentials(report, points, axes, display, false)
@@ -137,7 +197,7 @@ pub fn exploration_differentials_lifted(
 fn differentials(
     report: &ExplorationReport,
     points: &[PointRecord],
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
     display: &DifferentialDisplay,
     lifted: bool,
 ) -> Result<ReportVectors, String> {
@@ -159,7 +219,12 @@ fn differentials(
         ));
     }
     let names: Vec<String> = report.axes.iter().map(|a| a.coordinate.clone()).collect();
-    let at = plotted(&names, axes, "the exploration's scanned axes")?;
+    let targets = report
+        .axes
+        .iter()
+        .map(|axis| axis_target(report, axis))
+        .collect();
+    let at = plotted(&names, &targets, axes, "the exploration")?;
     let (a, b) = (&report.axes[at[0]], &report.axes[at[1]]);
     let chart = if a.chart == b.chart {
         a.chart.clone()
@@ -412,7 +477,7 @@ fn differentials(
 /// at the anchor in the audit's own metric.
 pub fn radial_directions(
     report: &ExplorationReport,
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
 ) -> Result<ReportVectors, String> {
     let Some(audit) = report.summaries.iter().find_map(|s| match s {
         SummaryResult::FisherRadialAudit(a) => Some(a),
@@ -424,7 +489,14 @@ pub fn radial_directions(
         );
     };
     let names = &audit.coordinates;
-    let at = plotted(names, axes, "the Fisher-radial audit")?;
+    let targets = names
+        .iter()
+        .map(|name| {
+            let axis = report.axes.iter().find(|axis| &axis.coordinate == name)?;
+            axis_target(report, axis)
+        })
+        .collect();
+    let at = plotted(names, &targets, axes, "the Fisher-radial audit")?;
     let others = omitted(names, at);
     let anchor = |name: &String| {
         report
@@ -583,7 +655,7 @@ pub enum TangentScale {
 /// became of the path integrated from it is noted beside it and takes nothing from the tangent.
 pub fn geodesic_tangents(
     report: &GeometryReport,
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
     scale: TangentScale,
 ) -> Result<ReportVectors, String> {
     let Some(probes) = &report.geodesic_probes else {
@@ -623,7 +695,8 @@ pub fn geodesic_tangents(
     } else {
         "the report's chart"
     };
-    let at = plotted(&names, axes, what)?;
+    // The natural values are listed in the chart's own order, one for each coordinate.
+    let at = plotted(&names, &report_targets(report), axes, what)?;
     let others = omitted(&names, at);
     for probe in &probes.probes {
         for branch in &probe.branches {
@@ -766,13 +839,13 @@ pub fn geodesic_tangents(
 /// from the report's point, a displacement and never a tangent.
 pub fn weak_direction_displacements(
     report: &GeometryReport,
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
 ) -> Result<ReportVectors, String> {
     if report.weak_direction_probes.is_empty() {
         return Err("the geometry report holds no weak-direction probes".into());
     }
     let (names, point) = chart_point(report);
-    let at = plotted(&names, axes, "the report's chart")?;
+    let at = plotted(&names, &report_targets(report), axes, "the report's chart")?;
     let others = omitted(&names, at);
     let mut rows = Vec::new();
     let mut notes = Vec::new();
@@ -855,10 +928,10 @@ pub fn weak_direction_displacements(
 /// single axis is determined: its row is kept and not qualified.
 pub fn eigenaxes(
     report: &GeometryReport,
-    axes: Option<&[String; 2]>,
+    axes: Option<&[CoordinateTarget; 2]>,
 ) -> Result<ReportVectors, String> {
     let (names, point) = chart_point(report);
-    let at = plotted(&names, axes, "the report's chart")?;
+    let at = plotted(&names, &report_targets(report), axes, "the report's chart")?;
     let others = omitted(&names, at);
     let spectrum = &report.spectrum;
     let largest = spectrum

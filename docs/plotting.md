@@ -529,6 +529,10 @@ coordinates and the second `(-1/3, 0)`. A metric that is not numerically positiv
 | `displacements` | each weak-direction probe branch's `chart_delta` from the report's point | `displacement` |
 | `eigenaxes` | the declared information's eigendirections (their loadings); two eigenvalues within the report's own tolerances are a tied subspace, and their rows are not qualified | `eigenaxis`, headless |
 
+`--axes A,B` names two of the report's coordinates by what the model declares: a parameter by its id
+(`CL`), or `variance(ETA_CL)`, `factor(ETA_V, ETA_CL)`, `weight(SLOW)`. A geometry report lists them
+as `coordinate_targets`; one written before it did takes no `--axes`.
+
 A report's `ebe_sensitivity` covectors stay data, and a fit's iteration trace holds no full point
 and direction, so neither is a source. `--length signed --scale F`, `direction` or `fixed
 [--length-px P]`, `--anchor`, `--head-px`, and one of `--ids`, `--budget N [--seed S]` or

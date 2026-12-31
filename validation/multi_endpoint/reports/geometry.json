@@ -118,6 +118,56 @@
       "value": 2.995732273553991
     }
   ],
+  "coordinate_targets": [
+    {
+      "kind": "parameter",
+      "id": "KA"
+    },
+    {
+      "kind": "parameter",
+      "id": "CL_RENAL"
+    },
+    {
+      "kind": "parameter",
+      "id": "V_PARENT"
+    },
+    {
+      "kind": "parameter",
+      "id": "Q_TISSUE"
+    },
+    {
+      "kind": "parameter",
+      "id": "V_TISSUE"
+    },
+    {
+      "kind": "parameter",
+      "id": "CL_HEPATIC"
+    },
+    {
+      "kind": "parameter",
+      "id": "K_BILIARY"
+    },
+    {
+      "kind": "parameter",
+      "id": "K_GALLBLADDER"
+    },
+    {
+      "kind": "parameter",
+      "id": "K_EHC"
+    },
+    {
+      "kind": "parameter",
+      "id": "K_MET"
+    },
+    {
+      "kind": "parameter",
+      "id": "CL_MET"
+    },
+    {
+      "kind": "parameter",
+      "id": "V_MET"
+    }
+  ],
   "information": {
     "kind": "individual_expected_fim_at_eta_zero",
     "parameters": [

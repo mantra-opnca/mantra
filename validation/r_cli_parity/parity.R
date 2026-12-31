@@ -1698,9 +1698,9 @@ parity_cases <- function() {
     case("plot vectors", "plot vectors",
       function(out) mantra::mantra_plot_vectors(
         "validation/curvature_geometry/reports/oral_curvature_report.json",
-        from = "tangents", axes = "log_CL,log_V"),
+        from = "tangents", axes = "CL,V"),
       function(out) c("plot", "vectors", "validation/curvature_geometry/reports/oral_curvature_report.json",
-        "--from", "tangents", "--axes", "log_CL,log_V")),
+        "--from", "tangents", "--axes", "CL,V")),
     case("plot surface", "plot surface",
       function(out) mantra::mantra_plot_surface(
         "validation/surfaces/fixtures/objective.bundle"),
@@ -1739,10 +1739,10 @@ parity_cases <- function() {
       function(out) c("plot", "trace", plot_bundle)),
     case("plot posterior-trace", "plot posterior-trace",
       function(out) mantra::mantra_plot_posterior_trace(
-        "validation/plotting/fixtures/posterior_nuts.json", coordinate = "log_CL",
+        "validation/plotting/fixtures/posterior_nuts.json", coordinate = "CL",
         transform = "exp", y_min = 3, y_max = 7),
       function(out) c("plot", "posterior-trace", "validation/plotting/fixtures/posterior_nuts.json",
-        "--coordinate", "log_CL", "--transform", "exp", "--y-min", "3", "--y-max", "7")),
+        "--coordinate", "CL", "--transform", "exp", "--y-min", "3", "--y-max", "7")),
     case("plot residual-histogram", "plot residual-histogram",
       function(out) mantra::mantra_plot_residual_histogram(plot_bundle, kind = "cwres"),
       function(out) c("plot", "residual-histogram", plot_bundle, "--kind", "cwres")),

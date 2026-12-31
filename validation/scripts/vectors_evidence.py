@@ -659,13 +659,13 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
         layer_dir / "fixtures" / "geometry.request.json", "--output", geometry_path, cwd=root)
     geometry = json.loads(geometry_path.read_text())
 
-    refusal = subprocess.run([str(binary), "plot", "vectors", str(bundle), "--from", "gradients", "--axes", "log_CL,log_V"],
+    refusal = subprocess.run([str(binary), "plot", "vectors", str(bundle), "--from", "gradients", "--axes", "CL,V"],
                              capture_output=True, cwd=root)
     out["bare_covector_refused"] = refusal.returncode != 0 and "a differential is not a tangent" in refusal.stderr.decode()
     if not out["bare_covector_refused"]:
         failures.append("real: a bare covector was drawn")
 
-    euclid = plot("real.gradients", bundle, "--from", "gradients", "--axes", "log_CL,log_V",
+    euclid = plot("real.gradients", bundle, "--from", "gradients", "--axes", "CL,V",
                   "--representation", "identity-chart-euclidean")
     rows = table_rows(euclid, "vectors")
     worst = 0.0
@@ -705,7 +705,7 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
     edited_report = copy.deepcopy(report)
     edited_report["point_table"]["sha256"] = hashlib.sha256(text.encode()).hexdigest()
     (edited / "report.json").write_bytes(json.dumps(edited_report).encode())
-    kept = plot("real.gradients_states", edited / "report.json", "--from", "gradients", "--axes", "log_CL,log_V",
+    kept = plot("real.gradients_states", edited / "report.json", "--from", "gradients", "--axes", "CL,V",
                 "--representation", "identity-chart-euclidean", "--points", edited / "points.ndjson")
     states = column(kept, "vectors", "state")
     out["gradient_states"] = {
@@ -717,7 +717,7 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
             or out["gradient_states"]["arrows"] != len(points) - 3 or len(states) != len(points):
         failures.append(f"real gradients: states {out['gradient_states']}")
 
-    raised = plot("real.gradients_raised", bundle, "--from", "gradients", "--axes", "log_CL,log_V",
+    raised = plot("real.gradients_raised", bundle, "--from", "gradients", "--axes", "CL,V",
                   "--metric", geometry_path, "--sense", "descent")
     info = geometry["information"]
     ga, gb = info["parameters"].index("log_CL"), info["parameters"].index("log_V")
@@ -746,7 +746,7 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
     chart = [c["parameter"] for c in geometry["evaluation_coordinates"]]
     probes = geometry["geodesic_probes"]["probes"]
     norms = [float(np.array(b["initial_tangent"]) @ g @ np.array(b["initial_tangent"])) for p in probes for b in p["branches"]]
-    tangents = plot("real.tangents", geometry_path, "--from", "tangents", "--axes", "log_CL,log_V")
+    tangents = plot("real.tangents", geometry_path, "--from", "tangents", "--axes", "CL,V")
     ca, cb = chart.index("log_CL"), chart.index("log_V")
     worst = 0.0
     by_id = {r["id"]: r for r in table_rows(tangents, "vectors")}
@@ -762,7 +762,7 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
                             "message": "the metric lost positive definiteness"}
     failed_path = scratch / "failed.json"
     failed_path.write_bytes((json.dumps(failed)).encode())
-    after = plot("real.tangents_failed_path", failed_path, "--from", "tangents", "--axes", "log_CL,log_V")
+    after = plot("real.tangents_failed_path", failed_path, "--from", "tangents", "--axes", "CL,V")
     out["tangents"] = {
         "branches": len(norms), "largest_departure_of_the_metric_norm_from_one": max(abs(n - 1.0) for n in norms),
         "largest_difference_from_the_report": worst,
@@ -808,7 +808,7 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
         failures.append(f"real natural tangents: {out['natural_tangents']}")
 
     # Weak-direction steps: displacements to the report's point plus the step.
-    steps = plot("real.displacements", geometry_path, "--from", "displacements", "--axes", "log_CL,log_V")
+    steps = plot("real.displacements", geometry_path, "--from", "displacements", "--axes", "CL,V")
     worst, count = 0.0, 0
     arrows = {r["id"]: r for r in table_rows(steps, "arrows")}
     point = [c["value"] for c in geometry["evaluation_coordinates"]]
@@ -825,7 +825,7 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
         failures.append(f"real displacements: {out['displacements']}")
 
     # Eigendirections against numpy, each a headless axis.
-    axes = plot("real.eigenaxes", geometry_path, "--from", "eigenaxes", "--axes", "log_CL,log_V",
+    axes = plot("real.eigenaxes", geometry_path, "--from", "eigenaxes", "--axes", "CL,V",
                 "--anchor", "middle", "--length-px", "44")
     values, vectors = np.linalg.eigh(g)
     worst = 0.0

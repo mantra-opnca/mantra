@@ -2573,9 +2573,10 @@ enum Command {
         #[arg(long, default_value = "riemannian", value_parser = ["riemannian", "conventional"])]
         trust_region_step: String,
         /// Issue #413: the box and units of `--trust-region-step conventional`, a JSON document
-        /// `{"bounds": [...], "scales": [...]}`: each bound a chart coordinate's label with an
-        /// `absolute` or `offset` range (a population search's coordinate box), each scale the
-        /// unit of an unbounded coordinate with none of its own. A coordinate not named is
+        /// `{"bounds": [...], "scales": [...]}`: each bound a target (`{"kind": "parameter", "id":
+        /// "CL"}`) with a `natural`, `natural_offset`, `chart` or `chart_offset` range, each scale the
+        /// unit of an unbounded coordinate with none of its own (`mantra model coordinates` lists the
+        /// targets and previews the limits). A coordinate not named is
         /// unbounded; absent, every coordinate is. A start not strictly inside is refused, never
         /// clipped.
         #[arg(long)]

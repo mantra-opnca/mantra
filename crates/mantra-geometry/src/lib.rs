@@ -23,8 +23,8 @@ use mantra_information::{
 use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::ProbabilitySimplexPoint;
 use mantra_model::{
-    ApproximationKind, ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation,
-    ModelPackage, RuntimePolicy,
+    ApproximationKind, ChartBlock, CoordinateTarget, ExecutableModelPlan, GenericOdeSolverPolicy,
+    MarginalApproximation, ModelPackage, RuntimePolicy,
 };
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
 use schemars::JsonSchema;
@@ -339,6 +339,10 @@ pub struct GeometryReport {
     pub request: GeometryRequest,
     pub runtime_policy: RuntimePolicy,
     pub evaluation_coordinates: Vec<NamedValue>,
+    /// What each of `evaluation_coordinates` moves, by the ids the model declares (issue #507):
+    /// how a reader names one. Absent from a report written before it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub coordinate_targets: Vec<CoordinateTarget>,
     pub information: InformationMatrix,
     pub spectrum: SpectralSummary,
     pub subject_contributions: Vec<SubjectGeometryContribution>,
@@ -879,6 +883,27 @@ fn chart_baseline_coordinates(
             Ok(coordinates)
         }
     }
+}
+
+/// What each coordinate of [`chart_baseline_coordinates`] moves, in its order.
+fn chart_targets(chart: GeometryChart, model: &ExecutableModelPlan) -> Vec<CoordinateTarget> {
+    let blocks = match chart {
+        GeometryChart::FixedEffect => vec![ChartBlock::Fixed],
+        GeometryChart::ResidualLogPositive => vec![ChartBlock::Residual],
+        GeometryChart::OmegaLogCholesky => vec![ChartBlock::Omega],
+        GeometryChart::Theta => {
+            let mut blocks = vec![ChartBlock::Fixed, ChartBlock::Residual, ChartBlock::Omega];
+            if mixture_weight_dimension(model) > 0 {
+                blocks.push(ChartBlock::MixtureWeights);
+            }
+            blocks
+        }
+    };
+    model
+        .chart_coordinates(&blocks)
+        .into_iter()
+        .map(|coordinate| coordinate.target)
+        .collect()
 }
 
 /// `model` with its Omega block rebuilt from `coordinates` (the free log-Cholesky coordinates).
@@ -1635,6 +1660,15 @@ pub fn analyze_geometry(
             baseline_coordinates.len()
         )));
     }
+    let coordinate_targets = chart_targets(chart, &model);
+    if coordinate_targets.len() != baseline_coordinates.len() {
+        return Err(MantraError::Numerical(format!(
+            "analyze_geometry: the {chart:?} chart has {} coordinate(s) but {} of them are named; \
+             this is an internal inconsistency, not a request error",
+            baseline_coordinates.len(),
+            coordinate_targets.len()
+        )));
+    }
     let (spectral_summary, eigensystem, weak_indices) = spectrum(&information, request)?;
     let total_trace = trace(&information.values);
     let mut diagnostics = Vec::new();
@@ -2113,6 +2147,7 @@ pub fn analyze_geometry(
                 value: *value,
             })
             .collect(),
+        coordinate_targets,
         information,
         spectrum: spectral_summary,
         subject_contributions: subject_geometry(

@@ -8,6 +8,7 @@
 
 use mantra_explore::{ExplorationReport, PointRecord};
 use mantra_geometry::GeometryReport;
+use mantra_model::CoordinateTarget;
 use mantra_plot::vector_sources::{
     eigenaxes, exploration_gradients, geodesic_tangents, radial_directions,
     weak_direction_displacements, DifferentialDisplay, TangentScale,
@@ -58,8 +59,8 @@ fn geometry(value: Value) -> GeometryReport {
     serde_json::from_value(value).unwrap()
 }
 
-fn pair(a: &str, b: &str) -> [String; 2] {
-    [a.to_string(), b.to_string()]
+fn pair(a: &str, b: &str) -> [CoordinateTarget; 2] {
+    [a, b].map(|target| target.parse().unwrap())
 }
 
 fn fixed() -> VectorRequest {
@@ -80,7 +81,7 @@ fn a_real_sobol_exploration_s_differentials_are_covectors_with_every_point_kept(
     points[4]["unconverged_blocks"] = json!(["subject 7"]);
     points[5].as_object_mut().unwrap().remove("axis_gradient");
     let (report, rows) = typed(raw.clone(), &points);
-    let axes = pair("log_CL", "log_V");
+    let axes = pair("CL", "V");
     let source = exploration_gradients(
         &report,
         &rows,
@@ -166,7 +167,7 @@ fn a_real_sobol_exploration_s_differentials_are_covectors_with_every_point_kept(
         );
     }
     // Three scanned axes and none named, a coordinate that is not one, one named twice.
-    let refused = |axes: Option<&[String; 2]>| {
+    let refused = |axes: Option<&[CoordinateTarget; 2]>| {
         exploration_gradients(
             &report,
             &rows,
@@ -177,15 +178,20 @@ fn a_real_sobol_exploration_s_differentials_are_covectors_with_every_point_kept(
     };
     assert_eq!(
         refused(None),
-        "the exploration's scanned axes has 3 coordinates (log_CL, log_V, log_Ka): name the two to plot"
+        "the exploration has 3 coordinates (CL, V, Ka): name the two to plot"
     );
     assert_eq!(
-        refused(Some(&pair("log_CL", "log_Q"))),
-        "`log_Q` is not a coordinate of the exploration's scanned axes (log_CL, log_V, log_Ka)"
+        refused(Some(&pair("CL", "Q"))),
+        "the exploration has no coordinate for Q (it has CL, V, Ka)"
     );
     assert_eq!(
-        refused(Some(&pair("log_CL", "log_CL"))),
-        "`log_CL` is named for both axes"
+        refused(Some(&pair("CL", "CL"))),
+        "CL is named for both axes"
+    );
+    // A name MANTRA built is not how a coordinate is named (issue #507).
+    assert_eq!(
+        refused(Some(&pair("CL", "log_V"))),
+        "the exploration has no coordinate for log_V (it has CL, V, Ka)"
     );
     // A report with no retained differentials, and rows that contradict the axes.
     let mut bare = raw.clone();
@@ -229,7 +235,7 @@ fn a_differential_is_raised_on_the_slice_by_a_named_frozen_information() {
     let (raw, points) = activity();
     let (report, rows) = typed(raw.clone(), &points);
     let metric = geometry(geometry_json());
-    let axes = pair("log_CL", "log_V");
+    let axes = pair("CL", "V");
     let raise = |sense| DifferentialDisplay::RaisedOnSlice {
         information: &metric.information,
         digest: Some("sha256:cd".into()),
@@ -379,7 +385,7 @@ fn a_geodesic_initial_tangent_is_drawn_even_where_its_path_failed() {
         .map(|v| v.as_f64().unwrap())
         .collect();
     let report = geometry(raw);
-    let axes = pair("log_V", "log_Ka");
+    let axes = pair("V", "Ka");
     let source = geodesic_tangents(&report, Some(&axes), TangentScale::Chart).unwrap();
     let declared = source.declaration();
     assert_eq!(declared.kind, VectorKind::PointTangent);
@@ -537,7 +543,7 @@ fn a_weak_direction_step_is_a_displacement_and_never_a_tangent() {
         .map(|v| v.as_f64().unwrap())
         .collect();
     let report = geometry(raw);
-    let axes = pair("log_V", "log_Ka");
+    let axes = pair("V", "Ka");
     let source = weak_direction_displacements(&report, Some(&axes)).unwrap();
     let declared = source.declaration();
     assert_eq!(declared.kind, VectorKind::Displacement);
@@ -587,7 +593,7 @@ fn a_weak_direction_step_is_a_displacement_and_never_a_tangent() {
 #[test]
 fn eigendirections_are_headless_axes_and_a_tied_pair_is_not_qualified() {
     let report = geometry(geometry_json());
-    let axes = pair("log_CL", "log_V");
+    let axes = pair("CL", "V");
     let source = eigenaxes(&report, Some(&axes)).unwrap();
     let declared = source.declaration();
     assert_eq!(declared.kind, VectorKind::Eigenaxis);
@@ -668,7 +674,7 @@ fn radial_audit_directions_are_tangents_at_the_anchor_in_the_audit_s_metric() {
         "geodesic_max_norm_drift": null
     }]);
     let (report, _) = typed(raw.clone(), &[]);
-    let axes = pair("log_CL", "log_V");
+    let axes = pair("CL", "V");
     let source = radial_directions(&report, Some(&axes)).unwrap();
     let declared = source.declaration();
     assert_eq!(declared.kind, VectorKind::PointTangent);
@@ -710,8 +716,8 @@ fn radial_audit_directions_are_tangents_at_the_anchor_in_the_audit_s_metric() {
     stray["summaries"][0]["coordinates"][1] = json!("log_Q");
     let (stray, _) = typed(stray, &[]);
     assert_eq!(
-        radial_directions(&stray, Some(&pair("log_CL", "log_Q"))).unwrap_err(),
-        "the audit's coordinate `log_Q` is not a scanned axis"
+        radial_directions(&stray, Some(&pair("CL", "Q"))).unwrap_err(),
+        "the Fisher-radial audit has no coordinate for Q (it has CL, log_Q, Ka)"
     );
 }
 
@@ -812,7 +818,7 @@ fn a_tensor_grid_s_differentials_are_drawn_over_its_surface_each_at_its_point() 
         "the vector `x7` names no point of the surface"
     );
     let mut other = source.clone();
-    other.declaration.axes = pair("log_V", "log_CL");
+    other.declaration.axes = ["log_V".to_string(), "log_CL".to_string()];
     assert!(
         overlay_differentials(&mut figure, &report, &points, &other, &request)
             .unwrap_err()
@@ -1008,4 +1014,33 @@ fn a_row_without_a_height_change_or_a_displacement_is_not_lifted() {
             .unwrap_err()
             .contains("are not the differentials'")
     );
+}
+
+#[test]
+fn a_geometry_report_that_does_not_say_what_its_coordinates_are_takes_no_axes() {
+    let mut raw = geometry_json();
+    let targets = raw
+        .as_object_mut()
+        .unwrap()
+        .remove("coordinate_targets")
+        .unwrap();
+    assert_eq!(
+        targets,
+        json!([{"kind": "parameter", "id": "CL"}, {"kind": "parameter", "id": "V"},
+               {"kind": "parameter", "id": "Ka"}])
+    );
+    let refused = eigenaxes(&geometry(raw.clone()), Some(&pair("CL", "V"))).unwrap_err();
+    assert!(refused.contains("write the report again"), "{refused}");
+    // A covariance's entry is named by its effects, in either order, whatever its label says.
+    raw["coordinate_targets"] = json!([
+        {"kind": "variance", "effect": "ETA_CL"},
+        {"kind": "covariance_factor", "effects": ["ETA_V", "ETA_CL"]},
+        {"kind": "parameter", "id": "Ka"}
+    ]);
+    let source = eigenaxes(
+        &geometry(raw),
+        Some(&pair("factor(ETA_CL, ETA_V)", "variance(ETA_CL)")),
+    )
+    .unwrap();
+    assert_eq!(source.declaration().axes, ["log_V", "log_CL"]);
 }

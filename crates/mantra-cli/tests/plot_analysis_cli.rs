@@ -327,7 +327,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
         "--from",
         "gradients",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
     ]);
     assert!(error.contains("a differential is not a tangent"), "{error}");
     assert!(
@@ -341,7 +341,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
         "--from",
         "gradients",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
         "--representation",
         "identity-chart-euclidean",
         "--budget",
@@ -393,7 +393,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
         "--from",
         "gradients",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
         "--metric",
         CURVATURE,
         "--sense",
@@ -507,7 +507,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
             "--from",
             "gradients",
             "--axes",
-            "log_CL,log_V",
+            "CL,V",
         ];
         all.extend(args);
         let error = refused(&all);
@@ -520,11 +520,33 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
         "--from",
         "gradients",
         "--axes",
-        "log_CL",
+        "CL",
         "--representation",
         "identity-chart-euclidean",
     ]);
     assert!(error.contains("--axes takes two values `A,B`"), "{error}");
+    // The comma inside a target is the target's own, and a name MANTRA built names nothing.
+    for (axes, expected) in [
+        (
+            "CL,factor(ETA_V, ETA_CL)",
+            "no coordinate for the factor entry of ETA_V and ETA_CL",
+        ),
+        ("CL,log_V", "no coordinate for log_V (it has CL, V, Ka)"),
+        ("CL,CL", "CL is named for both axes"),
+    ] {
+        let error = refused(&[
+            "plot",
+            "vectors",
+            VECTORS,
+            "--from",
+            "gradients",
+            "--axes",
+            axes,
+            "--representation",
+            "identity-chart-euclidean",
+        ]);
+        assert!(error.contains(expected), "{axes}: {error}");
+    }
     // The report alone needs its own point table.
     let report = format!("{VECTORS}/report.json");
     let error = refused(&[
@@ -534,7 +556,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
         "--from",
         "gradients",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
         "--representation",
         "identity-chart-euclidean",
     ]);
@@ -550,7 +572,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
         "--from",
         "gradients",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
         "--representation",
         "identity-chart-euclidean",
         "--points",
@@ -565,7 +587,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
         "--from",
         "gradients",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
         "--representation",
         "identity-chart-euclidean",
         "--points",
@@ -583,13 +605,7 @@ fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_me
 #[test]
 fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are() {
     let tangents = ok(&[
-        "plot",
-        "vectors",
-        CURVATURE,
-        "--from",
-        "tangents",
-        "--axes",
-        "log_CL,log_V",
+        "plot", "vectors", CURVATURE, "--from", "tangents", "--axes", "CL,V",
     ]);
     let vector = layer(&tangents, "vector");
     assert_eq!(vector["vector"]["kind"], "point_tangent");
@@ -615,7 +631,7 @@ fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are()
         "--from",
         "displacements",
         "--axes",
-        "log_V,log_Ka",
+        "V,Ka",
         "--anchor",
         "middle",
     ]);
@@ -634,7 +650,7 @@ fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are()
         "--from",
         "eigenaxes",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
         "--anchor",
         "middle",
         "--length-px",
@@ -672,13 +688,7 @@ fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are()
         vec!["--points", "x"],
     ] {
         let mut all = vec![
-            "plot",
-            "vectors",
-            CURVATURE,
-            "--from",
-            "tangents",
-            "--axes",
-            "log_CL,log_V",
+            "plot", "vectors", CURVATURE, "--from", "tangents", "--axes", "CL,V",
         ];
         all.extend(flag.clone());
         let error = refused(&all);
@@ -714,7 +724,7 @@ fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are()
         "--from",
         "tangents",
         "--axes",
-        "log_CL,log_V",
+        "CL,V",
         "--output",
         &spec.display().to_string(),
     ]);
