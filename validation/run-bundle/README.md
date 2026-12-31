@@ -118,7 +118,7 @@ Expected output:
 ```json
 {
   "valid": true,
-  "bundle_id": "run-20261227035321-986c",
+  "bundle_id": "run-20261231105708-6bc6",
   "verified_files": 9,
   "errors": []
 }
