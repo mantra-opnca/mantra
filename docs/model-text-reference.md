@@ -4,7 +4,7 @@ This page is generated from the reader's own table; do not edit it. `docs/model-
 language and is the page to read first. To write this one again:
 
 ```sh
-cargo run -p mantra-model-text --example dsl -- reference > docs/model-text-reference.md
+mantra dsl reference > docs/model-text-reference.md
 ```
 
 Capitals stand for what you write: `NAME` or `A, B` for names, `N` for a number, `EXPRESSION` for any
@@ -575,6 +575,7 @@ that nothing reads a declaration of that class.
 | `initial` | A starting value is neither a number nor an individual parameter. |
 | `input` | An input is not `covariate(NAME) [unit]`. |
 | `language_version` | The document states a version of the language this MANTRA does not read. |
+| `metadata` | A value under `Package metadata` is not JSON, or gives a name twice. |
 | `missing_derivative` | A state has no equation. |
 | `missing_domain` | A parameter does not say which values it may take. |
 | `missing_field` | A section lacks something it needs. The message names the row that gives it. |

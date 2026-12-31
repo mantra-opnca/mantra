@@ -24,6 +24,8 @@ pub enum Heading {
     Outputs,
     Covariates,
     Observe,
+    /// What the package carries beside the model.
+    PackageMetadata,
     /// A declaration written as its grammar's fields.
     Declaration(&'static Declaration),
 }
@@ -155,6 +157,7 @@ impl Heading {
             Heading::Outputs,
             Heading::Covariates,
             Heading::Observe,
+            Heading::PackageMetadata,
         ];
         out.extend(ROLES.iter().map(|(role, _)| Heading::Parameters(role)));
         out.extend(DECLARATIONS.iter().map(Heading::Declaration));
@@ -179,6 +182,7 @@ impl Heading {
             Self::Outputs => "Outputs",
             Self::Covariates => "Covariates",
             Self::Observe => "Observe",
+            Self::PackageMetadata => "Package metadata",
             Self::Declaration(d) => d.words,
         }
     }
@@ -196,7 +200,8 @@ impl Heading {
             | Self::IndividualParameters
             | Self::Inputs
             | Self::Outputs
-            | Self::Covariates => false,
+            | Self::Covariates
+            | Self::PackageMetadata => false,
             Self::Declaration(d) => d.id,
         }
     }
@@ -212,6 +217,7 @@ impl Heading {
                 | Self::Inputs
                 | Self::Outputs
                 | Self::Covariates
+                | Self::PackageMetadata
         )
     }
 }

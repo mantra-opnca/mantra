@@ -10,7 +10,7 @@ use mantra_model::ModelPackage;
 use serde_json::{json, Value};
 
 use crate::analysis::package_of;
-use crate::assemble::{assemble, names_of, pair, symmetric};
+use crate::assemble::{assemble, json_text, names_of, pair, symmetric};
 use crate::diagnostic::Severity;
 use crate::forms;
 use crate::rows::{expression, number, Names, Owner};
@@ -69,19 +69,12 @@ pub fn export(package: &ModelPackage) -> Result<String, ExportError> {
 pub fn export_in(package: &ModelPackage, readable: bool) -> Result<String, ExportError> {
     let document =
         serde_json::to_value(package).map_err(|e| refuse("scientific_model", e.to_string()))?;
-    for section in ["extensions", "data_bindings"] {
-        let empty = match &document[section] {
-            Value::Null => true,
-            Value::Array(items) => items.is_empty(),
-            Value::Object(map) => map.is_empty(),
-            _ => false,
-        };
-        if !empty {
-            return Err(refuse(
-                section,
-                "a document says a model alone and has no place for this",
-            ));
-        }
+    if !package.data_bindings.is_empty() {
+        return Err(refuse(
+            "data_bindings",
+            "a document has no place for a data binding; keep it in a file of its own, which \
+             `mantra bind-data` reads",
+        ));
     }
     let model = &document["scientific_model"];
     for key in model
@@ -283,6 +276,12 @@ impl Writer {
                 "frem",
             ],
         );
+        if !package.extensions.is_empty() {
+            self.heading(Heading::PackageMetadata, "");
+        }
+        for (name, value) in &package.extensions {
+            self.row(&quoted(name), &json_text(value));
+        }
     }
 
     /// Parameters in their order, a heading wherever the role changes.

@@ -447,12 +447,67 @@ fn a_composition_is_refused_by_name() {
     assert!(errors(&analysis).iter().any(|d| d.code == "unsupported"));
 }
 
+/// What a package carries beside its model, in every shape JSON has.
 #[test]
-fn a_package_with_an_extension_is_refused_by_path() {
+fn metadata_reads_back_whole() {
+    let mut package = example("one-compartment-iv-bolus");
+    let plain = package.canonical_digest().unwrap();
+    let notes: Vec<serde_json::Value> = (0..12)
+        .map(|i| serde_json::json!({"at": -1.5e-7 * f64::from(i), "why": "a # b = c, \"[d]\""}))
+        .collect();
+    for (name, value) in [
+        ("role", serde_json::json!("simple-population-initial")),
+        ("tier", serde_json::json!(4)),
+        (
+            "a name",
+            serde_json::json!({"x": [], "y": {}, "z": null, "odd key": [true, [0.1]]}),
+        ),
+        ("notes", serde_json::json!(notes)),
+        ("Outputs", serde_json::json!("d\u{e9}bit\n\ttwo lines")),
+    ] {
+        package.extensions.insert(name.into(), value);
+    }
+    let text = export(&package).unwrap();
+    assert!(text.contains("\nPackage metadata\n"), "{text}");
+    assert_eq!(format(&text).text, text);
+    assert_eq!(digest(&text), package.canonical_digest().unwrap());
+    // It is part of the package and no part of the model.
+    assert_ne!(digest(&text), plain);
+    let hash = analyze(&text, 1).compiled.unwrap().semantic_hash;
+    assert_eq!(hash, package.semantic_hash().unwrap());
+}
+
+#[test]
+fn metadata_given_twice_or_not_as_json_is_an_error_in_its_place() {
+    let text = export(&example("one-compartment-iv-bolus")).unwrap();
+    let rows = "\nPackage metadata\n    a = 1\n    a = 2\n    b = plain words\n    \
+                c = {\"x\": 1, \"x\": 2}\n";
+    let text = text + rows;
+    let analysis = analyze(&text, 1);
+    let found: Vec<(&str, &str)> = errors(&analysis)
+        .iter()
+        .map(|d| (d.code.as_str(), d.range.text(&text)))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("duplicate_field", "a"),
+            ("metadata", "plain words"),
+            ("metadata", "{\"x\": 1, \"x\": 2}"),
+        ]
+    );
+    assert!(errors(&analysis)[2].message.contains("`x` is given twice"));
+}
+
+#[test]
+fn an_embedded_data_binding_is_refused_by_path() {
     let mut value = serde_json::to_value(example("one-compartment-iv-bolus")).unwrap();
-    value["extensions"] = serde_json::json!({"note": {"a": 1}});
+    value["data_bindings"] = serde_json::json!([{
+        "id": "csv", "subject": "ID", "time": "TIME", "event": "EVID", "amount": "AMT",
+        "observation": "DV"
+    }]);
     let package: ModelPackage = serde_json::from_value(value).unwrap();
-    assert_eq!(export(&package).unwrap_err().path, "extensions");
+    assert_eq!(export(&package).unwrap_err().path, "data_bindings");
 }
 
 // ---- the formatter --------------------------------------------------------------------------

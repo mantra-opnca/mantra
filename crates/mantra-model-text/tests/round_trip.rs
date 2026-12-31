@@ -142,7 +142,7 @@ fn every_fixture_package_reads_back_as_itself() {
     hold("fixtures", &paths);
 }
 
-/// Every `*model.json` under `directory`.
+/// Every `*model.json` under `directory`, and every `package.json` of a run bundle.
 fn packages_under(directory: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(directory).unwrap() {
         let entry = entry.unwrap();
@@ -152,16 +152,15 @@ fn packages_under(directory: &Path, out: &mut Vec<PathBuf>) {
         } else if entry
             .file_name()
             .to_str()
-            .is_some_and(|n| n.ends_with("model.json"))
+            .is_some_and(|n| n.ends_with("model.json") || n == "package.json")
         {
             out.push(path);
         }
     }
 }
 
-/// The study packages use the rare sections the library has one example of or none. What a
-/// package holds beside its model (`extensions`) has no place in a document and is left out here;
-/// a file the grammar itself refuses is a fixture of a refusal.
+/// The study packages use the rare sections the library has one example of or none, and many say
+/// something beside their model. A file the grammar itself refuses is a fixture of a refusal.
 #[test]
 fn every_study_package_reads_back_as_itself() {
     let mut paths = Vec::new();
@@ -173,11 +172,10 @@ fn every_study_package_reads_back_as_itself() {
         if !String::from_utf8_lossy(&bytes).contains("mantra.model-package/v1alpha5") {
             continue;
         }
-        let Ok(mut loaded) = load_model_package(&bytes) else {
+        let Ok(loaded) = load_model_package(&bytes) else {
             refused += 1;
             continue;
         };
-        loaded.package.extensions.clear();
         read += 1;
         let compiles = loaded.package.compile().is_ok();
         if let Err(why) = round_trip(&loaded.package, compiles) {

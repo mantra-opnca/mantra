@@ -9,7 +9,8 @@
 //! - [`components`]: closed-form components and differential equations;
 //! - [`endpoints`]: `Observe` sections and their likelihood;
 //! - [`fields`]: rows read through the spelling table or the grammar's schema, which the others
-//!   share, and every rare section, which needs nothing else.
+//!   share, and every rare section, which needs nothing else;
+//! - [`metadata`]: what the package carries beside the model.
 //!
 //! [`typed`] then holds each declaration to its grammar type. A declaration that cannot be read is
 //! reported once and stands in as a placeholder: what refers to it is checked, and no package
@@ -19,6 +20,7 @@
 mod components;
 mod endpoints;
 mod fields;
+mod metadata;
 mod names;
 mod parameters;
 mod sections;
@@ -35,6 +37,7 @@ use crate::rows::{self, Names};
 use crate::syntax::{trim, unit_end, Document, HeadingLine, Row};
 use crate::vocabulary::{nearest, normal, quoted, Heading};
 
+pub(crate) use metadata::json_text;
 use names::closed_form_states;
 pub(crate) use names::names_of;
 
@@ -341,6 +344,7 @@ impl<'d> Assembler<'d> {
             model.insert(key.into(), json!([]));
         }
         let (root, requires) = self.root(sections, &mut model);
+        let mut extensions = Map::new();
         self.each(sections, &mut model, |a, section, model| {
             let kind = match section.line.heading {
                 Heading::Component => a.component_kind(section),
@@ -376,6 +380,7 @@ impl<'d> Assembler<'d> {
                 Heading::Outputs => a.outputs(section, model),
                 Heading::Covariates => a.covariates(section, model),
                 Heading::Observe => a.observe(section, model),
+                Heading::PackageMetadata => a.metadata(section, &mut extensions),
                 Heading::Declaration(d) => a.declaration(section, d, model),
             }
         });
@@ -386,7 +391,7 @@ impl<'d> Assembler<'d> {
                 "scientific_model": model,
                 "data_bindings": [],
                 "capability_requirements": requires.clone().unwrap_or_default(),
-                "extensions": {},
+                "extensions": extensions,
             }),
             requires: requires.is_some(),
             places: self.places,

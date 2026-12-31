@@ -41,9 +41,7 @@ fn blocks() -> Vec<(Option<String>, String)> {
 
 /// A package as its export has it.
 fn exported(package: &[u8]) -> String {
-    let mut package = load_model_package(package).unwrap().package;
-    package.extensions.clear();
-    export(&package).unwrap()
+    export(&load_model_package(package).unwrap().package).unwrap()
 }
 
 /// The sections of a text, each as its lines without comments, blank lines and alignment.
@@ -97,7 +95,7 @@ fn a_quoted_section_is_in_the_model_it_is_quoted_from() {
             quoted += 1;
         }
     }
-    assert!(quoted >= 22, "{quoted} sections");
+    assert!(quoted >= 23, "{quoted} sections");
 }
 
 #[test]
@@ -177,7 +175,6 @@ fn the_reference_page_is_what_the_table_gives() {
     assert_eq!(
         read("docs/model-text-reference.md"),
         reference(),
-        "write it again: cargo run -p mantra-model-text --example dsl -- reference > \
-         docs/model-text-reference.md"
+        "write it again: mantra dsl reference > docs/model-text-reference.md"
     );
 }

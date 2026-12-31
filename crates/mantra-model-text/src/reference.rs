@@ -30,7 +30,7 @@ This page is generated from the reader's own table; do not edit it. `docs/model-
 language and is the page to read first. To write this one again:
 
 ```sh
-cargo run -p mantra-model-text --example dsl -- reference > docs/model-text-reference.md
+mantra dsl reference > docs/model-text-reference.md
 ```
 
 Capitals stand for what you write: `NAME` or `A, B` for names, `N` for a number, `EXPRESSION` for any

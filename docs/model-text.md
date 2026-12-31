@@ -11,13 +11,8 @@ from text, and its semantic hash is the one the same model has when written by h
 This page explains the language. [`model-text-reference.md`](model-text-reference.md) lists every
 readable row and every diagnostic code, and is generated from the reader's own table.
 
-**What exists.** The language core, the library crate `mantra-model-text`. Still open on #503 are the
-`mantra dsl` command, `Composition` documents, Lua extensions with `expand`, and a live `--watch`. Until
-the command exists, a small example program runs the library, and this page writes `dsl` for it:
-
-```sh
-alias dsl='cargo run -q -p mantra-model-text --example dsl --'
-```
+The commands are `mantra dsl check`, `build`, `fmt`, `export` and `reference`; see "Checking" and
+"Formatting" below. `Composition` documents, Lua extensions and fit settings are open on #503.
 
 ## Which way to write a model
 
@@ -33,8 +28,7 @@ All of these give the same kind of package, and a model can go from one to anoth
 Some sections are normally written by a command and only read here; see "Sections a command writes".
 
 `mantra document` is for the other JSON contracts (requests, bindings, plots) and does not write models.
-A document says only the model. Data bindings, fit settings, held parameters and priors stay in their
-own files.
+A document says the model. Data bindings and fit settings stay in their own files.
 
 ## A first document
 
@@ -82,7 +76,7 @@ The task is to add an effect of body weight on clearance, then allow an additive
 proportional one. Start from the package:
 
 ```sh
-dsl export examples/models/one-compartment-iv-bolus/model.json > draft.mantra
+mantra dsl export examples/models/one-compartment-iv-bolus/model.json > draft.mantra
 ```
 
 **A name nothing declares.** Writing the weight straight into the clearance row is the natural first
@@ -112,7 +106,7 @@ draft.mantra:35:18: error [missing_field]
     a combined normal likelihood needs `sigma_add`
 ```
 
-With both repaired, `dsl fmt draft.mantra --write` lines the columns up:
+With both repaired, `mantra dsl fmt draft.mantra --write` lines the columns up:
 
 ```text
 Model one-compartment-iv-bolus
@@ -167,10 +161,10 @@ draft.mantra:28:17: error [wrong_class]
     could be: CL_i
 ```
 
-**Building and fitting.** `dsl build` writes the package, and from there on nothing is special about it:
+**Building and fitting.** `mantra dsl build` writes the package, and from there on nothing is special about it:
 
 ```sh
-dsl build draft.mantra > model.json
+mantra dsl build draft.mantra > model.json
 mantra fit model.json events.json --held-request held.json
 ```
 
@@ -338,8 +332,16 @@ A lumped declaration writes occasion variability as ordinary subject-level effec
 a subject can have. All of them stand in the individual parameter, and only the effect of the occasion
 in force is active. An effect between subjects can stand beside them.
 
-That is a lot of rows that must agree, so a typed operation writes them. Starting from an ordinary model
-with `ETA_CL`, `ETA_V` and `ETA_KA` in one block, put it in `lump.json`:
+That is a lot of rows that must agree, so a command writes them. Starting from an ordinary model with
+`ETA_CL`, `ETA_V` and `ETA_KA` in one block:
+
+```sh
+mantra model add-iov-lumped model.json CL_IOV CL_i --block IIV --variance 0.03 --max-groups 3 \
+    --trigger dose --before-first-boundary own_occasion --sharing independent
+mantra dsl export model.json
+```
+
+The command makes one typed operation, which `mantra model apply --op` also takes:
 
 <!-- operations on fixtures/one_compartment_oral.model.json -->
 ```json
@@ -349,11 +351,6 @@ with `ETA_CL`, `ETA_V` and `ETA_KA` in one block, put it in `lump.json`:
             "sharing": {"mode": "independent"}},
    "max_groups": 3, "variance": 0.03}
 ]
-```
-
-```sh
-mantra model apply model.json --op @lump.json
-dsl export model.json
 ```
 
 <!-- after those operations -->
@@ -388,14 +385,11 @@ Individual parameters
 
 `Same as` ties the three variances, so one variance between occasions is estimated.
 
-The operation gives each occasion effect a group of its own, and that is what to look for in a model that was
-made another way. Under `Structure = dense` the first occasion's effect is free to covary with `ETA_CL` and the
-others, while the tied effects of later occasions are not, so the occasions are not exchangeable. The compiler
-does not refuse that today (issue #506).
+The operation gives each occasion effect a group of its own. A model that lets an occasion effect covary with
+another effect is refused by the compiler, because its occasions would not be exchangeable.
 
 Where the data have a recorded occasion, prefer `Level = occasion`, which `mantra model
-add-occasion-effect` adds. It has no limit on the number of occasions and cannot be written in the
-unbalanced way.
+add-occasion-effect` adds. It has no limit on the number of occasions.
 
 ## Mixtures
 
@@ -698,13 +692,13 @@ row each: `Equivalence = 1 oxycodone is 1.5 morphine by mass`.
 ## Sections a command writes
 
 A few sections hold rows that must agree with each other or come from the data. A command writes them, and the
-text form is for reading, reviewing and small changes. `dsl export` shows what a command made, and a document
-built back with `dsl build` gives the same model.
+text form is for reading, reviewing and small changes. `mantra dsl export` shows what a command made, and a document
+built back with `mantra dsl build` gives the same model.
 
 | Section | Written by |
 | --- | --- |
 | `FREM` | `mantra frem construct`; `mantra model add-trajectory` for a covariate followed over time |
-| `Lumped occasion variability` | the operation `add_iov_lumped`, through `mantra model apply` |
+| `Lumped occasion variability` | `mantra model add-iov-lumped` |
 | `Network`, with its weights | `mantra model add-network`, or `apply-network` for stated weights |
 | `Processed value` and its `Regimen` | `mantra compose`, from a composition |
 
@@ -738,18 +732,30 @@ left as written and reported.
 ## Export
 
 An export is read back before it is returned, and must give the package's exact canonical digest.
-Otherwise it is refused with the path that differs. `extensions` and `data_bindings` have no place in
-a document, so a package holding either is refused by path.
+Otherwise it is refused with the path that differs.
+
+What a package carries beside its model, its `extensions`, is written last under `Package metadata`, each
+entry a name and a JSON value:
+
+<!-- from validation/run-bundle/golden_bundle/model/package.json -->
+```text
+Package metadata
+    validation_role = "simple-population-initial"
+```
+
+It is part of the package's digest and no part of the model's semantic hash. A data binding inside a
+package has no place in a document, and such a package is refused by path.
 
 ## What holds this
 
 | Claim | Held by |
 | --- | --- |
-| Every package of the example library, and every v1alpha5 package in `fixtures/` and under `validation/` that the grammar loads, exports, formats, reads back and compiles to the same digest and semantic hash, in the readable form and in the systematic one. A study package's `extensions` are left out first. New examples are picked up by themselves. | `tests/round_trip.rs` |
+| Every package of the example library, and every v1alpha5 package in `fixtures/` and under `validation/` that the grammar loads, exports, formats, reads back and compiles to the same digest and semantic hash, in the readable form and in the systematic one. What a package carries beside its model is kept. New examples are picked up by themselves. | `tests/round_trip.rs` |
 | Every readable row reads and writes as itself, and means something the schema has. | `src/spellings.rs` |
 | Every document, quoted section and message on this page is what the reader takes and says. The reference page is what the table gives. | `tests/guide.rs` |
 | Documents written by hand give the committed package. Broken drafts report what is wrong and where. The plausible wrong implementations fail: sorted parameters, a lost factor, a zero covariance taken for a fixed one, a missing name taken for a covariate, a copied unit, redrawn weights. A document damaged anywhere is still read. | `tests/documents.rs` |
 
 The files are in `crates/mantra-model-text/`, whose crate documentation follows a row from the file to the
-package. These are tests of translation. There is no recorded study under `validation/` yet, and whether the
-notation is easy to use is not established by any of them.
+package. [`validation/model_text`](../validation/model_text/README.md) does the round trip over the example
+library through the `mantra` binary on every validation run, with four faulty translators it must catch.
+These hold the translation. Whether the notation is easy to use is not established by any of them.
