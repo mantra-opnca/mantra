@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.output-trace-report/v1alpha1",
   "model_id": "iov-lumped-rq-a-initial-lumped",
-  "model_hash": "c3fd9c03fb66702a2fb2349e895edc9fa4260eff4867717833a957a82c1a2d52",
+  "model_hash": "455820cf65f5e7186cc8bd6147068dbfd26e250c27e1289b8b4d786791952068",
   "event_fingerprint": "557117c44af952a78d45867d8072254819094bb2d8a7586b99ed0256f36c6e8b",
   "scenario_fingerprint": "cd44776946999e3a7f1c9a923b0fa6f3e23a406bfeb4ecb802be35adcf69242e",
   "request_hash": "f253a55729fd64c6288cf2a0bd7b184ced6703a8215066d5c245d2cb434a23eb",

@@ -34,21 +34,21 @@
           "values": {
             "kind": "number",
             "data": [
-              1.7831306977063677,
-              1.2614085240632134,
+              1.7831306977063672,
+              1.2614085240632131,
               1.5593985769071774,
-              0.7626269417544277,
-              0.637082926396536,
+              0.7626269417544278,
+              0.6370829263965361,
               2.1460344143045487,
-              2.1992816751312594,
-              1.1389978943344854,
+              2.19928167513126,
+              1.1389978943344856,
               0.4494945601819801,
-              0.1811691209894424,
-              1.975188804658988,
+              0.18116912098944252,
+              1.9751888046589876,
               1.269902374710608,
-              1.0871649814783524,
-              0.7355429827299749,
-              0.3734571090807672
+              1.087164981478352,
+              0.735542982729975,
+              0.3734571090807673
             ]
           }
         },
@@ -4364,7 +4364,7 @@
   "provenance": {
     "model_id": "iov-lumped-rq-a-initial-occasion",
     "model_semantic_hash": "90482dfb72a5106a90561871d78df37ebb5bde922907dc82d60c7387d9fe567c",
-    "events_fingerprint": "3d7ce4d950c5eb103af4916b4465b35d92278aead0a16efb9567c87d2c71325a",
+    "events_fingerprint": "3e36dfe8928ae9fbaa493eaf860d8d1a3c73ad220fe613d4b49bca9366a377e6",
     "request_digest": "84e5d7354dbe6cfd34f9274fd959b09e49d493c13a8a56e31308f709d7f879e9",
     "builder": {
       "name": "mantra-plot::observation_profiles",
@@ -4375,11 +4375,11 @@
     "sources": [
       {
         "kind": "events",
-        "digest": "sha256:b856676dda90156afe176799f1f53e2513a8e933a739e4d93e187227b5e86f00"
+        "digest": "sha256:bce495ed4c91f7e4528da04d63441dabc6485bd4bd40e7006010da78fef7a12c"
       },
       {
         "kind": "output_trace_report",
-        "digest": "sha256:4f2137544e364d0c3cd2c0500ab24e9f51766d6008fec02bc4a0c014414cd36d"
+        "digest": "sha256:5651bee18fda9f97c67f36ea17063649feef052df3f2510abafb496bc8108ba7"
       }
     ]
   },
@@ -4393,14 +4393,14 @@
             "approximations": [],
             "context": "conditional_modes",
             "curve": "individual",
-            "event_fingerprint": "3d7ce4d950c5eb103af4916b4465b35d92278aead0a16efb9567c87d2c71325a",
+            "event_fingerprint": "3e36dfe8928ae9fbaa493eaf860d8d1a3c73ad220fe613d4b49bca9366a377e6",
             "event_probes": 21,
             "failed_rows": 0,
             "failed_subjects": 0,
             "fit": null,
             "fit_bundle": null,
             "model_hash": "90482dfb72a5106a90561871d78df37ebb5bde922907dc82d60c7387d9fe567c",
-            "report_digest": "sha256:4f2137544e364d0c3cd2c0500ab24e9f51766d6008fec02bc4a0c014414cd36d",
+            "report_digest": "sha256:5651bee18fda9f97c67f36ea17063649feef052df3f2510abafb496bc8108ba7",
             "request_hash": "84e5d7354dbe6cfd34f9274fd959b09e49d493c13a8a56e31308f709d7f879e9",
             "requested_rows": 15500,
             "segments": 4,

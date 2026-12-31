@@ -355,17 +355,17 @@ The matrix comes from `mantra document schemas --format json`.
 | Role | Built here | Built by another command | Read only | Refused | Entries |
 |---|---:|---:|---:|---:|---:|
 | both | 5 | 1 | 1 | 0 | 7 |
-| input | 93 | 0 | 0 | 0 | 93 |
+| input | 94 | 0 | 0 | 0 | 94 |
 | legacy | 0 | 0 | 3 | 0 | 3 |
-| output | 0 | 0 | 145 | 0 | 145 |
+| output | 0 | 0 | 146 | 0 | 146 |
 | record | 0 | 0 | 26 | 0 | 26 |
 | stream_header | 0 | 0 | 3 | 0 | 3 |
 | stream_row | 0 | 0 | 4 | 0 | 4 |
-| all | 98 | 1 | 182 | 0 | 281 |
+| all | 99 | 1 | 183 | 0 | 283 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 98 contracts built here, 18 describe every field. Over all 281 contracts, 30278 of 54444 fields carry a description.
+Of the 99 contracts built here, 18 describe every field. Over all 283 contracts, 30588 of 55003 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -382,19 +382,19 @@ The `execution` layer is never run here; only the consumer runs.
 <!-- coverage-authorable:start -->
 | Contract | Role | Built | Owner layers | Context | Read by | Described fields |
 |---|---|---|---|---|---|---:|
-| `model-package` | both | by `mantra model` | typed, owner_reader | none | `* --model`; `* --model-a`; `* --model-b`; `frem construct --package`; `benchmark-fit --start-package`; `reduce limit --reduced-package`; `postre decide --exported-model`; `* --grouping-model` | 784 of 1401 |
+| `model-package` | both | by `mantra model` | typed, owner_reader | none | `* --model`; `* --model-a`; `* --model-b`; `frem construct --package`; `benchmark-fit --start-package`; `reduce limit --reduced-package`; `postre decide --exported-model`; `* --grouping-model` | 797 of 1427 |
 | `model-composition` | input | generic | typed | none | `* --composition` | 244 of 326 |
 | `composition-stage` | input | generic | typed | none | `compose-stage --request` | 3 of 4 |
-| `events` | both | generic | typed, owner_reader, standalone | none | `* --events`; `vpc --reference-events`; `mie-be --scenario`; `generate-events --resample-from`; `* --grouping-events` | 81 of 124 |
-| `data-binding` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --binding`; `project add-data --binding` | 159 of 159 |
-| `adppk-import` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --adppk-request` | 227 of 254 |
+| `events` | both | generic | typed, owner_reader, standalone | none | `* --events`; `vpc --reference-events`; `mie-be --scenario`; `generate-events --resample-from`; `* --grouping-events` | 87 of 137 |
+| `data-binding` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --binding`; `project add-data --binding` | 166 of 166 |
+| `adppk-import` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --adppk-request` | 232 of 259 |
 | `identifiability-request` | input | generic | typed | none | `identifiability --request` | 51 of 75 |
 | `structural-identifiability-request` | input | generic | typed | none | `structural-identifiability --request` | 8 of 9 |
 | `effect-sample-request` | input | generic | typed | none | `propose-effect sample --request` | 26 of 44 |
 | `effect-proposal-request` | input | generic | typed | none | `propose-effect propose --request` | 27 of 57 |
 | `effect-refit-request` | input | generic | typed | none | `propose-effect refit --request` | 9 of 27 |
 | `network-edit` | input | generic | typed | none | `model apply-network --request` | 152 of 338 |
-| `transform-operations` | input | generic | typed, standalone, context | model | `project transform --operations`; `model apply --operations` | 621 of 1255 |
+| `transform-operations` | input | generic | typed, standalone, context | model | `project transform --operations`; `model apply --operations` | 634 of 1281 |
 | `model-source` | input | generic | typed | none | `model expand --source`; `* --model-source` | 9 of 15 |
 | `network-replay-request` | input | generic | typed | none | `propose-effect replay --request` | 30 of 37 |
 | `network-proposals` | input | generic | typed | none | `propose-effect replay --proposals` | 157 of 347 |
@@ -427,6 +427,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `group-lasso-request` | input | generic | typed | none | `fit --group-lasso-request` | 3 of 7 |
 | `mie-bioequivalence-request` | input | generic | typed, standalone | none | `mie-be --request` | 255 of 255 |
 | `model-averaging-request` | input | generic | typed, standalone | none | `average-models --request` | 367 of 483 |
+| `geometric-residual-request` | input | generic | typed, standalone | none | `geometric-residuals --request` | 13 of 23 |
 | `mmf-request` | input | generic | typed, standalone | none | `mmf check --request`; `mmf build --request` | 18 of 66 |
 | `mmf-evidence-plan` | input | generic | typed, standalone | none | `mmf check --plan`; `mmf build --plan` | 32 of 55 |
 | `mmf-assessment` | input | generic | typed, standalone | none | `mmf check --assessment`; `mmf build --assessment` | 55 of 188 |
@@ -456,7 +457,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `segmentation-request` | input | generic | typed | none | `* --segmentation-request` | 13 of 18 |
 | `ordered-time-request` | input | generic | typed | none | `inspect-segmentation --ordered-time` | 2 of 2 |
 | `imm-request` | input | generic | typed | none | `imm --imm-request` | 6 of 8 |
-| `screening-request` | input | generic | typed | none | `screen-models --request` | 1243 of 2191 |
+| `screening-request` | input | generic | typed | none | `screen-models --request` | 1256 of 2217 |
 | `covariate-screening-request` | input | generic | typed | none | `screen-covariates --request` | 61 of 87 |
 | `covariate-search-request` | input | generic | typed | none | `search-covariates --request` | 89 of 127 |
 | `frem-construction-request` | input | generic | typed | none | `frem construct --request` | 18 of 21 |
@@ -478,27 +479,27 @@ The `execution` layer is never run here; only the consumer runs.
 | `nca-check-request` | input | generic | typed | none | `nca-check --request` | 32 of 37 |
 | `fit-pipeline-request` | input | generic | typed | none | `fit-pipeline --request` | 18 of 23 |
 | `fit-stage-request` | input | generic | typed | none | `fit --stage-request` | 7 of 11 |
-| `tuning-request` | input | generic | typed | none | `project tune --request` | 665 of 1314 |
+| `tuning-request` | input | generic | typed | none | `project tune --request` | 678 of 1340 |
 | `step-analysis` | input | generic | typed | none | none | 4 of 4 |
 | `ui-agent-response` | input | generic | typed | none | none | 5 of 6 |
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 182 read-only contracts</summary>
+<details><summary>The 183 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
 | `progress-event` | stream_row | a line of a stream a command writes | typed | 26 of 36 |
 | `composition-stage-record` | output | a command writes it | typed | 8 of 11 |
 | `composition-record` | output | a command writes it | typed | 233 of 302 |
-| `data-binding-report` | output | a command writes it | typed | 19 of 65 |
-| `adppk-import-report` | output | a command writes it | typed | 216 of 253 |
+| `data-binding-report` | output | a command writes it | typed | 23 of 73 |
+| `adppk-import-report` | output | a command writes it | typed | 223 of 260 |
 | `identifiability-report` | output | a command writes it | typed | 83 of 269 |
 | `structural-identifiability-report` | output | a command writes it | typed | 12 of 21 |
 | `effect-samples` | output | a command writes it | typed | 42 of 77 |
 | `effect-proposal` | output | a command writes it | typed | 209 of 489 |
-| `effect-refit-report` | output | a command writes it | typed | 640 of 1325 |
-| `model-expansion` | output | a command writes it | typed | 629 of 1280 |
+| `effect-refit-report` | output | a command writes it | typed | 653 of 1351 |
+| `model-expansion` | output | a command writes it | typed | 642 of 1306 |
 | `network-replay-report` | output | a command writes it | typed | 80 of 138 |
 | `qsp-compilation` | output | a command writes it | typed | 19 of 38 |
 | `qsp-trajectories` | output | a command writes it | typed | 51 of 84 |
@@ -514,8 +515,8 @@ The `execution` layer is never run here; only the consumer runs.
 | `pbpk-certificate` | output | a command writes it | typed | 9 of 34 |
 | `qsp-surrogate-cohort-report` | output | a command writes it | typed | 7 of 26 |
 | `qsp-abc-report` | output | a command writes it | typed | 14 of 41 |
-| `qsp-posterior-result` | output | a command writes it | typed | 261 of 503 |
-| `qsp-pareto-result` | output | a command writes it | typed | 67 of 134 |
+| `qsp-posterior-result` | output | a command writes it | typed | 264 of 506 |
+| `qsp-pareto-result` | output | a command writes it | typed | 68 of 135 |
 | `reduction-trace` | output | a command writes it | typed | 17 of 65 |
 | `reduction-report` | output | a command writes it | typed | 16 of 97 |
 | `qsp-vpop` | output | a command writes it | typed | 12 of 32 |
@@ -550,13 +551,14 @@ The `execution` layer is never run here; only the consumer runs.
 | `postre-bank-check` | output | a command writes it | typed | 5 of 25 |
 | `mie-bioequivalence-report` | output | a command writes it | typed | 296 of 371 |
 | `model-averaging-report` | output | a command writes it | typed | 399 of 567 |
+| `geometric-residual-report` | output | a command writes it | typed | 39 of 105 |
 | `mmf-export-manifest` | output | a command writes it | typed | 8 of 29 |
 | `mie-bioequivalence-design-report` | output | a command writes it | typed | 339 of 470 |
-| `fit-benchmark-report` | output | a command writes it | typed | 90 of 196 |
-| `geometry-report` | output | a command writes it | typed | 104 of 396 |
+| `fit-benchmark-report` | output | a command writes it | typed | 91 of 197 |
+| `geometry-report` | output | a command writes it | typed | 106 of 398 |
 | `laplace-adequacy-report` | output | a command writes it | typed | 31 of 94 |
 | `derived-metric-report` | output | a command writes it | typed | 424 of 568 |
-| `model-event-trace` | output | a command writes it | typed | 29 of 70 |
+| `model-event-trace` | output | a command writes it | typed | 31 of 73 |
 | `output-trace-report` | output | a command writes it | typed | 84 of 188 |
 | `decision-report` | output | a command writes it | typed | 584 of 880 |
 | `decision-sensitivity-report` | output | a command writes it | typed | 24 of 48 |
@@ -564,21 +566,21 @@ The `execution` layer is never run here; only the consumer runs.
 | `surface-exploration-point` | stream_row | a line of a stream a command writes | typed | 15 of 33 |
 | `surface-exploration-stream` | stream_header | a line of a stream a command writes | typed | 10 of 13 |
 | `population-prior-check` | output | a command writes it | typed | 20 of 47 |
-| `population-prior-predictive` | output | a command writes it | typed | 56 of 117 |
-| `posterior-predictive` | output | a command writes it | typed | 60 of 129 |
+| `population-prior-predictive` | output | a command writes it | typed | 58 of 119 |
+| `posterior-predictive` | output | a command writes it | typed | 62 of 131 |
 | `global-search-candidate` | stream_row | a line of a stream a command writes | typed | 32 of 40 |
 | `global-search-stream` | stream_header | a line of a stream a command writes | typed | 2 of 6 |
 | `local-sensitivity-report` | output | a command writes it | typed | 18 of 54 |
 | `output-trace-sensitivity-report` | output | a command writes it | typed | 67 of 153 |
-| `experimental-design-report` | output | a command writes it | typed | 715 of 1272 |
+| `experimental-design-report` | output | a command writes it | typed | 721 of 1285 |
 | `design-comparison-certificate` | output | a command writes it | typed | 21 of 50 |
-| `simulation-report` | output | a command writes it | typed | 51 of 108 |
-| `parameter-uncertainty-report` | output | a command writes it | typed | 144 of 370 |
-| `sir-report` | output | a command writes it | typed | 310 of 895 |
-| `occasion-parameter-uncertainty-report` | output | a command writes it | typed | 134 of 334 |
-| `simulation-report-with-parameter-uncertainty` | output | a command writes it | typed | 51 of 129 |
-| `group-parameter-uncertainty-report` | output | a command writes it | typed | 135 of 328 |
-| `group-occasion-parameter-uncertainty-report` | output | a command writes it | typed | 135 of 328 |
+| `simulation-report` | output | a command writes it | typed | 53 of 110 |
+| `parameter-uncertainty-report` | output | a command writes it | typed | 145 of 371 |
+| `sir-report` | output | a command writes it | typed | 311 of 896 |
+| `occasion-parameter-uncertainty-report` | output | a command writes it | typed | 135 of 335 |
+| `simulation-report-with-parameter-uncertainty` | output | a command writes it | typed | 53 of 131 |
+| `group-parameter-uncertainty-report` | output | a command writes it | typed | 136 of 329 |
+| `group-occasion-parameter-uncertainty-report` | output | a command writes it | typed | 136 of 329 |
 | `occasion-schedule-report` | output | a command writes it | typed | 24 of 54 |
 | `segmentation-report` | output | a command writes it | typed | 26 of 59 |
 | `ordered-time-report` | output | a command writes it | typed | 16 of 33 |
@@ -589,7 +591,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `run-bundle-manifest` | output | a command writes it | typed | 16 of 47 |
 | `project` | record | a command keeps it | typed | 4 of 7 |
 | `project-refs` | record | a command keeps it | typed | 2 of 5 |
-| `model-revision` | record | a command keeps it | typed | 665 of 1327 |
+| `model-revision` | record | a command keeps it | typed | 678 of 1353 |
 | `data-artifact` | record | a command keeps it | typed | 10 of 23 |
 | `data-view` | record | a command keeps it | typed | 13 of 29 |
 | `analysis` | record | a command keeps it | typed | 10 of 18 |
@@ -604,16 +606,16 @@ The `execution` layer is never run here; only the consumer runs.
 | `bibliography` | record | a command keeps it | typed | 25 of 25 |
 | `method-attribution` | record | a command keeps it | typed | 28 of 28 |
 | `references` | output | a command writes it | typed | 46 of 46 |
-| `comparison` | record | a command keeps it | typed | 57 of 160 |
+| `comparison` | record | a command keeps it | typed | 59 of 162 |
 | `decision` | record | a command keeps it | typed | 16 of 24 |
 | `run-table` | output | a command writes it | typed | 4 of 23 |
 | `frem-construction-report` | output | a command writes it | typed | 39 of 74 |
 | `frem-report` | output | a command writes it | typed | 91 of 161 |
 | `frem-prediction-report` | output | a command writes it | typed | 18 of 37 |
-| `frem-simulation-report` | output | a command writes it | typed | 58 of 126 |
+| `frem-simulation-report` | output | a command writes it | typed | 60 of 128 |
 | `covariate-screening-report` | output | a command writes it | typed | 221 of 384 |
-| `screening-report` | output | a command writes it | typed | 1412 of 3159 |
-| `screening-candidate-graph` | output | a command writes it | typed | 874 of 1595 |
+| `screening-report` | output | a command writes it | typed | 1429 of 3189 |
+| `screening-candidate-graph` | output | a command writes it | typed | 887 of 1621 |
 | `project-archive` | record | a command keeps it | typed | 23 of 36 |
 | `data-correction` | record | a command keeps it | typed | 9 of 9 |
 | `staleness-report` | output | a command writes it | typed | 22 of 39 |
@@ -646,12 +648,12 @@ The `execution` layer is never run here; only the consumer runs.
 | `composite-score-report` | output | a command writes it | typed | 14 of 29 |
 | `derived-metric-vpc-summary` | output | a command writes it | typed | 487 of 647 |
 | `nca-check-summary` | output | a command writes it | typed | 57 of 102 |
-| `fit-pipeline-result` | output | a command writes it | typed | 1921 of 3433 |
+| `fit-pipeline-result` | output | a command writes it | typed | 1963 of 3497 |
 | `tuning-plan` | output | a command writes it | typed | 28 of 58 |
 | `tuning-inventory` | output | a command writes it | typed | 33 of 63 |
 | `tuning-report` | output | a command writes it | typed | 33 of 56 |
-| `stage-result` | output | a command writes it | typed | 1894 of 3382 |
-| `first-order-evaluation` | output | a command writes it | typed | 26 of 88 |
+| `stage-result` | output | a command writes it | typed | 1927 of 3430 |
+| `first-order-evaluation` | output | a command writes it | typed | 27 of 89 |
 | `objective-decomposition-report` | output | a command writes it | typed | 89 of 191 |
 | `model-map` | output | a command writes it | typed | 30 of 46 |
 | `model-map-tables` | output | a command writes it | typed | 11 of 64 |
@@ -680,38 +682,38 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 275 | 275 |
-| `$id` | yes | 281 | 281 |
-| `$ref` | yes | 14959 | 275 |
-| `$schema` | yes | 281 | 281 |
-| `additionalProperties` | yes | 12688 | 273 |
-| `anyOf` | yes | 3062 | 192 |
-| `const` | yes | 12250 | 278 |
+| `$defs` | yes | 277 | 277 |
+| `$id` | yes | 283 | 283 |
+| `$ref` | yes | 15157 | 277 |
+| `$schema` | yes | 283 | 283 |
+| `additionalProperties` | yes | 12815 | 276 |
+| `anyOf` | yes | 3093 | 194 |
+| `const` | yes | 12435 | 280 |
 | `default` | yes | 1624 | 122 |
-| `description` | yes | 31593 | 281 |
-| `enum` | yes | 1183 | 190 |
-| `format` | yes | 12429 | 256 |
-| `format:double` | yes | 8171 | 217 |
+| `description` | yes | 32094 | 283 |
+| `enum` | yes | 1186 | 191 |
+| `format` | yes | 12549 | 258 |
+| `format:double` | yes | 8267 | 219 |
 | `format:int32` | yes | 60 | 39 |
 | `format:int64` | yes | 25 | 13 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 3346 | 201 |
+| `format:uint` | yes | 3365 | 203 |
 | `format:uint16` | yes | 4 | 2 |
 | `format:uint32` | yes | 193 | 62 |
-| `format:uint64` | yes | 598 | 132 |
+| `format:uint64` | yes | 603 | 132 |
 | `format:uint8` | yes | 25 | 18 |
-| `items` | yes | 5797 | 266 |
-| `maxItems` | yes | 170 | 64 |
+| `items` | yes | 5823 | 268 |
+| `maxItems` | yes | 172 | 65 |
 | `maximum` | yes | 36 | 22 |
-| `minItems` | yes | 170 | 64 |
-| `minimum` | yes | 4173 | 236 |
-| `oneOf` | yes | 3087 | 238 |
+| `minItems` | yes | 172 | 65 |
+| `minimum` | yes | 4197 | 238 |
+| `oneOf` | yes | 3129 | 240 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 67 | 27 |
-| `properties` | yes | 13329 | 281 |
-| `required` | yes | 12959 | 281 |
-| `title` | yes | 312 | 281 |
-| `type` | yes | 60597 | 281 |
+| `properties` | yes | 13443 | 283 |
+| `required` | yes | 13073 | 283 |
+| `title` | yes | 314 | 283 |
+| `type` | yes | 61192 | 283 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

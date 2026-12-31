@@ -872,8 +872,8 @@
     },
     "explain": {
       "component_kinds": 7,
-      "likelihood_kinds": 22,
-      "examples_that_compile": 29,
+      "likelihood_kinds": 23,
+      "examples_that_compile": 30,
       "holds": true
     },
     "claims_total": 45,

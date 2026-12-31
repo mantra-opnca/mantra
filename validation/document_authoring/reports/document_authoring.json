@@ -1532,8 +1532,8 @@
           "postre decide --exported-model",
           "* --grouping-model"
         ],
-        "fields": 1401,
-        "described_fields": 784
+        "fields": 1427,
+        "described_fields": 797
       },
       {
         "key": "progress-event",
@@ -1622,8 +1622,8 @@
           "generate-events --resample-from",
           "* --grouping-events"
         ],
-        "fields": 124,
-        "described_fields": 81
+        "fields": 137,
+        "described_fields": 87
       },
       {
         "key": "data-binding",
@@ -1643,8 +1643,8 @@
           "bind-data --binding",
           "project add-data --binding"
         ],
-        "fields": 159,
-        "described_fields": 159
+        "fields": 166,
+        "described_fields": 166
       },
       {
         "key": "data-binding-report",
@@ -1656,8 +1656,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 65,
-        "described_fields": 19
+        "fields": 73,
+        "described_fields": 23
       },
       {
         "key": "adppk-import",
@@ -1676,8 +1676,8 @@
         "consumers": [
           "bind-data --adppk-request"
         ],
-        "fields": 254,
-        "described_fields": 227
+        "fields": 259,
+        "described_fields": 232
       },
       {
         "key": "adppk-import-report",
@@ -1689,8 +1689,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 253,
-        "described_fields": 216
+        "fields": 260,
+        "described_fields": 223
       },
       {
         "key": "identifiability-request",
@@ -1829,8 +1829,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1325,
-        "described_fields": 640
+        "fields": 1351,
+        "described_fields": 653
       },
       {
         "key": "network-edit",
@@ -1864,8 +1864,8 @@
           "project transform --operations",
           "model apply --operations"
         ],
-        "fields": 1255,
-        "described_fields": 621
+        "fields": 1281,
+        "described_fields": 634
       },
       {
         "key": "model-source",
@@ -1893,8 +1893,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1280,
-        "described_fields": 629
+        "fields": 1306,
+        "described_fields": 642
       },
       {
         "key": "network-replay-request",
@@ -2418,8 +2418,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 503,
-        "described_fields": 261
+        "fields": 506,
+        "described_fields": 264
       },
       {
         "key": "qsp-pareto-request",
@@ -2446,8 +2446,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 134,
-        "described_fields": 67
+        "fields": 135,
+        "described_fields": 68
       },
       {
         "key": "reduction-request",
@@ -3088,6 +3088,35 @@
         "described_fields": 399
       },
       {
+        "key": "geometric-residual-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "geometric-residuals --request"
+        ],
+        "fields": 23,
+        "described_fields": 13
+      },
+      {
+        "key": "geometric-residual-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 105,
+        "described_fields": 39
+      },
+      {
         "key": "mmf-request",
         "role": "input",
         "authoring": "generic",
@@ -3204,8 +3233,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 196,
-        "described_fields": 90
+        "fields": 197,
+        "described_fields": 91
       },
       {
         "key": "geometry-request",
@@ -3232,8 +3261,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 396,
-        "described_fields": 104
+        "fields": 398,
+        "described_fields": 106
       },
       {
         "key": "laplace-adequacy-report",
@@ -3288,8 +3317,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 70,
-        "described_fields": 29
+        "fields": 73,
+        "described_fields": 31
       },
       {
         "key": "simulation-draws",
@@ -3506,8 +3535,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 117,
-        "described_fields": 56
+        "fields": 119,
+        "described_fields": 58
       },
       {
         "key": "posterior-predictive",
@@ -3519,8 +3548,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 129,
-        "described_fields": 60
+        "fields": 131,
+        "described_fields": 62
       },
       {
         "key": "global-search-request",
@@ -3629,8 +3658,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1272,
-        "described_fields": 715
+        "fields": 1285,
+        "described_fields": 721
       },
       {
         "key": "design-comparison-certificate",
@@ -3657,8 +3686,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 108,
-        "described_fields": 51
+        "fields": 110,
+        "described_fields": 53
       },
       {
         "key": "parameter-uncertainty-request",
@@ -3686,8 +3715,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 370,
-        "described_fields": 144
+        "fields": 371,
+        "described_fields": 145
       },
       {
         "key": "sir-request",
@@ -3714,8 +3743,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 895,
-        "described_fields": 310
+        "fields": 896,
+        "described_fields": 311
       },
       {
         "key": "held-parameter-request",
@@ -3803,8 +3832,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 334,
-        "described_fields": 134
+        "fields": 335,
+        "described_fields": 135
       },
       {
         "key": "simulation-report-with-parameter-uncertainty",
@@ -3816,8 +3845,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 129,
-        "described_fields": 51
+        "fields": 131,
+        "described_fields": 53
       },
       {
         "key": "group-parameter-uncertainty-request",
@@ -3845,8 +3874,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 328,
-        "described_fields": 135
+        "fields": 329,
+        "described_fields": 136
       },
       {
         "key": "group-occasion-parameter-uncertainty-request",
@@ -3874,8 +3903,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 328,
-        "described_fields": 135
+        "fields": 329,
+        "described_fields": 136
       },
       {
         "key": "occasion-schedule-report",
@@ -4062,8 +4091,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1327,
-        "described_fields": 665
+        "fields": 1353,
+        "described_fields": 678
       },
       {
         "key": "data-artifact",
@@ -4257,8 +4286,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 160,
-        "described_fields": 57
+        "fields": 162,
+        "described_fields": 59
       },
       {
         "key": "decision",
@@ -4298,8 +4327,8 @@
         "consumers": [
           "screen-models --request"
         ],
-        "fields": 2191,
-        "described_fields": 1243
+        "fields": 2217,
+        "described_fields": 1256
       },
       {
         "key": "covariate-screening-request",
@@ -4425,8 +4454,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 126,
-        "described_fields": 58
+        "fields": 128,
+        "described_fields": 60
       },
       {
         "key": "covariate-screening-report",
@@ -4464,8 +4493,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3159,
-        "described_fields": 1412
+        "fields": 3189,
+        "described_fields": 1429
       },
       {
         "key": "screening-candidate-graph",
@@ -4477,8 +4506,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1595,
-        "described_fields": 874
+        "fields": 1621,
+        "described_fields": 887
       },
       {
         "key": "project-archive",
@@ -5164,8 +5193,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3433,
-        "described_fields": 1921
+        "fields": 3497,
+        "described_fields": 1963
       },
       {
         "key": "fit-stage-request",
@@ -5194,8 +5223,8 @@
         "consumers": [
           "project tune --request"
         ],
-        "fields": 1314,
-        "described_fields": 665
+        "fields": 1340,
+        "described_fields": 678
       },
       {
         "key": "tuning-plan",
@@ -5246,8 +5275,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3382,
-        "described_fields": 1894
+        "fields": 3430,
+        "described_fields": 1927
       },
       {
         "key": "first-order-evaluation",
@@ -5259,8 +5288,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 88,
-        "described_fields": 26
+        "fields": 89,
+        "described_fields": 27
       },
       {
         "key": "objective-decomposition-report",
@@ -5548,44 +5577,44 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 275,
-        "entries": 275
+        "nodes": 277,
+        "entries": 277
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 281,
-        "entries": 281
+        "nodes": 283,
+        "entries": 283
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 14959,
-        "entries": 275
+        "nodes": 15157,
+        "entries": 277
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 281,
-        "entries": 281
+        "nodes": 283,
+        "entries": 283
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 12688,
-        "entries": 273
+        "nodes": 12815,
+        "entries": 276
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 3062,
-        "entries": 192
+        "nodes": 3093,
+        "entries": 194
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 12250,
-        "entries": 278
+        "nodes": 12435,
+        "entries": 280
       },
       {
         "keyword": "default",
@@ -5596,26 +5625,26 @@
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 31593,
-        "entries": 281
+        "nodes": 32094,
+        "entries": 283
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 1183,
-        "entries": 190
+        "nodes": 1186,
+        "entries": 191
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 12429,
-        "entries": 256
+        "nodes": 12549,
+        "entries": 258
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 8171,
-        "entries": 217
+        "nodes": 8267,
+        "entries": 219
       },
       {
         "keyword": "format:int32",
@@ -5638,8 +5667,8 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 3346,
-        "entries": 201
+        "nodes": 3365,
+        "entries": 203
       },
       {
         "keyword": "format:uint16",
@@ -5656,7 +5685,7 @@
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 598,
+        "nodes": 603,
         "entries": 132
       },
       {
@@ -5668,14 +5697,14 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 5797,
-        "entries": 266
+        "nodes": 5823,
+        "entries": 268
       },
       {
         "keyword": "maxItems",
         "supported": true,
-        "nodes": 170,
-        "entries": 64
+        "nodes": 172,
+        "entries": 65
       },
       {
         "keyword": "maximum",
@@ -5686,20 +5715,20 @@
       {
         "keyword": "minItems",
         "supported": true,
-        "nodes": 170,
-        "entries": 64
+        "nodes": 172,
+        "entries": 65
       },
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 4173,
-        "entries": 236
+        "nodes": 4197,
+        "entries": 238
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 3087,
-        "entries": 238
+        "nodes": 3129,
+        "entries": 240
       },
       {
         "keyword": "patternProperties",
@@ -5716,26 +5745,26 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 13329,
-        "entries": 281
+        "nodes": 13443,
+        "entries": 283
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 12959,
-        "entries": 281
+        "nodes": 13073,
+        "entries": 283
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 312,
-        "entries": 281
+        "nodes": 314,
+        "entries": 283
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 60597,
-        "entries": 281
+        "nodes": 61192,
+        "entries": 283
       },
       {
         "keyword": "unevaluatedProperties",

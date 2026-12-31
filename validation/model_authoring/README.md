@@ -138,7 +138,7 @@ apply`, byte for byte: a macro is its expansion.
 | intent review | with events that declare it the covariate is declared, the checks pass and the model is evaluated | holds |
 | intent review | with events that do not, it is refused by name and nothing is evaluated | holds |
 | intent review | record states are counted apart, and the evaluation is `mantra simulate`'s own predictions | holds |
-| explain | each of the 7 component and 22 likelihood kinds has an example whose operations compile under `--require compiles` | holds |
+| explain | each of the 7 component and 23 likelihood kinds has an example whose operations compile under `--require compiles` | holds |
 | variance or SD | `--sd 0.3` stores variance 0.09, `--variance 0.3` stores 0.3, and the review of the latter reads sd 0.547723 | holds |
 <!-- ux-claims:end -->
 

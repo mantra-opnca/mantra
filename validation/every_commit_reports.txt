@@ -396,6 +396,7 @@ validation/generic_ode_affine/reports/backend/integrator_agreement_covariates.js
 validation/generic_ode_affine/reports/backend/integrator_agreement_pkpd.json
 validation/generic_ode_affine/reports/backend/integrator_agreement_state_dependent_dose.json
 validation/generic_ode_affine/reports/backend/reference_pkpd.json
+validation/geometric_residuals/reports/law.json
 validation/geometric_uncertainty/reports/draws_smoke.json
 validation/geometric_uncertainty/reports/external_oracle_smoke.json
 validation/geometric_uncertainty/reports/mixed_domain_fit.json

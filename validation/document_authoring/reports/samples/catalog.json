@@ -96,8 +96,8 @@
           "argument": "binding"
         }
       ],
-      "fields": 159,
-      "described_fields": 159
+      "fields": 166,
+      "described_fields": 166
     },
     {
       "key": "adppk-import",
@@ -131,8 +131,8 @@
           "argument": "adppk_request"
         }
       ],
-      "fields": 254,
-      "described_fields": 227
+      "fields": 259,
+      "described_fields": 232
     },
     {
       "key": "identifiability-request",
@@ -316,8 +316,8 @@
           "argument": "operations"
         }
       ],
-      "fields": 1255,
-      "described_fields": 621
+      "fields": 1281,
+      "described_fields": 634
     },
     {
       "key": "model-source",
@@ -1384,6 +1384,31 @@
       "described_fields": 367
     },
     {
+      "key": "geometric-residual-request",
+      "schema_id": "mantra.geometric-residual-request/v1alpha1",
+      "title": "MANTRA geometric-residual request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_geometric_residuals::request::GeometricResidualRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "geometric-residuals",
+          "argument": "request"
+        }
+      ],
+      "fields": 23,
+      "described_fields": 13
+    },
+    {
       "key": "mmf-request",
       "schema_id": "mantra.mmf-request/v1alpha1",
       "title": "MANTRA Model Master File request",
@@ -2157,8 +2182,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2191,
-      "described_fields": 1243
+      "fields": 2217,
+      "described_fields": 1256
     },
     {
       "key": "covariate-screening-request",
@@ -2724,8 +2749,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1314,
-      "described_fields": 665
+      "fields": 1340,
+      "described_fields": 678
     },
     {
       "key": "step-analysis",
@@ -2770,44 +2795,44 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 91,
-      "entries": 91
+      "nodes": 92,
+      "entries": 92
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 93,
-      "entries": 93
+      "nodes": 94,
+      "entries": 94
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 4930,
-      "entries": 91
+      "nodes": 4975,
+      "entries": 92
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 93,
-      "entries": 93
+      "nodes": 94,
+      "entries": 94
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 4427,
-      "entries": 93
+      "nodes": 4460,
+      "entries": 94
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 1013,
-      "entries": 67
+      "nodes": 1021,
+      "entries": 68
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 4580,
-      "entries": 91
+      "nodes": 4610,
+      "entries": 92
     },
     {
       "keyword": "default",
@@ -2818,8 +2843,8 @@
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 10040,
-      "entries": 93
+      "nodes": 10135,
+      "entries": 94
     },
     {
       "keyword": "enum",
@@ -2830,14 +2855,14 @@
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 3072,
-      "entries": 86
+      "nodes": 3087,
+      "entries": 87
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 2232,
-      "entries": 84
+      "nodes": 2246,
+      "entries": 85
     },
     {
       "keyword": "format:int32",
@@ -2854,8 +2879,8 @@
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 613,
-      "entries": 66
+      "nodes": 614,
+      "entries": 67
     },
     {
       "keyword": "format:uint32",
@@ -2878,8 +2903,8 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 1291,
-      "entries": 88
+      "nodes": 1296,
+      "entries": 89
     },
     {
       "keyword": "maxItems",
@@ -2902,38 +2927,38 @@
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 813,
-      "entries": 71
+      "nodes": 814,
+      "entries": 72
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 1107,
-      "entries": 85
+      "nodes": 1114,
+      "entries": 86
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 4723,
-      "entries": 93
+      "nodes": 4753,
+      "entries": 94
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 4580,
-      "entries": 93
+      "nodes": 4610,
+      "entries": 94
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 100,
-      "entries": 93
+      "nodes": 101,
+      "entries": 94
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 17994,
-      "entries": 93
+      "nodes": 18104,
+      "entries": 94
     },
     {
       "keyword": "uniqueItems",

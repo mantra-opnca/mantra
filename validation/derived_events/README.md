@@ -93,7 +93,7 @@ standard errors. A likelihood whose draw needs record history is refused by name
 
 | case | refusal |
 |---|---|
-| refused_hidden_markov | unsupported feature: observed_outcome does not support hidden-Markov endpoints: they draw a latent path over a subject's re |
+| refused_hidden_markov | unsupported feature: observed_outcome does not support a hidden-Markov likelihood (hidden_markov_likelihood): its records a |
 | refused_observed_lag | unsupported feature: observed_outcome does not support observed-lag likelihoods: the lag chain needs the previous simulated |
 | ebe_wrong_model | validation error: the population_evaluation records model hash 0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff846387 |
 | ebe_unknown_subject | validation error: the population_evaluation has no subject nobody |

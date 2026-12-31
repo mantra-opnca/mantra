@@ -35,7 +35,7 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 | Renders (3 themes x SVG and PNG) | 228 |
 | Byte-identical on a second render | 228 / 228 |
 | Rendering record names the file's digest | 228 / 228 |
-| MANTRA revision | `b76ff0183e` |
+| MANTRA revision | `3ff8748446` |
 <!-- summary:end -->
 
 ## Figures
@@ -71,7 +71,7 @@ replicates.
 | `random_effects_qq` | `mantra plot random-effects <scratch>/shash_diagnostics.json --view qq --layout overlay` | 4 | 450 | 6 | 6/6 | 163,723 / 149,265 |
 | `random_effects_weight` | `mantra plot random-effects <scratch>/weight_diagnostics.json --view covariate --covariate WT --events validation/covariates/fixtures/population.events.json` | 2 | 60 | 2 | 6/6 | 17,641 / 76,295 |
 | `random_effects_sex` | `mantra plot random-effects <scratch>/sex_diagnostics.json --view covariate --covariate SEX --events validation/categorical_covariates/fixtures/population_sex.events.json` | 5 | 80 | 2 | 6/6 | 14,554 / 65,366 |
-| `random_effects_kappa` | `mantra plot random-effects <scratch>/kappa_diagnostics.json --level occasion` | 2 | 211 | 2 | 6/6 | 12,231 / 68,687 |
+| `random_effects_kappa` | `mantra plot random-effects <scratch>/kappa_diagnostics.json --level occasion` | 2 | 211 | 2 | 6/6 | 12,231 / 68,566 |
 | `random_effects_group` | `mantra plot random-effects <scratch>/group_diagnostics.json --level group --view qq` | 2 | 24 | 1 | 6/6 | 11,698 / 70,670 |
 | `residuals_by_endpoint` | `mantra plot residuals validation/plotting/fixtures/multi_endpoint_diagnostics.json` | 2 | 213 | 1 | 6/6 | 48,129 / 105,642 |
 | `comparison_estimates` | `mantra plot comparison --project validation/project/fixtures/store compared` | 3 | 33 | 1 | 6/6 | 19,909 / 98,984 |

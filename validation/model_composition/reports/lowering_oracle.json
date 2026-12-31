@@ -2444,6 +2444,27 @@
         "depot"
       ],
       "concentration_output": "central_concentration",
+      "derivatives_not_compared": "validation error: endpoint DV: geometric_distance reads the predicted curve, and the events carry 0 of its 97 knots; add them with `geometric::with_curve_knots` before the evaluation (issue #501)",
+      "fixture": "validation/geometric_residuals/fixtures/oral_distance.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "error": "Some(Numerical(\"subject ExtravascularInstantaneous failed during ConditionalModeSearch: validation error: endpoint DV: geometric_distance reads the predicted curve, and the events carry 0 of its 97 knots; add them with `geometric::with_curve_knots` before the evaluation (issue #501) (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")) / Some(Numerical(\"subject ExtravascularInstantaneous failed during ConditionalModeSearch: validation error: endpoint DV: geometric_distance reads the predicted curve, and the events carry 0 of its 97 knots; add them with `geometric::with_curve_knots` before the evaluation (issue #501) (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\"))"
+      },
+      "max_relative_gap": {
+        "prediction": 6.407123902125105e-16
+      },
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {

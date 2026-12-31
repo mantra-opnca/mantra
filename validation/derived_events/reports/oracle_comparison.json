@@ -2097,7 +2097,7 @@
       "difference": null,
       "tolerance": 0,
       "agrees": true,
-      "note": "Error: unsupported feature: observed_outcome does not support hidden-Markov endpoints: they draw a latent path over a subject's records, not independent observa",
+      "note": "Error: unsupported feature: observed_outcome does not support a hidden-Markov likelihood (hidden_markov_likelihood): its records are drawn from the subject's la",
       "group": "distribution"
     },
     {

@@ -1,5 +1,5 @@
 {
   "refused": true,
   "exit_status": 1,
-  "message": "Error: unsupported feature: observed_outcome does not support hidden-Markov endpoints: they draw a latent path over a subject's records, not independent observations"
+  "message": "Error: unsupported feature: observed_outcome does not support a hidden-Markov likelihood (hidden_markov_likelihood): its records are drawn from the subject's latent path or whole curve, not from one prediction"
 }

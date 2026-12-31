@@ -7,8 +7,8 @@ Every policy on this smoke run, over its 32 cell-replicates (each policy decides
 
 | Policy | Limits met | Counted limits met | Recoveries (of 32) | False certainties | False indeterminacies | Limits missed |
 |---|---:|---:|---:|---:|---:|---|
-| geometric v1 | 39 of 60 | 39 of 59 | 7 | 4 | 13 | 21 limits |
-| geometric v2 | 50 of 60 | 50 of 59 | 14 | 1 | 7 | 10 limits |
+| geometric v1 | 38 of 60 | 38 of 59 | 6 | 4 | 13 | 22 limits |
+| geometric v2 | 49 of 60 | 49 of 59 | 13 | 1 | 7 | 11 limits |
 | geometric v3 | 51 of 60 | 51 of 59 | 14 | 0 | 8 | 9 limits |
 | geometric v4 | 53 of 60 | 53 of 59 | 16 | 0 | 6 | 7 limits |
 | geometric v5 (main) | 53 of 60 | 53 of 59 | 16 | 0 | 6 | 7 limits |
@@ -114,12 +114,12 @@ The screen is an on-demand tier; its prediction is on the full page.
 | recirculation_vs_peripheral_iv | 12 x 4 | geometric v5 (main) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
 | recirculation_vs_peripheral_iv | 12 x 4 | objective only | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 21.2 | — |
 | recirculation_vs_peripheral_iv | 12 x 4 | rank only | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | — | — |
-| iov_cl_lumped | 12 x 4 | geometric v1 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 48.1 ± 3.7 | 5.21 ± 0.8 |
-| iov_cl_lumped | 12 x 4 | geometric v2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 48.1 ± 3.7 | 5.21 ± 0.8 |
-| iov_cl_lumped | 12 x 4 | geometric v3 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 48.1 ± 3.7 | 170 ± 26 |
-| iov_cl_lumped | 12 x 4 | geometric v4 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 48.1 ± 3.7 | 170 ± 26 |
-| iov_cl_lumped | 12 x 4 | geometric v5 (main) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 48.1 ± 3.7 | 170 ± 26 |
-| iov_cl_lumped | 12 x 4 | objective only | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 48.1 ± 3.7 | — |
+| iov_cl_lumped | 12 x 4 | geometric v1 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 47.8 ± 3.8 | 5.25 ± 1 |
+| iov_cl_lumped | 12 x 4 | geometric v2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 47.8 ± 3.8 | 5.25 ± 1 |
+| iov_cl_lumped | 12 x 4 | geometric v3 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 47.8 ± 3.8 | 166 ± 24 |
+| iov_cl_lumped | 12 x 4 | geometric v4 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 47.8 ± 3.8 | 166 ± 24 |
+| iov_cl_lumped | 12 x 4 | geometric v5 (main) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 47.8 ± 3.8 | 166 ± 24 |
+| iov_cl_lumped | 12 x 4 | objective only | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 47.8 ± 3.8 | — |
 | iov_cl_lumped | 12 x 4 | rank only | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
 | iov_cl_occasion | 12 x 4 | geometric v1 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 44.3 ± 12 | 5.38 ± 1 |
 | iov_cl_occasion | 12 x 4 | geometric v2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 44.3 ± 12 | 5.38 ± 1 |
@@ -128,12 +128,12 @@ The screen is an on-demand tier; its prediction is on the full page.
 | iov_cl_occasion | 12 x 4 | geometric v5 (main) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 44.3 ± 12 | 165 ± 62 |
 | iov_cl_occasion | 12 x 4 | objective only | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 44.3 ± 12 | — |
 | iov_cl_occasion | 12 x 4 | rank only | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.4 | 5.37 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.4 | 5.37 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v3 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.4 | 77.6 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v4 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.4 | 77.6 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v5 (main) | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.4 | 77.6 |
-| iiv_vs_iov_sparse | 12 x 4 | objective only | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.4 | — |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 0% (0/2, ±33) | 21.2 | 1.77 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 0% (0/2, ±33) | 21.2 | 1.77 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v3 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.2 | 70.8 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v4 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.2 | 70.8 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v5 (main) | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.2 | 70.8 |
+| iiv_vs_iov_sparse | 12 x 4 | objective only | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | 21.2 | — |
 | iiv_vs_iov_sparse | 12 x 4 | rank only | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
 <!-- rates:end -->
 
@@ -240,11 +240,11 @@ The smoke tier runs two replicates per cell: its rates have no operating-charact
 | iov_cl_occasion | 12 x 4 | geometric v3 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | iov_cl_occasion | 12 x 4 | geometric v4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | iov_cl_occasion | 12 x 4 | geometric v5 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v3 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v5 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v3 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v4 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v5 (main) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 <!-- arms:end -->
 
 <!-- ladder:start -->
@@ -478,12 +478,12 @@ nlmixr2 differences:
 | covariate_weak_effect | 12 x 4 | V | 20 | 2 | -0.496 | 0.689 | 0.677 | 1.73 | 100% (2/2, ±33) |
 | recirculation_vs_peripheral_iv | 12 x 4 | CL | 1 | 2 | -0.0543 | 0.0545 | 0.00609 | 0.0753 | 100% (2/2, ±33) |
 | recirculation_vs_peripheral_iv | 12 x 4 | V | 10 | 2 | -0.248 | 0.248 | 0.0072 | 1.04 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | CL | 4 | 2 | -0.309 | 0.309 | 0.00106 | 0.294 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | V | 20 | 2 | 0.333 | 0.404 | 0.324 | 1.85 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | CL | 4 | 2 | -0.309 | 0.309 | 0.0045 | 0.286 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | V | 20 | 2 | 0.324 | 0.324 | 0.0186 | 1.86 | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | CL | 4 | 2 | -0.136 | 0.217 | 0.24 | 0.319 | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | V | 20 | 2 | 1.63 | 1.74 | 0.887 | 1.78 | 100% (2/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | CL | 4 | 2 | -0.339 | 0.468 | 0.455 | 0.206 | 50% (1/2, ±41) |
-| iiv_vs_iov_sparse | 12 x 4 | V | 20 | 2 | 4.05 | 5.18 | 4.57 | 1.22 | 50% (1/2, ±41) |
+| iiv_vs_iov_sparse | 12 x 4 | CL | 4 | 2 | -0.359 | 0.469 | 0.427 | 0.209 | 50% (1/2, ±41) |
+| iiv_vs_iov_sparse | 12 x 4 | V | 20 | 2 | 4.09 | 5.18 | 4.49 | 1.21 | 50% (1/2, ±41) |
 <!-- recovery:end -->
 
 <!-- parameters:start -->
@@ -595,12 +595,12 @@ nlmixr2 differences:
 | recirculation_vs_peripheral_iv | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | 0.0285 ± 0.027 | 0.0396 | 0.0388 | 0.0257 | 0.101 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | recirculation_vs_peripheral_iv | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0243 ± 0.013 | 0.0275 | 0.0182 | 0.028 | 0.11 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | recirculation_vs_peripheral_iv | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | -0.00937 ± 0.043 | 0.0442 | 0.0612 | 0.0416 | 0.163 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `CL` | 4 | 2 | -0.309 ± 0.00075 | 0.309 | 0.00106 | 0.294 | 1.15 | 100% (2/2, ±33) | — |
-| iov_cl_lumped | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | 0.00862 ± 0.0083 | 0.012 | 0.0118 | 0.00629 | 0.0246 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | 0.00231 ± 0.014 | 0.0143 | 0.02 | 0.0116 | 0.0456 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `V` | 20 | 2 | 0.333 ± 0.23 | 0.404 | 0.324 | 1.85 | 7.27 | 100% (2/2, ±33) | — |
-| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 2 | -0.000291 ± 0.0015 | 0.00155 | 0.00216 | 0.0228 | 0.0893 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 2 | -0.00405 ± 0.018 | 0.0184 | 0.0254 | 0.0271 | 0.106 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `CL` | 4 | 2 | -0.309 ± 0.0032 | 0.309 | 0.0045 | 0.286 | 1.12 | 100% (2/2, ±33) | — |
+| iov_cl_lumped | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | 0.00871 ± 0.0084 | 0.0121 | 0.0118 | 0.00629 | 0.0247 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | 0.00214 ± 0.014 | 0.0143 | 0.02 | 0.0116 | 0.0454 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `V` | 20 | 2 | 0.324 ± 0.013 | 0.324 | 0.0186 | 1.86 | 7.28 | 100% (2/2, ±33) | — |
+| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC2,CL_IOV_OCC1]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
@@ -608,12 +608,12 @@ nlmixr2 differences:
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC3,CL_IOV_OCC2]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.0291 ± 0.0072 | 0.03 | 0.0102 | 0.0253 | 0.0994 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.04 | 2 | 0.00849 ± 0.0063 | 0.0106 | 0.00898 | 0.015 | 0.0589 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.04 | 2 | 0.00849 ± 0.0063 | 0.0106 | 0.00898 | 0.015 | 0.0589 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.04 | 2 | 0.00849 ± 0.0063 | 0.0106 | 0.00898 | 0.015 | 0.0589 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0281 ± 0.043 | 0.0516 | 0.0612 | 0.0367 | 0.144 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | 0.012 ± 0.046 | 0.0473 | 0.0648 | 0.0436 | 0.171 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.0304 ± 0.013 | 0.0332 | 0.0188 | 0.0238 | 0.0934 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.04 | 2 | 0.0084 ± 0.0064 | 0.0106 | 0.0091 | 0.015 | 0.0588 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.04 | 2 | 0.0084 ± 0.0064 | 0.0106 | 0.0091 | 0.015 | 0.0588 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.04 | 2 | 0.0084 ± 0.0064 | 0.0106 | 0.0091 | 0.015 | 0.0588 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0282 ± 0.044 | 0.0525 | 0.0626 | 0.0331 | 0.13 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | 0.0112 ± 0.045 | 0.046 | 0.0632 | 0.0428 | 0.168 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `CL` | 4 | 2 | -0.136 ± 0.17 | 0.217 | 0.24 | 0.319 | 1.25 | 100% (2/2, ±33) | — |
 | iov_cl_occasion | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | 0.00268 ± 0.00047 | 0.00272 | 0.00067 | 0.00594 | 0.0233 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | -0.00294 ± 0.015 | 0.0157 | 0.0217 | 0.0118 | 0.0463 | 100% (2/2, ±33) | 0% (0/2, ±33) |
@@ -621,12 +621,12 @@ nlmixr2 differences:
 | iov_cl_occasion | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.00994 ± 0.018 | 0.0203 | 0.0251 | 0.0242 | 0.0949 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0231 ± 0.01 | 0.0253 | 0.0145 | 0.0336 | 0.132 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | -0.0111 ± 0.011 | 0.0155 | 0.0154 | 0.0336 | 0.132 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `CL` | 4 | 2 | -0.339 ± 0.32 | 0.468 | 0.455 | 0.206 | 0.807 | 50% (1/2, ±41) | — |
-| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | -0.00284 ± 0.0011 | 0.00306 | 0.00162 | 0.00267 | 0.0104 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | -0.00182 ± 0.0039 | 0.00429 | 0.0055 | 0.00553 | 0.0217 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `V` | 20 | 2 | 4.05 ± 3.2 | 5.18 | 4.57 | 1.22 | 4.77 | 50% (1/2, ±41) | — |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 2 | -0.00177 ± 0.015 | 0.015 | 0.021 | 0.0126 | 0.0495 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 2 | 0.00116 ± 0.006 | 0.0061 | 0.00846 | 0.0124 | 0.0488 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `CL` | 4 | 2 | -0.359 ± 0.3 | 0.469 | 0.427 | 0.209 | 0.819 | 50% (1/2, ±41) | — |
+| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | -0.00315 ± 0.0011 | 0.00335 | 0.00161 | 0.00262 | 0.0103 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | -0.00244 ± 0.0042 | 0.00482 | 0.00588 | 0.00553 | 0.0217 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `V` | 20 | 2 | 4.09 ± 3.2 | 5.18 | 4.49 | 1.21 | 4.76 | 50% (1/2, ±41) | — |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC2,CL_IOV_OCC1]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
@@ -634,12 +634,12 @@ nlmixr2 differences:
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC3,CL_IOV_OCC2]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.124 ± 0.095 | 0.156 | 0.134 | 0.0231 | 0.0907 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.01 | 2 | 0.00979 ± 0.00044 | 0.0098 | 0.000618 | 0.00354 | 0.0139 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.01 | 2 | 0.00979 ± 0.00044 | 0.0098 | 0.000618 | 0.00354 | 0.0139 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.01 | 2 | 0.00979 ± 0.00044 | 0.0098 | 0.000618 | 0.00354 | 0.0139 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | 0.0645 ± 0.018 | 0.0669 | 0.025 | 0.0316 | 0.124 | 50% (1/2, ±41) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | 0.173 ± 0.1 | 0.202 | 0.148 | 0.0332 | 0.13 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.122 ± 0.095 | 0.155 | 0.135 | 0.0215 | 0.0841 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.01 | 2 | 0.0103 ± 0.0002 | 0.0103 | 0.000276 | 0.00368 | 0.0144 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.01 | 2 | 0.0103 ± 0.0002 | 0.0103 | 0.000276 | 0.00368 | 0.0144 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.01 | 2 | 0.0103 ± 0.0002 | 0.0103 | 0.000276 | 0.00368 | 0.0144 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | 0.0665 ± 0.031 | 0.0733 | 0.0435 | 0.0277 | 0.109 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | 0.167 ± 0.099 | 0.194 | 0.139 | 0.0331 | 0.13 | 50% (1/2, ±41) | 0% (0/2, ±33) |
 <!-- parameters:end -->
 
 <!-- parameters_conditional:start -->
@@ -751,12 +751,12 @@ nlmixr2 differences:
 | recirculation_vs_peripheral_iv | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 1 | 0.0559 | 0.0559 | — | 0.0363 | 0.142 | 100% (1/1, ±40) |
 | recirculation_vs_peripheral_iv | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 1 | -0.0115 | 0.0115 | — | 0.0329 | 0.129 | 100% (1/1, ±40) |
 | recirculation_vs_peripheral_iv | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 1 | 0.0339 | 0.0339 | — | 0.0643 | 0.252 | 100% (1/1, ±40) |
-| iov_cl_lumped | 12 x 4 | `CL` | 4 | 2 | -0.309 ± 0.00075 | 0.309 | 0.00106 | 0.294 | 1.15 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | 0.00862 ± 0.0083 | 0.012 | 0.0118 | 0.00629 | 0.0246 | 50% (1/2, ±41) |
-| iov_cl_lumped | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | 0.00231 ± 0.014 | 0.0143 | 0.02 | 0.0116 | 0.0456 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `V` | 20 | 2 | 0.333 ± 0.23 | 0.404 | 0.324 | 1.85 | 7.27 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 2 | -0.000291 ± 0.0015 | 0.00155 | 0.00216 | 0.0228 | 0.0893 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 2 | -0.00405 ± 0.018 | 0.0184 | 0.0254 | 0.0271 | 0.106 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `CL` | 4 | 2 | -0.309 ± 0.0032 | 0.309 | 0.0045 | 0.286 | 1.12 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | 0.00871 ± 0.0084 | 0.0121 | 0.0118 | 0.00629 | 0.0247 | 50% (1/2, ±41) |
+| iov_cl_lumped | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | 0.00214 ± 0.014 | 0.0143 | 0.02 | 0.0116 | 0.0454 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `V` | 20 | 2 | 0.324 ± 0.013 | 0.324 | 0.0186 | 1.86 | 7.28 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC2,CL_IOV_OCC1]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
@@ -764,12 +764,12 @@ nlmixr2 differences:
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC3,CL_IOV_OCC2]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_CL]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
 | iov_cl_lumped | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_V]` | 0 | 2 | 0 ± 0 | 0 | 0 | 0 | 0 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.0291 ± 0.0072 | 0.03 | 0.0102 | 0.0253 | 0.0994 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.04 | 2 | 0.00849 ± 0.0063 | 0.0106 | 0.00898 | 0.015 | 0.0589 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.04 | 2 | 0.00849 ± 0.0063 | 0.0106 | 0.00898 | 0.015 | 0.0589 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.04 | 2 | 0.00849 ± 0.0063 | 0.0106 | 0.00898 | 0.015 | 0.0589 | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0281 ± 0.043 | 0.0516 | 0.0612 | 0.0367 | 0.144 | 50% (1/2, ±41) |
-| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | 0.012 ± 0.046 | 0.0473 | 0.0648 | 0.0436 | 0.171 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.0304 ± 0.013 | 0.0332 | 0.0188 | 0.0238 | 0.0934 | 50% (1/2, ±41) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.04 | 2 | 0.0084 ± 0.0064 | 0.0106 | 0.0091 | 0.015 | 0.0588 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.04 | 2 | 0.0084 ± 0.0064 | 0.0106 | 0.0091 | 0.015 | 0.0588 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.04 | 2 | 0.0084 ± 0.0064 | 0.0106 | 0.0091 | 0.015 | 0.0588 | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0282 ± 0.044 | 0.0525 | 0.0626 | 0.0331 | 0.13 | 50% (1/2, ±41) |
+| iov_cl_lumped | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | 0.0112 ± 0.045 | 0.046 | 0.0632 | 0.0428 | 0.168 | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `CL` | 4 | 2 | -0.136 ± 0.17 | 0.217 | 0.24 | 0.319 | 1.25 | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | 0.00268 ± 0.00047 | 0.00272 | 0.00067 | 0.00594 | 0.0233 | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | -0.00294 ± 0.015 | 0.0157 | 0.0217 | 0.0118 | 0.0463 | 100% (2/2, ±33) |
@@ -777,12 +777,12 @@ nlmixr2 differences:
 | iov_cl_occasion | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.00994 ± 0.018 | 0.0203 | 0.0251 | 0.0242 | 0.0949 | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0231 ± 0.01 | 0.0253 | 0.0145 | 0.0336 | 0.132 | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | -0.0111 ± 0.011 | 0.0155 | 0.0154 | 0.0336 | 0.132 | 100% (2/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | `CL` | 4 | 1 | -0.0181 | 0.0181 | — | 0.411 | 1.61 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_ADD` | 0.05 | 1 | -0.0017 | 0.0017 | — | 0.00531 | 0.0208 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_PROP` | 0.1 | 1 | 0.00208 | 0.00208 | — | 0.0111 | 0.0434 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `V` | 20 | 1 | 0.816 | 0.816 | — | 2.43 | 9.53 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 1 | -0.0166 | 0.0166 | — | 0.025 | 0.0981 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 1 | 0.00714 | 0.00714 | — | 0.0246 | 0.0965 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `CL` | 4 | 1 | -0.0577 | 0.0577 | — | 0.418 | 1.64 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_ADD` | 0.05 | 1 | -0.00201 | 0.00201 | — | 0.00523 | 0.0205 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `SIGMA_PROP` | 0.1 | 1 | 0.00172 | 0.00172 | — | 0.0111 | 0.0433 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `V` | 20 | 1 | 0.913 | 0.913 | — | 2.43 | 9.52 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_CL]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC1,ETA_V]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC2,CL_IOV_OCC1]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_CL]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC2,ETA_V]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
@@ -790,12 +790,12 @@ nlmixr2 differences:
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC3,CL_IOV_OCC2]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_CL]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
 | iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[CL_IOV_OCC3,ETA_V]` | 0 | 1 | 0 | 0 | — | 0 | 0 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 1 | -0.0294 | 0.0294 | — | 0.0462 | 0.181 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.01 | 1 | 0.00936 | 0.00936 | — | 0.00703 | 0.0275 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.01 | 1 | 0.00936 | 0.00936 | — | 0.00703 | 0.0275 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.01 | 1 | 0.00936 | 0.00936 | — | 0.00703 | 0.0275 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 1 | 0.0469 | 0.0469 | — | 0.0631 | 0.247 | 100% (1/1, ±40) |
-| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 1 | 0.0683 | 0.0683 | — | 0.0663 | 0.26 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 1 | -0.0267 | 0.0267 | — | 0.0429 | 0.168 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC1]` | 0.01 | 1 | 0.0101 | 0.0101 | — | 0.00732 | 0.0287 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC2]` | 0.01 | 1 | 0.0101 | 0.0101 | — | 0.00732 | 0.0287 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[CL_IOV_OCC3]` | 0.01 | 1 | 0.0101 | 0.0101 | — | 0.00732 | 0.0287 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 1 | 0.0358 | 0.0358 | — | 0.0554 | 0.217 | 100% (1/1, ±40) |
+| iiv_vs_iov_sparse | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 1 | 0.0681 | 0.0681 | — | 0.0661 | 0.259 | 100% (1/1, ±40) |
 <!-- parameters_conditional:end -->
 
 <!-- held_out:start -->
@@ -814,9 +814,9 @@ nlmixr2 differences:
 | covariate_wt_on_cl | 12 x 4 | 57.649 ± 36 | 57.649 ± 36 |
 | covariate_weak_effect | 12 x 4 | 254.64 ± 1.6e+02 | 40.16 ± 18 |
 | recirculation_vs_peripheral_iv | 12 x 4 | 60.061 ± 10 | — |
-| iov_cl_lumped | 12 x 4 | 19.521 ± 0.2 | 19.521 ± 0.2 |
+| iov_cl_lumped | 12 x 4 | 6.2535 ± 11 | 6.2535 ± 11 |
 | iov_cl_occasion | 12 x 4 | -3.937 ± 2.7 | -3.937 ± 2.7 |
-| iiv_vs_iov_sparse | 12 x 4 | -18.393 ± 16 | -2.2533 |
+| iiv_vs_iov_sparse | 12 x 4 | -16.456 ± 13 | -3.5689 |
 <!-- held_out:end -->
 
 <!-- predictive:start -->
@@ -835,9 +835,9 @@ nlmixr2 differences:
 | covariate_wt_on_cl | 12 x 4 | -0.0123 ± 0.026 | 1.04 ± 0.073 | -0.0123 ± 0.026 | 1.04 ± 0.073 | 100% (2/2, ±33) | 50% (1/2, ±41) |
 | covariate_weak_effect | 12 x 4 | -0.0925 ± 0.029 | 1.05 ± 0.063 | -0.107 ± 0.044 | 0.999 ± 0.06 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | recirculation_vs_peripheral_iv | 12 x 4 | -0.0304 ± 0.024 | 1.06 ± 0.041 | — | — | 0% (0/2, ±33) | 0% (0/2, ±33) |
-| iov_cl_lumped | 12 x 4 | -0.0229 ± 0.0051 | 1.25 ± 0.024 | -0.0229 ± 0.0051 | 1.25 ± 0.024 | 100% (2/2, ±33) | 100% (2/2, ±33) |
+| iov_cl_lumped | 12 x 4 | -0.0259 ± 0.0029 | 1.29 ± 0.098 | -0.0259 ± 0.0029 | 1.29 ± 0.098 | 100% (2/2, ±33) | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | — | — | — | — | 100% (2/2, ±33) | 100% (2/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | -0.0512 ± 0.079 | 1.19 ± 0.017 | 0.0282 | 1.2 | 50% (1/2, ±41) | 100% (2/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | -0.0395 ± 0.078 | 1.19 ± 0.004 | 0.0381 | 1.19 | 50% (1/2, ±41) | 100% (2/2, ±33) |
 <!-- predictive:end -->
 
 <!-- proposals:start -->
@@ -948,8 +948,8 @@ nlmixr2 differences:
 | iov_cl_occasion | 12 x 4 | geometric v5 (main) | iov 2/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0/4 |
 | iov_cl_occasion | 12 x 4 | objective only | iov 2/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0/4 |
 | iov_cl_occasion | 12 x 4 | rank only | iov 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | iov 1/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | iov 1/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | iov 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | iov 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
 | iiv_vs_iov_sparse | 12 x 4 | geometric v3 | iov 1/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
 | iiv_vs_iov_sparse | 12 x 4 | geometric v4 | iov 1/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
 | iiv_vs_iov_sparse | 12 x 4 | geometric v5 (main) | iov 1/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
@@ -992,9 +992,9 @@ nlmixr2 differences:
 | covariate_wt_on_cl | 12 x 4 | 2 | 0.0148 ± 0.04 | 0.0429 |
 | covariate_weak_effect | 12 x 4 | 2 | 0.0176 ± 0.023 | 0.0292 |
 | recirculation_vs_peripheral_iv | 12 x 4 | 2 | 0.00967 ± 0.049 | 0.0496 |
-| iov_cl_lumped | 12 x 4 | 2 | 0.0219 ± 0.0023 | 0.022 |
+| iov_cl_lumped | 12 x 4 | 2 | 0.0218 ± 0.0001 | 0.0218 |
 | iov_cl_occasion | 12 x 4 | 2 | 0.0244 ± 0.018 | 0.0303 |
-| iiv_vs_iov_sparse | 12 x 4 | 2 | 0.0803 ± 0.073 | 0.108 |
+| iiv_vs_iov_sparse | 12 x 4 | 2 | 0.0818 ± 0.071 | 0.108 |
 
 | Scenario | Subjects x samples | Policy | Replicates with a retained set | Spread ratio (max/min) ± SE | Truth within the retained envelope | Retained set is one candidate |
 |---|---|---|---:|---:|---:|---:|
@@ -1095,7 +1095,7 @@ nlmixr2 differences:
 | iov_cl_lumped | 12 x 4 | geometric v4 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iov_cl_lumped | 12 x 4 | geometric v5 (main) | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iov_cl_lumped | 12 x 4 | objective only | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
-| iov_cl_lumped | 12 x 4 | rank only | 2 | 1.21 ± 0.015 | 0% (0/2, ±33) | 0% (0/2, ±33) |
+| iov_cl_lumped | 12 x 4 | rank only | 2 | 1.21 ± 0.028 | 0% (0/2, ±33) | 0% (0/2, ±33) |
 | iov_cl_occasion | 12 x 4 | geometric v1 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | geometric v2 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | geometric v3 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
@@ -1103,13 +1103,13 @@ nlmixr2 differences:
 | iov_cl_occasion | 12 x 4 | geometric v5 (main) | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | objective only | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iov_cl_occasion | 12 x 4 | rank only | 2 | 1.18 ± 0.01 | 0% (0/2, ±33) | 0% (0/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v1 | 2 | 1.04 ± 0.043 | 0% (0/2, ±33) | 50% (1/2, ±41) |
+| iiv_vs_iov_sparse | 12 x 4 | geometric v2 | 2 | 1.04 ± 0.043 | 0% (0/2, ±33) | 50% (1/2, ±41) |
 | iiv_vs_iov_sparse | 12 x 4 | geometric v3 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | geometric v4 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | geometric v5 (main) | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iiv_vs_iov_sparse | 12 x 4 | objective only | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
-| iiv_vs_iov_sparse | 12 x 4 | rank only | 2 | 4.57 ± 3.4 | 50% (1/2, ±41) | 0% (0/2, ±33) |
+| iiv_vs_iov_sparse | 12 x 4 | rank only | 2 | 4.53 ± 3.4 | 50% (1/2, ±41) | 0% (0/2, ±33) |
 <!-- intended_use:end -->
 
 <!-- evidence-tier: smoke -->
