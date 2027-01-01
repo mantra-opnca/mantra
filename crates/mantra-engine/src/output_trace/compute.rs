@@ -64,8 +64,8 @@ impl<'a> From<&'a GroupModesEvaluation> for EvaluationData<'a> {
 struct SubjectEntry<'a> {
     /// `[eta]` for a plain evaluation; `[eta; kappa...; period...]` with an occasion block.
     mode: &'a [f64],
-    /// The group-level mode, for a group-bearing model.
-    group: Option<&'a [f64]>,
+    /// The modes of every group tier in group-chain order, for a group-bearing model.
+    group: Option<Vec<f64>>,
     /// Objective terms an evaluation does not report are `None`, never recomputed.
     conditional_nll: Option<f64>,
     laplace_nll: Option<f64>,
@@ -76,8 +76,12 @@ struct SubjectEntry<'a> {
 }
 
 impl EvaluationData<'_> {
-    fn subject(&self, subject: &str) -> Option<SubjectEntry<'_>> {
-        match self {
+    fn subject(
+        &self,
+        plan: &ExecutableModelPlan,
+        subject: &str,
+    ) -> Result<Option<SubjectEntry<'_>>> {
+        Ok(match self {
             Self::Population(evaluation) => evaluation
                 .subjects
                 .iter()
@@ -112,28 +116,33 @@ impl EvaluationData<'_> {
                         _ => None,
                     })
             }
-            Self::Group(evaluation) => evaluation.groups.iter().find_map(|g| {
-                g.subjects
-                    .iter()
-                    .find(|m| m.subject.0 == subject)
-                    .map(|m| SubjectEntry {
+            Self::Group(evaluation) => evaluation
+                .groups
+                .iter()
+                .find_map(|g| {
+                    let member = g.subjects.iter().find(|m| m.subject.0 == subject)?;
+                    Some((g, member))
+                })
+                .map(|(g, m)| {
+                    Ok::<_, MantraError>(SubjectEntry {
                         mode: &m.latent,
-                        group: Some(&g.group),
+                        group: Some(g.group_effects_of(plan, m)?),
                         conditional_nll: None,
                         laplace_nll: None,
                         hessian_log_determinant: None,
                         iterations: g.iterations,
                         converged: g.converged,
                     })
-            }),
-        }
+                })
+                .transpose()?,
+        })
     }
 
     fn objective(&self) -> Option<f64> {
         match self {
             Self::Population(e) => e.objective,
             Self::Occasion(e) => e.objective,
-            Self::Group(_) => None,
+            Self::Group(e) => e.objective,
         }
     }
 
@@ -322,7 +331,7 @@ pub fn compute_output_traces(
         if !request.subject_quantities.is_empty() {
             subject_values.push(SubjectValues {
                 subject: subject.subject.0.clone(),
-                values: subject_quantity_values(request, inputs, &subject.subject.0),
+                values: subject_quantity_values(plan, request, inputs, &subject.subject.0)?,
             });
         }
     }
@@ -1723,7 +1732,7 @@ fn supplied_for(
         }
         TraceContext::ConditionalModes { .. } => {
             let artifact = inputs.evaluation.as_ref().expect("checked in validate");
-            let entry = artifact.evaluation.subject(subject).ok_or_else(|| {
+            let entry = artifact.evaluation.subject(plan, subject)?.ok_or_else(|| {
                 validation(format!(
                     "the supplied evaluation has no converged record for subject {subject}"
                 ))
@@ -1759,7 +1768,7 @@ fn supplied_for(
                         "evaluation eta dimension differs from the model",
                     ));
                 }
-                supplied.group_mode = entry.group.map(<[f64]>::to_vec);
+                supplied.group_mode = entry.group;
                 return Ok(supplied);
             }
             if entry.mode.len() != plan.eta_dimension() {
@@ -2741,15 +2750,16 @@ fn eval_expression(
 // ---------------------------------------------- evaluator-owned quantities
 
 fn subject_quantity_values(
+    plan: &ExecutableModelPlan,
     request: &OutputTraceRequest,
     inputs: &OutputTraceInputs<'_>,
     subject: &str,
-) -> Vec<QuantityValue> {
-    let entry = inputs
-        .evaluation
-        .as_ref()
-        .and_then(|a| a.evaluation.subject(subject));
-    request
+) -> Result<Vec<QuantityValue>> {
+    let entry = match &inputs.evaluation {
+        Some(artifact) => artifact.evaluation.subject(plan, subject)?,
+        None => None,
+    };
+    Ok(request
         .subject_quantities
         .iter()
         .map(|q| match &entry {
@@ -2810,7 +2820,7 @@ fn subject_quantity_values(
                 }
             }
         })
-        .collect()
+        .collect())
 }
 
 fn run_quantity_values(

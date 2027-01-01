@@ -130,6 +130,10 @@ whose stamp disagrees. An evaluation without a stamp (older JSON) is accepted un
   group]`; its `hessian_log_determinant` is the log-determinant inside that evaluation's own
   `laplace_nll` — the carrier's, so the arrow form of the truncated Hessian under block elimination — and
   reads as `unavailable` only for a group evaluation or a file written before it was reported).
+  A model with nested group tiers takes the evaluation with each outermost group's modes: `group`
+  holds its own effects, `nested_groups` those of every group inside it, once each, named by the
+  tier's covariate and the label, and each member lists the groups it belongs to (issue #512). A
+  subject reads its own group at every tier.
 
 Residual noise is out of scope: an endpoint prediction is the residual-free value.
 

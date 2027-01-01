@@ -8112,21 +8112,20 @@ fn run(
             } else if !plan.group_chain.is_empty() {
                 // A group-bearing model: the evaluation is its conditional modes (group-level and
                 // each member's latent vector), which `mantra outputs --evaluation` reads.
-                anyhow::ensure!(
-                    plan.group_chain.len() == 1,
-                    "`mantra evaluate-population` does not support group-level effects at more \
-                     than one tier: the document it writes holds one group's modes with its \
-                     members', and has no place for the groups inside a group. `mantra \
-                     diagnostics` reports this model at its modes, tier by tier, and `mantra fit` \
-                     its objective"
-                );
                 let settings = engine::group_occasion_population::GroupOccasionPopulationSettings {
                     tolerance: policy.eta_tolerance,
                     max_iterations: policy.eta_max_iterations,
                     generic_ode_solver: policy.generic_ode_solver,
                     capture_failures: false,
                 };
-                let mut result = if plan.occasion_block.is_some() {
+                let mut result = if plan.group_chain.len() > 1 {
+                    engine::group_occasion_population::evaluate_population_group_chain_aware(
+                        &plan,
+                        &population,
+                        &settings,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                } else if plan.occasion_block.is_some() {
                     engine::group_occasion_population::evaluate_population_group_occasion_aware(
                         &plan,
                         &population,
