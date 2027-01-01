@@ -352,6 +352,29 @@ impl Modules {
         Ok((pin.version, pin.path.unwrap_or_default(), text))
     }
 
+    /// The project's configuration, its lock and each of its modules `is_named` is true of by id;
+    /// none where there is no project, or none of its modules is named.
+    pub fn files(&self, is_named: impl Fn(&str) -> bool) -> Result<Vec<PathBuf>, String> {
+        let locked = self
+            .root
+            .as_deref()
+            .is_some_and(|root| root.join(LOCK).is_file());
+        if !locked {
+            return Ok(Vec::new());
+        }
+        let Some((root, lock)) = self.lock()? else {
+            return Ok(Vec::new());
+        };
+        let named = lock.modules.iter().filter(|pin| is_named(&pin.id));
+        let paths = named.filter_map(|pin| pin.path.as_deref().filter(|p| is_inside(p)));
+        let modules: Vec<PathBuf> = paths.map(|path| root.join(path)).collect();
+        if modules.is_empty() {
+            return Ok(Vec::new());
+        }
+        let own = [CONFIGURATION, LOCK].map(|name| root.join(name));
+        Ok(own.into_iter().chain(modules).collect())
+    }
+
     /// What the modules `ids` are, by their bytes.
     pub fn pins<'i>(&self, ids: impl Iterator<Item = &'i str>) -> Result<Vec<Pin>, String> {
         let ids: BTreeSet<&str> = ids.collect();

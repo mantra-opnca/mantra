@@ -8,7 +8,7 @@
 use crate::fingerprint::{analysis_fingerprint, ResolvedAnalysis};
 use crate::identity::{content_id, IdKind};
 use crate::layout::*;
-use crate::manifests::{Agent, Analysis};
+use crate::manifests::{Agent, Analysis, DataView, ModelRevision};
 use crate::store::{Store, StoreError};
 use mantra_jobs::JobState;
 use schemars::JsonSchema;
@@ -224,6 +224,68 @@ pub struct StaleAnalysis {
     pub recomputation: Recomputation,
 }
 
+/// A model made from data that has been corrected.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StaleBuild {
+    pub revision_id: String,
+    pub build: String,
+    pub recipe: String,
+    /// The view of the events the recipe read.
+    pub view_id: String,
+    pub corrections: Vec<String>,
+    pub latest_view_id: String,
+    /// The revisions the same recipe made of the same model from the corrected events.
+    pub rebuilt: Vec<String>,
+}
+
+/// The models a recipe made from events a correction superseded.
+fn stale_builds(
+    store: &Store,
+    corrections: &BTreeMap<String, DataCorrection>,
+) -> Result<Vec<StaleBuild>> {
+    let views = store.list_ids(VIEWS_DIR)?;
+    let views: Vec<DataView> = views
+        .iter()
+        .map(|id| store.view(id))
+        .collect::<Result<_>>()?;
+    let revisions = store.list_ids(REVISIONS_DIR)?;
+    let revisions: Vec<ModelRevision> = revisions
+        .iter()
+        .map(|id| store.revision(id))
+        .collect::<Result<_>>()?;
+    let mut out = Vec::new();
+    for revision in &revisions {
+        let Some(built) = &revision.built else {
+            continue;
+        };
+        let (Some(read), Some(recipe)) = (&built.construction_data, &built.recipe) else {
+            continue;
+        };
+        for view in views.iter().filter(|v| v.effective.digest.hex == *read) {
+            let (chain, latest) = latest_view(corrections, &view.view_id);
+            if chain.is_empty() {
+                continue;
+            }
+            let corrected = store.view(&latest)?.effective.digest.hex;
+            let again = revisions.iter().filter(|r| {
+                let data = r.built.as_ref().and_then(|b| b.construction_data.as_ref());
+                data == Some(&corrected) && r.derivation.sources() == revision.derivation.sources()
+            });
+            out.push(StaleBuild {
+                revision_id: revision.revision_id.clone(),
+                build: built.build.clone(),
+                recipe: recipe.clone(),
+                view_id: view.view_id.clone(),
+                corrections: chain,
+                latest_view_id: latest,
+                rebuilt: again.map(|r| r.revision_id.clone()).collect(),
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// `mantra project stale`: every analysis whose view has been corrected.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -234,7 +296,13 @@ pub struct StalenessReport {
     pub project_id: String,
     pub corrections: Vec<DataCorrection>,
     pub analyses: Vec<StaleAnalysis>,
-    /// `analyses`, `requires_recomputation`, `pending`, `recomputed`, `not_reproducible`.
+    /// The models a recipe made from data that has been corrected since (issue #503). A model is
+    /// kept as it is: fitting it to the corrected data is one analysis, and building it again from
+    /// them another.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub builds: Vec<StaleBuild>,
+    /// `analyses`, `requires_recomputation`, `pending`, `recomputed`, `not_reproducible`, and
+    /// `builds` where there is one.
     pub counts: BTreeMap<String, u64>,
 }
 
@@ -347,11 +415,16 @@ pub fn staleness_report(store: &Store) -> Result<StalenessReport> {
             recomputation,
         });
     }
+    let builds = stale_builds(store, &corrections)?;
+    if !builds.is_empty() {
+        counts.insert("builds".into(), builds.len() as u64);
+    }
     Ok(StalenessReport {
         schema_version: STALENESS_REPORT_SCHEMA.into(),
         project_id: store.project().project_id.clone(),
         corrections: corrections.into_values().collect(),
         analyses: stale,
+        builds,
         counts,
     })
 }

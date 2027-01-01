@@ -651,8 +651,9 @@ Build frem
     assert_eq!(json(&format!("{target}/held.json")), json(&held));
     let manifest = json(&format!("{target}/manifest.json"));
     assert_eq!(manifest["build_inputs"][0]["role"], "events");
-    let report = &manifest["artifacts"][2];
-    assert_eq!(report["role"], "frem_construction");
+    let artifacts = manifest["artifacts"].as_array().unwrap();
+    let report = artifacts.iter().find(|a| a["role"] == "frem_construction");
+    let report = report.unwrap();
     // The construction's report is no input of a fit.
     assert_eq!(report["used_by"], serde_json::json!([]));
     assert!(!out(&made).contains("report"), "{}", out(&made));

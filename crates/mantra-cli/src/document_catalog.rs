@@ -1375,6 +1375,12 @@ PFIM; issue #49)",
             project::STALENESS_REPORT_SCHEMA,
             "MANTRA staleness report",
         ),
+        reg::<project::RegisteredBuild>(
+            Role::Output,
+            "registered-build",
+            project::REGISTERED_BUILD_SCHEMA,
+            "MANTRA registered build",
+        ),
         reg::<project::Lineage>(
             Role::Record,
             "lineage",

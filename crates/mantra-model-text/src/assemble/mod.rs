@@ -41,9 +41,9 @@ use crate::rows::{self, Names};
 use crate::syntax::{trim, unit_end, Document, HeadingLine, Row};
 use crate::vocabulary::{nearest, normal, quoted, Accessory, Heading};
 
-pub(crate) use accessories::{Accessories, Beside, Content, Hold, Selection};
+pub(crate) use accessories::{Accessories, Beside, Content, Hold, Selection, FACTOR_BEGINS};
 pub(crate) use composition::{Draft, CUMULATIVE, EXPOSURE};
-pub(crate) use metadata::json_text;
+pub(crate) use metadata::{json_of, json_text};
 use names::closed_form_states;
 pub(crate) use names::names_of;
 

@@ -51,7 +51,7 @@ impl Host for Files {
         &self,
         _: &ModelPackage,
         _: Option<&HeldParameterRequest>,
-        _: &[Value],
+        _: &Value,
     ) -> Result<Value, String> {
         Err("no prior here".into())
     }

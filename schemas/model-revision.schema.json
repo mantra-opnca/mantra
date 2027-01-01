@@ -421,6 +421,66 @@
       ],
       "type": "object"
     },
+    "BuildOrigin": {
+      "additionalProperties": false,
+      "description": "What a revision keeps of the build it is from.",
+      "properties": {
+        "build": {
+          "description": "The build's name in that document: a label, and no identity.",
+          "type": "string"
+        },
+        "construction_data": {
+          "description": "SHA-256 of the events the recipe read to make the model. What a fit reads is the analysis's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The document itself, where it was given."
+        },
+        "document_sha256": {
+          "description": "SHA-256 of the document it was made from.",
+          "type": "string"
+        },
+        "recipe": {
+          "description": "The recipe that made this model of the one it is derived from. None for the model as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "record": {
+          "$ref": "#/$defs/Digest",
+          "description": "The manifest of the build that first gave this model here."
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the recipe wrote about its work."
+        }
+      },
+      "required": [
+        "record",
+        "document_sha256",
+        "build"
+      ],
+      "type": "object"
+    },
     "CalendarProjection": {
       "description": "What a calendar clock projects the subject's declared calendar origin to.",
       "oneOf": [
@@ -637,7 +697,7 @@
       "properties": {
         "document": {
           "$ref": "#/$defs/Digest",
-          "description": "The `mantra.model-composition/v1alpha1` document."
+          "description": "The `mantra.model-composition` document (v1alpha2; v1alpha1 still read)."
         },
         "record": {
           "$ref": "#/$defs/Digest",
@@ -10952,6 +11012,17 @@
   "properties": {
     "agent": {
       "$ref": "#/$defs/Agent"
+    },
+    "built": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BuildOrigin"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The build of a `.mantra` document that gave this model here (issue #503)."
     },
     "capture": {
       "$ref": "#/$defs/Capture"

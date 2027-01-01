@@ -250,6 +250,8 @@ pub const NOT_SETTINGS: &[(&str, &str)] = &[
         "the `Population prior` section writes it",
     ),
     ("model-source", "the `Expand model` section reads it"),
+    ("build-record", "`mantra dsl fit` gives it"),
+    ("keep-source", "it is what one run keeps in its bundle"),
     (
         "no-retry-captured-subjects",
         "`Retry captured subjects = no` says it",
@@ -685,7 +687,6 @@ fn conflicts(held: &[Effective]) -> Vec<Diagnostic> {
 
 /// A setting as a row of a document, from what a flag was given. The path of a file is written as
 /// `path` gives it.
-#[allow(dead_code)] // export
 pub(crate) fn row(setting: &Setting, value: &str, path: impl Fn(&str) -> String) -> String {
     match setting.takes {
         ByName => {

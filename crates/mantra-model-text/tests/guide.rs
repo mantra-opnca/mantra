@@ -155,9 +155,9 @@ impl Host for Checks {
         &self,
         _: &ModelPackage,
         _: Option<&HeldParameterRequest>,
-        factors: &[serde_json::Value],
+        document: &serde_json::Value,
     ) -> Result<serde_json::Value, String> {
-        Ok(factors.into())
+        Ok(document.clone())
     }
     fn expand(&self, _: &str) -> Result<Expansion, String> {
         unreachable!("the guide's builds are made without one")
@@ -198,7 +198,7 @@ fn the_builds_of_the_guide_are_made_with_the_model_above_them() {
             }
         }
     }
-    assert_eq!((made, waiting), (12, 2));
+    assert_eq!((made, waiting), (13, 2));
 }
 
 #[test]

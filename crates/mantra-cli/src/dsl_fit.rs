@@ -56,11 +56,13 @@ pub struct DslFitArgs {
 
 /// What the command line gave beside the document.
 #[derive(Debug, Default, PartialEq, Eq)]
-struct Given {
+pub(super) struct Given {
     /// The settings, which stand over the document's.
-    settings: Vec<Override>,
+    pub settings: Vec<Override>,
     /// What is about this run alone, as words for the fit.
-    run: Vec<String>,
+    pub run: Vec<String>,
+    /// The files a document's sections write, by their flags.
+    pub sections: Vec<(String, String)>,
 }
 
 /// The flags of this command itself, which are not the fit's.
@@ -73,8 +75,11 @@ const WRITTEN: &[(&str, &str)] = &[
     ("model-source", "Expand model"),
 ];
 
+/// The flag that names the manifest of a build, which this command gives itself.
+const RECORD: &str = "build-record";
+
 impl Given {
-    /// Reads the flags a person wrote: a value the parser filled in is no choice of theirs.
+    /// The flags of a `mantra dsl fit`.
     fn of(matches: &ArgMatches) -> Result<Self> {
         let mut root = Cli::command();
         root.build();
@@ -82,6 +87,24 @@ impl Given {
             .find_subcommand("dsl")
             .and_then(|dsl| dsl.find_subcommand("fit"))
             .expect("the dsl group has a fit");
+        let given = Self::of_fit(fit, matches)?;
+        if let Some((flag, _)) = given.sections.first() {
+            let section = WRITTEN.iter().find(|(f, _)| f == flag);
+            let section = section.map_or("", |(_, section)| *section);
+            bail!(
+                "`--{flag}` is what the document's `{section}` section is for; write it there, or \
+                 fit the package of `mantra dsl build` with `mantra fit`"
+            );
+        }
+        if given.run.iter().any(|word| word == &format!("--{RECORD}")) {
+            bail!("`--{RECORD}` is given by this command itself, which makes the build");
+        }
+        Ok(given)
+    }
+
+    /// Reads the flags a person wrote: a value the parser filled in is no choice of theirs. `fit` is
+    /// `mantra fit`, or this command, which takes all of its flags.
+    pub(super) fn of_fit(fit: &clap::Command, matches: &ArgMatches) -> Result<Self> {
         let mut out = Self::default();
         for argument in fit.get_arguments() {
             let id = argument.get_id().as_str();
@@ -93,18 +116,17 @@ impl Given {
             if !written || OWN.contains(&flag) {
                 continue;
             }
-            if let Some((_, section)) = WRITTEN.iter().find(|(f, _)| *f == flag) {
-                bail!(
-                    "`--{flag}` is what the document's `{section}` section is for; write it there, \
-                     or fit the package of `mantra dsl build` with `mantra fit`"
-                );
-            }
             let values: Vec<String> = matches
                 .get_raw(id)
                 .into_iter()
                 .flatten()
                 .map(|v| v.to_string_lossy().into_owned())
                 .collect();
+            if WRITTEN.iter().any(|(f, _)| *f == flag) {
+                let named = values.into_iter().map(|value| (flag.to_string(), value));
+                out.sections.extend(named);
+                continue;
+            }
             let takes_value = argument.get_action().takes_values();
             if flag == "no-retry-captured-subjects" {
                 out.settings.push(Override {
@@ -144,14 +166,19 @@ impl Given {
     }
 }
 
+/// What the parser says is wrong, without its usage.
+fn sentence(error: &clap::Error) -> String {
+    let text = error.to_string();
+    let first = text.split("\n\n").next().unwrap_or_default();
+    let words: Vec<&str> = first.split_whitespace().collect();
+    words.join(" ").trim_start_matches("error: ").to_string()
+}
+
 /// Whether `mantra fit` takes `words` together, as far as they can be read without a model.
 pub(super) fn takes(words: &[String]) -> Result<(), String> {
-    let line = ["mantra", "fit", "MODEL", "EVENTS"].map(String::from);
-    let cli = Cli::try_parse_from(line.iter().chain(words)).map_err(|error| {
-        let text = error.to_string();
-        let first = text.lines().next().unwrap_or_default();
-        first.trim_start_matches("error: ").to_string()
-    })?;
+    // A setting may go only with a bundle, which is said where the fit is run.
+    let line = ["mantra", "fit", "MODEL", "EVENTS", "--bundle", "RUN"].map(String::from);
+    let cli = Cli::try_parse_from(line.iter().chain(words)).map_err(|e| sentence(&e))?;
     let read = || -> Result<()> {
         super::runtime_policy_of(&cli)?;
         if let Some(flags) = FitFlags::of(&cli.command) {
@@ -199,9 +226,17 @@ pub(super) fn build(ctx: &Ctx<'_>, fit: &DslFitArgs, trusted: bool) -> Result<Ex
         Some(directory) => directory.clone(),
         None => default_directory(&runner, &built.target)?,
     };
+    let mut run = given.run;
+    if run.iter().any(|word| word == "--bundle") {
+        let manifest = directory.join(dsl_build::MANIFEST);
+        run.extend([format!("--{RECORD}"), manifest.display().to_string()]);
+    } else if run.iter().any(|word| word == "--keep-source") {
+        bail!("--keep-source keeps the document in the run's bundle; add `--bundle DIR`");
+    }
+    let mut words = dsl_build::fit_words(&built, &runner, &directory)?;
+    words.extend(run.iter().cloned());
+    Cli::try_parse_from(&words).map_err(|e| anyhow!("{name}: {}", sentence(&e)))?;
     if fit.dry_run {
-        let mut words = dsl_build::fit_words(&built, &runner, &directory)?;
-        words.extend(given.run);
         ctx.frontend.stdout(&dsl_build::shell_line(&words));
         return Ok(Exit::Success);
     }
@@ -213,7 +248,7 @@ pub(super) fn build(ctx: &Ctx<'_>, fit: &DslFitArgs, trusted: bool) -> Result<Ex
     dsl_build::is_this_builds(&directory, &origin, &built)?;
     let mut words = dsl_build::write_directory(&built, &origin, &runner, &directory, true)?;
     ctx.frontend.note(&format!("wrote {}", directory.display()));
-    words.extend(given.run);
+    words.extend(run);
     ctx.frontend.stdout(&serde_json::to_string(&words)?);
     Ok(Exit::Success)
 }

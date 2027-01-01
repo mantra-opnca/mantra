@@ -21,13 +21,14 @@ use mantra_model_text::{
     SetChosenBy, Settings, Takes, Written, DEFAULT_SET,
 };
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
+pub use mantra_api::project::BUILD_MANIFEST_SCHEMA;
 /// The form of `manifest.json`.
-pub const BUILD_MANIFEST_SCHEMA: &str = "mantra.model-text-build/v1alpha1";
-const MANIFEST: &str = "manifest.json";
+use mantra_api::project::{BuildDerivation, RecipeStep};
+pub(super) const MANIFEST: &str = "manifest.json";
 const MODEL: &str = "model.json";
 const HELD: &str = "held.json";
 const PRIOR: &str = "prior.json";
@@ -57,6 +58,9 @@ pub(crate) struct BuildManifest {
     settings: Settings,
     /// What the recipes added to the model.
     created: Vec<Created>,
+    /// How the model came to be: the files here of the model as written and of each recipe's. A
+    /// project records a revision for each (`mantra project add-build`).
+    derivation: BuildDerivation,
     /// The fit of this build, word by word.
     fit_command: Vec<String>,
     /// The Lua modules the document is written with.
@@ -65,7 +69,7 @@ pub(crate) struct BuildManifest {
 }
 
 /// A document by its name and its bytes.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub(crate) struct DocumentRecord {
     pub path: String,
     pub sha256: String,
@@ -198,9 +202,10 @@ impl Host for Runner<'_> {
         &self,
         package: &ModelPackage,
         held: Option<&HeldParameterRequest>,
-        factors: &[Value],
+        document: &Value,
     ) -> Result<Value, String> {
-        let written = json!({"schema_version": POPULATION_PRIOR_SCHEMA, "factors": factors});
+        let mut written = document.clone();
+        written["schema_version"] = json!(POPULATION_PRIOR_SCHEMA);
         let document: PopulationPriorDocument =
             serde_json::from_value(written).map_err(|e| e.to_string())?;
         let mut plan = package.compile().map_err(|e| e.to_string())?;
@@ -595,15 +600,59 @@ fn artifacts(built: &Built) -> Result<Vec<Artifact>> {
             argument: None,
         });
     }
+    // The model as written, and what each recipe made but the last: that is the model.
+    for (i, step) in built.steps.iter().enumerate() {
+        out.push(Artifact {
+            name: given_name(i),
+            role: "model_before",
+            text: json_text(&step.given)?,
+            argument: None,
+        });
+    }
     for (i, report) in built.reports.iter().enumerate() {
         out.push(Artifact {
-            name: format!("report-{}.json", i + 1),
+            name: report_name(i),
             role: report.role,
             text: json_text(&report.document)?,
             argument: None,
         });
     }
     Ok(out)
+}
+
+/// The file of the model recipe `i` is given.
+fn given_name(i: usize) -> String {
+    format!("before-{}.model.json", i + 1)
+}
+
+fn report_name(i: usize) -> String {
+    format!("report-{}.json", i + 1)
+}
+
+/// How the model of a build came to be, by the files of [`artifacts`].
+fn derivation(built: &Built, events_sha256: Option<&str>) -> BuildDerivation {
+    let given = |i: usize| match i < built.steps.len() {
+        true => given_name(i),
+        false => MODEL.to_string(),
+    };
+    let children = built.composition.iter().flat_map(|c| &c.children);
+    let recipes = built.steps.iter().enumerate().map(|(i, step)| RecipeStep {
+        section: step.by.clone(),
+        given: given(i),
+        made: given(i + 1),
+        operations: step.operations.clone(),
+        report: step.report.map(report_name),
+        events_sha256: events_sha256
+            .filter(|_| step.reads_events)
+            .map(String::from),
+    });
+    BuildDerivation {
+        written: given(0),
+        children: children
+            .map(|c| (c.namespace.clone(), format!("child-{}.json", c.namespace)))
+            .collect(),
+        recipes: recipes.collect(),
+    }
 }
 
 /// The fit of a build in `directory`, as words.
@@ -691,6 +740,11 @@ pub(super) fn write_directory(
             sha256: digest(&events)?,
         });
     }
+    let read = inputs.iter().find_map(|input| match input {
+        BuildInput::Events { sha256, .. } => Some(sha256.as_str()),
+        _ => None,
+    });
+    let derivation = derivation(built, read);
     let command = fit_command(&artifacts, built, runner, directory);
     let files = artifacts.iter().map(|a| BuildArtifact {
         role: a.role,
@@ -724,6 +778,7 @@ pub(super) fn write_directory(
         fit_inputs: fit_inputs(built, runner),
         settings: built.settings.clone(),
         created: built.created.clone(),
+        derivation,
         fit_command: command.clone(),
         extensions,
     };
@@ -853,7 +908,7 @@ pub(super) fn is_this_builds(directory: &Path, origin: &Origin<'_>, built: &Buil
 }
 
 /// A directory being filled, removed if it is never moved into place.
-struct Staged(PathBuf);
+pub(super) struct Staged(pub PathBuf);
 
 impl Drop for Staged {
     fn drop(&mut self) {

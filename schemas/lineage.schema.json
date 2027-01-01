@@ -78,6 +78,66 @@
       ],
       "type": "object"
     },
+    "BuildOrigin": {
+      "additionalProperties": false,
+      "description": "What a revision keeps of the build it is from.",
+      "properties": {
+        "build": {
+          "description": "The build's name in that document: a label, and no identity.",
+          "type": "string"
+        },
+        "construction_data": {
+          "description": "SHA-256 of the events the recipe read to make the model. What a fit reads is the analysis's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The document itself, where it was given."
+        },
+        "document_sha256": {
+          "description": "SHA-256 of the document it was made from.",
+          "type": "string"
+        },
+        "recipe": {
+          "description": "The recipe that made this model of the one it is derived from. None for the model as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "record": {
+          "$ref": "#/$defs/Digest",
+          "description": "The manifest of the build that first gave this model here."
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the recipe wrote about its work."
+        }
+      },
+      "required": [
+        "record",
+        "document_sha256",
+        "build"
+      ],
+      "type": "object"
+    },
     "Capture": {
       "description": "Whether the relationship was captured by MANTRA as it happened, asserted by a person, or\nis unknown history (a plain copy, an externally edited file).",
       "enum": [
@@ -105,6 +165,30 @@
         "decision_id",
         "comparison_id",
         "standing"
+      ],
+      "type": "object"
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
       ],
       "type": "object"
     },
@@ -189,6 +273,17 @@
       "additionalProperties": false,
       "description": "A revision as the listing shows it.",
       "properties": {
+        "built": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuildOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The build of a document that gave it."
+        },
         "capture": {
           "$ref": "#/$defs/Capture"
         },

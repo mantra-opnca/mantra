@@ -16,6 +16,8 @@ pub mod attribution;
 mod average_models_cli;
 mod benchmark_fit_cli;
 pub mod build_identity;
+#[cfg(feature = "model-text")]
+mod build_record;
 mod causal_er_cli;
 pub mod decomposition_cli;
 mod design_mie_be_cli;
@@ -26,9 +28,13 @@ pub mod document_cli;
 #[cfg(feature = "model-text")]
 mod dsl_build;
 #[cfg(feature = "model-text")]
+mod dsl_bundle;
+#[cfg(feature = "model-text")]
 pub mod dsl_cli;
 #[cfg(feature = "model-text")]
 mod dsl_compose;
+#[cfg(feature = "model-text")]
+mod dsl_coverage;
 #[cfg(feature = "model-text")]
 mod dsl_extensions;
 #[cfg(feature = "model-text")]
@@ -524,6 +530,9 @@ pub struct FitArgs {
     pub(crate) bundle: Option<PathBuf>,
     #[command(flatten)]
     pub(crate) model_source: macro_cli::ModelSourceArgs,
+    #[cfg(feature = "model-text")]
+    #[command(flatten)]
+    pub(crate) build_record: build_record::BuildRecordArgs,
     #[arg(long)]
     pub(crate) overwrite: bool,
 }
@@ -1703,7 +1712,7 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// Flatten a composition (`mantra.model-composition/v1alpha1`, issue #34) over its child
+    /// Flatten a composition (`mantra.model-composition/v1alpha2`; v1alpha1 is still read) over its child
     /// packages into one ordinary model package, and write the composition record beside it.
     /// `--child NAMESPACE=PATH` once per child. `--check` re-flattens and fails unless the
     /// result equals the committed `--output` byte for byte.
@@ -5207,6 +5216,11 @@ struct Ctx<'a> {
     entry_law_record: std::cell::RefCell<Option<fit::entry_selection::EntryLawRecord>>,
     /// `--model-source` (issue #19): the files the run's bundle carries.
     model_source: Option<macro_cli::ModelSourceFiles>,
+    /// What the fit's `--stage-request` says, for its bundle.
+    stage_request: std::cell::RefCell<Option<Vec<u8>>>,
+    /// The record of the document's build the fit is of (issue #503).
+    #[cfg(feature = "model-text")]
+    build_record: Option<build_record::BuildRecordFiles>,
     /// The package and population of a run whose model declares `model_events` rules (issue #194):
     /// every JSON result that run writes carries the generated events' counts.
     model_events: std::cell::RefCell<Option<(model::ModelPackage, data::SegmentedPopulation)>>,
@@ -5384,6 +5398,20 @@ impl Ctx<'_> {
         };
         let builder = match &self.model_source {
             Some(source) => source.attach(builder),
+            None => builder,
+        };
+        let builder = match self.stage_request.borrow().as_ref() {
+            Some(bytes) => builder.with_artifact(
+                "stage-request",
+                "authoring/stage-request.json",
+                "fit_stage_request_source",
+                bytes.clone(),
+            ),
+            None => builder,
+        };
+        #[cfg(feature = "model-text")]
+        let builder = match &self.build_record {
+            Some(record) => record.attach(builder),
             None => builder,
         };
         if let Some((project, attempt)) = &self.record_run {
@@ -6009,6 +6037,12 @@ fn run(
     };
     let model_source =
         macro_cli::ModelSourceFiles::for_command(&cli.command, record_run.is_some())?;
+    #[cfg(feature = "model-text")]
+    let build_record = build_record::BuildRecordFiles::for_command(
+        &cli.command,
+        &frontend.environment().cli_args,
+        record_run.is_some(),
+    )?;
     let ctx = &Ctx {
         frontend,
         backend: generic_ode_solver.backend,
@@ -6021,6 +6055,9 @@ fn run(
         entry_law: cli.command.entry_law(),
         entry_law_record: std::cell::RefCell::new(None),
         model_source,
+        stage_request: std::cell::RefCell::new(None),
+        #[cfg(feature = "model-text")]
+        build_record,
         model_events: std::cell::RefCell::new(None),
         preview,
     };
@@ -9518,6 +9555,8 @@ fn run(
                 output,
                 bundle,
                 model_source: _,
+                #[cfg(feature = "model-text")]
+                    build_record: _,
                 overwrite,
                 latent_coordinates: _,
             } = *args;
@@ -9538,6 +9577,10 @@ fn run(
                 && group_lasso_request.is_none()
                 && population_prior.is_none()
                 && ctx.entry_law.is_none();
+            if let Some(path) = &stage_request {
+                let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+                *ctx.stage_request.borrow_mut() = Some(bytes);
+            }
             let stage_request: Option<fit::pipeline::StageFitRequest> =
                 stage_request.as_deref().map(read_json).transpose()?;
             if let Some(stage) = &stage_request {

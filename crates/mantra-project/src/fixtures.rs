@@ -112,6 +112,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
                 recorded_at: RECORDED_AT.into(),
                 agent: agent(),
                 note: Some(note.into()),
+                built: None,
             }
             .with_id()
         };

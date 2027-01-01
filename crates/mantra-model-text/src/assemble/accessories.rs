@@ -34,8 +34,9 @@ pub(crate) enum Hold {
 pub(crate) enum Content {
     /// The targets in order, each with its place.
     Held(Vec<(Hold, Range)>),
-    /// The factors of a `mantra.population-prior` document, each with its place.
-    Prior(Vec<(Value, Range)>),
+    /// The factors of a `mantra.population-prior` document, each with its place, and what the
+    /// document says of the whole.
+    Prior(Vec<(Value, Range)>, Value),
     /// The events file, by its path from the document.
     Data(Option<(String, Range)>),
     /// The settings in the order of their rows.
@@ -93,6 +94,18 @@ pub(crate) struct Accessories {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// The rows that begin a factor of a prior, beside its `Group` rows: what the factor is on.
+pub(crate) const FACTOR_BEGINS: &[&str] = &[
+    "parameter",
+    "parameters",
+    "effects",
+    "concentration",
+    "network",
+];
+
+/// The rows about a whole prior.
+const PRIOR_RECORD: &[&str] = &["description", "provenance", "policy"];
+
 /// Why a prior's rows make no factor: the field at fault where there is one, and what to do.
 type Unfit = (Option<&'static str>, String);
 
@@ -122,7 +135,10 @@ impl<'d> Assembler<'d> {
                 Heading::Accessory(kind) => {
                     let content = match kind {
                         Accessory::HeldParameters => Content::Held(self.holds(section)),
-                        Accessory::PopulationPrior => Content::Prior(self.factors(section)),
+                        Accessory::PopulationPrior => {
+                            let (factors, record) = self.factors(section);
+                            Content::Prior(factors, record)
+                        }
                         Accessory::Data => Content::Data(self.data(section)),
                         Accessory::FitSettings => Content::Settings(self.settings(section)),
                         _ => Content::Recipe(self.recipe(kind, section)),
@@ -288,21 +304,18 @@ impl<'d> Assembler<'d> {
         out
     }
 
-    /// The factors of a prior: a row that names what a factor is on begins it.
-    fn factors(&mut self, section: &Section<'d>) -> Vec<(Value, Range)> {
+    /// The factors of a prior, a row that names what a factor is on beginning it, and the rows
+    /// about the whole prior.
+    fn factors(&mut self, section: &Section<'d>) -> (Vec<(Value, Range)>, Value) {
         let mut groups: Vec<Vec<&'d Row>> = Vec::new();
+        let mut record = json!({});
         for row in &section.rows {
             let key = normal(row.key.text(self.clean));
-            let first = |key: &str| {
-                let alone = [
-                    "parameter",
-                    "parameters",
-                    "effects",
-                    "concentration",
-                    "network",
-                ];
-                alone.contains(&key) || key.starts_with("group ")
-            };
+            if PRIOR_RECORD.contains(&key.as_str()) {
+                self.accessory_row(Accessory::PopulationPrior.words(), row, &mut record);
+                continue;
+            }
+            let first = |key: &str| FACTOR_BEGINS.contains(&key) || key.starts_with("group ");
             // The groups of one shrinkage prior stand together above its other rows.
             let more = key.starts_with("group ")
                 && groups
@@ -344,7 +357,7 @@ impl<'d> Assembler<'d> {
                 }
             }
         }
-        out
+        (out, record)
     }
 
     /// A recipe's rows, held to what it needs.

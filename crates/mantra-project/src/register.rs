@@ -2,6 +2,7 @@
 //! a store, in the order the contract fixes (objects, then the manifests that name them, then
 //! refs). The CLI's `mantra project` arms and its bundle-writing site are thin over these.
 
+use crate::built::{register_build, BuildFiles, BuildOrigin, WrittenModel};
 use crate::fingerprint::{analysis_fingerprint, ResolvedAnalysis};
 use crate::identity::Digest;
 use crate::layout::*;
@@ -10,7 +11,8 @@ use crate::provenance::{Capture, Derivation};
 use crate::run_record::RunRecord;
 use crate::store::{read_json, ManifestWrite, PayloadState, Store, StoreError};
 use mantra_interop::bundle::{
-    verify_run_bundle, BundleEnvironment, RunBundleBuilder, RunBundleManifest, RunBundleStatus,
+    verify_run_bundle, BundleArtifactEntry, BundleEnvironment, RunBundleBuilder, RunBundleManifest,
+    RunBundleStatus,
 };
 use mantra_jobs::{job_state, JobFiles, JobId, JobResult, JobState};
 use std::collections::BTreeMap;
@@ -44,6 +46,46 @@ pub fn register_model(
     derivation: Derivation,
     capture: Capture,
     note: Option<String>,
+    recorder: &Recorder,
+) -> Result<ModelRevision> {
+    register(
+        store,
+        model_bytes,
+        derivation,
+        capture,
+        note,
+        None,
+        recorder,
+    )
+}
+
+/// Registers a model a build of a document made (`built.rs`).
+pub(crate) fn register_built(
+    store: &Store,
+    model_bytes: &[u8],
+    derivation: Derivation,
+    capture: Capture,
+    built: Option<BuildOrigin>,
+    recorder: &Recorder,
+) -> Result<ModelRevision> {
+    register(
+        store,
+        model_bytes,
+        derivation,
+        capture,
+        None,
+        built,
+        recorder,
+    )
+}
+
+fn register(
+    store: &Store,
+    model_bytes: &[u8],
+    derivation: Derivation,
+    capture: Capture,
+    note: Option<String>,
+    built: Option<BuildOrigin>,
     recorder: &Recorder,
 ) -> Result<ModelRevision> {
     // Holds off a collection until what this reads is named by what it writes.
@@ -96,6 +138,7 @@ pub fn register_model(
         recorded_at: recorder.recorded_at.clone(),
         agent: recorder.agent.clone(),
         note,
+        built,
     }
     .with_id()
     .map_err(StoreError::Invalid)?;
@@ -540,6 +583,22 @@ pub struct Ingested {
 /// The adapter name an ingested bundle's revision is `imported_from`.
 pub const BUNDLE_ADAPTER: &str = mantra_interop::bundle::RUN_BUNDLE_SCHEMA;
 
+/// The earliest recorded events with these bytes, ties in time by id, so that one document is one data artifact
+/// whenever its runs are ingested. A second registration would differ only by when it was made, and
+/// would make a second analysis of the same inputs.
+fn earliest_events_of(store: &Store, digest: &Digest) -> Result<Option<DataArtifact>> {
+    let mut found: Option<DataArtifact> = None;
+    for id in store.list_ids(DATA_DIR)? {
+        let held = store.data(&id)?;
+        let same = held.kind == DataKind::CanonicalEvents && held.payload == *digest;
+        let earlier = |f: &DataArtifact| held.recorded_at < f.recorded_at;
+        if same && found.as_ref().is_none_or(earlier) {
+            found = Some(held);
+        }
+    }
+    Ok(found)
+}
+
 /// The first recorded revision whose model is exactly these bytes, ties in time by id.
 fn earliest_revision_of(store: &Store, model: &Digest) -> Result<Option<ModelRevision>> {
     let mut earliest: Option<ModelRevision> = None;
@@ -556,15 +615,97 @@ fn earliest_revision_of(store: &Store, model: &Digest) -> Result<Option<ModelRev
     Ok(earliest)
 }
 
+/// The role of an imported bundle's artifact as a request of its command, by the flag that passes
+/// one (`held_request`), as a step names it: none for a result. A prior and a held request kept
+/// under a hyphenated name are the same roles.
+fn request_role(name: &str, kind: &str) -> Option<String> {
+    let request = kind.ends_with("configuration")
+        || kind.ends_with("request")
+        || matches!(kind, "population_prior" | "fit_stage_request_source");
+    request.then(|| name.replace('-', "_"))
+}
+
+/// Flags that say where a run goes and where it is from, and nothing of what it computes: no part
+/// of an imported run's analysis.
+const PLACES: &[&str] = &[
+    "bundle",
+    "output",
+    "overwrite",
+    "record_run",
+    "attempt",
+    "status_snapshot",
+    "model_source",
+    "build_record",
+    "keep_source",
+];
+
+/// The flags of an imported run that say what it computes: not where its result went, and not the
+/// path of a request whose bytes the bundle has.
+fn imported_flags(argv: &[String], requests: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
+    let kept = |flag: &str| {
+        let name = flag.trim_start_matches("--");
+        let name = name.split('=').next().unwrap_or(name).replace('-', "_");
+        // A repeated request is kept as `output-trace-request`, `output-trace-request-2`.
+        !PLACES.contains(&name.as_str()) && !requests.contains_key(&name)
+    };
+    let mut flags = Vec::new();
+    let mut keep = true;
+    for word in argv.iter().skip_while(|word| !word.starts_with("--")) {
+        if word.starts_with("--") {
+            keep = kept(word);
+        }
+        if keep {
+            flags.push(word.clone());
+        }
+    }
+    flags
+}
+
+/// The build of a document an imported bundle keeps (`mantra fit --build-record`), by the files it
+/// lists; none where the bundle keeps none, or one of before a build said how its model was made.
+fn kept_build(artifacts: &[(&BundleArtifactEntry, Vec<u8>)]) -> Option<BuildFiles> {
+    let named = |name: &str| artifacts.iter().find(|(entry, _)| entry.name == name);
+    let (_, manifest) = named(KEPT_BUILD)?;
+    let said: serde_json::Value = serde_json::from_slice(manifest).ok()?;
+    said.get("derivation")?;
+    let files = artifacts.iter().filter_map(|(entry, bytes)| {
+        let path = entry.name.strip_prefix(KEPT_BUILD_FILE)?;
+        Some((path.to_string(), bytes.clone()))
+    });
+    Some(BuildFiles {
+        manifest: manifest.clone(),
+        files: files.collect(),
+        document: named(KEPT_DOCUMENT).map(|(_, bytes)| bytes.clone()),
+    })
+}
+
+/// The names a run bundle keeps a document's build under (`mantra fit --build-record`): the
+/// manifest, each file it lists by its path there, and the document itself (`--keep-source`).
+pub const KEPT_BUILD: &str = "model-text-build";
+pub const KEPT_BUILD_FILE: &str = "model-text-build:";
+pub const KEPT_DOCUMENT: &str = "model-text-source";
+
 /// Verifies a standalone bundle with the standalone verifier and splits it into objects, a
-/// revision (the earliest the project holds of the same model bytes, issue #477, or else one
-/// `imported_from` the bundle, history unknown), a data artifact and view, an
-/// analysis, a run record and a completed attempt whose id is `import-...` (or the job id a
-/// submitter gives). An invalid bundle is refused with the verifier's own errors.
+/// revision, a data artifact and view, an analysis, a run record and a completed attempt whose id
+/// is `import-...` (or the job id a submitter gives). The revision is that of the document's build
+/// where the bundle keeps one (issue #503), else the earliest the project holds of the same model
+/// bytes (issue #477), else one `imported_from` the bundle, history unknown. An invalid bundle is
+/// refused with the verifier's own errors.
 pub fn ingest_bundle(
     store: &Store,
     bundle_dir: &Path,
     attempt_id: &JobId,
+    recorder: &Recorder,
+) -> Result<Ingested> {
+    ingest_bundle_of(store, bundle_dir, attempt_id, None, recorder)
+}
+
+/// [`ingest_bundle`] for a run of the revision `revision`, which must hold the bundle's model.
+pub fn ingest_bundle_of(
+    store: &Store,
+    bundle_dir: &Path,
+    attempt_id: &JobId,
+    revision: Option<&str>,
     recorder: &Recorder,
 ) -> Result<Ingested> {
     // Holds off a collection until what this reads is named by what it writes.
@@ -599,7 +740,28 @@ pub fn ingest_bundle(
         artifacts.push((artifact, read(&artifact.path)?));
     }
 
-    let revision = match earliest_revision_of(store, &Digest::of_bytes(&model_bytes))? {
+    let model_digest = Digest::of_bytes(&model_bytes);
+    let named = match (revision, kept_build(&artifacts)) {
+        (Some(id), _) => Some(store.revision(id)?),
+        (None, Some(build)) => {
+            let found = WrittenModel::Found;
+            Some(register_build(store, &build, found, recorder)?.0)
+        }
+        (None, None) => None,
+    };
+    if let Some(named) = &named {
+        if named.model.digest != model_digest {
+            return Err(StoreError::Invalid(format!(
+                "the bundle's model is not the one revision {} holds",
+                named.revision_id
+            )));
+        }
+    }
+    let held = match named {
+        Some(named) => Some(named),
+        None => earliest_revision_of(store, &model_digest)?,
+    };
+    let revision = match held {
         Some(held) => {
             // Its object may have been withheld or never brought along; the bundle has it.
             store.publish_object(&model_bytes)?;
@@ -619,35 +781,31 @@ pub fn ingest_bundle(
             recorder,
         )?,
     };
-    let data = register_data(
-        store,
-        &events_bytes,
-        DataKind::CanonicalEvents,
-        None,
-        recorder,
-    )?;
+    let data = match earliest_events_of(store, &Digest::of_bytes(&events_bytes))? {
+        Some(held) => {
+            store.publish_object(&events_bytes)?;
+            held
+        }
+        None => {
+            let kind = DataKind::CanonicalEvents;
+            register_data(store, &events_bytes, kind, None, recorder)?
+        }
+    };
     let view = register_whole_view(store, &data)?;
     let events_schema_version = data
         .events
         .as_ref()
         .map(|e| e.schema_version.clone())
         .unwrap_or_default();
-    // A request document is an artifact the command read: its configuration and requests, by
-    // the artifact's name; the results are not requests.
+    // A request document is an artifact the command read: its configuration and requests, by the
+    // flag that passes each; the results are not requests.
     let requests: BTreeMap<String, Vec<u8>> = artifacts
         .iter()
-        .filter(|(entry, _)| {
-            entry.kind.ends_with("configuration") || entry.kind.ends_with("request")
+        .filter_map(|(entry, bytes)| {
+            request_role(&entry.name, &entry.kind).map(|role| (role, bytes.clone()))
         })
-        .map(|(entry, bytes)| (entry.name.clone(), bytes.clone()))
         .collect();
-    let flags: Vec<String> = manifest
-        .environment
-        .cli_args
-        .iter()
-        .skip_while(|arg| !arg.starts_with("--"))
-        .cloned()
-        .collect();
+    let flags = imported_flags(&manifest.environment.cli_args, &requests);
     let analysis = record_analysis(
         store,
         &AnalysisInputs {

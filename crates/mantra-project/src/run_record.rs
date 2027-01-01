@@ -4,6 +4,7 @@
 //! unchanged: a missing bundle file is never read as an acceptable external reference.
 
 use crate::identity::Digest;
+pub use mantra_interop::bundle::safe_relative_path;
 use mantra_interop::bundle::{
     BundleArtifactEntry, BundleEnvironment, BundleEventsEntry, BundleFileEntry, BundleModelEntry,
     RunBundleManifest, RunBundleStatus, RUN_BUNDLE_SCHEMA,
@@ -211,25 +212,4 @@ impl RunRecord {
         }
         Ok(())
     }
-}
-
-/// A path a run record names inside its bundle: relative, and made only of ordinary
-/// components, so materializing it can never write outside the bundle directory.
-pub fn safe_relative_path(path: &str) -> Result<(), String> {
-    use std::path::{Component, Path};
-    if path.is_empty() {
-        return Err("is empty".into());
-    }
-    if path.contains('\\') {
-        return Err("holds a backslash".into());
-    }
-    for component in Path::new(path).components() {
-        match component {
-            Component::Normal(_) => {}
-            Component::CurDir => return Err("holds a `.` component".into()),
-            Component::ParentDir => return Err("leaves the bundle (`..`)".into()),
-            Component::RootDir | Component::Prefix(_) => return Err("is absolute".into()),
-        }
-    }
-    Ok(())
 }

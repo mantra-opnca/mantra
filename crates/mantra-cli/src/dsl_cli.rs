@@ -2,9 +2,12 @@
 //! `.mantra` documents. The language is `mantra-model-text`; what is here is files, streams and
 //! exit codes. A command that finds an error writes no file.
 
+use super::build_record::{Association, ASSOCIATION_SCHEMA};
 use super::document_catalog::{reg, reg_unread};
 use super::dsl_build::{self, json_text, BuildManifest, Origin, Runner, BUILD_MANIFEST_SCHEMA};
+use super::dsl_bundle;
 use super::dsl_compose;
+use super::dsl_coverage;
 use super::dsl_extensions::{self, Lock, Modules, LOCK_SCHEMA};
 use super::dsl_fit::{self, DslFitArgs};
 use super::frem_cli::write_new;
@@ -117,17 +120,52 @@ pub enum DslCommand {
     /// Writes a model package as a document. The text is read back and compared before it is
     /// given, and a package the language cannot say whole is refused by the path of what it
     /// cannot say. A composition document with its models (`--child`) is written as a document for
-    /// each, which stay apart: the composition's, and one named after each child beside it.
+    /// each, which stay apart: the composition's, and one named after each child beside it. The
+    /// bundle of a fit (`--bundle`) is written as the document of that fit: the model it started
+    /// from, what it held, its prior, its events and its settings.
     Export {
         /// The model package, or `-` for standard input; or a composition document.
-        model: PathBuf,
+        #[arg(required_unless_present = "bundle")]
+        model: Option<PathBuf>,
+        /// The run bundle of a fit. The files its settings name go to a directory beside the
+        /// document, and the document is given only where its fit would be the run's: the same
+        /// configuration and runtime policy. Nothing is fitted.
+        #[arg(long, value_name = "RUN", conflicts_with_all = ["model", "children"])]
+        bundle: Option<PathBuf>,
+        /// With `--bundle`, the model the run started from and nothing else the run was given. It
+        /// says what it leaves out.
+        #[arg(long, requires = "bundle")]
+        model_only: bool,
+        /// A held-parameter request to write beside the model, as `Held parameters`.
+        #[arg(long, value_name = "HELD.json", conflicts_with_all = ["bundle", "children"])]
+        held_request: Option<PathBuf>,
+        /// A population prior to write beside the model, as `Population prior`.
+        #[arg(long, value_name = "PRIOR.json", conflicts_with_all = ["bundle", "children"])]
+        population_prior: Option<PathBuf>,
         /// A model of a composition: its package, which must be the one the composition pins.
         #[arg(long = "child", value_name = "NAME=MODEL.json", requires = "output")]
         children: Vec<String>,
-        /// Where the document goes; without it, standard output.
+        /// Where the document goes; without it, standard output. The document of a run needs it.
         #[arg(short, long, value_name = "MODEL.mantra")]
         output: Option<PathBuf>,
         /// Replace an existing file.
+        #[arg(long, requires = "output")]
+        overwrite: bool,
+    },
+    /// Gives back the document a run was built from, byte for byte, where its bundle keeps it
+    /// (`mantra fit --keep-source`, which `mantra dsl fit` takes too). It runs nothing.
+    Restore {
+        /// The run bundle.
+        #[arg(long, value_name = "RUN")]
+        bundle: PathBuf,
+        /// Where the document goes; without it, standard output.
+        #[arg(short, long, value_name = "MODEL.mantra")]
+        output: Option<PathBuf>,
+        /// Writes the models and Lua modules the document is written with too, each at its path
+        /// from the document.
+        #[arg(long, requires = "output")]
+        with_dependencies: bool,
+        /// Replace existing files.
         #[arg(long, requires = "output")]
         overwrite: bool,
     },
@@ -170,7 +208,12 @@ pub enum DslCommand {
         source: Option<String>,
     },
     /// Prints the reference page: every heading, every readable row and every diagnostic code.
-    Reference,
+    Reference {
+        /// Prints instead where a document says each request, operation and command, or why it does
+        /// not.
+        #[arg(long)]
+        coverage: bool,
+    },
 }
 
 impl DslCommand {
@@ -182,10 +225,11 @@ impl DslCommand {
             Self::Builds { .. } => "dsl-builds",
             Self::Fmt { .. } => "dsl-fmt",
             Self::Export { .. } => "dsl-export",
+            Self::Restore { .. } => "dsl-restore",
             Self::Expand { .. } => "dsl-expand",
             Self::Lock { .. } => "dsl-lock",
             Self::Extensions { .. } => "dsl-extensions",
-            Self::Reference => "dsl-reference",
+            Self::Reference { .. } => "dsl-reference",
         }
     }
 }
@@ -195,7 +239,7 @@ fn is_stream(path: &Path) -> bool {
 }
 
 /// The source as findings name it.
-fn source_name(path: &Path) -> String {
+pub(super) fn source_name(path: &Path) -> String {
     if is_stream(path) {
         "<stdin>".into()
     } else {
@@ -432,15 +476,54 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand, trusted: bool) -> Result<E
             });
             Ok(Exit::Success)
         }
+        DslCommand::Restore {
+            bundle,
+            output,
+            with_dependencies,
+            overwrite,
+        } => dsl_bundle::restore(
+            ctx,
+            &bundle,
+            output.as_deref(),
+            with_dependencies,
+            overwrite,
+        ),
+        DslCommand::Export {
+            bundle: Some(bundle),
+            model_only,
+            output,
+            overwrite,
+            ..
+        } => {
+            if model_only {
+                let document = dsl_bundle::export_model(ctx, &bundle)?;
+                return deliver(ctx, &bundle, &document, output.as_deref(), overwrite);
+            }
+            let Some(output) = output else {
+                bail!(
+                    "the document of a run has its events and requests in files beside it; say \
+                     where with -o, or export the model alone with --model-only"
+                );
+            };
+            dsl_bundle::export(ctx, &bundle, &output, overwrite)
+        }
         DslCommand::Export {
             model,
             children,
+            held_request,
+            population_prior,
             output,
             overwrite,
+            ..
         } => {
+            let model = model.expect("the parser asks for a model or a bundle");
             let text = read(&model)?;
             let name = source_name(&model);
+            let beside = held_request.is_some() || population_prior.is_some();
             if let Some(composition) = composition(&text).with_context(|| name.clone())? {
+                if beside {
+                    bail!("{name} is a composition; --held-request and --population-prior go with a package");
+                }
                 return dsl_compose::export(
                     ctx,
                     &composition,
@@ -455,12 +538,27 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand, trusted: bool) -> Result<E
             }
             let loaded = mantra_api::model::load_model_package(text.as_bytes())
                 .map_err(|e| anyhow!("{name}: {e}"))?;
-            let document = export(&loaded.package).map_err(|e| anyhow!("{name}: {e}"))?;
+            let document = if beside {
+                let runner = Runner::new(ctx, &model, None, trusted);
+                let held = held_request.as_deref();
+                let prior = population_prior.as_deref();
+                dsl_bundle::export_with(&model, &loaded.package, held, prior, &runner)?
+            } else {
+                export(&loaded.package).map_err(|e| anyhow!("{name}: {e}"))?
+            };
             deliver(ctx, &model, &document, output.as_deref(), overwrite)
         }
-        DslCommand::Reference => {
-            ctx.frontend
-                .stdout(dsl_extensions::reference().trim_end_matches('\n'));
+        DslCommand::Reference { coverage } => {
+            let page = match coverage {
+                false => dsl_extensions::reference(),
+                true => dsl_coverage::page().map_err(|missing| {
+                    anyhow!(
+                        "the coverage tables lack a place for: {}",
+                        missing.join("; ")
+                    )
+                })?,
+            };
+            ctx.frontend.stdout(page.trim_end_matches('\n'));
             Ok(Exit::Success)
         }
     }
@@ -604,6 +702,12 @@ pub(crate) fn contracts() -> Result<Vec<Entry>> {
             "model-text-expansion",
             EXPANSION_SCHEMA,
             "MANTRA model text expansion report",
+        )?,
+        reg_unread::<Association>(
+            Role::Output,
+            "model-text-association",
+            ASSOCIATION_SCHEMA,
+            "MANTRA model text run association",
         )?,
         reg::<Lock>(
             Role::Output,
@@ -812,7 +916,7 @@ mod tests {
                 &self,
                 _: &mantra_api::model::ModelPackage,
                 _: Option<&mantra_api::model::held::HeldParameterRequest>,
-                _: &[serde_json::Value],
+                _: &serde_json::Value,
             ) -> Result<serde_json::Value, String> {
                 unreachable!("the texts have no prior")
             }

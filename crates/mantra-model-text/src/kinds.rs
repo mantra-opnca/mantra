@@ -4,6 +4,7 @@ use mantra_authoring::expression_text::{self, TextError};
 use mantra_authoring::grammar_text;
 use serde_json::{json, Map, Value};
 
+use crate::assemble::{json_of, json_text};
 use crate::diagnostic::Range;
 use crate::export::model_id;
 use crate::forms::{eat, read_phrase, top_level, write_phrase, Fault};
@@ -37,6 +38,8 @@ pub(crate) enum Kind {
     Code,
     /// A quoted text.
     Text,
+    /// A JSON value on one line, which the document does not interpret.
+    Json,
     /// A word of an enumeration, as a phrase.
     Word(String),
     /// A word of an enumeration, as the grammar has it: a function's name.
@@ -104,6 +107,7 @@ impl Kind {
             "unit" => Self::Unit,
             "code" => Self::Code,
             "text" => Self::Text,
+            "json" => Self::Json,
             "source" => Self::Source,
             "computed" => Self::Computed,
             "coefficient" => Self::Coefficient,
@@ -136,6 +140,7 @@ impl Kind {
             Self::Unit => "[UNIT]",
             Self::Code => "UNIT",
             Self::Text => "\"TEXT\"",
+            Self::Json => "JSON",
             Self::Word(_) => "WORD",
             Self::Function(_) => "FAMILY",
             Self::Source => "N or NAME",
@@ -204,6 +209,7 @@ impl Kind {
             Self::Unit => format!("[{}]", value["symbol"].as_str()?),
             Self::Code => value["symbol"].as_str()?.to_string(),
             Self::Text => json!(value.as_str()?).to_string(),
+            Self::Json => json_text(value),
             Self::Word(_) => phrase(value.as_str()?),
             Self::Function(_) => value.as_str()?.to_string(),
             Self::Source | Self::Computed => match value["source"].as_str()? {
@@ -712,6 +718,8 @@ impl Kinds<'_> {
             Kind::Text => serde_json::from_str::<String>(text)
                 .map(Value::String)
                 .map_err(|_| Fault::new("", range, "write this text in quotes")),
+            Kind::Json => json_of(text)
+                .map_err(|e| Fault::new("", range, format!("this is a JSON value: {e}"))),
             Kind::Word(of) | Kind::Function(of) => {
                 grammar_text::parse_value(of, &normal(text).replace(' ', "_"), self.names)
                     .map_err(|e| Fault::new("unknown_word", range, phrases(&e.message)))
@@ -936,6 +944,7 @@ impl Kind {
             Self::Unit => "[mg/L]".into(),
             Self::Code => "mg/L".into(),
             Self::Text => "\"a text\"".into(),
+            Self::Json => "{\"a\": [1]}".into(),
             Self::Word(of) | Self::Function(of) => {
                 let schema = crate::spellings::tests::schema();
                 let of = &schema["$defs"][of];

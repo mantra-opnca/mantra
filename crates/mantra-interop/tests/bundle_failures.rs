@@ -155,3 +155,32 @@ fn a_dangling_link_inside_a_bundle_is_reported_as_untracked() {
     );
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_manifest_that_names_a_file_outside_its_bundle_is_refused() {
+    let dir = scratch("outside");
+    let bundle = dir.join("bundle");
+    builder().write_atomically(&bundle, false).unwrap();
+    // The same bytes, so that nothing but the place is wrong.
+    fs::rename(bundle.join("model/package.json"), dir.join("package.json")).unwrap();
+    let path = bundle.join("manifest.json");
+    let text = fs::read_to_string(&path).unwrap();
+    let absolute = dir.join("package.json").display().to_string();
+    for (outside, why) in [
+        ("../package.json", "leaves the bundle"),
+        (&absolute, "is absolute"),
+    ] {
+        fs::write(&path, text.replace("model/package.json", outside)).unwrap();
+        let report = verify_run_bundle(&bundle).unwrap();
+        assert!(!report.valid, "{outside}");
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|e| e.contains(outside) && e.contains(why)),
+            "{:?}",
+            report.errors
+        );
+    }
+    let _ = fs::remove_dir_all(dir);
+}

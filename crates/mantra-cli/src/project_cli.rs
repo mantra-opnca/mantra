@@ -56,6 +56,28 @@ pub enum ProjectCommand {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Registers the model a build of a `.mantra` document made, and how it came to be: a revision
+    /// for the model as written, and one for what each recipe made of it, each `transformed_from` the
+    /// one before, or `composed_from` the models of a composition. BUILD is the directory `mantra
+    /// dsl build --out-dir` wrote. A revision the project has already is used again, whatever the
+    /// build and its recipes are called now, and the document's other builds are not recorded. Nothing
+    /// is built. Prints `mantra.registered-build/v1alpha1`. `mantra project record-attempt` does the
+    /// same for the bundle of a `mantra dsl fit`.
+    AddBuild {
+        #[arg(long)]
+        project: PathBuf,
+        build: PathBuf,
+        /// The revision (an id or a name) the model as written is an edit of. Without it a model
+        /// the project does not have is a new root: no name and no hash is read as descent.
+        #[arg(long, conflicts_with = "base")]
+        revises: Option<String>,
+        /// The revision the model as written is, where the project has several of the same bytes.
+        #[arg(long)]
+        base: Option<String>,
+        /// A name in `refs.json` for the revision of the build's model.
+        #[arg(long)]
+        name: Option<String>,
+    },
     /// Registers a canonical event document as a data artifact and the view that is the whole
     /// of it. With `--source CSV --binding PROFILE --report REPORT` the three are registered
     /// too and the events name them as what they were bound from. `--corrects VIEW --reason
@@ -297,6 +319,11 @@ pub enum ProjectCommand {
         bundle: Option<PathBuf>,
         #[arg(long)]
         job: Option<PathBuf>,
+        /// The revision (an id or a name) the bundle is a run of, which must hold the bundle's
+        /// model. Without it the run is of the document's build the bundle keeps, where it keeps
+        /// one, and else of the earliest revision with the same bytes.
+        #[arg(long, requires = "bundle")]
+        revision: Option<String>,
         /// A name for the attempt in `refs.json`.
         #[arg(long)]
         name: Option<String>,
@@ -772,6 +799,7 @@ impl ProjectCommand {
         match self {
             Self::Init { .. } => "project-init",
             Self::AddModel { .. } => "project-add-model",
+            Self::AddBuild { .. } => "project-add-build",
             Self::AddData { .. } => "project-add-data",
             Self::AddView { .. } => "project-add-view",
             Self::NewStep { .. } => "project-new-step",
@@ -1012,6 +1040,33 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                     .map_err(anyhow::Error::msg)?;
             }
             print(ctx, &revision)?;
+        }
+        ProjectCommand::AddBuild {
+            project,
+            build,
+            revises,
+            base,
+            name,
+        } => {
+            let store = open(&project)?;
+            let files = project::BuildFiles::read(&build).map_err(anyhow::Error::msg)?;
+            let id = |given: Option<String>| {
+                given
+                    .map(|given| store.resolve(&given).map_err(anyhow::Error::msg))
+                    .transpose()
+            };
+            let (revises, base) = (id(revises)?, id(base)?);
+            let written = match (&revises, &base) {
+                (Some(id), _) => project::WrittenModel::Revises(id),
+                (None, Some(id)) => project::WrittenModel::Is(id),
+                (None, None) => project::WrittenModel::Found,
+            };
+            let recorder = recorder(ctx.frontend);
+            let (revision, registered) =
+                project::register_build(&store, &files, written, &recorder)
+                    .map_err(anyhow::Error::msg)?;
+            name_revision(&store, name, &revision.revision_id)?;
+            print(ctx, &registered)?;
         }
         ProjectCommand::AddData {
             project,
@@ -1441,17 +1496,22 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             project,
             bundle,
             job,
+            revision,
             name,
         } => {
             let store = open(&project)?;
             let attempt = match (bundle, job) {
                 (Some(bundle), None) => {
+                    let revision = revision
+                        .map(|given| store.resolve(&given).map_err(anyhow::Error::msg))
+                        .transpose()?;
                     let id = JobId::new(
                         "import",
                         std::time::SystemTime::now(),
                         u64::from(std::process::id()),
                     );
-                    project::ingest_bundle(&store, &bundle, &id, &recorder(ctx.frontend))
+                    let recorder = recorder(ctx.frontend);
+                    project::ingest_bundle_of(&store, &bundle, &id, revision.as_deref(), &recorder)
                         .map_err(anyhow::Error::msg)?
                         .attempt
                 }

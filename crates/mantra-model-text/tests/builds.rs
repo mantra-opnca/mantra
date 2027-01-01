@@ -41,12 +41,13 @@ impl Host for Stub {
         &self,
         _: &ModelPackage,
         _: Option<&HeldParameterRequest>,
-        factors: &[Value],
+        document: &Value,
     ) -> Result<Value, String> {
         self.asked.borrow_mut().push("prior".into());
-        match factors.iter().find(|f| f["family"]["mean"] == 666) {
+        let mut factors = document["factors"].as_array().into_iter().flatten();
+        match factors.find(|f| f["family"]["mean"] == 666) {
             Some(_) => Err("no such mean".into()),
-            None => Ok(json!({"factors": factors})),
+            None => Ok(document.clone()),
         }
     }
 

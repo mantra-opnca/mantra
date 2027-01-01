@@ -6791,6 +6791,10 @@
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
     {
+      "command": "project add-build",
+      "reason": "records the revisions of a model document's build"
+    },
+    {
       "command": "project lineage",
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
@@ -6919,16 +6923,20 @@
       "reason": "translates a package into a model document"
     },
     {
+      "command": "dsl restore",
+      "reason": "copies a model document out of a run bundle"
+    },
+    {
       "command": "dsl expand",
-      "reason": "translates a package into a model document"
+      "reason": "writes the rows an extension's calls stand for"
     },
     {
       "command": "dsl lock",
-      "reason": "translates a package into a model document"
+      "reason": "pins a project's Lua modules by digest"
     },
     {
       "command": "dsl extensions",
-      "reason": "translates a package into a model document"
+      "reason": "lists the extensions of the model language"
     },
     {
       "command": "dsl reference",

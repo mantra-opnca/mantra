@@ -21,6 +21,9 @@ use crate::spellings;
 use crate::syntax;
 use crate::vocabulary::{is_plain, label, normal, phrase, quoted, Heading, DECLARATIONS, ROLES};
 
+mod beside;
+pub use beside::{export_analysis, FitInputs};
+
 /// Why a package has no document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportError {
@@ -198,7 +201,7 @@ fn verify(package: &ModelPackage, original: &Value, text: &str) -> Result<(), Ex
 }
 
 /// The first path at which two documents differ.
-fn difference(a: &Value, b: &Value, path: &str) -> Option<String> {
+pub fn difference(a: &Value, b: &Value, path: &str) -> Option<String> {
     let join = |key: &str| {
         if path.is_empty() {
             key.into()

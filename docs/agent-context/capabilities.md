@@ -1146,6 +1146,33 @@ only itself out of `mantra.diagnostics-report/v1alpha2`.
   and holds the reasons (`crates/mantra-cli/tests/diagnostics_capabilities.rs`,
   `just check-heavy`). Add a row with a new structure or likelihood.
 
+**Models as text** (issue #503, `docs/model-text.md`, `docs/model-text-extensions.md`, `mantra dsl`): a `.mantra`
+document says one model, and beside it what to hold, a population prior, recipes, builds, fit settings and events.
+
+- **A source, never a second model.** `dsl build` gives an ordinary package and separate request documents, and
+  `dsl fit` runs the `mantra fit` command the build prints. Nothing in a package says it came from text. An export
+  is read back to the same canonical digest or refused by path.
+- **Chosen by name.** A build is the one `--build` names, then `Default build`, then `base`. One named set of
+  settings holds over the common section, and a flag typed on the command line holds over both. Nothing is chosen by
+  order, and every value is listed with where it came from.
+- **Recipes run only in a build that names them**, through the function the command of that name runs (`Construct
+  FREM`, `Add lumped occasion variability`, `Create network`, `Expand model`). `check`, `fmt`, `export` and
+  `restore` run none, and events a recipe reads are recorded apart from events a fit reads.
+- **Extensions** (`Use DSL extension`) write core rows that the ordinary reader then reads. Three are bundled. A
+  project's own run only as locked and only under `--trust-project`.
+- **Back from a run.** `dsl export --bundle` gives a document only where its fit would have the run's configuration
+  and policy, and refuses by name what the bundle lacks. `dsl restore` gives the kept document byte for byte. The
+  document itself goes into a bundle only under `--keep-source`, since it may have builds that were not made.
+- **In a project** (`mantra-project`'s `built.rs`, `mantra project add-build`, `record-attempt`): a revision for the
+  model as written and for each recipe's result, none for the other builds. Names, comments, threads and places are
+  no identity. Descent from an edited model is the caller's word (`--revises`), and `project stale` lists models made
+  from data that were corrected.
+- **What a document cannot say** is listed with the reason in `docs/model-text-coverage.md`, generated from the
+  command catalog, the document catalog and the authoring operations (`mantra-cli`'s `dsl_coverage.rs`). A new
+  input contract, operation or command fails its test until it is classified there; a new flag of `mantra fit`
+  needs a row in `mantra-model-text`'s `settings.rs`.
+- **Evidence**: `validation/model_text/` on every validation run. No usability claim is made.
+
 **Virtual population events** (issue #470, `docs/virtual-population-events.md`,
 `mantra generate-events`, `mantra-engine`'s `virtual_population.rs`): a
 `mantra.virtual-population-request/v1alpha1` (arms with dosing and sampling, covariates by law, by

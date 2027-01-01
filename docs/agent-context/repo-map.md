@@ -79,7 +79,11 @@ crates/
                        Depends on `mantra-authoring`, `mantra-model` and `mantra-types` alone;
                        the host is `mantra-cli`'s `dsl_build.rs`, which also writes a build's
                        directory and `manifest.json`. `dsl_fit.rs` is `mantra dsl fit`: the build,
-                       then the fit command it prints, run as typed. `validation/model_text/` is the evidence
+                       then the fit command it prints, run as typed. `dsl_bundle.rs` is the way back from a run
+                       (`dsl export --bundle`, `dsl restore`; `export/beside.rs` here writes the sections),
+                       `build_record.rs` what a bundle keeps of the build (`--build-record`, `--keep-source`),
+                       and `dsl_coverage.rs` the inventory docs/model-text-coverage.md is printed from.
+                       `validation/model_text/` is the evidence
   mantra-data          canonical event/data types built on mantra-types
                        and the CSV binding (docs/data-binding.md); `dataset_codes.rs` (#495): what a source's
                        steady-state, rate and missing codes mean, and the named convention set; `adppk/` (#428, docs/adppk-import.md): a
@@ -360,6 +364,9 @@ crates/
                        warm starts by declared transfer (`transfer.rs`), data corrections with the staleness report
                        (`correction.rs`) and the lineage listing (`lineage.rs`); `validation/project_example` runs the
                        issue's nine workflows as one project under `just validation`, R driving the seventh;
+                       `built.rs` (#503): a build of a `.mantra` document as revisions, one for the model as
+                       written and one for each recipe's result, a known one used again by its bytes,
+                       derivation, sources and construction data and never by a label;
                        and garbage collection by reachability (`gc.rs`, `mantra project gc`): run outputs only,
                        refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`;
                        and (#87) theme records, plotsets and figures (`figures.rs`: `thm:`/`pls:`/`fig:`, a

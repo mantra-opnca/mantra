@@ -7,14 +7,11 @@ for is ordinary rows of the language, which the ordinary reader checks and which
 This page is for a person who uses an extension or writes one. [`model-text.md`](model-text.md) is the
 language itself and the page to read first.
 
-## Four things with similar names
+## An extension and a package macro
 
-| You write | What it does |
-| --- | --- |
-| `Requires = ...` under `Model` | Loads nothing. It is a list the package carries, of what an engine must be able to do. |
-| `Model pk = "pk.mantra"` in a `Composition` | Reads another model, to be one part of this one. It adds no syntax. |
-| `Expand model NAME`, selected by a `Build` | Runs package macros ([`model-macros.md`](model-macros.md)): each edits a finished package. It adds no syntax, and only a build that selects it runs it. |
-| `Use DSL extension ID` | Adds a heading to the language for this document. What is written under it becomes rows, in every build alike. |
+An extension adds a heading to the language for a document, and a package macro edits a finished package. The table in
+[`model-text.md`](model-text.md) ("Four things that are easily confused") has both beside the two other things they are
+taken for.
 
 `mantra model expand` runs package macros and writes a package. `mantra dsl expand` writes a document
 with its extensions' calls replaced by rows, and leaves an `Expand model` as it is.

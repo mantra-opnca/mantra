@@ -35,12 +35,13 @@ const NONE: &str = "none";
 
 /// What a build asks of the program that runs it.
 pub trait Host {
-    /// The prior document of `factors`, where it can be used on `package` with `held` held.
+    /// The prior `document` in its own form, where it can be used on `package` with `held` held. It
+    /// has the `factors` and no version.
     fn prior(
         &self,
         package: &ModelPackage,
         held: Option<&HeldParameterRequest>,
-        factors: &[Value],
+        document: &Value,
     ) -> Result<Value, String>;
 
     /// The expansion of the model source at `path`, as the document writes it.
@@ -222,12 +223,29 @@ pub struct Report {
     pub document: Value,
 }
 
+/// One recipe run: the model it was given and the model it made.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Step {
+    /// Its section.
+    pub by: String,
+    pub given: ModelPackage,
+    pub made: ModelPackage,
+    /// The authoring operations it is, where it is made of them alone.
+    pub operations: Vec<TransformOperation>,
+    /// The place of its report among the build's.
+    pub report: Option<usize>,
+    /// Whether it read the events.
+    pub reads_events: bool,
+}
+
 /// One build, made.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Built {
     pub target: String,
     pub chosen_by: ChosenBy,
     pub package: ModelPackage,
+    /// What each recipe did, in the order they ran: the first is given the model as written.
+    pub steps: Vec<Step>,
     pub held: Option<HeldParameterRequest>,
     pub prior: Option<Value>,
     /// How the model as written was made, where the document is a composition.
@@ -1119,8 +1137,18 @@ impl Analysis {
                 _ => None,
             };
             let before = package.as_ref();
-            let next = run_recipe(section, before, from, host, &mut generated, &mut made)
+            let reports = made.reports.len();
+            let ran = run_recipe(section, before, from, host, &mut generated, &mut made)
                 .map_err(refused)?;
+            let next = ran.made;
+            made.steps.push(Step {
+                by: section_name(section),
+                given: ran.given,
+                made: next.clone(),
+                operations: ran.operations,
+                report: (made.reports.len() > reports).then_some(reports),
+                reads_events: section.kind == Accessory::ConstructFrem,
+            });
             let ids = |p: &ModelPackage| {
                 serde_json::to_value(&p.scientific_model).expect("a model serializes")
             };
@@ -1157,6 +1185,7 @@ impl Analysis {
             target: target.name.clone(),
             chosen_by,
             package,
+            steps: made.steps,
             held,
             prior,
             composition: self.composed.clone(),
@@ -1367,7 +1396,7 @@ impl Analysis {
         let Some((i, at)) = target.prior else {
             return Ok((held, None));
         };
-        let Content::Prior(factors) = &sections[i].content else {
+        let Content::Prior(factors, record) = &sections[i].content else {
             return Ok((held, None));
         };
         for (factor, range) in factors {
@@ -1393,12 +1422,17 @@ impl Analysis {
             return Err(found);
         }
         let all: Vec<Value> = factors.iter().map(|(f, _)| f.clone()).collect();
-        match host.prior(package, held.as_ref(), &all) {
+        let of = |factors: &[Value]| {
+            let mut document = record.clone();
+            document["factors"] = json!(factors);
+            document
+        };
+        match host.prior(package, held.as_ref(), &of(&all)) {
             Ok(document) => Ok((held, Some(document))),
             Err(message) => {
                 let alone = factors.iter().zip(&all).find_map(|((_, range), one)| {
-                    let one = std::slice::from_ref(one);
-                    let message = host.prior(package, held.as_ref(), one).err()?;
+                    let one = of(std::slice::from_ref(one));
+                    let message = host.prior(package, held.as_ref(), &one).err()?;
                     Some((*range, message))
                 });
                 let (range, message) = alone.unwrap_or((sections[i].heading, message));
@@ -1420,10 +1454,18 @@ fn arguments(values: &[Effective]) -> Vec<String> {
 /// What the recipes of one build did, as they run.
 #[derive(Default)]
 struct Made {
+    steps: Vec<Step>,
     sections: Vec<String>,
     sources: Vec<String>,
     created: Vec<Created>,
     reports: Vec<Report>,
+}
+
+/// What a recipe was given and made.
+struct Ran {
+    given: ModelPackage,
+    made: ModelPackage,
+    operations: Vec<TransformOperation>,
 }
 
 /// The model a recipe gives from `before`.
@@ -1434,7 +1476,7 @@ fn run_recipe(
     host: &dyn Host,
     generated: &mut Option<HeldParameterRequest>,
     made: &mut Made,
-) -> Result<ModelPackage, String> {
+) -> Result<Ran, String> {
     let Content::Recipe(said) = &section.content else {
         return Err("this is no recipe".into());
     };
@@ -1448,7 +1490,11 @@ fn run_recipe(
                 by: section_name(section),
                 document: expansion.report,
             });
-            return Ok(expansion.package);
+            return Ok(Ran {
+                given: before.clone(),
+                made: expansion.package,
+                operations: Vec::new(),
+            });
         }
         let source = said["source"].as_str().unwrap_or_default();
         let expansion = host.expand(source)?;
@@ -1469,7 +1515,11 @@ fn run_recipe(
             by: section_name(section),
             document: expansion.report,
         });
-        return Ok(expansion.package);
+        return Ok(Ran {
+            given: before.cloned().unwrap_or(expansion.base),
+            made: expansion.package,
+            operations: Vec::new(),
+        });
     }
     let before = before.ok_or("there is no model for this recipe to change")?;
     if section.kind == Accessory::ConstructFrem {
@@ -1480,7 +1530,11 @@ fn run_recipe(
             by: section_name(section),
             document: construction.report,
         });
-        return Ok(construction.package);
+        return Ok(Ran {
+            given: before.clone(),
+            made: construction.package,
+            operations: Vec::new(),
+        });
     }
     let mut fields = said.as_object().cloned().unwrap_or_default();
     let names = fields.remove("names");
@@ -1495,7 +1549,8 @@ fn run_recipe(
     fields.insert("kind".into(), json!(word));
     let operation: TransformOperation = serde_json::from_value(fields.into())
         .map_err(|e| missing_row(section.kind, &e.to_string()))?;
-    let mut package = applied(before, &[operation])?;
+    let mut operations = vec![operation];
+    let mut package = applied(before, &operations)?;
     if let Some(names) = names.as_ref().and_then(Value::as_array) {
         // The names the operation gave are read back from what it declared.
         let lumped = package.scientific_model.iov_lumped.iter();
@@ -1512,6 +1567,7 @@ fn run_recipe(
             })
             .collect();
         package = applied(&package, &renames)?;
+        operations.extend(renames);
     }
     let calls: Vec<TransformOperation> = replaced
         .iter()
@@ -1524,8 +1580,13 @@ fn run_recipe(
         .collect::<Result<_, _>>()?;
     if !calls.is_empty() {
         package = applied(&package, &calls)?;
+        operations.extend(calls);
     }
-    Ok(package)
+    Ok(Ran {
+        given: before.clone(),
+        made: package,
+        operations,
+    })
 }
 
 /// A field an operation lacks, by the row that gives it.

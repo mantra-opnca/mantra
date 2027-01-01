@@ -42,7 +42,28 @@ def main():
         [[c["control"], f"`{Path(c['package']).parent.name}`", "yes" if c["caught"] else "**no**",
           str(c["differences"]), f"`{c['first_difference']}`", "yes" if c["semantic_hash_moved"] else "no"]
          for c in report["controls"]])
-    render(layer / "README.md", {"packages": packages, "checks": checks, "controls": controls}, args.check,
+
+
+    def every(own):
+        return "yes" if all(own["checks"].values()) else "**no**"
+
+    extensions = table(["document", "lines", "lines of its core rows", "both build the committed package"],
+                       ["---", "---:", "---:", "---"],
+                       [[f"`{Path(w['document']).name}`", str(w["lines"]), str(w["core_lines"]), every(w)]
+                        for w in report["extensions"]])
+    compositions = table(["composition", "models", "lines of text", "same package and record"],
+                         ["---", "---:", "---:", "---"],
+                         [[f"`{Path(c['composition']).name.split('.')[0]}`", str(c["models"]), str(c["lines"]), every(c)]
+                          for c in report["compositions"]])
+    runs = report["study"]["runs"]
+    fits = table(["build", "settings", "flags of the fit", *runs[0]["checks"]], ["---"] * (3 + len(runs[0]["checks"])),
+                 [[r["build"], r["settings"], f"`{' '.join(r['flags'])}`",
+                   *("yes" if good else "**no**" for good in r["checks"].values())] for r in runs])
+    whole = table(["over the nine runs", "holds"], ["---", "---"],
+                  [[name, "yes" if good else "**no**"] for name, good in report["study"]["checks"].items()])
+    blocks = {"packages": packages, "checks": checks, "controls": controls, "extensions": extensions,
+              "compositions": compositions, "runs": fits, "study": whole}
+    render(layer / "README.md", blocks, args.check,
            "python3 validation/scripts/render_model_text.py")
 
 

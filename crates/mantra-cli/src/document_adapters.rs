@@ -77,6 +77,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "population-prior",
         &[
             ("fit", "population_prior"),
+            ("dsl export", "population_prior"),
             ("prior check", "request"),
             ("prior predictive", "request"),
             ("prior policy", "base"),
@@ -625,6 +626,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("document apply", "ops", "document_operations"),
     // What another command wrote, read back.
     ("*", "bundle", "result"),
+    ("*", "build_record", "result"),
     ("*", "fit", "result"),
     ("*", "fit_result", "result"),
     ("reduce limit", "trace", "result"),
@@ -662,6 +664,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("plot observations", "diagnostics", "result"),
     ("plot observations", "trace", "result"),
     ("plot covariate-effects", "draws", "result"),
+    ("project add-build", "build", "directory"),
     ("project add-model", "imported_from", "result"),
     ("project add-model", "certificate", "result"),
     ("project submit", "step", "result"),

@@ -1561,7 +1561,7 @@ impl Store {
                         .and_then(|m| {
                             m.validate()?;
                             reference(&m.model.digest, &id);
-                            for digest in m.derivation.objects() {
+                            for digest in m.objects() {
                                 reference(digest, &id);
                             }
                             Ok(())

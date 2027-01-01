@@ -66,17 +66,28 @@ pub use analysis::{analyze, analyze_in, Analysis, Compiled};
 pub use assemble::Declared;
 pub use builds::{
     BuildRefusal, BuildRequest, Built, ChosenBy, Construction, Created, EventsFrom, Expansion,
-    Host, Listed, Report, SetChosenBy, Settings, BASE,
+    Host, Listed, Report, SetChosenBy, Settings, Step, BASE,
 };
 pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
 pub use composition::{Child, Composed, ComposedChild};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
-pub use export::{export, export_composition, export_in, ExportError};
+pub use export::{
+    difference, export, export_analysis, export_composition, export_in, ExportError, FitInputs,
+};
 pub use extension::{
     CallReport, Extension, Field, FieldKind, Origin, Registration, Table, Written, WrittenKind,
 };
 pub use format::{format, format_in, Formatted};
 pub use reference::{extension_reference, reference};
+
+/// The words of every heading, as the formatter writes them.
+pub fn headings() -> Vec<&'static str> {
+    vocabulary::Heading::all()
+        .into_iter()
+        .map(vocabulary::Heading::words)
+        .collect()
+}
+
 pub use settings::{
     Effective, Override, Part, Setting, Source, Takes, DEFAULT_SET, NOT_SETTINGS, SETTINGS,
 };

@@ -5,7 +5,9 @@ Every package of every example `examples/models/catalog.toml` lists, and the pac
 run bundles, is exported to text, laid out twice, checked, built again and compared with the file it
 came from: declaration by declaration here, and by the semantic hash `mantra inspect-model` gives
 both. Then four documents are changed as a faulty translator would change them, and the same
-comparison must refuse each. Nothing under `examples/` is written.
+comparison must refuse each. The documents written with an extension, the committed compositions,
+one study of three builds under three sets of settings, and the way back from each of its runs to a
+document follow. Nothing under `examples/` is written.
 
     python3 validation/scripts/model_text_evidence.py . [--mantra target/release/mantra]
 """
@@ -157,6 +159,121 @@ def control(mantra, name, slug, change):
     }
 
 
+def worked_document(mantra, path):
+    """A document written by hand with an extension, against the committed package it is of."""
+    package = f"examples/models/{path.stem}/model.json"
+    original = json.loads((mantra.root / package).read_text())
+    core = mantra("dsl", "expand", path)
+    found = differences(original, json.loads(mantra("dsl", "build", path)))
+    return {"document": str(path), "package": package, "lines": len(path.read_text().splitlines()),
+            "core_lines": len(core.splitlines()),
+            "checks": {"the document builds to the package": not found,
+                       "its core rows build to the package": not differences(original, mantra.build(core))}}
+
+
+def composition(mantra, path):
+    """A composition as documents, against what `mantra compose` makes of it."""
+    children = [["--child", f"{child['namespace']}={child['source']}"]
+                for child in json.loads((mantra.root / path).read_text())["children"]]
+    children = [word for pair in children for word in pair]
+    with tempfile.TemporaryDirectory(dir=mantra.scratch) as scratch:
+        at = Path(scratch)
+        mantra("compose", path, *children, "--output", at / "theirs.json", "--record", at / "their-record.json")
+        mantra("dsl", "export", path, *children, "-o", at / "study.mantra")
+        mantra("dsl", "build", at / "study.mantra", "-o", at / "ours.json", "--record", at / "our-record.json")
+        read = {name: json.loads((at / f"{name}.json").read_text())
+                for name in ("theirs", "ours", "their-record", "our-record")}
+        return {"composition": str(path), "models": len(children) // 2,
+                "lines": len((at / "study.mantra").read_text().splitlines()),
+                "checks": {"the document makes the package `mantra compose` makes": read["ours"] == read["theirs"],
+                           "and its record": read["our-record"] == read["their-record"]}}
+
+
+STUDY = """
+Data
+    Events = "events.json"
+
+Fit settings
+    Max iterations = 2
+    Uncertainty = none
+    Allow fewer subjects than Omega coordinates = yes
+
+Fit settings quick
+    Max iterations = 1
+
+Fit settings careful
+    ODE relative tolerance = 1e-9
+
+Add lumped occasion variability clearance
+    Parameter = CL_i
+    Block = IIV
+    Variance = 0.05
+    Max occasions = 2
+    Occasion effects = first_visit, second_visit
+    Starts at = each dose
+    Before first = reject
+    Sharing = independent
+
+Construct FREM size
+    Covariate WT = log, reference 70
+    Targets = ETA_CL, ETA_V
+
+Build occasions
+    Add lumped occasion variability = clearance
+
+Build covariates
+    Construct FREM = size
+"""
+BUILDS, SETS = ("base", "covariates", "occasions"), ("default", "quick", "careful")
+RESULTS = ("estimates.json", "subject-results.json", "configuration.json", "runtime-policy.json")
+
+
+def study(mantra):
+    """Three builds under three sets of settings, each fitted from the document, by the command its build
+    prints, and from the document its own run is exported as."""
+    rows = []
+    with tempfile.TemporaryDirectory(dir=mantra.scratch) as scratch:
+        at = Path(scratch)
+        events = "fixtures/frem/one_compartment_oral_frem.events.json"
+        (at / "events.json").write_bytes((mantra.root / events).read_bytes())
+        document = at / "study.mantra"
+        document.write_text(mantra("dsl", "export", "examples/models/one-compartment-oral/model.json") + STUDY)
+        packages = {}
+        for build in BUILDS:
+            for settings in SETS:
+                own = at / f"{build}-{settings}"
+                chosen = ["--build", build, "--settings", settings]
+                mantra("dsl", "fit", document, *chosen, "--out-dir", own / "build", "--bundle", own / "run",
+                       "--keep-source")
+                package = (own / "build/model.json").read_bytes()
+                packages.setdefault(build, set()).add(hashlib.sha256(package).hexdigest())
+                manifest = json.loads((own / "build/manifest.json").read_text())
+                flags = manifest["fit_command"][4:]
+                mantra("fit", own / "build/model.json", at / "events.json", *flags, "--bundle", own / "by-hand")
+                mantra("dsl", "export", "--bundle", own / "run", "-o", own / "again.mantra")
+                mantra("dsl", "fit", own / "again.mantra", "--bundle", own / "again")
+                mantra("dsl", "restore", "--bundle", own / "run", "-o", own / "restored.mantra")
+
+                def same(other):
+                    return all((own / "run" / name).read_bytes() == (own / other / name).read_bytes()
+                               for name in RESULTS)
+
+                rows.append({
+                    "build": build, "settings": settings, "flags": flags,
+                    "checks": {
+                        "the fit of the build, by hand, is the same": same("by-hand"),
+                        "the fit of the run's exported document is the same": same("again"),
+                        "the restored document is the one written":
+                            (own / "restored.mantra").read_bytes() == document.read_bytes(),
+                    }})
+    hashes = [next(iter(found)) for found in packages.values() if len(found) == 1]
+    return {"runs": rows, "checks": {
+        "a set of settings changes no package": len(hashes) == len(BUILDS),
+        "each build has its own package": len(set(hashes)) == len(BUILDS),
+        "each set has its own flags": all(
+            len({tuple(r["flags"]) for r in rows if r["build"] == build}) == len(SETS) for build in BUILDS)}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -180,8 +297,21 @@ def main():
                  for group, paths in groups.items() for path in paths
                  if json.loads(path.read_text())["schema_version"] == CURRENT]
         controls = [control(mantra, *case) for case in CONTROLS]
+        worked = [worked_document(mantra, path) for path in sorted((root / LAYER / "extensions").glob("*.mantra"))]
+        found = [*(root / "validation").glob("**/fixtures/**/*.composition.json"),
+                 *(root / "examples/models").glob("*/*.composition.json")]
+        composed = [composition(mantra, path.relative_to(root)) for path in sorted(found)]
+        fitted = study(mantra)
+    for row in worked:
+        row["document"] = str(Path(row["document"]).relative_to(root))
     listed = sum(map(len, groups.values()))
     failures = [f"{c['package']}: {name}" for c in cases for name, good in c["checks"].items() if not good]
+    beside = [*((w["document"], w["checks"]) for w in worked), *((c["composition"], c["checks"]) for c in composed),
+              *((f"{r['build']} under {r['settings']}", r["checks"]) for r in fitted["runs"]),
+              ("the study", fitted["checks"])]
+    failures += [f"{of}: {name}" for of, checks in beside for name, good in checks.items() if not good]
+    if len(worked) < 3 or len(composed) < 15:
+        failures.append("an extension's document or a composition is missing")
     failures += [f"not caught: {c['control']}" for c in controls if not c["caught"]]
     if len(cases) != listed:
         failures.append(f"{listed - len(cases)} packages are not {CURRENT}")
@@ -193,12 +323,16 @@ def main():
         "packages": listed,
         "failures": failures,
         "controls": controls,
+        "extensions": worked,
+        "compositions": composed,
+        "study": fitted,
         "cases": cases,
     }
     path = root / LAYER / "reports" / "model_text.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
-    print(f"{len(cases)} packages, {len(controls)} controls, {len(failures)} failures")
+    print(f"{len(cases)} packages, {len(controls)} controls, {len(worked)} documents with an extension, "
+          f"{len(composed)} compositions, {len(fitted['runs'])} runs, {len(failures)} failures")
     if failures:
         raise SystemExit("\n".join(failures))
 

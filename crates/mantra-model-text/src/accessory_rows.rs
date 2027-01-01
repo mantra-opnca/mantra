@@ -161,6 +161,10 @@ const PRIOR: Lines = &[
         "Support = truncate to parameter domain",
         r#"{"support": "truncate_to_parameter_domain"}"#,
     ),
+    // Of the whole prior, which `mantra prior from-fit` and `mantra prior policy` write.
+    ("Description = {t:text}", r#"{"description": "{t}"}"#),
+    ("Provenance = {v:json}", r#"{"provenance": "{v}"}"#),
+    ("Policy = {v:json}", r#"{"policy": "{v}"}"#),
 ];
 
 /// The files a fit and a recipe read, by their paths from the document.

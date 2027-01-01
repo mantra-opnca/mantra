@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "Changed": {
+      "description": "A setting a run was given otherwise.",
+      "properties": {
+        "build": {
+          "description": "What the build's own fit gives it, none where it leaves it alone.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "flag": {
+          "type": "string"
+        },
+        "run": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "flag"
+      ],
+      "type": "object"
+    },
+    "DocumentRecord": {
+      "description": "A document by its name and its bytes.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "NotKept": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "why"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-text-association/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "How a run and the build it fitted go together.",
+  "properties": {
+    "build": {
+      "description": "The build's name; `base` for the model as written.",
+      "type": "string"
+    },
+    "build_record_sha256": {
+      "description": "Of the build's manifest.",
+      "type": "string"
+    },
+    "document": {
+      "$ref": "#/$defs/DocumentRecord"
+    },
+    "not_kept": {
+      "description": "What the document reads that is not beside it in the bundle, where it is kept.",
+      "items": {
+        "$ref": "#/$defs/NotKept"
+      },
+      "type": "array"
+    },
+    "overrides": {
+      "description": "The settings that are not as the build has them. Empty where the run is the build's own fit.",
+      "items": {
+        "$ref": "#/$defs/Changed"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-text-association/v1alpha1"
+    },
+    "source_kept": {
+      "description": "Whether the document itself is in the bundle.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "document",
+    "build",
+    "build_record_sha256",
+    "overrides",
+    "source_kept",
+    "not_kept"
+  ],
+  "title": "MANTRA model text run association",
+  "type": "object"
+}

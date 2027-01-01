@@ -619,6 +619,9 @@ Precision multiplier = N
 Mode = [[N]]
 Omega prior = [[N]]
 Support = truncate to parameter domain
+Description = "TEXT"
+Provenance = JSON
+Policy = JSON
 ```
 
 ### `Data [NAME]`
@@ -734,6 +737,8 @@ The other flags of `mantra fit` are no setting:
 | `--held-request` | the `Held parameters` section writes it |
 | `--population-prior` | the `Population prior` section writes it |
 | `--model-source` | the `Expand model` section reads it |
+| `--build-record` | `mantra dsl fit` gives it |
+| `--keep-source` | it is what one run keeps in its bundle |
 | `--no-retry-captured-subjects` | `Retry captured subjects = no` says it |
 | `--latent-seed` | it reads another run's result |
 | `--resume` | it goes on from another run's checkpoint |

@@ -543,6 +543,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `project compose` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project transfer` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project extract` |  | modeling-project store operations (records, comparisons, decisions, figures) |
+| `project add-build` |  | records the revisions of a model document's build |
 | `project lineage` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project stale` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project gc` |  | modeling-project store operations (records, comparisons, decisions, figures) |
@@ -575,9 +576,10 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `dsl builds` |  | lists the builds of a model document |
 | `dsl fmt` |  | lays a model document out |
 | `dsl export` |  | translates a package into a model document |
-| `dsl expand` |  | translates a package into a model document |
-| `dsl lock` |  | translates a package into a model document |
-| `dsl extensions` |  | translates a package into a model document |
+| `dsl restore` |  | copies a model document out of a run bundle |
+| `dsl expand` |  | writes the rows an extension's calls stand for |
+| `dsl lock` |  | pins a project's Lua modules by digest |
+| `dsl extensions` |  | lists the extensions of the model language |
 | `dsl reference` |  | prints the model language's reference page |
 | `model expand` |  | typed model-editing operations on a package |
 | `model apply` |  | typed model-editing operations on a package |
