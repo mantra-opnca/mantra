@@ -55,8 +55,11 @@ jobs:
           # The oldest hosted images, so the Linux binaries ask for an old glibc.
           - { asset: mantra-linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
           - { asset: mantra-linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
-          - { asset: mantra-darwin-arm64, os: macos-15, target: aarch64-apple-darwin }
-          - { asset: mantra-darwin-x64, os: macos-15-intel, target: x86_64-apple-darwin }
+          # Paid Blacksmith M4 runners: the hosted macOS runners take over three hours for one of the
+          # two programs. The Intel build is cross-compiled there and checked under Rosetta. The
+          # publish job, which holds the signing key, stays on a GitHub runner.
+          - { asset: mantra-darwin-arm64, os: blacksmith-6vcpu-macos-15, target: aarch64-apple-darwin }
+          - { asset: mantra-darwin-x64, os: blacksmith-6vcpu-macos-15, target: x86_64-apple-darwin }
           - { asset: mantra-win32-x64.exe, os: windows-2025, target: x86_64-pc-windows-msvc }
           - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
@@ -78,6 +81,7 @@ jobs:
           sudo chmod 600 /swap-mantra
           sudo mkswap /swap-mantra
           sudo swapon /swap-mantra
+      - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }} -p mantra-cli
       - name: Check the binary that will be distributed
         env:

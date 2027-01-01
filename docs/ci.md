@@ -12,6 +12,10 @@
 and fit, then the quick tier of the example library against its recorded results. It compiles
 nothing and needs only `uv`.
 
+The two macOS executables are built on paid Blacksmith M4 runners, and the Intel one is checked
+under Rosetta, not on an Intel Mac. Everything else, the signing and publishing included, runs on
+GitHub's runners.
+
 Pull request checks run no tests. A first `just check` on a hosted runner takes hours, against
 minutes on a developer's machine, so run it before opening a pull request.
 
