@@ -126,6 +126,7 @@ impl<'a> Target<'a> {
             .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             request: DerivedMetricRequest {
+                frem_experiment: None,
                 schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
                 target: EndpointTarget {
                     endpoint: SemanticId(spec.endpoint.clone()),
@@ -210,6 +211,7 @@ impl<'a> Target<'a> {
                 eta: vec![0.0; plan.eta_dimension()],
                 occasion: vec![vec![0.0; plan.kappa_dimension()]; occasions],
                 period: vec![vec![0.0; plan.period_dimension()]; periods],
+                ..SubjectLatent::default()
             });
         }
         let eta = if plan.eta_dimension() > 0 {
@@ -240,6 +242,7 @@ impl<'a> Target<'a> {
             eta,
             occasion: tier(pi.as_ref(), occasions, "occasion"),
             period: tier(rho.as_ref(), periods, "period"),
+            ..SubjectLatent::default()
         })
     }
 

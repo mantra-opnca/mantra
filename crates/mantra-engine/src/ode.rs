@@ -6778,7 +6778,7 @@ fn simulate_subject_ode_forward_integrating_with(
                 && is_observation_like(&events[i].event)
                 && breakpoints
                     .first()
-                    .is_none_or(|bp| bp.time > events[i].time)
+                    .is_none_or(|bp| bp.time > crate::covariates::changes_due_by(&events[i]))
                 && smooth.is_empty()
                 && !is_transit
                 && integral.is_none()
@@ -6824,7 +6824,9 @@ fn simulate_subject_ode_forward_integrating_with(
                 continue;
             }
 
-            let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+            let next_time = events
+                .get(i)
+                .map_or(f64::INFINITY, crate::covariates::changes_due_by);
             if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
                 let breakpoint_time = breakpoints[0].time;
                 state = solve_value_only_segment_or_window_integral(
@@ -6983,7 +6985,7 @@ fn simulate_subject_ode_forward_integrating_with(
             && is_observation_like(&events[i].event)
             && breakpoints
                 .first()
-                .is_none_or(|bp| bp.time > events[i].time)
+                .is_none_or(|bp| bp.time > crate::covariates::changes_due_by(&events[i]))
             && smooth.is_empty()
             && !is_transit
         {
@@ -7028,7 +7030,9 @@ fn simulate_subject_ode_forward_integrating_with(
             continue;
         }
 
-        let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+        let next_time = events
+            .get(i)
+            .map_or(f64::INFINITY, crate::covariates::changes_due_by);
         if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
             let breakpoint_time = breakpoints[0].time;
             state = solve_ode_segment(
@@ -7372,7 +7376,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
     let groups = &lowered.groups;
     let mut i = 0usize;
     while i < events.len() {
-        let next_time = events[i].time;
+        let next_time = crate::covariates::changes_due_by(&events[i]);
         if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
             let breakpoint_time = breakpoints[0].time;
             state = solve_ode_segment_value_only(
@@ -7446,7 +7450,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
             && is_observation_like(&events[i].event)
             && breakpoints
                 .first()
-                .is_none_or(|bp| bp.time > events[i].time)
+                .is_none_or(|bp| bp.time > crate::covariates::changes_due_by(&events[i]))
             && smooth.is_empty()
         {
             i += 1;
@@ -13769,7 +13773,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             && is_observation_like(&events[i].event)
             && breakpoints
                 .first()
-                .is_none_or(|bp| bp.time > events[i].time)
+                .is_none_or(|bp| bp.time > crate::covariates::changes_due_by(&events[i]))
             && smooth.is_empty()
             && !is_transit
         {
@@ -13811,7 +13815,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             continue;
         }
 
-        let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+        let next_time = events
+            .get(i)
+            .map_or(f64::INFINITY, crate::covariates::changes_due_by);
         if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
             let breakpoint_time = breakpoints[0].time;
             state = solve_ode_segment_second_order(
@@ -15222,7 +15228,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     while i < events.len() {
         if breakpoints
             .first()
-            .is_some_and(|bp| bp.time <= events[i].time)
+            .is_some_and(|bp| bp.time <= crate::covariates::changes_due_by(&events[i]))
         {
             let breakpoint_time = breakpoints[0].time;
             state = solve_ode_segment_second_order(
@@ -15343,7 +15349,7 @@ the full derivative scope (issue #197)"
             && is_observation_like(&events[i].event)
             && breakpoints
                 .first()
-                .is_none_or(|bp| bp.time > events[i].time)
+                .is_none_or(|bp| bp.time > crate::covariates::changes_due_by(&events[i]))
             && smooth.is_empty()
         {
             i += 1;
@@ -17443,7 +17449,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
             && is_observation_like(&events[i].event)
             && breakpoints
                 .first()
-                .is_none_or(|bp| bp.time > events[i].time)
+                .is_none_or(|bp| bp.time > crate::covariates::changes_due_by(&events[i]))
             && smooth.is_empty()
             && !is_transit
         {
@@ -17488,7 +17494,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
             continue;
         }
 
-        let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+        let next_time = events
+            .get(i)
+            .map_or(f64::INFINITY, crate::covariates::changes_due_by);
         if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
             let breakpoint_time = breakpoints[0].time;
             state = solve_ode_segment_higher_order(

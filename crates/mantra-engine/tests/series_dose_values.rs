@@ -517,6 +517,7 @@ fn metrics_at_a_supplied_occasion_latent_match_the_closed_form() {
             eta: vec![eta_ka],
             occasion: vec![vec![kappa]],
             period: Vec::new(),
+            group: Vec::new(),
         };
         let results =
             evaluate_subject_metrics(&plan, &subject, &latent, &metric_request(48.0), &policy)
@@ -544,6 +545,7 @@ fn metrics_at_a_supplied_occasion_latent_match_the_closed_form() {
             eta: vec![0.0],
             occasion: vec![vec![0.0]],
             period: Vec::new(),
+            group: Vec::new(),
         };
         let at_zero =
             evaluate_subject_metrics(&plan, &subject, &typical, &metric_request(48.0), &policy)
@@ -564,6 +566,7 @@ fn a_supplied_latent_must_match_the_scenario_s_schedules() {
         eta: vec![0.0],
         occasion: vec![vec![0.0], vec![0.0]],
         period: Vec::new(),
+        group: Vec::new(),
     };
     let error =
         evaluate_subject_metrics(&plan, &subject, &two_groups, &metric_request(48.0), &policy)
@@ -575,6 +578,7 @@ fn a_supplied_latent_must_match_the_scenario_s_schedules() {
         eta: vec![0.0, 0.0],
         occasion: vec![vec![0.0]],
         period: Vec::new(),
+        group: Vec::new(),
     };
     let error = evaluate_subject_metrics(
         &single,
@@ -585,13 +589,14 @@ fn a_supplied_latent_must_match_the_scenario_s_schedules() {
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("single-level"), "{error}");
+    assert!(error.contains("without an occasion block"), "{error}");
     // The single-level plan, with its dose value reading the series, runs (issue #99's refusal is
     // narrowed to dose values that move an event time).
     let plain = SubjectLatent {
         eta: vec![0.12, -0.18],
         occasion: Vec::new(),
         period: Vec::new(),
+        group: Vec::new(),
     };
     let results =
         evaluate_subject_metrics(&single, &subject, &plain, &metric_request(48.0), &policy)
@@ -601,22 +606,25 @@ fn a_supplied_latent_must_match_the_scenario_s_schedules() {
 }
 
 #[test]
-fn the_population_report_still_refuses_an_occasion_plan() {
+fn the_population_report_reads_an_occasion_plan_at_its_typical_values() {
     let (plan, _) = bound_single_dose(true, 1.0);
     let document = load_event_document(&serde_json::to_vec(&single_dose_events(1.0)).unwrap())
         .unwrap()
         .document;
     let population = compile_event_document(&document).unwrap();
-    let error = mantra_engine::derived_metrics::compute_derived_metrics(
+    let report = mantra_engine::derived_metrics::compute_derived_metrics(
         &plan,
         &population,
         &metric_request(48.0),
         &mantra_model::RuntimePolicy::default(),
         "hash",
     )
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("occasion"), "{error}");
+    .unwrap();
+    let (auc, cmax) = bateman(1.0, 0.0, 0.0, 48.0);
+    for (metric, exact) in report.results[0].metrics.iter().zip([auc, cmax]) {
+        let value = metric.value.unwrap();
+        assert!((value - exact).abs() < 1e-8 * exact, "{value} vs {exact}");
+    }
 }
 
 #[test]
@@ -632,6 +640,7 @@ fn the_integral_to_infinity_at_an_occasion_latent_is_f_dose_over_clearance() {
             eta: vec![0.12],
             occasion: vec![vec![kappa]],
             period: Vec::new(),
+            group: Vec::new(),
         };
         let results = evaluate_subject_metrics(
             &plan,

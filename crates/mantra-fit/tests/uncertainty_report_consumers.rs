@@ -51,6 +51,7 @@ fn report(count: usize) -> ParameterUncertaintyReport {
 fn simulation_config(replicates: usize) -> UncertaintySimulationConfig {
     UncertaintySimulationConfig {
         simulation: SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 11,

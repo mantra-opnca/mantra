@@ -536,6 +536,7 @@ fn derivatives() -> Vec<Value> {
 
 fn sim_config(seed: u64, replicates: usize) -> SimulationConfig {
     SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,

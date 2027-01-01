@@ -655,6 +655,94 @@ fn two_recorded_levels_condition_the_draw_on_their_bivariate_rectangle() {
     );
 }
 
+/// Without random effects the conditional experiment sits at the mean of the response effects
+/// given every recorded covariate, a recorded level included (issue #512): the mean of the draws
+/// with random effects on, for subjects with each pattern of recorded covariates, and for two
+/// levels alone the truncated bivariate mean by quadrature. Reading the continuous covariates
+/// only, the value before, misses both.
+#[test]
+fn without_random_effects_a_recorded_level_still_moves_the_conditional_mean() {
+    use mantra_engine::frem::{simulate_frem, FremSimulationExperiment};
+    let (plan, population) = setup(&subjects(), true);
+    let etas = |with_random_effects: bool, replicates: usize| {
+        let config = mantra_engine::simulate::SimulationConfig {
+            replicates,
+            with_random_effects,
+            with_residual_noise: false,
+            ..Default::default()
+        };
+        let report = simulate_frem(
+            &plan,
+            &population,
+            &config,
+            &policy(),
+            "hash",
+            FremSimulationExperiment::ConditionalOnRecordedCovariates,
+        )
+        .unwrap();
+        let mut by_subject: std::collections::BTreeMap<
+            String,
+            std::collections::BTreeMap<usize, f64>,
+        > = Default::default();
+        for record in &report.simulation.records {
+            if record.endpoint.as_ref().map(|e| e.0.as_str()) == Some("DV1") {
+                by_subject
+                    .entry(record.subject.0.clone())
+                    .or_default()
+                    .insert(
+                        record.replicate,
+                        (record.prediction - DOSE) / record.time - R[0],
+                    );
+            }
+        }
+        by_subject
+    };
+    let noiseless = etas(false, 1);
+    let drawn = etas(true, 4_000);
+    assert_eq!(noiseless.len(), subjects().len());
+    for (subject, value) in &noiseless {
+        let draws: Vec<f64> = drawn[subject].values().copied().collect();
+        let n = draws.len() as f64;
+        let mean = draws.iter().sum::<f64>() / n;
+        let se = (draws.iter().map(|d| (d - mean) * (d - mean)).sum::<f64>() / n / n).sqrt();
+        println!(
+            "{subject}: noiseless {} mean of draws {mean} (se {se})",
+            value[&0]
+        );
+        assert!(
+            (value[&0] - mean).abs() < 4.0 * se,
+            "{subject}: {} without random effects, {mean} (se {se}) on average with them",
+            value[&0]
+        );
+    }
+    // Subject `b`: WT missing, severity mild, grade high; the quadrature of the test above.
+    let omega = omega();
+    let (a, b, d) = (omega[3][3], omega[3][4], omega[4][4]);
+    let determinant = a * d - b * b;
+    let steps = 2_400;
+    let h = 12.0 / steps as f64;
+    let (mut mass, mut mx, mut my) = (0.0, 0.0, 0.0);
+    for i in 0..steps {
+        let x = TAU_SEV[0] - 12.0 + (i as f64 + 0.5) * h;
+        for j in 0..steps {
+            let y = TAU_GRADE + (j as f64 + 0.5) * h;
+            let p = exp(-0.5 * (d * x * x - 2.0 * b * x * y + a * y * y) / determinant);
+            mass += p;
+            mx += p * x;
+            my += p * y;
+        }
+    }
+    let expected = ((omega[0][3] * d - omega[0][4] * b) * mx
+        + (omega[0][4] * a - omega[0][3] * b) * my)
+        / (determinant * mass);
+    println!("b: {} by quadrature {expected}", noiseless["b"][&0]);
+    assert!(
+        (noiseless["b"][&0] - expected).abs() < 1e-5,
+        "{} vs {expected}",
+        noiseless["b"][&0]
+    );
+}
+
 /// A recorded level the latent essentially never reaches exhausts the rejection draws: the
 /// subject fails by name, counted in the report where failures are captured.
 #[test]

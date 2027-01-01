@@ -32,7 +32,8 @@ use crate::derived_metrics::request::{
 };
 use crate::derived_metrics::series::{Bounded, SampledContext, SampledSeries};
 use crate::derived_metrics::trajectory::{
-    reduce_samples, sampled_inputs, segments_for, validate_schedule, KernelSampler, NoiseCounts,
+    reduce_samples, sampled_inputs, segments_for, validate_schedule, KernelSampler, LevelEffects,
+    NoiseCounts,
 };
 use crate::rng::KeyedRng;
 use mantra_data::SubjectEvents;
@@ -96,7 +97,7 @@ pub(crate) fn evaluate(
     target: &CompositeTarget,
     policy: &RuntimePolicy,
     noise: Option<&mut KeyedRng>,
-    occasion_latent: Option<Vec<f64>>,
+    levels: &LevelEffects,
     cuts: &[f64],
 ) -> Result<Vec<MetricResult>> {
     if model.decision_seeds.is_some() {
@@ -163,13 +164,14 @@ pub(crate) fn evaluate(
             track: false,
             phase_cuts: Vec::new(),
             cache: Default::default(),
-            occasion_latent: occasion_latent.clone(),
+            levels: levels.clone(),
+            horizon: crate::derived_metrics::trajectory::event_horizon(model, &request.trajectory),
         };
         predictions.push(sampler.read(&points)?);
         evaluations += sampler.evaluations;
         residuals.push(
             model
-                .resolved_endpoint_residual(item.endpoint_index, eta, &[])?
+                .resolved_endpoint_residual(item.endpoint_index, eta, &levels.group)?
                 .into_owned(),
         );
     }

@@ -66,6 +66,7 @@ fn run(
     .unwrap()
     .document;
     let request = DerivedMetricRequest {
+        frem_experiment: None,
         series: Vec::new(),
         summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),

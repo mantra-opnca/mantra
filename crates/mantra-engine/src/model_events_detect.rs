@@ -151,10 +151,10 @@ pub(crate) fn decide_subject_in(
         .map(|(index, _)| index)
         .collect();
     let start = subject.state_start();
+    // The last record, or the last time an analysis reads (issue #512).
     let last = subject
         .events
         .iter()
-        .filter(|record| !matches!(record.event, EventKind::AnalysisProbe { .. }))
         .map(|record| record.time)
         .fold(f64::NEG_INFINITY, f64::max);
     if last.partial_cmp(&start) != Some(std::cmp::Ordering::Greater) {

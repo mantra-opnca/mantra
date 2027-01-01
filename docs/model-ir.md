@@ -2301,7 +2301,8 @@ every engine site that differentiates the residual scales folds what it computed
 the dependent's own coordinate onto its source and auxiliary (`ResidualFold`: `J^T g`, `J^T H J`
 with each term's curvature, `J^T I J`; the higher-order passes compose the dependent's dual from
 theirs). The occasion, group, group-occasion and group-chain fitters, whose residual block is every
-residual parameter's, refuse a residual relation by name (they read a held parameter, issue #325); a
+residual parameter's, refuse a residual relation by name (they read a held parameter, issue #325);
+every information kind of a single-level model reads one (issue #512); a
 `sigma` leaf naming a residual dependent is refused.
 
 **Omega.** A relation with `block` relates two same-length sub-blocks of one subject-level block:

@@ -160,7 +160,7 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
     }
     // A simulation with parameter uncertainty wraps the simulation report with its source.
     if value.get("simulation").is_some() && value.get("source").is_some() {
-        let wrapped: fit::UncertaintySimulationReport = serde_json::from_value(value)
+        let mut wrapped: fit::UncertaintySimulationReport = serde_json::from_value(value)
             .with_context(|| {
                 format!(
                     "parse {} as a simulation with parameter uncertainty",
@@ -171,9 +171,9 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
             parameters: SimulatedParameters::Uncertainty {
                 qualified: wrapped.source.qualified,
             },
+            frem: drawn_beside(&mut wrapped.simulation),
             report: wrapped.simulation,
             bundle_id,
-            frem: None,
         });
     }
     if value.get("simulation").is_some() {
@@ -182,12 +182,22 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
             path.display()
         );
     }
+    let mut report: SimulationReport = serde_json::from_value(value)
+        .with_context(|| format!("parse {} as a simulation report", path.display()))?;
     Ok(ReadSimulation {
-        report: serde_json::from_value(value)
-            .with_context(|| format!("parse {} as a simulation report", path.display()))?,
+        frem: drawn_beside(&mut report),
+        report,
         parameters: SimulatedParameters::Fixed,
         bundle_id,
-        frem: None,
+    })
+}
+
+/// What `mantra simulate --experiment` drew of a FREM model's covariates (issue #512).
+fn drawn_beside(report: &mut SimulationReport) -> Option<FremDraws> {
+    report.frem.take().map(|drawn| FremDraws {
+        experiment: drawn.experiment,
+        covariates: drawn.covariates,
+        cells: drawn.cells,
     })
 }
 

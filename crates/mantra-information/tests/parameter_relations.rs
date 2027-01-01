@@ -8,8 +8,14 @@
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::evaluate_population;
-use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
+use mantra_information::kind_support::{served_kinds, EvaluationPoint};
+use mantra_information::{
+    information_decomposition, population_laplace_nll_implicit_function_theorem_closure,
+    population_observed_hessian, subject_score_outer_product,
+};
+use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::SemanticId;
 use serde_json::{json, Value};
 
 const MODEL: &str = include_str!("../../../fixtures/one_compartment_oral.model.json");
@@ -598,5 +604,95 @@ fn an_effect_relation_is_the_declared_covariance_and_differentiates_exactly() {
         assert_eq!(related.omega_free_dimension(), 2);
         assert!(related.fixed_parameter_ids.iter().any(|id| id.0 == "F"));
         check_against_differences(&related, &population);
+    }
+}
+
+/// Both fixed-block informations against differences of the scored objective alone, one subject at
+/// a time for the scores. A block read from the wrong columns, or with a held parameter's in it,
+/// has another size or other values.
+fn check_fixed_informations(plan: &ExecutableModelPlan, population: &SegmentedPopulation) {
+    let theta = plan.free_fixed_coordinates();
+    let objective = |theta: &[f64], population: &SegmentedPopulation| {
+        let moved = plan.with_free_fixed_coordinates(theta).unwrap();
+        evaluate_population(&moved, population, &policy())
+            .unwrap()
+            .objective
+            .unwrap()
+    };
+    let moved = |steps: &[(usize, f64)]| {
+        let mut theta = theta.clone();
+        for &(i, step) in steps {
+            theta[i] += step;
+        }
+        theta
+    };
+    let h = 1e-3;
+    let observed = population_observed_hessian(plan, population, &policy(), 1e-4).unwrap();
+    assert_eq!(observed.parameters, plan.free_fixed_coordinate_labels());
+    let scores: Vec<Vec<f64>> = population
+        .subjects
+        .iter()
+        .map(|subject| {
+            let alone = SegmentedPopulation {
+                subjects: vec![subject.clone()],
+                ..population.clone()
+            };
+            (0..theta.len())
+                .map(|i| {
+                    let h = 1e-5;
+                    (objective(&moved(&[(i, h)]), &alone) - objective(&moved(&[(i, -h)]), &alone))
+                        / (2.0 * h)
+                })
+                .collect()
+        })
+        .collect();
+    let outer = subject_score_outer_product(plan, population, &policy(), 1e-4).unwrap();
+    for i in 0..theta.len() {
+        for j in 0..theta.len() {
+            let corner = |a: f64, b: f64| objective(&moved(&[(i, a * h), (j, b * h)]), population);
+            let difference = (corner(1.0, 1.0) - corner(1.0, -1.0) - corner(-1.0, 1.0)
+                + corner(-1.0, -1.0))
+                / (4.0 * h * h);
+            let value = observed.values[i][j];
+            assert!(
+                (value - difference).abs() <= 2e-4 * difference.abs().max(1.0),
+                "observed {i} {j}: {value} vs {difference}"
+            );
+            let product: f64 = scores.iter().map(|score| score[i] * score[j]).sum();
+            let value = outer.values[i][j];
+            assert!(
+                (value - product).abs() <= 1e-4 * product.abs().max(1.0),
+                "outer product {i} {j}: {value} vs {product}"
+            );
+        }
+    }
+}
+
+/// Issue #512: a residual relation and a held parameter leave the fixed block defined.
+#[test]
+fn the_fixed_block_is_read_beside_a_residual_relation_and_a_held_parameter() {
+    let (related, population) = two_endpoints(
+        &[
+            residual("SIGMA_ADD2", 0.08, "mg/L", "nonnegative"),
+            residual("F", 1.6, "1", "positive"),
+        ],
+        json!([{"id": "R", "kind": "factor", "dependent": ["SIGMA_ADD2"],
+                "source": ["SIGMA_ADD"], "auxiliary": "F"}]),
+    );
+    check_fixed_informations(&related, &population);
+    let first = related.fixed_parameter_ids[0].clone();
+    for held in [first, SemanticId("F".into())] {
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter { id: held }]);
+        let held = related
+            .with_held_parameters(&resolve_held_parameters(&related.model, &request).unwrap())
+            .unwrap();
+        check_fixed_informations(&held, &population);
+        // Every kind offered for a held plan is one that runs on it.
+        for kind in served_kinds(&held, &population) {
+            if kind.evaluated_at() != EvaluationPoint::Draws {
+                information_decomposition(kind, &held, &population, &policy(), 1e-4)
+                    .unwrap_or_else(|error| panic!("{kind:?}: {error}"));
+            }
+        }
     }
 }

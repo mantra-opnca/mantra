@@ -122,11 +122,9 @@ pub fn require_kind_support(
             }
             Ok(())
         }
-        InformationKind::PopulationObservedHessian | InformationKind::SubjectScoreOuterProduct => {
-            single_level(model, name)?;
-            model.reject_residual_relations(name)
-        }
-        InformationKind::PopulationLaplaceNllObservedHessian
+        InformationKind::PopulationObservedHessian
+        | InformationKind::SubjectScoreOuterProduct
+        | InformationKind::PopulationLaplaceNllObservedHessian
         | InformationKind::PopulationAgqNllObservedHessian { .. } => single_level(model, name),
         InformationKind::PopulationConditionalNllObservedHessian => {
             single_level(model, name)?;
@@ -377,8 +375,8 @@ mod tests {
         let related = served(&read(include_str!(
             "../../../examples/models/hmm-fev1-arm-split/model.json"
         )));
-        assert!(!related.contains(&"population_observed_hessian".into()));
-        assert!(!related.contains(&"subject_score_outer_product".into()));
+        assert!(related.contains(&"population_observed_hessian".into()));
+        assert!(related.contains(&"subject_score_outer_product".into()));
         assert!(related.contains(&"population_laplace_nll_observed_hessian".into()));
     }
 

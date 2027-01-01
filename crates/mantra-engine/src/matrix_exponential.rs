@@ -825,7 +825,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
         // under the outgoing covariate value, the rest under the incoming one.
         while breakpoints
             .first()
-            .is_some_and(|breakpoint| breakpoint.time <= step.time.value)
+            .is_some_and(|breakpoint| breakpoint.time <= step.changes_due_by())
         {
             let at = crate::dose_events::EventTime::<T>::fixed(breakpoints[0].time);
             let elapsed = current_time.until(&at)?;

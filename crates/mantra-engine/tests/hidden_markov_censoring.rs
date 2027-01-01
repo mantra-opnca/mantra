@@ -249,6 +249,7 @@ fn a_discrete_emission_with_a_cdf_scores_a_censored_record() {
 
 fn config(seed: u64, replicates: usize) -> SimulationConfig {
     SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,

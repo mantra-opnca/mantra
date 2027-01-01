@@ -691,49 +691,263 @@ fn a_rule_the_kernel_cannot_run_keeps_the_model_lowered_and_says_why() {
     }
 }
 
-/// A metric's reducer cuts the trajectory at the jumps the records state, and a generated event is
-/// none of them: a plan with rules is refused, on its own kernel and on the integrator alike.
-#[test]
-fn derived_metrics_refuse_a_plan_with_rules_on_either_kernel() {
-    let kind = &KINDS[0];
-    let plan = native(kind, rules(kind, literal(6.123)));
+/// The records the literal rules of [`rules`] stand for when the only dose is the one at the start,
+/// written out by hand, and the instants they act at.
+fn written_out(kind: &Kind) -> (Vec<Value>, Vec<f64>) {
+    let t = 6.123;
+    let dose = |time: f64, amount: f64, order: i64| {
+        json!({"time": time, "order": order, "kind": "dose",
+               "administration": kind.administration, "amount": amount})
+    };
+    let mut table = vec![
+        dose(t, 40.0, 0),
+        dose(t, 15.0, 1),
+        dose(2.75, 12.5, 0),
+        json!({"time": t + 1.5, "order": 0, "kind": "reset",
+               "compartments": [kind.partial_reset]}),
+        json!({"time": t + 9.0, "order": 0, "kind": "reset", "compartments": []}),
+        dose(t + 9.0, 30.0, 1),
+    ];
+    for (row, record) in table.iter_mut().enumerate() {
+        record["source_row"] = json!(100 + row);
+    }
+    (table, vec![2.75, t, t + 1.5, t + 9.0])
+}
+
+/// One dose and one early observation: every generated event is after the last record.
+fn short(kind: &Kind) -> Vec<Value> {
+    vec![
+        json!({"time": 0.0, "order": 0, "source_row": 900, "kind": "dose",
+               "administration": kind.administration, "amount": 100.0}),
+        json!({"time": 1.0, "order": 1, "source_row": 1, "kind": "observation", "value": 1.0}),
+    ]
+}
+
+fn runtime() -> RuntimePolicy {
+    RuntimePolicy {
+        generic_ode_solver: policy(),
+        ..RuntimePolicy::default()
+    }
+}
+
+fn metrics(
+    plan: &ExecutableModelPlan,
+    subjects: &SegmentedPopulation,
+    end: f64,
+    metrics: Value,
+) -> mantra_types::Result<mantra_engine::derived_metrics::DerivedMetricReport> {
     let request = serde_json::from_value(json!({
         "schema_version": mantra_engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
         "target": {"endpoint": "DV"},
-        "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 24.0},
-                       "event_side": "after"},
-        "metrics": [{"id": "auc", "kind": "integral"}],
-        "population": {"kind": "typical"}}))
+        "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": end},
+                       "event_side": "after", "end_event_side": "before"},
+        "metrics": metrics,
+        "population": {"kind": "typical"},
+        "numerics": {"absolute_tolerance": 1e-9, "relative_tolerance": 1e-9,
+            "maximum_refinements": 50}}))
     .unwrap();
-    let subjects = population(vec![supplied(kind)]);
-    let run = |plan: &ExecutableModelPlan| {
-        mantra_engine::derived_metrics::compute_derived_metrics(
-            plan,
-            &subjects,
-            &request,
-            &RuntimePolicy::default(),
-            "test",
-        )
+    mantra_engine::derived_metrics::compute_derived_metrics(
+        plan,
+        subjects,
+        &request,
+        &runtime(),
+        "test",
+    )
+}
+
+/// The prediction at `times`, on one side of each.
+fn reads(
+    plan: &ExecutableModelPlan,
+    subjects: &SegmentedPopulation,
+    times: &[f64],
+    side: &str,
+) -> Vec<f64> {
+    use mantra_engine::output_trace::{compute_output_traces, OutputTraceInputs};
+    let request = serde_json::from_value(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "times", "values": times, "event_side": side},
+        "row_quantities": [{"id": "C", "source":
+            {"kind": "endpoint_prediction", "endpoint": "DV"}}]}))
+    .unwrap();
+    let inputs = OutputTraceInputs {
+        model_hash: "m".into(),
+        event_fingerprint: "e".into(),
+        solver: policy(),
+        threads: 1,
+        evaluation: None,
     };
-    let lowered = as_generic_ode(&plan);
-    for plan in [&plan, &lowered] {
-        let error = run(plan).unwrap_err().to_string();
-        assert!(error.contains("model event rules"), "{error}");
-        let error = mantra_engine::derived_metrics::endpoint_window_integral(
-            plan,
-            &subjects.subjects[0],
-            &eta(plan),
-            &RuntimePolicy::default(),
-            &mantra_types::SemanticId("DV".into()),
-            0,
-            0.0,
-            24.0,
-        )
+    compute_output_traces(plan, subjects, &request, &inputs)
+        .unwrap()
+        .rows
+        .iter()
+        .map(|row| row.values[0].value.unwrap_or_else(|| panic!("{row:?}")))
+        .collect()
+}
+
+/// A metric and an output read the events a model's rules generate (issue #512): each is what the
+/// model without rules gives with the same events written into the records. Every event here is
+/// after the subject's last record, so a horizon that ended there would apply none of them, and a
+/// reducer that did not cut at them would miss a maximum reached at a dose.
+#[test]
+fn metrics_and_outputs_read_the_generated_events_as_supplied_ones() {
+    for kind in KINDS {
+        let plan = native(kind, rules(kind, literal(6.123)));
+        let twin = compile(&model(kind, json!([])));
+        let (mut table, instants) = written_out(kind);
+        table.extend(short(kind));
+        let (ruled, tabled) = (population(vec![short(kind)]), population(vec![table]));
+        let wanted = json!([{"id": "auc", "kind": "integral"}, {"id": "cmax", "kind": "maximum"},
+            {"id": "cmin", "kind": "minimum"}]);
+        let want = metrics(&twin, &tabled, 24.0, wanted.clone()).unwrap();
+        let lowered = kind.lowers.then(|| as_generic_ode(&plan));
+        for plan in [Some(&plan), lowered.as_ref()].into_iter().flatten() {
+            let got = metrics(plan, &ruled, 24.0, wanted.clone()).unwrap();
+            assert!(got.failures.is_empty(), "{}: {:?}", kind.name, got.failures);
+            for (got, want) in got.results[0].metrics.iter().zip(&want.results[0].metrics) {
+                let (got, want) = (got.value.unwrap(), want.value.unwrap());
+                close(
+                    got,
+                    want,
+                    want.abs(),
+                    1e-7,
+                    &format!("{} metric", kind.name),
+                );
+            }
+            // On both sides of every event: before it, the trajectory the event has not changed.
+            for side in ["before", "after"] {
+                let got = reads(plan, &ruled, &instants, side);
+                let want = reads(&twin, &tabled, &instants, side);
+                for ((got, want), time) in got.iter().zip(&want).zip(&instants) {
+                    let what = format!("{} {side} the event at {time}", kind.name);
+                    close(*got, *want, want.abs(), 1e-8, &what);
+                }
+            }
+        }
+    }
+}
+
+/// An area to infinity is the supplied events' where every event is known to fall in the window,
+/// uncertified where one follows it, and refused where a rule watches the state.
+#[test]
+fn an_area_to_infinity_is_given_only_where_no_event_can_follow_the_window() {
+    let kind = &KINDS[0];
+    let to_infinity = json!([{"id": "aucinf", "kind": "integral_to_infinity"}]);
+    let mut finite = rules(kind, literal(6.123));
+    finite.as_array_mut().unwrap().truncate(4);
+    let plan = native(kind, finite);
+    let twin = compile(&model(kind, json!([])));
+    let (mut table, _) = written_out(kind);
+    table.extend(short(kind));
+    let (ruled, tabled) = (population(vec![short(kind)]), population(vec![table]));
+    let value = |plan: &ExecutableModelPlan, subjects: &SegmentedPopulation, end: f64| {
+        metrics(plan, subjects, end, to_infinity.clone())
+            .unwrap()
+            .results[0]
+            .metrics[0]
+            .clone()
+    };
+    let want = value(&twin, &tabled, 24.0).value.unwrap();
+    close(
+        value(&plan, &ruled, 24.0).value.unwrap(),
+        want,
+        want,
+        1e-8,
+        "area to infinity",
+    );
+    let open = value(&plan, &ruled, 10.0);
+    assert!(open.value.is_none());
+    assert!(
+        open.certificate
+            .termination_reason
+            .contains("follows the window end"),
+        "{open:?}"
+    );
+    // The rule at 500 h, long after the window, is no less an event.
+    let late = native(kind, rules(kind, literal(6.123)));
+    assert!(value(&late, &ruled, 24.0).value.is_none());
+
+    let watching = compile(&model(kind, falling(kind, 20.0)));
+    let error = metrics(&watching, &ruled, 24.0, to_infinity.clone())
         .unwrap_err()
         .to_string();
-        assert!(error.contains("model event rules"), "{error}");
+    assert!(error.contains("watches the state"), "{error}");
+}
+
+/// A dose of 50 each time the central amount falls through `level`.
+fn falling(kind: &Kind, level: f64) -> Value {
+    json!([{"id": "r", "trigger": {"kind": "threshold",
+        "expression": {"op": "state", "id": "central"},
+        "threshold": literal(level), "direction": "falling", "hysteresis": 0.0},
+        "events": [event(literal(1.0), dose_action(kind, 50.0))]}])
+}
+
+/// Events found on the trajectory: the metrics are those of the same doses supplied at the times a
+/// trace lists, and every read of a refinement meets them at the same instants.
+#[test]
+fn metrics_read_the_events_of_a_threshold() {
+    let kind = &KINDS[0];
+    let plan = compile(&model(kind, falling(kind, 20.0)));
+    let twin = compile(&model(kind, json!([])));
+    let end = 60.0;
+    // The trace of the same subject observed at the window's end.
+    let mut observed = short(kind);
+    observed.push(json!({"time": end, "order": 1, "source_row": 2, "kind": "missing_observation"}));
+    let trace = mantra_engine::model_events::trace_population(
+        &plan,
+        &population(vec![observed]),
+        &Default::default(),
+    )
+    .unwrap();
+    let times: Vec<f64> = trace.subjects[0]
+        .events
+        .iter()
+        .filter(|event| event.time <= end)
+        .map(|event| event.time)
+        .collect();
+    assert!(times.len() >= 2, "{times:?}");
+    let mut table = short(kind);
+    table.extend(times.iter().enumerate().map(|(row, time)| {
+        json!({"time": time, "order": 0, "source_row": 100 + row, "kind": "dose",
+               "administration": kind.administration, "amount": 50.0})
+    }));
+    let wanted = json!([{"id": "auc", "kind": "integral"}, {"id": "cmax", "kind": "maximum"},
+        {"id": "low", "kind": "minimum"}]);
+    let got = metrics(&plan, &population(vec![short(kind)]), end, wanted.clone()).unwrap();
+    assert!(got.failures.is_empty(), "{:?}", got.failures);
+    let want = metrics(&twin, &population(vec![table]), end, wanted).unwrap();
+    for (got, want) in got.results[0].metrics.iter().zip(&want.results[0].metrics) {
+        let (got, want) = (got.value.unwrap(), want.value.unwrap());
+        close(got, want, want.abs(), 1e-7, "a threshold's metric");
     }
-    run(&compile(&model(kind, json!([])))).expect("the same request without rules");
+    let cuts = &got.results[0].metrics[0]
+        .certificate
+        .discontinuities_considered;
+    // The solver's own quadrature of the same area meets the same events.
+    let request = serde_json::from_value(json!({
+        "schema_version": mantra_engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
+        "target": {"endpoint": "DV"},
+        "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": end},
+                       "event_side": "after", "end_event_side": "before"},
+        "metrics": [{"id": "auc", "kind": "integral"}],
+        "population": {"kind": "typical"},
+        "numerics": {"absolute_tolerance": 1e-9, "relative_tolerance": 1e-9,
+            "maximum_refinements": 50, "integration_method": "ode_output_integral"}}))
+    .unwrap();
+    let quadrature = mantra_engine::derived_metrics::compute_derived_metrics(
+        &plan,
+        &population(vec![short(kind)]),
+        &request,
+        &runtime(),
+        "test",
+    )
+    .unwrap();
+    let area = want.results[0].metrics[0].value.unwrap();
+    let solved = quadrature.results[0].metrics[0].value.unwrap();
+    close(solved, area, area, 1e-7, "the solver's quadrature");
+    for time in &times {
+        assert!(cuts.iter().any(|cut| (cut - time).abs() < 1e-8), "{cuts:?}");
+    }
 }
 
 /// The population objective is the integrator's, and is bitwise the same at any thread count (a

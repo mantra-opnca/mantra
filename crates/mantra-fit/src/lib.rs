@@ -102,8 +102,8 @@ mod simulate_uncertainty;
 pub mod sir;
 pub mod uncertainty_ensemble;
 pub use uncertainty_ensemble::{
-    joint_chart_coordinates, DrawWeights, EnsembleMember, EnsembleProvenance, StatisticalTarget,
-    UncertaintyEnsemble, UncertaintySource,
+    joint_chart_coordinates, parameter_draws_from_any_uncertainty_report, DrawWeights,
+    EnsembleMember, EnsembleProvenance, StatisticalTarget, UncertaintyEnsemble, UncertaintySource,
 };
 pub mod stage;
 mod stopping_policy;

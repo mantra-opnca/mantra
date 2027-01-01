@@ -150,6 +150,16 @@ pub(crate) struct Step<'a, T: DualNumber> {
     pub slot: Slot<'a, T>,
 }
 
+impl<T: DualNumber> Step<'_, T> {
+    /// As [`EventScheduler::changes_due_by`], of this step.
+    pub fn changes_due_by(&self) -> f64 {
+        match &self.slot {
+            Slot::Record(record) => crate::covariates::changes_due_by(record),
+            _ => self.time.value,
+        }
+    }
+}
+
 /// The value of every event-scoped parameter at one non-dose event (an observation-like record or
 /// a reset), evaluated from the state after all earlier events (issue #99). Value-level: the
 /// derivative carriers are dropped, since no scientific consumer differentiates these yet.
@@ -764,7 +774,8 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             self.next_sequence += 1;
             self.heap.push(Reverse(Entry {
                 time,
-                order: i64::MAX,
+                // After every record at its time but the probe that reads the side after it.
+                order: i64::from(i32::MAX) - 1,
                 source_row: GENERATED_SOURCE_ROW,
                 rank: 1,
                 sequence,
@@ -925,6 +936,17 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         match self.next_is_record() {
             Some(index) => Some(self.events.events[index].time),
             None => self.heap.peek().map(|Reverse(entry)| entry.time.value),
+        }
+    }
+
+    /// The latest instant a covariate may change at and act before the step [`Self::pop`] would
+    /// return next ([`crate::covariates::changes_due_by`]).
+    pub fn changes_due_by(&self) -> Option<f64> {
+        match self.next_is_record() {
+            Some(index) => Some(crate::covariates::changes_due_by(
+                &self.events.events[index],
+            )),
+            None => self.peek_time(),
         }
     }
 

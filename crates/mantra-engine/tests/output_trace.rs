@@ -2489,7 +2489,7 @@ fn cumulative_integral_reproduces_the_bateman_auc() {
 }
 
 #[test]
-fn cumulative_integral_windows_are_explicit_and_only_on_plain_models() {
+fn cumulative_integral_windows_are_explicit_and_read_an_occasion_model() {
     // A row before the window start has no integral; an explicit start moves the window.
     let request = times_request(
         &[1.0, 5.0],
@@ -2505,22 +2505,25 @@ fn cumulative_integral_windows_are_explicit_and_only_on_plain_models() {
             * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-KA * t)) / KA)
     };
     assert!((value(&report, 1, "auc") - (part(5.0) - part(2.0))).abs() < 1e-6);
-    // An occasion-level model is an explicit rejection, not a silent plain read.
+    // At its typical values an occasion-level model's integral is the plain model's.
     let model = with_occasion_kappa(fixture_model("one_compartment_oral"), "KAPPA_CL", 0.04);
     let path = scratch_model("auc_occasion", &model);
     let req = times_request(
-        &[1.0],
+        &[5.0],
         json!([{"id": "auc", "source": {"kind": "cumulative_integral", "endpoint": "DV"}}]),
         typical(),
     );
-    let events = dose_events(100.0, 6.0);
-    let error = run_on(&path, events, &req);
+    // An oral model takes its dose by its own route.
+    let mut events = dose_events(DOSE, 6.0);
+    for record in events["records"].as_array_mut().unwrap() {
+        if record["kind"] == "dose" {
+            record["administration"] = json!("extravascular");
+        }
+    }
+    let report = run_on(&path, events, &req);
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
     let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
-    assert!(error
-        .unwrap_err()
-        .to_string()
-        .contains("plain single-level"));
+    assert!((value(&report.unwrap(), 0, "auc") - part(5.0)).abs() < 1e-6);
 }
 
 #[test]

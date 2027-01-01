@@ -166,6 +166,7 @@ fn solver() -> GenericOdeSolverPolicy {
 
 fn sim_config(seed: u64) -> SimulationConfig {
     SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,

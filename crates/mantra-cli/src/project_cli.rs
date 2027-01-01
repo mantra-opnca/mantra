@@ -952,6 +952,20 @@ fn absolute(path: &Path) -> PathBuf {
     }
 }
 
+/// An id no attempt of the store has. The id's suffix is 16 bits, so two imports in one second can
+/// draw the same one.
+fn unused_import_id(store: &Store) -> JobId {
+    let process = u64::from(std::process::id());
+    let mut salt = process;
+    loop {
+        let id = JobId::new("import", std::time::SystemTime::now(), salt);
+        if !store.manifest_exists(project::layout::ATTEMPTS_DIR, id.as_str()) {
+            return id;
+        }
+        salt = salt.wrapping_add(1 << 32);
+    }
+}
+
 pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
     match command {
         ProjectCommand::Init { dir, name } => {
@@ -1505,11 +1519,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                     let revision = revision
                         .map(|given| store.resolve(&given).map_err(anyhow::Error::msg))
                         .transpose()?;
-                    let id = JobId::new(
-                        "import",
-                        std::time::SystemTime::now(),
-                        u64::from(std::process::id()),
-                    );
+                    let id = unused_import_id(&store);
                     let recorder = recorder(ctx.frontend);
                     project::ingest_bundle_of(&store, &bundle, &id, revision.as_deref(), &recorder)
                         .map_err(anyhow::Error::msg)?

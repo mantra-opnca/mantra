@@ -615,6 +615,18 @@ pub(crate) fn apply_due_series_breakpoints<T: DualNumber>(
     enter_due_series_breakpoints(breakpoints, fixed, None, at_time, dimension);
 }
 
+/// The latest instant a change of the model may have and still act before `record` is answered: the
+/// record's own time, or just before it for a probe that reads the side before (issue #512). A
+/// covariate that changes, or an event a rule generates, at a `before` probe's time acts after it.
+pub(crate) fn changes_due_by(record: &mantra_data::EventRecord) -> f64 {
+    match record.event {
+        mantra_data::EventKind::AnalysisProbe {
+            side: mantra_data::AnalysisProbeSide::Before,
+        } => record.time.next_down(),
+        _ => record.time,
+    }
+}
+
 /// [`apply_due_series_breakpoints`] that also records each value it enters in `entered`, for a
 /// loop that rebuilds `fixed` from its seeds at an occasion switch and must carry the covariate
 /// values in force across it (the matrix-exponential loop, issue #139).

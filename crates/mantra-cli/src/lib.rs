@@ -1899,6 +1899,13 @@ enum Command {
         segmentation_request: Option<PathBuf>,
         #[arg(long)]
         with_variability: bool,
+        /// How a FREM model's covariates are treated, required of one and refused of any other
+        /// model: `joint` draws the response effects and covariates together and does not read
+        /// the recorded ones, `conditional` draws the response effects given each subject's
+        /// recorded covariates. Without draws, `joint` gives the prediction at zero effects and
+        /// `conditional` the one at their mean given the covariates.
+        #[arg(long, value_parser = ["joint", "conditional"])]
+        experiment: Option<String>,
         #[arg(long)]
         no_random_effects: bool,
         #[arg(long)]
@@ -1992,8 +1999,9 @@ enum Command {
     /// or to a composite item score's (a `v1alpha3` composite target, issue #422: its expected
     /// value and exact tails from its items' laws, never the score of the expected items).
     /// The request is a separate artifact from the model: it never changes the model hash.
-    /// Observation records in EVENTS are ignored — only doses, resets and covariates define the
-    /// scenario. An `individual` population with an `ebe` source reads its artifact (a
+    /// The values of the observation records in EVENTS are never read: doses, resets and covariates
+    /// define the scenario, with each record's occasion where effects vary by occasion and the
+    /// events the model's own rules give, which a record may trigger. An `individual` population with an `ebe` source reads its artifact (a
     /// diagnostics report, a population evaluation or a fit's estimates) relative to REQUEST.
     Metrics {
         model: PathBuf,
@@ -3557,6 +3565,14 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                 unreachable!("a single-level plan is fitted by the catalogued optimizer")
             }
         };
+        if let Some(held) = result.held() {
+            builder = builder.with_artifact(
+                "held-request",
+                "held-request.json",
+                "held_parameter_request",
+                serde_json::to_vec_pretty(held)?,
+            );
+        }
         if let Some(bytes) = run.population_prior {
             builder = builder.with_artifact(
                 "population-prior",
@@ -5180,6 +5196,17 @@ enum LoadedEvaluation {
 }
 
 impl LoadedEvaluation {
+    /// An evaluation by the fields only one of the three has.
+    fn from_value(value: Value) -> Result<Self> {
+        Ok(if value.get("objective_name").is_some() {
+            Self::Population(serde_json::from_value(value).context("parse population evaluation")?)
+        } else if value.get("groups").is_some() {
+            Self::Group(serde_json::from_value(value).context("parse group evaluation")?)
+        } else {
+            Self::Occasion(serde_json::from_value(value).context("parse occasion evaluation")?)
+        })
+    }
+
     fn artifact(&self) -> engine::output_trace::EvaluationArtifact<'_> {
         let (data, source) = match self {
             Self::Population(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
@@ -5232,7 +5259,7 @@ struct Ctx<'a> {
 /// The commands taught model-triggered events (issue #194, `docs/model-events.md`): every other
 /// command that compiles a plan against a population refuses a model that declares rules by name
 /// rather than run it without the generated schedule.
-const MODEL_EVENT_COMMANDS: [&str; 10] = [
+const MODEL_EVENT_COMMANDS: [&str; 14] = [
     "simulate",
     "evaluate-population",
     "classify",
@@ -5245,6 +5272,12 @@ const MODEL_EVENT_COMMANDS: [&str; 10] = [
     // An uncorrected check against `x: time` (issue #393): the check itself refuses what reads the
     // design's dose times or PRED (`mantra-predictive-check`'s `design_doses_are_complete`).
     "vpc",
+    // The trajectory's readers (issue #512): every read solves with the rules, up to the last
+    // time asked for.
+    "outputs",
+    "metrics",
+    "explore",
+    "explore-sensitivity",
 ];
 
 /// The `mantra qsp` leaves, by [`Command::invocation`]'s names: each solves its experiments by the
@@ -5266,7 +5299,7 @@ const QSP_MODEL_EVENT_COMMANDS: [&str; 11] = [
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
 /// command that compiles a plan against a population refuses one by name rather than run the
 /// response model without the covariate density.
-const FREM_COMMANDS: [&str; 10] = [
+const FREM_COMMANDS: [&str; 13] = [
     "evaluate-population",
     // The cells of a categorical covariate are a mixture's classes (issue #302).
     "classify",
@@ -5279,6 +5312,11 @@ const FREM_COMMANDS: [&str; 10] = [
     "frem",
     // A check reads a FREM simulation, which names its experiment (issue #405).
     "vpc",
+    // Each says by name how the covariates are treated where it draws, and reads the recorded ones
+    // where it does not (issue #512).
+    "simulate",
+    "metrics",
+    "outputs",
 ];
 
 impl Ctx<'_> {
@@ -5662,8 +5700,18 @@ impl Ctx<'_> {
         // A simulation records each replicate's generated events itself (`SimulationReport::
         // model_events`), and a predictive check compares those replicates: counts at one set of
         // values would describe none of them, and in a simulation they took the typed field's key
-        // (issue #399).
-        if matches!(self.command, "model-events" | "simulate" | "vpc") {
+        // (issue #399). Nor would they describe a surface's points, a metric's draws or an output's
+        // declared effects (issue #512): a metric's certificate lists the instants it was cut at.
+        if matches!(
+            self.command,
+            "model-events"
+                | "simulate"
+                | "vpc"
+                | "outputs"
+                | "metrics"
+                | "explore"
+                | "explore-sensitivity"
+        ) {
             return None;
         }
         let guard = self.model_events.borrow();
@@ -6580,6 +6628,7 @@ fn run(
             seed,
             segmentation_request,
             with_variability,
+            experiment,
             no_random_effects,
             no_residual_noise,
             sde_step,
@@ -6604,6 +6653,7 @@ fn run(
             overwrite,
         } => {
             let follow_up_ends_at = follow_up_ends_at.map(types::SemanticId);
+            let frem_experiment = experiment.as_deref().map(frem_cli::experiment_named);
             // Issue #22: the process-noise grid is runtime policy, declared by the caller.
             let sde_grid = sde_step
                 .map(|step| model::process_noise::SdeGrid::new(step, sde_refinement.unwrap_or(0)))
@@ -6639,6 +6689,7 @@ fn run(
                 let (population, _) = ctx.under_entry_law(&plan, population, ctx.entry_law)?;
                 let _phase = ctx.progress.phase("simulation");
                 let config = engine::SimulationConfig {
+                    frem_experiment,
                     follow_up_ends_at,
                     grid_rows: Default::default(),
                     seed: seed.unwrap_or(20260901),
@@ -6784,6 +6835,7 @@ fn run(
                     }
                 };
                 let config = engine::SimulationConfig {
+                    frem_experiment,
                     follow_up_ends_at,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
@@ -6930,6 +6982,7 @@ fn run(
             let plan = ctx.compile_checked(&package, &population)?;
             let (population, _) =
                 ctx.under_entry_law(&plan, population, ctx.entry_law.or(fitted_law))?;
+            engine::frem::experiment_for(&plan, frem_experiment).map_err(anyhow::Error::msg)?;
             let _phase = ctx.progress.phase("simulation");
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
@@ -6968,6 +7021,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::OccasionUncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            frem_experiment,
                             follow_up_ends_at,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
@@ -7026,6 +7080,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::UncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            frem_experiment,
                             follow_up_ends_at,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
@@ -7135,6 +7190,7 @@ fn run(
                     None => (population.clone(), None, Default::default()),
                 };
                 let config = engine::SimulationConfig {
+                    frem_experiment,
                     follow_up_ends_at,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
@@ -7294,8 +7350,10 @@ fn run(
                 // stochastic simulation instead (`--replicates 2` or above, `--seed`, or
                 // `--with-variability`, any of which routes to `simulate_population_stochastic`),
                 // which already draws and reports a class per subject/replicate.
+                // The cells of a FREM model's categorical covariates are recorded, and the
+                // experiment says whether they are read.
                 anyhow::ensure!(
-                    plan.population_mixture.is_none(),
+                    plan.population_mixture.is_none() || frem_experiment.is_some(),
                     "simulate's zero-eta template prediction does not support a \
                      population_mixture model; use stochastic simulation (--replicates 2 or \
                      above, --seed, or --with-variability) instead, which draws and reports a \
@@ -7366,6 +7424,16 @@ fn run(
                             .map_err(anyhow::Error::msg)?,
                         );
                     }
+                } else if let Some(experiment) = frem_experiment {
+                    for subject in &population.subjects {
+                        let (bound, eta) =
+                            engine::frem::effects_without_draws(&plan, subject, experiment)
+                                .map_err(anyhow::Error::msg)?;
+                        rows.extend(
+                            engine::simulate_subject(&bound, subject, &eta, generic_ode_solver)
+                                .map_err(anyhow::Error::msg)?,
+                        );
+                    }
                 } else {
                     for subject in &population.subjects {
                         rows.extend(
@@ -7421,8 +7489,9 @@ fn run(
             };
             let mut ebe_artifact: Option<(Vec<u8>, String)> = None;
             let report = if let Some(uncertainty_path) = parameter_uncertainty_report {
-                let uncertainty: fit::ParameterUncertaintyReport = read_json(&uncertainty_path)?;
-                let draws = fit::parameter_draws_from_uncertainty_report(
+                let uncertainty = fs::read(&uncertainty_path)
+                    .with_context(|| format!("read {}", uncertainty_path.display()))?;
+                let draws = fit::parameter_draws_from_any_uncertainty_report(
                     &package,
                     &population,
                     &uncertainty,
@@ -7446,7 +7515,7 @@ fn run(
                     .map_or_else(|| artifact.clone(), |dir| dir.join(artifact));
                 let bytes = fs::read(&path)
                     .with_context(|| format!("read EBE artifact {}", path.display()))?;
-                let effects = ebe_effects(&bytes, &plan, &model_hash, subject)?;
+                let effects = ebe_effects(&bytes, &plan, &population, &model_hash, subject)?;
                 ebe_artifact = Some((bytes, effects.provenance.artifact_kind.clone()));
                 engine::derived_metrics::compute_derived_metrics_with_individual_effects(
                     &plan,
@@ -7565,16 +7634,7 @@ fn run(
             // one `evaluate-population` writes for such a model.
             let evaluation: Option<LoadedEvaluation> = evaluation
                 .as_deref()
-                .map(|path| -> Result<LoadedEvaluation> {
-                    let value: serde_json::Value = read_json(path)?;
-                    if value.get("objective_name").is_some() {
-                        Ok(LoadedEvaluation::Population(serde_json::from_value(value)?))
-                    } else if value.get("groups").is_some() {
-                        Ok(LoadedEvaluation::Group(serde_json::from_value(value)?))
-                    } else {
-                        Ok(LoadedEvaluation::Occasion(serde_json::from_value(value)?))
-                    }
-                })
+                .map(|path| LoadedEvaluation::from_value(read_json(path)?))
                 .transpose()?;
             let inputs = engine::output_trace::OutputTraceInputs {
                 model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
@@ -8169,21 +8229,20 @@ fn run(
             } else if !plan.group_chain.is_empty() {
                 // A group-bearing model: the evaluation is its conditional modes (group-level and
                 // each member's latent vector), which `mantra outputs --evaluation` reads.
-                anyhow::ensure!(
-                    plan.group_chain.len() == 1,
-                    "`mantra evaluate-population` does not support group-level effects at more \
-                     than one tier: the document it writes holds one group's modes with its \
-                     members', and has no place for the groups inside a group. `mantra \
-                     diagnostics` reports this model at its modes, tier by tier, and `mantra fit` \
-                     its objective"
-                );
                 let settings = engine::group_occasion_population::GroupOccasionPopulationSettings {
                     tolerance: policy.eta_tolerance,
                     max_iterations: policy.eta_max_iterations,
                     generic_ode_solver: policy.generic_ode_solver,
                     capture_failures: false,
                 };
-                let mut result = if plan.occasion_block.is_some() {
+                let mut result = if plan.group_chain.len() > 1 {
+                    engine::group_occasion_population::evaluate_population_group_chain_aware(
+                        &plan,
+                        &population,
+                        &settings,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                } else if plan.occasion_block.is_some() {
                     engine::group_occasion_population::evaluate_population_group_occasion_aware(
                         &plan,
                         &population,
@@ -11274,10 +11333,25 @@ fn run(
 fn ebe_effects(
     bytes: &[u8],
     plan: &model::ExecutableModelPlan,
+    population: &data::SegmentedPopulation,
     model_hash: &str,
     subject: &str,
 ) -> Result<engine::derived_metrics::IndividualEffects> {
     let sha = bundle::compute_sha256(bytes);
+    let at_every_level = |artifact: &engine::output_trace::EvaluationArtifact<'_>, kind: &str| {
+        let events = population
+            .subjects
+            .iter()
+            .find(|events| events.subject.0 == subject)
+            .ok_or_else(|| {
+                mantra_api::types::MantraError::Validation(format!(
+                    "the events have no subject {subject}"
+                ))
+            })?;
+        engine::derived_metrics::individual_effects_from_level_evaluation(
+            artifact, plan, model_hash, events, kind, &sha,
+        )
+    };
     let value: Value = serde_json::from_slice(bytes).context("parse EBE artifact")?;
     let effects = if value.get("schema_version").and_then(Value::as_str)
         == Some(engine::DIAGNOSTICS_REPORT_SCHEMA)
@@ -11291,35 +11365,57 @@ fn ebe_effects(
         || value.get("population_evaluation").is_some()
     {
         let fit = fit::AnyFitResult::from_json(bytes).map_err(anyhow::Error::msg)?;
-        let fit::AnyFitResult::SingleLevel(fit) = fit else {
-            anyhow::bail!(
-                "an EBE source must be a single-level fit: an occasion or group fit's modes are \
-                 per level, which derived metrics do not run"
-            );
-        };
         let fitted =
-            model::scientific_model_semantic_hash(&fit.model).map_err(anyhow::Error::msg)?;
-        engine::derived_metrics::individual_effects_from_evaluation(
-            &fit.population_evaluation,
-            Some(&fitted),
-            plan,
-            model_hash,
-            subject,
-            "fit_result",
-            &sha,
-        )
-    } else if value.get("objective_name").is_some() {
-        let evaluation: engine::PopulationEvaluation =
-            serde_json::from_value(value).context("parse population evaluation")?;
-        engine::derived_metrics::individual_effects_from_evaluation(
-            &evaluation,
-            None,
-            plan,
-            model_hash,
-            subject,
-            "population_evaluation",
-            &sha,
-        )
+            model::scientific_model_semantic_hash(fit.model()).map_err(anyhow::Error::msg)?;
+        match &fit {
+            fit::AnyFitResult::SingleLevel(fit) => {
+                engine::derived_metrics::individual_effects_from_evaluation(
+                    &fit.population_evaluation,
+                    Some(&fitted),
+                    plan,
+                    model_hash,
+                    subject,
+                    "fit_result",
+                    &sha,
+                )
+            }
+            fit::AnyFitResult::Occasion(fit) => at_every_level(
+                &engine::output_trace::EvaluationArtifact {
+                    evaluation: (&fit.occasion_population_evaluation).into(),
+                    model_hash: Some(fitted),
+                    event_fingerprint: None,
+                },
+                "fit_result",
+            ),
+            fit::AnyFitResult::Group(_)
+            | fit::AnyFitResult::GroupChain(_)
+            | fit::AnyFitResult::GroupOccasion(_)
+            | fit::AnyFitResult::SegmentedOccasion(_) => anyhow::bail!(
+                "a {} fit's estimates do not list each subject's effects at every level: run \
+                 `mantra evaluate-population` on the fitted package and name that evaluation",
+                fit.latent_structure().name()
+            ),
+        }
+    } else if value.get("objective_name").is_some()
+        || value.get("groups").is_some()
+        || value.get("subjects").is_some()
+    {
+        match LoadedEvaluation::from_value(value)? {
+            LoadedEvaluation::Population(evaluation) => {
+                engine::derived_metrics::individual_effects_from_evaluation(
+                    &evaluation,
+                    None,
+                    plan,
+                    model_hash,
+                    subject,
+                    "population_evaluation",
+                    &sha,
+                )
+            }
+            structured @ (LoadedEvaluation::Occasion(_) | LoadedEvaluation::Group(_)) => {
+                at_every_level(&structured.artifact(), "population_evaluation")
+            }
+        }
     } else {
         anyhow::bail!(
             "the EBE artifact is not a diagnostics report, a population evaluation or a fit's \

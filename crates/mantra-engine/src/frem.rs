@@ -17,9 +17,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::rng::KeyedRng;
-use crate::simulate::{
-    SimulationConfig, SimulationFailure, SimulationProvenance, SimulationReport,
-};
+use crate::simulate::{SimulationConfig, SimulationReport};
 
 /// Checks each FREM covariate of `plan` against `declarations` and records the scale of its
 /// recorded unit in the declared one (`c_declared = scale * c_recorded`); a plan without FREM is
@@ -547,11 +545,20 @@ pub struct FremSimulationReport {
     pub cells: Vec<SimulatedFremCell>,
 }
 
-type SubjectDraw = (
-    Vec<crate::simulate::SimulatedRecord>,
-    Vec<SimulatedFremCovariate>,
-    Option<SimulatedFremCell>,
-);
+/// What a simulation of a FREM model drew beside its records (issue #512), and the experiment it
+/// ran.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremSimulation {
+    pub experiment: FremSimulationExperiment,
+    pub experiment_description: String,
+    /// The covariates the joint experiment drew, by replicate and subject.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariates: Vec<SimulatedFremCovariate>,
+    /// Each simulated subject's cell of the categorical covariates (issue #302).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<SimulatedFremCell>,
+}
 
 /// The cell a simulated subject is in (issue #302): the plan bound to it, and its record. A
 /// plan without categorical covariates is returned as it is.
@@ -559,8 +566,8 @@ fn simulated_cell(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     replicate: usize,
-    config: &SimulationConfig,
     experiment: FremSimulationExperiment,
+    stream: &dyn Fn(&str) -> KeyedRng,
 ) -> Result<(ExecutableModelPlan, Option<SimulatedFremCell>)> {
     let (Some(categories), Some(mixture)) = (
         model.frem().and_then(|block| block.categories.as_ref()),
@@ -601,14 +608,7 @@ fn simulated_cell(
             .fold(f64::NEG_INFINITY, f64::max);
         let probabilities: Vec<f64> = log_weights.iter().map(|l| math::exp(l - max)).collect();
         let total: f64 = probabilities.iter().sum();
-        let mut rng = KeyedRng::new(
-            config.seed,
-            config.run_id.as_deref(),
-            replicate,
-            &subject.subject.0,
-            "frem_cell",
-        );
-        let u = rng.sample_uniform() * total;
+        let u = stream("frem_cell").sample_uniform() * total;
         let mut cumulative = 0.0;
         let mut chosen = candidates[candidates.len() - 1];
         for (&class, p) in candidates.iter().zip(&probabilities) {
@@ -675,6 +675,47 @@ impl ConditionalEffects {
         self.mean.iter().zip(&x).map(|(m, x)| m + x).collect()
     }
 
+    /// The mean of `w` given the recorded ordinal levels as well (issue #512). Given the
+    /// continuous covariates the latents are `N(m, C)`, `m = a + D mean` and
+    /// `C = Sigma + D P^-1 D'`, and `E[w | l] = mean + P^-1 D' C^-1 (l - m)`; the mean of a normal
+    /// law cut to a rectangle is `m + C g`, `g` the derivative of the rectangle's log-probability
+    /// in `m`, so `E[w | levels] = mean + P^-1 D' g`, with no inverse of `C`.
+    fn mean_given_levels(&self, term: &mantra_model::frem::OrdinalTerm) -> Result<Vec<f64>> {
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+        // `P^-1 D'`, a column for each latent.
+        let gains = term
+            .d
+            .iter()
+            .map(|row| crate::solve_cholesky(&self.precision_lower, row))
+            .collect::<Result<Vec<_>>>()?;
+        let means: Vec<f64> = term
+            .a
+            .iter()
+            .zip(&term.d)
+            .map(|(a, row)| a + dot(row, &self.mean))
+            .collect();
+        let sds: Vec<f64> = term
+            .sds
+            .iter()
+            .zip(term.d.iter().zip(&gains))
+            .map(|(sd, (row, gain))| (sd * sd + dot(row, gain)).sqrt())
+            .collect();
+        let rho = if means.len() == 2 {
+            (term.rho * term.sds[0] * term.sds[1] + dot(&term.d[0], &gains[1])) / (sds[0] * sds[1])
+        } else {
+            0.0
+        };
+        let rectangle =
+            mantra_model::frem_ordinal::RectangleNll::at(&means, &sds, rho, &term.bounds)?;
+        let mut mean = self.mean.clone();
+        for (gain, slope) in gains.iter().zip(&rectangle.gradient) {
+            for (mean, gain) in mean.iter_mut().zip(gain) {
+                *mean -= gain * slope;
+            }
+        }
+        Ok(mean)
+    }
+
     /// The lower Cholesky factor `K` of the covariance `P^-1`. Factoring `P` from its last row up
     /// gives `P = U U'` with `U` upper triangular, and `K = U^-T`; the covariance is never formed
     /// and factored again.
@@ -715,52 +756,132 @@ pub(crate) fn simulate_given_covariates(
     replicate: usize,
     config: &SimulationConfig,
 ) -> Result<Vec<crate::simulate::SimulatedRecord>> {
-    let experiment = FremSimulationExperiment::ConditionalOnRecordedCovariates;
-    Ok(simulate_frem_subject(model, subject, replicate, config, experiment)?.0)
+    let config = SimulationConfig {
+        frem_experiment: Some(FremSimulationExperiment::ConditionalOnRecordedCovariates),
+        ..config.clone()
+    };
+    crate::simulate::simulate_subject_stochastic(model, subject, replicate, &config)
 }
 
-/// One subject's replicate of a FREM simulation.
-fn simulate_frem_subject(
+/// The experiment a draw of `model` runs (issue #512): required by name of a FREM plan, whose
+/// covariates are random variables of the model, and refused of any other.
+pub fn experiment_for(
+    model: &ExecutableModelPlan,
+    declared: Option<FremSimulationExperiment>,
+) -> Result<Option<FremSimulationExperiment>> {
+    match (model.frem().is_some(), declared) {
+        (true, None) => Err(MantraError::Validation(
+            "this model's covariates are modelled jointly with its random effects (FREM), so a \
+             draw of a subject has to say which question it answers; name the experiment: `joint` \
+             draws the effects and the covariates together and does not read the recorded ones, \
+             `conditional` draws the effects given each subject's recorded covariates"
+                .into(),
+        )),
+        (false, Some(_)) => Err(MantraError::Validation(
+            "an experiment (`joint` or `conditional`) names how a FREM model's covariates are \
+             treated, and this model has none"
+                .into(),
+        )),
+        (_, declared) => Ok(declared),
+    }
+}
+
+/// `model` in the cell `subject`'s recorded categories put it in (issue #512), for a read at
+/// effects that are given and not drawn; the plan itself where the model has no categorical
+/// covariate. A subject with a category missing has a curve in every cell its records allow and
+/// none of its own, and is refused by name.
+pub(crate) fn recorded_cell<'a>(
+    model: &'a ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<std::borrow::Cow<'a, ExecutableModelPlan>> {
+    let (Some(categories), Some(mixture)) = (
+        model.frem().and_then(|block| block.categories.as_ref()),
+        model.population_mixture.as_ref(),
+    ) else {
+        return Ok(std::borrow::Cow::Borrowed(model));
+    };
+    if let [cell] = admissible_classes(model, subject)?[..] {
+        return Ok(std::borrow::Cow::Owned(crate::bind_mixture_class(
+            model,
+            &mixture.classes[cell],
+        )?));
+    }
+    let missing: Vec<&str> = categories
+        .covariates
+        .iter()
+        .zip(subject_categories(categories, subject)?)
+        .filter(|(_, level)| level.is_none())
+        .map(|(covariate, _)| covariate.covariate.0.as_str())
+        .collect();
+    Err(MantraError::Unsupported(format!(
+        "subject {} has no recorded {}, so it has a curve in each cell its records allow and none \
+         of its own; a simulation or a `population` metric request under a named experiment draws \
+         its cell, and `mantra classify` gives the probability of each",
+        subject.subject.0,
+        missing.join(" or ")
+    )))
+}
+
+/// The plan and response effects a subject's one curve without draws is read at (issue #512):
+/// every effect zero for the joint experiment, and for the conditional one their mean given the
+/// subject's recorded covariates.
+pub fn effects_without_draws(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    experiment: FremSimulationExperiment,
+) -> Result<(ExecutableModelPlan, Vec<f64>)> {
+    let bound = match experiment {
+        FremSimulationExperiment::Joint => {
+            crate::reject_unassigned_cell(model, "a simulation without draws")?;
+            return Ok((model.clone(), vec![0.0; model.eta_dimension()]));
+        }
+        FremSimulationExperiment::ConditionalOnRecordedCovariates => recorded_cell(model, subject)?,
+    };
+    let drawn = draw_subject(&bound, subject, 0, false, experiment, &|_| {
+        unreachable!("a recorded cell and no random effects draw nothing")
+    })?;
+    Ok((drawn.model, drawn.eta))
+}
+
+/// One subject of a FREM plan drawn under a named experiment: the plan in its cell, with its
+/// recorded covariates bound where the experiment reads them, its response effects, and what was
+/// drawn beside them.
+pub(crate) struct SubjectDraw {
+    pub(crate) model: ExecutableModelPlan,
+    pub(crate) eta: Vec<f64>,
+    pub(crate) covariates: Vec<SimulatedFremCovariate>,
+    pub(crate) cell: Option<SimulatedFremCell>,
+}
+
+/// Draws one subject. `stream(name)` is the draw's stream `random_effects`, `frem_covariates`,
+/// `frem_cell` or `frem_latents`, each read by one part of the draw alone.
+pub(crate) fn draw_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     replicate: usize,
-    config: &SimulationConfig,
+    draws: bool,
     experiment: FremSimulationExperiment,
+    stream: &dyn Fn(&str) -> KeyedRng,
 ) -> Result<SubjectDraw> {
     let block = model
         .frem()
         .ok_or_else(|| MantraError::Validation("not a FREM plan".into()))?;
     let q = block.response_dimension;
-    let mut rng = KeyedRng::new(
-        config.seed,
-        config.run_id.as_deref(),
-        replicate,
-        &subject.subject.0,
-        "random_effects",
-    );
     let lee = model.omega_lower()?.to_vec();
-    let draws = config.with_random_effects;
     // A categorical section's cell (issue #302): every draw below is the cell's, whose means the
     // shifts move; the response effects drawn are within the cell, `eta'`.
-    let (cell_model, cell) = simulated_cell(model, subject, replicate, config, experiment)?;
+    let (cell_model, cell) = simulated_cell(model, subject, replicate, experiment, stream)?;
     let model = &cell_model;
     match experiment {
         FremSimulationExperiment::Joint => {
             let w = if draws {
-                rng.sample_standard_normal_vector(q)
+                stream("random_effects").sample_standard_normal_vector(q)
             } else {
                 vec![0.0; q]
             };
-            let mut covariate_rng = KeyedRng::new(
-                config.seed,
-                config.run_id.as_deref(),
-                replicate,
-                &subject.subject.0,
-                "frem_covariates",
-            );
             let k = block.dimension();
             let u = if draws {
-                covariate_rng.sample_standard_normal_vector(k)
+                stream("frem_covariates").sample_standard_normal_vector(k)
             } else {
                 vec![0.0; k]
             };
@@ -794,9 +915,12 @@ fn simulate_frem_subject(
                     level,
                 });
             }
-            let records =
-                crate::simulate::simulate_subject_at_eta(model, subject, replicate, config, &eta)?;
-            Ok((records, covariates, cell))
+            Ok(SubjectDraw {
+                model: cell_model,
+                eta,
+                covariates,
+                cell,
+            })
         }
         FremSimulationExperiment::ConditionalOnRecordedCovariates => {
             let bound = crate::covariates::bind_subject_covariates(model, subject)?
@@ -806,19 +930,15 @@ fn simulate_frem_subject(
                 .expect("a FREM plan has a subject term");
             let conditional = ConditionalEffects::of(&term, q)?;
             let w = match (&term.ordinal, draws) {
-                (_, false) => conditional.mean.clone(),
-                (None, true) => conditional.draw(&mut rng),
+                (None, false) => conditional.mean.clone(),
+                (Some(ordinal), false) => conditional.mean_given_levels(ordinal)?,
+                (None, true) => conditional.draw(&mut stream("random_effects")),
                 // Recorded ordinal levels (issue #302): `w` and the latents are drawn given the
                 // continuous covariates until the latents fall in the levels' rectangle, which
                 // draws `w` given every recorded covariate exactly.
                 (Some(ordinal), true) => {
-                    let mut latent_rng = KeyedRng::new(
-                        config.seed,
-                        config.run_id.as_deref(),
-                        replicate,
-                        &subject.subject.0,
-                        "frem_latents",
-                    );
+                    let mut rng = stream("random_effects");
+                    let mut latent_rng = stream("frem_latents");
                     let mut accepted = None;
                     for _ in 0..ORDINAL_REJECTION_LIMIT {
                         let w = conditional.draw(&mut rng);
@@ -863,9 +983,12 @@ fn simulate_frem_subject(
             let eta: Vec<f64> = (0..q)
                 .map(|i| (0..=i).map(|j| lee[i][j] * w[j]).sum())
                 .collect();
-            let records =
-                crate::simulate::simulate_subject_at_eta(&bound, subject, replicate, config, &eta)?;
-            Ok((records, Vec::new(), cell))
+            Ok(SubjectDraw {
+                model: bound,
+                eta,
+                covariates: Vec::new(),
+                cell,
+            })
         }
     }
 }
@@ -886,87 +1009,23 @@ pub fn simulate_frem(
             "a FREM simulation needs a FREM plan".into(),
         ));
     }
-    let mut ordered: Vec<_> = population.subjects.iter().collect();
-    ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
-    let replicates = config.replicates.max(1);
-    let mut tasks = Vec::with_capacity(replicates * ordered.len());
-    for replicate in 0..replicates {
-        for subject in &ordered {
-            tasks.push((replicate, *subject));
-        }
-    }
-    let capture = policy.capture_subject_failures || config.capture_failures;
-    let run = || {
-        mantra_exec::map(
-            crate::simulate::REPLICATE_SUBJECT,
-            &tasks,
-            |(replicate, subject)| {
-                simulate_frem_subject(model, subject, *replicate, config, experiment)
-                    .map_err(|error| (*replicate, subject.subject.clone(), error))
-            },
-        )
+    let config = SimulationConfig {
+        frem_experiment: Some(experiment),
+        ..config.clone()
     };
-    let outcomes = crate::prepared::region(&population.subjects, policy.num_threads, run)?;
-    let mut records = Vec::new();
-    let mut covariates = Vec::new();
-    let mut cells = Vec::new();
-    let mut failures = Vec::new();
-    for outcome in outcomes {
-        match outcome {
-            Ok((subject_records, subject_covariates, cell)) => {
-                records.extend(subject_records);
-                covariates.extend(subject_covariates);
-                cells.extend(cell);
-            }
-            Err((replicate, subject, error)) => {
-                if !capture {
-                    return Err(MantraError::Numerical(format!(
-                        "replicate {replicate} subject {} failed FREM simulation: {error}",
-                        subject.0
-                    )));
-                }
-                failures.push(SimulationFailure {
-                    replicate,
-                    subject,
-                    error_kind: crate::simulate::classify_simulation_error(&error),
-                    message: error.to_string(),
-                    eta: None,
-                });
-            }
-        }
-    }
-    let simulation_failure = (records.is_empty() && !failures.is_empty())
-        .then(|| format!("all {} simulation tasks failed", tasks.len()));
+    let mut simulation = crate::simulate::simulate_population_stochastic(
+        model, population, &config, policy, model_hash,
+    )?;
+    let drawn = simulation
+        .frem
+        .take()
+        .expect("a simulation of a FREM plan says what it drew");
     Ok(FremSimulationReport {
         schema_version: FREM_SIMULATION_REPORT_SCHEMA.into(),
         experiment,
-        experiment_description: experiment.description().into(),
-        simulation: SimulationReport {
-            schema_version: crate::simulate::SIMULATION_REPORT_SCHEMA.into(),
-            model_id: model.model.id.clone(),
-            model_hash: model_hash.into(),
-            provenance: SimulationProvenance {
-                sample_grid: None,
-                fitted_estimates: None,
-                process_noise: None,
-                event_processes: None,
-                rng_algorithm: "ChaCha8".into(),
-                seed: config.seed,
-                replicates,
-                with_random_effects: config.with_random_effects,
-                with_residual_noise: config.with_residual_noise,
-                execution: policy.execution.provenance(),
-                threads: policy
-                    .num_threads
-                    .unwrap_or_else(mantra_exec::current_threads),
-            },
-            records,
-            failures,
-            simulation_failure,
-            model_events: Vec::new(),
-            segmentations: Vec::new(),
-        },
-        covariates,
-        cells,
+        experiment_description: drawn.experiment_description,
+        simulation,
+        covariates: drawn.covariates,
+        cells: drawn.cells,
     })
 }

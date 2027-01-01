@@ -8,6 +8,7 @@
 mod composite;
 mod compute;
 pub use compute::endpoint_window_integral;
+pub(crate) use compute::endpoint_window_integral_at;
 mod events;
 mod extended;
 pub mod individual;
@@ -33,17 +34,19 @@ pub use compute::{
     ParameterDraws, SubjectLatent,
 };
 pub use individual::{
-    individual_effects_from_diagnostics, individual_effects_from_evaluation, IndividualEffects,
+    individual_effects_from_diagnostics, individual_effects_from_evaluation,
+    individual_effects_from_level_evaluation, IndividualEffects,
 };
 
 pub use report::{
     AssessmentCounts, Bounds, ConvergenceCriterion, CountSummary, DerivedMetricFailure,
     DerivedMetricProvenance, DerivedMetricReport, DetectionCertificate, Episode, EventProbability,
-    EventTimeObservation, EventTimeSummary, IndicatorState, IndicatorSummary,
-    IndividualEffectProvenance, MetricCertificate, MetricOutput, MetricProvenance, MetricResult,
-    MetricSensitivity, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
-    RateInterval, RealisationResult, RngProvenance, SensitivityStatus, SeriesPoint,
-    SeriesPointSummary, SeriesProvenance, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
+    EventTimeObservation, EventTimeSummary, FremRealisation, FremRealisationCovariate,
+    IndicatorState, IndicatorSummary, IndividualEffectProvenance, MetricCertificate, MetricOutput,
+    MetricProvenance, MetricResult, MetricSensitivity, MetricStatus,
+    ParameterUncertaintyProvenance, PopulationSummary, RateInterval, RealisationResult,
+    RngProvenance, SensitivityStatus, SeriesPoint, SeriesPointSummary, SeriesProvenance,
+    SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
     BoundaryConvention, BurnInPolicy, CensoringPolicy, ChangeDirection, Comparison,

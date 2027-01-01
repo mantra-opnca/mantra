@@ -182,7 +182,7 @@ crate::simulate_subject_forward for a model without one"
     };
     let mut predictions = Vec::new();
     loop {
-        if let Some(at) = covariates.due(feed.peek_time()) {
+        if let Some(at) = covariates.due(feed.changes_due_by()) {
             propagate(&mut state, at, &rates)?;
             covariates.advance(at);
             rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
@@ -245,7 +245,14 @@ crate::simulate_subject_forward for a model without one"
                         } else {
                             vec![state.central.value()]
                         }),
-                        generator: None,
+                        generator: Some(
+                            crate::derived_metrics::probe::LinearGenerator::one_compartment(
+                                rates.k.value(),
+                                rates.ka.as_ref().map(|ka| ka.value()),
+                                rates.v.value(),
+                                state.infusion_rate.value(),
+                            ),
+                        ),
                     });
                 }
             }

@@ -171,7 +171,8 @@ pub struct ParentEvent {
 pub enum GeneratedStatus {
     /// Applied at its time.
     Applied,
-    /// After the subject's last record: traced, applied to nothing.
+    /// After the subject's last record, and the last time an analysis reads: traced, applied to
+    /// nothing.
     BeyondHorizon,
     /// Its rule's condition turned false before it was due, and the rule is not `persistent`
     /// (issue #479): traced, applied to nothing.
@@ -503,12 +504,15 @@ fn resolve_schedule_with<'p, T: DualNumber>(
         .chain(initial_random.values())
         .next()
         .map_or(0, DualNumber::dimension);
-    // A runtime probe reads the state and is no record of the subject: it neither bounds the
-    // horizon nor ties with an event.
+    // Rules run to the last record or read of the subject (issue #512). A probe reads the state and
+    // is no record, so it ties with no event; a threshold's marker is neither.
     let last = subject
         .events
         .iter()
-        .filter(|record| !is_runtime_record(record))
+        .filter(|record| {
+            !is_runtime_record(record)
+                || matches!(record.event, mantra_data::EventKind::AnalysisProbe { .. })
+        })
         .map(|record| record.time)
         .fold(f64::NEG_INFINITY, f64::max);
     let start = subject.state_start();

@@ -367,6 +367,7 @@ fn report_agreement() -> Value {
     let probe = probed(&package, "CMAX1", &unit);
     let base = package.compile().unwrap();
     let request = DerivedMetricRequest {
+        frem_experiment: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
             endpoint: SemanticId("pk.CONC".into()),

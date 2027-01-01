@@ -569,7 +569,7 @@ fn both_simulation_experiments_reproduce_the_oracles_moments() {
     )
     .unwrap();
     assert_eq!(again, joint);
-    // The generic stochastic simulation refuses a FREM plan by name.
+    // The generic stochastic simulation asks a FREM plan for its experiment.
     let error = mantra_engine::simulate::simulate_population_stochastic(
         &plan,
         &population,
@@ -579,10 +579,7 @@ fn both_simulation_experiments_reproduce_the_oracles_moments() {
     )
     .unwrap_err()
     .to_string();
-    assert!(
-        error.contains("does not support FREM covariates"),
-        "{error}"
-    );
+    assert!(error.contains("name the experiment"), "{error}");
 }
 
 // ---- declaration and record refusals, deterministic simulation --------------------------------
@@ -892,4 +889,213 @@ fn without_random_effects_both_experiments_sit_at_their_means() {
     // A subject with nothing recorded sits at the prior mean.
     let s4 = etas[&(0, "s4".to_string())];
     assert!(s4.iter().all(|e| e.abs() < 1e-9), "{s4:?}");
+}
+
+// ---- derived metrics under both experiments (issue #512) ---------------------------------------
+
+/// The time the areas below end at.
+const AREA_END: f64 = 4.0;
+
+fn area_request(
+    endpoint: &str,
+    population: Value,
+    experiment: Option<&str>,
+) -> mantra_engine::derived_metrics::DerivedMetricRequest {
+    let mut request = json!({
+        "schema_version": "mantra.derived-metric-request/v1alpha2",
+        "target": {"endpoint": endpoint},
+        "trajectory": {"kind": "continuous_prediction",
+            "window": {"start": 0.0, "end": AREA_END},
+            "event_side": "after", "end_event_side": "before"},
+        "metrics": [{"id": "auc", "kind": "integral"}],
+        "population": population,
+        "numerics": {"absolute_tolerance": 1e-10, "relative_tolerance": 1e-10,
+            "maximum_refinements": 40}
+    });
+    if let Some(experiment) = experiment {
+        request["frem_experiment"] = json!(experiment);
+    }
+    serde_json::from_value(request).unwrap()
+}
+
+/// `(subject, draw) -> (eta1, eta2, drawn covariates on their Gaussian coordinates)`: each ramp's
+/// area is linear in its own effect, so the effect is read off it in closed form. The two
+/// endpoints' requests draw the same subjects.
+type DrawnEffects = std::collections::BTreeMap<(String, usize), ([f64; 2], Vec<f64>)>;
+
+fn effects_of_areas(
+    plan: &ExecutableModelPlan,
+    events: &SegmentedPopulation,
+    experiment: &str,
+) -> DrawnEffects {
+    let mut drawn = DrawnEffects::new();
+    for (index, endpoint) in ["DV1", "DV2"].into_iter().enumerate() {
+        let report = mantra_engine::derived_metrics::compute_derived_metrics(
+            plan,
+            events,
+            &area_request(
+                endpoint,
+                json!({"kind": "population", "draws": 1_000, "seed": 11}),
+                Some(experiment),
+            ),
+            &policy(),
+            "hash",
+        )
+        .unwrap();
+        assert!(report.failures.is_empty());
+        let (start, rate) = [(DOSE, R1), (0.0, R2)][index];
+        for result in &report.results {
+            let area = result.metrics[0].value.unwrap();
+            let eta = (area - start * AREA_END) / (0.5 * AREA_END * AREA_END) - rate;
+            let covariates = &result.frem.as_ref().unwrap().covariates;
+            let coordinates = covariates
+                .iter()
+                .map(|c| match c.covariate.0.as_str() {
+                    "WT" => ln(c.value / 70.0),
+                    _ => c.value - 40.0,
+                })
+                .collect();
+            let entry = drawn
+                .entry((result.subject.0.clone(), result.variability_draw.unwrap()))
+                .or_insert(([f64::NAN; 2], coordinates));
+            entry.0[index] = eta;
+        }
+    }
+    drawn
+}
+
+/// The sample mean and covariance of `samples` lie within four standard errors of `mean` and
+/// `covariance`.
+fn hold_moments(what: &str, samples: &[Vec<f64>], mean: &[f64], covariance: &[Vec<f64>]) {
+    let n = samples.len() as f64;
+    for i in 0..mean.len() {
+        let estimate = samples.iter().map(|s| s[i]).sum::<f64>() / n;
+        let se = (covariance[i][i] / n).sqrt();
+        assert!(
+            (estimate - mean[i]).abs() < 4.0 * se,
+            "{what}: mean {i} {estimate} against {} (se {se})",
+            mean[i]
+        );
+        for j in 0..=i {
+            let estimate = samples
+                .iter()
+                .map(|s| (s[i] - mean[i]) * (s[j] - mean[j]))
+                .sum::<f64>()
+                / n;
+            let (v, c) = (covariance[i][i] * covariance[j][j], covariance[i][j]);
+            let se = ((v + c * c) / n).sqrt();
+            assert!(
+                (estimate - c).abs() < 4.0 * se,
+                "{what}: covariance ({i},{j}) {estimate} against {c} (se {se})"
+            );
+        }
+    }
+}
+
+#[test]
+fn metrics_draw_each_subject_under_the_experiment_named() {
+    let events = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &events.declarations).unwrap();
+    let omega: Vec<Vec<f64>> = OMEGA.iter().map(|row| row.to_vec()).collect();
+
+    // Given its recorded covariates a subject's effects have the oracle's conditional moments,
+    // whichever of them are recorded.
+    let drawn = effects_of_areas(&plan, &events, "conditional_on_recorded_covariates");
+    for subject in linear_subjects() {
+        let recorded: Vec<(usize, f64)> = [
+            subject.covariates[0].map(|wt| ln(wt / 70.0) - MU[0]),
+            subject.covariates[1].map(|age| age - 40.0 - MU[1]),
+        ]
+        .into_iter()
+        .enumerate()
+        .filter_map(|(k, z)| z.map(|z| (k, z)))
+        .collect();
+        let subset: Vec<usize> = recorded.iter().map(|(k, _)| *k).collect();
+        let (b, v) = reference_frem_conditional_moments(&omega, 2, &subset);
+        let mean: Vec<f64> = b
+            .iter()
+            .map(|row| row.iter().zip(&recorded).map(|(b, (_, z))| b * z).sum())
+            .collect();
+        let samples: Vec<Vec<f64>> = drawn
+            .iter()
+            .filter(|((name, _), _)| name == subject.name)
+            .map(|(_, (eta, covariates))| {
+                assert!(covariates.is_empty());
+                eta.to_vec()
+            })
+            .collect();
+        assert_eq!(samples.len(), 1_000);
+        let events = events.subjects.iter().find(|s| s.subject.0 == subject.name);
+        let (_, without) = mantra_engine::frem::effects_without_draws(
+            &plan,
+            events.unwrap(),
+            mantra_engine::frem::FremSimulationExperiment::ConditionalOnRecordedCovariates,
+        )
+        .unwrap();
+        for (one, exact) in without.iter().zip(&mean) {
+            assert!(
+                (one - exact).abs() < 1e-12,
+                "{}: {one} {exact}",
+                subject.name
+            );
+        }
+        hold_moments(subject.name, &samples, &mean, &v);
+    }
+
+    // Under the joint experiment the effects and the covariates beside them have the joint law.
+    let samples: Vec<Vec<f64>> = effects_of_areas(&plan, &events, "joint")
+        .into_values()
+        .map(|(eta, z)| vec![eta[0], eta[1], z[0], z[1]])
+        .collect();
+    assert_eq!(samples.len(), 4_000);
+    hold_moments("joint", &samples, &[0.0, 0.0, MU[0], MU[1]], &omega);
+}
+
+#[test]
+fn metrics_ask_for_an_experiment_where_subjects_are_drawn_and_nowhere_else() {
+    let events = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &events.declarations).unwrap();
+    let compute = |plan: &ExecutableModelPlan, population: Value, experiment, threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..policy()
+        };
+        mantra_engine::derived_metrics::compute_derived_metrics(
+            plan,
+            &events,
+            &area_request("DV1", population, experiment),
+            &policy,
+            "hash",
+        )
+    };
+    let drawn = json!({"kind": "population", "draws": 7, "seed": 3});
+    let error = compute(&plan, drawn.clone(), None, 1)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("name the experiment"), "{error}");
+    let error = compute(&plan, json!({"kind": "typical"}), Some("joint"), 1)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("`typical` and `individual` draw none"),
+        "{error}"
+    );
+
+    // A typical subject has every effect at zero, whatever covariates it has.
+    let typical = compute(&plan, json!({"kind": "typical"}), None, 1).unwrap();
+    for result in &typical.results {
+        let exact = DOSE * AREA_END + 0.5 * R1 * AREA_END * AREA_END;
+        assert!((result.metrics[0].value.unwrap() - exact).abs() < 1e-8);
+        assert!(result.frem.is_none());
+    }
+
+    for experiment in ["joint", "conditional_on_recorded_covariates"] {
+        let written = |threads| {
+            let mut report = compute(&plan, drawn.clone(), Some(experiment), threads).unwrap();
+            report.provenance.threads = 0;
+            serde_json::to_string(&report).unwrap()
+        };
+        let one = written(1);
+        assert!([2, 8].into_iter().all(|threads| written(threads) == one));
+    }
 }

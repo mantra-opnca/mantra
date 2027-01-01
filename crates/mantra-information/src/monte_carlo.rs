@@ -354,6 +354,7 @@ fn expected_fim(
     // score is sliced and labelled over the free coordinates only (issue #61).
     let p = model.free_fixed_parameter_ids().len();
     let sim_config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: config.seed,
@@ -521,6 +522,7 @@ pub fn monte_carlo_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
@@ -687,6 +689,7 @@ pub fn monte_carlo_occasion_score_information(
         ));
     }
     let config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
@@ -840,6 +843,7 @@ pub fn monte_carlo_group_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
@@ -991,6 +995,7 @@ pub fn monte_carlo_group_chain_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
@@ -1156,6 +1161,7 @@ pub fn monte_carlo_group_occasion_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
@@ -1473,6 +1479,7 @@ mod tests {
         let (model, population) = test_fixture();
         let policy = RuntimePolicy::default();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 11,

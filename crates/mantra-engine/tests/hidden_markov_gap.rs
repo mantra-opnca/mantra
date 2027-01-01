@@ -198,6 +198,7 @@ fn decoding_with_gap_dependent_transitions_matches_enumeration() {
 
 fn config(seed: u64, replicates: usize) -> SimulationConfig {
     SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,

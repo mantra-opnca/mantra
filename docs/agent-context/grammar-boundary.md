@@ -473,7 +473,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `OccasionFeed::for_lumped`), an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`, `classify`, `diagnostics`, `information` (#512, each with the events' counts),
-  `fit`, `fit-pipeline`, `uncertainty`, `model-events`, `vpc` and the leaves of `mantra qsp` (#479;
+  `fit`, `fit-pipeline`, `uncertainty`, `model-events`, `vpc`, the trajectory's readers `outputs`, `metrics`,
+  `explore` and `explore-sensitivity` (#512: rules run to the last record or read, and a metric is cut at every
+  generated instant) and the leaves of `mantra qsp` (#479;
   every marginal optimizer, approximation and population objective on a
   single-level plan; the stages that read values alone, importance evaluation, both posterior samplers and NPAG, too; the
   EM stages over draws only where every free structural parameter is mu-referenced, and never the variational stage, issue #308,
