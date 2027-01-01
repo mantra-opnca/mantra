@@ -54,7 +54,7 @@ def main():
     claim("the interactive ui command is left out", "ui" not in report["commands"] and "ui" in report.get("left_out", ["schema", "ui"]))
     stateful = {"project init", "project add-model", "project add-data", "project new-step", "project submit",
                 "project record-attempt", "project materialize", "project transform", "project compose",
-                "project transfer"}
+                "project transfer", "project add-build"}
     claim("the project commands that write a store are left out by name",
           stateful <= set(report.get("left_out", [])) and not (stateful & set(report["commands"])))
     claim("the project commands that only read a store are in the matrix",
