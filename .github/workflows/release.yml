@@ -7,12 +7,17 @@ on:
   push:
     tags: ['v[0-9]*']
   workflow_dispatch:
+    inputs:
+      intel_mac_only:
+        description: Only build and check the Intel macOS program, publishing nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ inputs.intel_mac_only || false }}
   cancel-in-progress: false
 
 env:
@@ -47,6 +52,7 @@ jobs:
 
   build:
     needs: version
+    if: ${{ !inputs.intel_mac_only }}
     name: build ${{ matrix.asset }}
     strategy:
       fail-fast: false
@@ -55,11 +61,9 @@ jobs:
           # The oldest hosted images, so the Linux binaries ask for an old glibc.
           - { asset: mantra-linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
           - { asset: mantra-linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
-          # Paid Blacksmith M4 runners: the hosted macOS runners take over three hours for one of the
-          # two programs. The Intel build is cross-compiled there and checked under Rosetta. The
-          # publish job, which holds the signing key, stays on a GitHub runner.
+          # A paid Blacksmith M4 runner: the hosted macOS runners take over three hours for one of
+          # the two programs. The publish job, which holds the signing key, stays on a GitHub runner.
           - { asset: mantra-darwin-arm64, os: blacksmith-6vcpu-macos-15, target: aarch64-apple-darwin }
-          - { asset: mantra-darwin-x64, os: blacksmith-6vcpu-macos-15, target: x86_64-apple-darwin }
           - { asset: mantra-win32-x64.exe, os: windows-2025, target: x86_64-pc-windows-msvc }
           - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
@@ -67,7 +71,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &build-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -92,7 +96,10 @@ jobs:
           suffix=; case "$ASSET" in *.exe) suffix=.exe ;; esac
           mkdir dist
           cp "target/$TARGET/release/mantra$suffix" "dist/$ASSET"
-          bash .github/scripts/release_checks.sh "dist/$ASSET" "$VERSION"
+          # The Intel macOS program is checked on an Intel Mac, by `check-intel-mac`.
+          if [ "$ASSET" != mantra-darwin-x64 ]; then
+            bash .github/scripts/release_checks.sh "dist/$ASSET" "$VERSION"
+          fi
           # The terminal workspace, built after `mantra` so that its dependencies' features cannot
           # change the program above. It is an extra asset outside the signed manifest.
           cargo build --release --locked --target "$TARGET" -p mantra-tui
@@ -106,8 +113,46 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Cross-compiled on the same paid runner. Rosetta does not reproduce an Intel Mac's results to
+  # the last digit, so the checks run on a real one, which takes minutes and costs nothing.
+  build-intel-mac:
+    needs: version
+    name: build mantra-darwin-x64
+    strategy:
+      matrix:
+        include:
+          - { asset: mantra-darwin-x64, os: blacksmith-6vcpu-macos-15, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    steps: *build-steps
+
+  check-intel-mac:
+    needs: [version, build-intel-mac]
+    name: check mantra-darwin-x64 on an Intel Mac
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mantra-darwin-x64
+          path: dist
+      - name: Check the binary that will be distributed
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          chmod +x dist/mantra-darwin-x64
+          bash .github/scripts/release_checks.sh dist/mantra-darwin-x64 "$VERSION"
+
   publish:
-    needs: [version, build]
+    needs: [version, build, build-intel-mac, check-intel-mac]
     runs-on: ubuntu-24.04
     environment: release
     permissions:
