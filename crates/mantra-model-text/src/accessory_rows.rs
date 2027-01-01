@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use crate::forms::Form;
-use crate::spellings::{occasion_rule, rows, Lines};
-use crate::vocabulary::Accessory;
+use crate::spellings::{occasion_rule, processed_rows, rows, Lines};
+use crate::vocabulary::{Accessory, Heading};
 
 /// What is held at its declared value.
 const HELD: Lines = &[
@@ -54,8 +54,83 @@ const PRIOR: Lines = &[
         r#"{"distribution": "inverse_wishart"}"#,
     ),
     ("Distribution = flat", r#"{"distribution": "flat"}"#),
+    (
+        "Distribution = Dirichlet",
+        r#"{"distribution": "dirichlet"}"#,
+    ),
+    (
+        "Distribution = ordered normal",
+        r#"{"distribution": "ordered_normal"}"#,
+    ),
+    (
+        "Distribution = latent loadings",
+        r#"{"distribution": "latent_loadings"}"#,
+    ),
+    (
+        "Distribution = network roughness",
+        r#"{"distribution": "network_roughness"}"#,
+    ),
+    (
+        "Distribution = regularized horseshoe",
+        r#"{"distribution": "regularized_horseshoe"}"#,
+    ),
+    (
+        "Distribution = Bayesian group LASSO",
+        r#"{"distribution": "bayesian_group_lasso"}"#,
+    ),
+    ("Concentration = {c:amounts}", r#"{"concentration": "{c}"}"#),
+    ("Network = {id:name}", r#"{"network": "{id}"}"#),
+    ("Output = {id:name}", r#"{"output": "{id}"}"#),
+    (
+        "Line = {input:name} from {from:number} to {to:number}, {n:integer} points, at {at:amounts}",
+        r#"{"lines": [{"input": "{input}", "from": "{from}", "to": "{to}", "points": "{n}", "at": "{at}"}]}"#,
+    ),
+    (
+        "Line = {input:name} from {from:number} to {to:number}, {n:integer} points",
+        r#"{"lines": [{"input": "{input}", "from": "{from}", "to": "{to}", "points": "{n}"}]}"#,
+    ),
+    ("Tau = {x:number}", r#"{"tau": "{x}"}"#),
+    ("Weight SD = {x:number}", r#"{"weight_sd": "{x}"}"#),
+    (
+        "Group {id:name} weight = {w:number}",
+        r#"{"groups": [{"id*": "{id}", "weight": "{w}"}]}"#,
+    ),
+    (
+        "Group {id:name} = {ids:names}",
+        r#"{"groups": [{"id*": "{id}", "parameters": "{ids}"}]}"#,
+    ),
+    ("Units = {u:amounts}", r#"{"units": "{u}"}"#),
+    (
+        "Global = {law:phrase/ScaleDistribution}",
+        r#"{"global": "{law}"}"#,
+    ),
+    (
+        "Local = {law:phrase/ScaleDistribution}",
+        r#"{"local": "{law}"}"#,
+    ),
+    (
+        "Slab = Student t, degrees of freedom {n:number}, scale {s:number}",
+        r#"{"slab": {"kind": "student_t", "df": "{n}", "scale": "{s}"}}"#,
+    ),
+    (
+        "Slab = fixed {s:number}",
+        r#"{"slab": {"kind": "fixed", "scale": "{s}"}}"#,
+    ),
+    (
+        "Rate squared = gamma, shape {a:number}, rate {r:number}",
+        r#"{"rate": {"kind": "gamma", "shape": "{a}", "rate": "{r}"}}"#,
+    ),
+    (
+        "Rate = fixed {x:number}",
+        r#"{"rate": {"kind": "fixed", "lambda": "{x}"}}"#,
+    ),
+    (
+        "Rate = {law:phrase/ScaleDistribution}",
+        r#"{"rate": {"kind": "prior", "distribution": "{law}"}}"#,
+    ),
     ("Mean = {x:numbers}", r#"{"mean": "{x}"}"#),
     ("SD = {x:number}", r#"{"sd": "{x}"}"#),
+    ("SD = {x:numbers}", r#"{"sd": "{x}"}"#),
     ("Variance = {x:number}", r#"{"variance": "{x}"}"#),
     ("Precision = {x:number}", r#"{"precision": "{x}"}"#),
     ("Precision = {m:matrix}", r#"{"precision": "{m}"}"#),
@@ -86,7 +161,14 @@ const PRIOR: Lines = &[
         "Support = truncate to parameter domain",
         r#"{"support": "truncate_to_parameter_domain"}"#,
     ),
+    // Of the whole prior, which `mantra prior from-fit` and `mantra prior policy` write.
+    ("Description = {t:text}", r#"{"description": "{t}"}"#),
+    ("Provenance = {v:json}", r#"{"provenance": "{v}"}"#),
+    ("Policy = {v:json}", r#"{"policy": "{v}"}"#),
 ];
+
+/// The files a fit and a recipe read, by their paths from the document.
+const DATA: Lines = &[("Events = {path:text}", r#"{"events": "{path}"}"#)];
 
 const LUMPED: Lines = &[
     (
@@ -132,7 +214,18 @@ const NETWORK: Lines = &[
     ),
 ];
 
-const EXPAND: Lines = &[("Source = {path:text}", r#"{"source": "{path}"}"#)];
+const EXPAND: Lines = &[
+    ("Source = {path:text}", r#"{"source": "{path}"}"#),
+    ("Base = {id:model}", r#"{"base": "{id}"}"#),
+    (
+        "Call {module:name} as {id:name} | Changes = {ids:names}",
+        r#"{"calls": [{"namespace*": "{id}", "changes": "{ids}"}]}"#,
+    ),
+    (
+        "Call {module:name} as {id:name} | {argument:name} = {v:argument}",
+        r#"{"calls": [{"namespace*": "{id}", "arguments": {"{argument}": "{v}"}}]}"#,
+    ),
+];
 
 /// The rows of a FREM construction after those of its continuous covariates ([`covariates`]).
 const FREM: Lines = &[
@@ -167,6 +260,7 @@ const FREM: Lines = &[
         "Minimum cell subjects = {n:integer}",
         r#"{"minimum_cell_subjects": "{n}"}"#,
     ),
+    ("Events = {path:text}", r#"{"events": "{path}"}"#),
 ];
 
 /// `Covariate WT = log, reference 70 [kg], effect NAME, mean NAME`, the unit and the names each
@@ -194,6 +288,67 @@ fn covariates() -> Vec<Form> {
     out
 }
 
+/// Which models a composition puts together, and how.
+const COMPOSITION: Lines = &[
+    ("Version = v1alpha1", r#"{"version": "v1alpha1"}"#),
+    ("Version = v1alpha2", r#"{"version": "v1alpha2"}"#),
+    (
+        "Model {child:name} = {path:text}",
+        r#"{"children": [{"namespace": "{child}", "source": "{path}"}]}"#,
+    ),
+    (
+        "Hash {child:name} = {hash:text}",
+        r#"{"hashes": [{"namespace": "{child}", "semantic_hash": "{hash}"}]}"#,
+    ),
+    (
+        "Dose into {child:name}",
+        r#"{"dosing": {"child": "{child}"}}"#,
+    ),
+    (
+        "Shared parameter {id:name} = {members:members} at {value:number}",
+        r#"{"shared_parameters": [{"id": "{id}", "members": "{members}", "value": "{value}"}]}"#,
+    ),
+    (
+        "Joint variability = {children:names}",
+        r#"{"joint_blocks": [{"children": "{children}"}]}"#,
+    ),
+    (
+        "Connect {from:port} -> {to:port} times {scale:number} {unit:unit}",
+        r#"{"links": [{"from": "{from}", "to": "{to}", "scale": {"value": "{scale}", "unit": "{unit}"}}]}"#,
+    ),
+    (
+        "Connect {from:port} -> {to:port} converting {a:unit} to {b:unit}",
+        r#"{"links": [{"from": "{from}", "to": "{to}", "conversion": {"from": "{a}", "to": "{b}"}}]}"#,
+    ),
+    (
+        "Connect {from:port} -> {to:port}",
+        r#"{"links": [{"from": "{from}", "to": "{to}", "scale": null, "conversion": null}]}"#,
+    ),
+];
+
+/// A summary of one child's output. Its metrics, windows and regimens are a processed value's.
+fn exposure() -> Vec<Form> {
+    let mut out = vec![
+        Form::row("Source = {from:port}", r#"{"from": "{from}"}"#),
+        Form::row("Estimand = {e:word/SourceEstimand}", r#"{"source": "{e}"}"#),
+        Form::row(
+            "Metric = cumulative integral",
+            r#"{"metric": {"kind": "cumulative_integral"}}"#,
+        ),
+    ];
+    out.extend(processed_rows());
+    out.extend([
+        Form::row("Metric = {m:any/MetricKind}", r#"{"metric": "{m}"}"#),
+        Form::row("Window = {w:any/ProcessedWindow}", r#"{"window": "{w}"}"#),
+        Form::row(
+            "Available = {a:any/Availability}",
+            r#"{"availability": "{a}"}"#,
+        ),
+        Form::row("Unit = {unit:code}", r#"{"unit": "{unit}"}"#),
+    ]);
+    out
+}
+
 /// The rows of a `Build`: which model, and one row for each request and recipe.
 fn build() -> Vec<Form> {
     let mut out = vec![Form::row("Model = {id:name}", r#"{"model": "{id}"}"#)];
@@ -216,7 +371,8 @@ fn build() -> Vec<Form> {
                 &format!(r#"{name}, "generated": true"#),
             );
         }
-        if !a.is_recipe() {
+        // A set of settings lies over the common ones, so nothing is inherited to replace.
+        if !a.is_recipe() && a != Accessory::FitSettings {
             row(
                 "{id:name} instead of base",
                 &format!(r#"{name}, "instead": true"#),
@@ -236,10 +392,13 @@ static TABLES: LazyLock<BTreeMap<&'static str, Vec<Form>>> = LazyLock::new(|| {
     BTreeMap::from([
         (Accessory::HeldParameters.words(), rows(HELD)),
         (Accessory::PopulationPrior.words(), rows(PRIOR)),
+        (Accessory::Data.words(), rows(DATA)),
         (Accessory::AddLumped.words(), lumped),
         (Accessory::CreateNetwork.words(), rows(NETWORK)),
         (Accessory::ExpandModel.words(), rows(EXPAND)),
         (Accessory::ConstructFrem.words(), frem),
+        (Heading::Composition.words(), rows(COMPOSITION)),
+        (Heading::Exposure.words(), exposure()),
         ("Build", build()),
     ])
 });
@@ -266,11 +425,20 @@ mod tests {
         for (table, forms) in TABLES.iter() {
             for (at, form) in forms.iter().enumerate() {
                 let line = sample(form);
-                let value = line.value.clone().expect("a value");
-                let text = format!("{}\n{value}", line.key);
-                let key = Range::new(0, line.key.len());
-                let whole = Range::new(key.end + 1, text.len());
-                match read_row(forms, &text, None, key, Some(whole), &names) {
+                let mut text = String::new();
+                let mut part = |of: &Option<String>| {
+                    of.as_ref().map(|of| {
+                        let start = text.len();
+                        text.push_str(of);
+                        let range = Range::new(start, text.len());
+                        text.push('\n');
+                        range
+                    })
+                };
+                let header = part(&line.header);
+                let key = part(&Some(line.key)).expect("a key");
+                let whole = part(&line.value);
+                match read_row(forms, &text, header, key, whole, &names) {
                     Read::Row(read, _) => assert!(
                         std::ptr::eq(read, form),
                         "{table}: line {at}, `{text}`, is read by another line"

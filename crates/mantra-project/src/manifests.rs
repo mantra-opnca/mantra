@@ -129,9 +129,18 @@ pub struct ModelRevision {
     /// A free note. Organizational labels are refs, not here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// The build of a `.mantra` document that gave this model here (issue #503).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub built: Option<crate::built::BuildOrigin>,
 }
 
 impl ModelRevision {
+    /// The store objects it names beside the model itself.
+    pub fn objects(&self) -> Vec<&Digest> {
+        let built = self.built.iter().flat_map(|built| built.objects());
+        self.derivation.objects().into_iter().chain(built).collect()
+    }
+
     pub fn computed_id(&self) -> Result<String, String> {
         content_id(IdKind::Revision, self)
     }

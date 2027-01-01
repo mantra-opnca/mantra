@@ -144,8 +144,9 @@ Analysis requests and research capabilities:
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
 - **Models as text** (#503, `docs/model-text.md`, `mantra dsl`): `.mantra` documents to and
-  from an ordinary package, checked with source ranges; an undeclared name is an error, an export is read back or refused;
-  `Build` sections select held parameters, a prior and recipes, by name or a declared default, never by order.
+  from an ordinary package, a build, a fit or a run's bundle; an undeclared name is an error, an export is read back or
+  refused; `Build` sections select requests, recipes and settings by name or a declared default, never by order; a new
+  request, operation or command needs a place in `dsl_coverage.rs`.
 - **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
   request expanded into an ordinary binding; states by one table; conformance never evaluated.
 - **A diagnostics report for every model** (#512, `validation/diagnostics/README.md`): what a model does

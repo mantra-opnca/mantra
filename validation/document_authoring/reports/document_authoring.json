@@ -2930,6 +2930,7 @@
         "context": [],
         "consumers": [
           "fit --trust-region-bounds",
+          "dsl fit --trust-region-bounds",
           "model coordinates --trust-region-bounds"
         ],
         "fields": 21,
@@ -2973,7 +2974,8 @@
         ],
         "context": [],
         "consumers": [
-          "fit --group-lasso-request"
+          "fit --group-lasso-request",
+          "dsl fit --group-lasso-request"
         ],
         "fields": 7,
         "described_fields": 3
@@ -3292,8 +3294,8 @@
           "qsp simulate --metrics",
           "qsp sensitivity --metrics"
         ],
-        "fields": 333,
-        "described_fields": 298
+        "fields": 337,
+        "described_fields": 302
       },
       {
         "key": "derived-metric-report",
@@ -3305,8 +3307,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 568,
-        "described_fields": 424
+        "fields": 584,
+        "described_fields": 437
       },
       {
         "key": "model-event-trace",
@@ -3318,8 +3320,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 73,
-        "described_fields": 31
+        "fields": 74,
+        "described_fields": 32
       },
       {
         "key": "simulation-draws",
@@ -3347,7 +3349,8 @@
         "context": [],
         "consumers": [
           "outputs --request",
-          "fit --output-trace-request"
+          "fit --output-trace-request",
+          "dsl fit --output-trace-request"
         ],
         "fields": 116,
         "described_fields": 58
@@ -3377,8 +3380,8 @@
         "consumers": [
           "design --request"
         ],
-        "fields": 541,
-        "described_fields": 449
+        "fields": 544,
+        "described_fields": 452
       },
       {
         "key": "decision-report",
@@ -3390,8 +3393,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 880,
-        "described_fields": 584
+        "fields": 883,
+        "described_fields": 587
       },
       {
         "key": "decision-sensitivity-report",
@@ -3420,8 +3423,8 @@
           "qsp profile --exploration",
           "qsp sensitivity --exploration"
         ],
-        "fields": 462,
-        "described_fields": 363
+        "fields": 466,
+        "described_fields": 367
       },
       {
         "key": "surface-exploration-report",
@@ -3491,6 +3494,7 @@
         ],
         "consumers": [
           "fit --population-prior",
+          "dsl export --population-prior",
           "prior check --request",
           "prior predictive --request",
           "prior policy --base"
@@ -3536,8 +3540,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 119,
-        "described_fields": 58
+        "fields": 136,
+        "described_fields": 67
       },
       {
         "key": "posterior-predictive",
@@ -3549,8 +3553,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 131,
-        "described_fields": 62
+        "fields": 148,
+        "described_fields": 71
       },
       {
         "key": "global-search-request",
@@ -3563,6 +3567,7 @@
         "context": [],
         "consumers": [
           "fit --search-request",
+          "dsl fit --search-request",
           "model coordinates --search-request"
         ],
         "fields": 154,
@@ -3606,8 +3611,8 @@
         "consumers": [
           "explore-sensitivity --request"
         ],
-        "fields": 466,
-        "described_fields": 363
+        "fields": 470,
+        "described_fields": 367
       },
       {
         "key": "local-sensitivity-report",
@@ -3647,8 +3652,8 @@
         "consumers": [
           "design-sampling --request"
         ],
-        "fields": 827,
-        "described_fields": 599
+        "fields": 832,
+        "described_fields": 604
       },
       {
         "key": "experimental-design-report",
@@ -3660,8 +3665,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1305,
-        "described_fields": 739
+        "fields": 1309,
+        "described_fields": 743
       },
       {
         "key": "design-comparison-certificate",
@@ -3688,8 +3693,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 110,
-        "described_fields": 53
+        "fields": 127,
+        "described_fields": 62
       },
       {
         "key": "parameter-uncertainty-request",
@@ -3702,7 +3707,8 @@
         "context": [],
         "consumers": [
           "uncertainty --request",
-          "fit --uncertainty-request"
+          "fit --uncertainty-request",
+          "dsl fit --uncertainty-request"
         ],
         "fields": 32,
         "described_fields": 11
@@ -3819,7 +3825,8 @@
         "context": [],
         "consumers": [
           "uncertainty --request",
-          "fit --uncertainty-request"
+          "fit --uncertainty-request",
+          "dsl fit --uncertainty-request"
         ],
         "fields": 25,
         "described_fields": 10
@@ -3847,8 +3854,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 131,
-        "described_fields": 53
+        "fields": 148,
+        "described_fields": 62
       },
       {
         "key": "group-parameter-uncertainty-request",
@@ -3861,7 +3868,8 @@
         "context": [],
         "consumers": [
           "uncertainty --request",
-          "fit --uncertainty-request"
+          "fit --uncertainty-request",
+          "dsl fit --uncertainty-request"
         ],
         "fields": 26,
         "described_fields": 11
@@ -3890,7 +3898,8 @@
         "context": [],
         "consumers": [
           "uncertainty --request",
-          "fit --uncertainty-request"
+          "fit --uncertainty-request",
+          "dsl fit --uncertainty-request"
         ],
         "fields": 26,
         "described_fields": 11
@@ -4015,8 +4024,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 613,
-        "described_fields": 229
+        "fields": 614,
+        "described_fields": 230
       },
       {
         "key": "state-decoding-report",
@@ -4093,8 +4102,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1357,
-        "described_fields": 680
+        "fields": 1374,
+        "described_fields": 691
       },
       {
         "key": "data-artifact",
@@ -4456,8 +4465,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 128,
-        "described_fields": 60
+        "fields": 144,
+        "described_fields": 69
       },
       {
         "key": "covariate-screening-report",
@@ -4547,8 +4556,21 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 39,
-        "described_fields": 22
+        "fields": 47,
+        "described_fields": 25
+      },
+      {
+        "key": "registered-build",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 9,
+        "described_fields": 6
       },
       {
         "key": "lineage",
@@ -4560,8 +4582,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 43,
-        "described_fields": 14
+        "fields": 61,
+        "described_fields": 26
       },
       {
         "key": "project-gc",
@@ -5208,7 +5230,8 @@
         ],
         "context": [],
         "consumers": [
-          "fit --stage-request"
+          "fit --stage-request",
+          "dsl fit --stage-request"
         ],
         "fields": 11,
         "described_fields": 7
@@ -5463,6 +5486,212 @@
         "described_fields": 5
       },
       {
+        "key": "louis-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "information --louis-request"
+        ],
+        "fields": 10,
+        "described_fields": 9
+      },
+      {
+        "key": "fisher-rao-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --fisher-rao-request",
+          "dsl fit --fisher-rao-request"
+        ],
+        "fields": 12,
+        "described_fields": 8
+      },
+      {
+        "key": "iterative-two-stage-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --its-request",
+          "dsl fit --its-request"
+        ],
+        "fields": 4,
+        "described_fields": 4
+      },
+      {
+        "key": "saem-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --saem-request",
+          "dsl fit --saem-request"
+        ],
+        "fields": 20,
+        "described_fields": 20
+      },
+      {
+        "key": "importance-sampling-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --importance-request",
+          "dsl fit --importance-request"
+        ],
+        "fields": 14,
+        "described_fields": 11
+      },
+      {
+        "key": "importance-em-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --importance-em-request",
+          "dsl fit --importance-em-request"
+        ],
+        "fields": 37,
+        "described_fields": 31
+      },
+      {
+        "key": "variational-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --variational-request",
+          "dsl fit --variational-request"
+        ],
+        "fields": 82,
+        "described_fields": 64
+      },
+      {
+        "key": "posterior-sampling-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --sampling-request",
+          "dsl fit --sampling-request"
+        ],
+        "fields": 34,
+        "described_fields": 28
+      },
+      {
+        "key": "support-distribution-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --support-request",
+          "dsl fit --support-request"
+        ],
+        "fields": 29,
+        "described_fields": 24
+      },
+      {
+        "key": "model-text-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 48,
+        "described_fields": 23
+      },
+      {
+        "key": "model-text-build",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 1362,
+        "described_fields": 677
+      },
+      {
+        "key": "model-text-expansion",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 22,
+        "described_fields": 8
+      },
+      {
+        "key": "model-text-association",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 14,
+        "described_fields": 8
+      },
+      {
+        "key": "extension-lock",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 8,
+        "described_fields": 3
+      },
+      {
         "key": "document-check",
         "role": "output",
         "authoring": "read_only",
@@ -5592,86 +5821,86 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 278,
-        "entries": 278
+        "nodes": 293,
+        "entries": 293
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 284,
-        "entries": 284
+        "nodes": 299,
+        "entries": 299
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 15265,
-        "entries": 278
+        "nodes": 15840,
+        "entries": 293
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 284,
-        "entries": 284
+        "nodes": 299,
+        "entries": 299
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 13045,
-        "entries": 277
+        "nodes": 13555,
+        "entries": 291
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 3122,
-        "entries": 196
+        "nodes": 3226,
+        "entries": 203
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 12607,
-        "entries": 282
+        "nodes": 13071,
+        "entries": 295
       },
       {
         "keyword": "default",
         "supported": true,
-        "nodes": 1628,
-        "entries": 122
+        "nodes": 1699,
+        "entries": 131
       },
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 32562,
-        "entries": 284
+        "nodes": 33702,
+        "entries": 299
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 1194,
-        "entries": 192
+        "nodes": 1227,
+        "entries": 197
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 12727,
-        "entries": 259
+        "nodes": 13029,
+        "entries": 271
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 8402,
-        "entries": 220
+        "nodes": 8588,
+        "entries": 230
       },
       {
         "keyword": "format:int32",
         "supported": true,
-        "nodes": 60,
-        "entries": 39
+        "nodes": 61,
+        "entries": 40
       },
       {
         "keyword": "format:int64",
         "supported": true,
-        "nodes": 25,
-        "entries": 13
+        "nodes": 28,
+        "entries": 15
       },
       {
         "keyword": "format:int8",
@@ -5682,8 +5911,8 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 3407,
-        "entries": 203
+        "nodes": 3499,
+        "entries": 215
       },
       {
         "keyword": "format:uint16",
@@ -5694,56 +5923,56 @@
       {
         "keyword": "format:uint32",
         "supported": true,
-        "nodes": 193,
-        "entries": 62
+        "nodes": 200,
+        "entries": 63
       },
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 604,
-        "entries": 132
+        "nodes": 616,
+        "entries": 141
       },
       {
         "keyword": "format:uint8",
         "supported": true,
-        "nodes": 25,
-        "entries": 18
+        "nodes": 26,
+        "entries": 19
       },
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 6009,
-        "entries": 269
+        "nodes": 6203,
+        "entries": 277
       },
       {
         "keyword": "maxItems",
         "supported": true,
-        "nodes": 245,
-        "entries": 78
+        "nodes": 248,
+        "entries": 80
       },
       {
         "keyword": "maximum",
         "supported": true,
-        "nodes": 36,
-        "entries": 22
+        "nodes": 37,
+        "entries": 23
       },
       {
         "keyword": "minItems",
         "supported": true,
-        "nodes": 245,
-        "entries": 78
+        "nodes": 248,
+        "entries": 80
       },
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 4240,
-        "entries": 238
+        "nodes": 4352,
+        "entries": 250
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 3166,
-        "entries": 242
+        "nodes": 3287,
+        "entries": 251
       },
       {
         "keyword": "patternProperties",
@@ -5754,32 +5983,32 @@
       {
         "keyword": "prefixItems",
         "supported": true,
-        "nodes": 67,
-        "entries": 27
+        "nodes": 69,
+        "entries": 29
       },
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 13667,
-        "entries": 284
+        "nodes": 14192,
+        "entries": 299
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 13297,
-        "entries": 284
+        "nodes": 13803,
+        "entries": 299
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 315,
-        "entries": 284
+        "nodes": 330,
+        "entries": 299
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 62217,
-        "entries": 284
+        "nodes": 64320,
+        "entries": 299
       },
       {
         "keyword": "unevaluatedProperties",

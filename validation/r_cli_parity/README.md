@@ -29,7 +29,7 @@ translation, in-process execution, input documents passed as R objects, and bund
 - every subcommand but `schema`, which writes the repository's JSON schemas, the interactive
   `ui`, and the `project` commands that write a store (issue #288: `init`, `add-model`,
   `add-data`, `new-step`, `submit`, `record-attempt`, `materialize`; issue #274's worked example:
-  `transform`, `compose`, `transfer`), each of which records an occurrence id and a time, so two
+  `transform`, `compose`, `transfer`; issue #503: `add-build`), each of which records an occurrence id and a time, so two
   calls never write the same bytes; their R and CLI agreement is the round trip in the package's
   `test-project.R`, a CLI-built project reopened in R and the reverse. The `project` commands that
   only read a store (`ls`, `show`, `verify`, `runs`, `lineage`, `stale`, and `extract`, which
@@ -66,7 +66,8 @@ those paths, `model` and `output`, differ by construction and are masked the sam
 package itself is compared byte for byte. `mantra commands` names its build (issue #465), whose
 `features` differ because the binary links the kernel compiler and the R library does not; the
 commit is compared. The R library is also built without `mantra dsl` (issue #503), so those commands
-are taken out of the binary's listing before the two are compared, and the case names them; `surface`,
+and the two arguments by which `fit` keeps a document's build (`--build-record`, `--keep-source`) are
+taken out of the binary's listing before the two are compared, and the case names them; `surface`,
 the digest of that listing, is masked with `features`. The table names every masked key, and
 `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock time, a model case's two
 path keys or those two.
@@ -89,15 +90,15 @@ written once and committed as inputs:
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 264 / 264 |
-| CLI subcommands covered (all but `schema`) | 216 / 216 |
-| Run bundles compared | 21 |
-| Cases with keys masked | `document-new`, `document-open`, `document-set`, `document-set-string`, `document-unset`, `document-choose`, `document-insert`, `document-remove`, `document-move`, `document-import`, `document-apply`, `document-status`, `document-export`, `document-migrate`, `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-structural`, `model-set-correlation`, `model-set-residual-error`, `model-add-covariate-effect`, `model-add-covariate-term`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-hidden-chain`, `model-remove-hidden-chain`, `model-add-reaction`, `model-remove-reaction`, `model-derive-derivatives`, `model-add-model-event`, `model-remove-model-event`, `model-add-model-event-register`, `model-remove-model-event-register`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-add-network`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-add-output`, `model-remove-output`, `model-add-input`, `model-remove-input`, `model-set-block-structure`, `model-set-imputation`, `model-set-level`, `model-add-occasion-effect`, `model-rename`, `postre-bank`, `model-add-assignment`, `model-remove-assignment`, `frem-construct`, `design-sampling`, `benchmark-fit`, `propose-effect-folds`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot frames`, `plot render html`, `plot render` |
+| Cases identical | 297 / 297 |
+| CLI subcommands covered (all but `schema`) | 241 / 241 |
+| Run bundles compared | 23 |
+| Cases with keys masked | `document-new`, `document-open`, `document-set`, `document-set-string`, `document-unset`, `document-choose`, `document-insert`, `document-remove`, `document-move`, `document-import`, `document-apply`, `document-status`, `document-export`, `document-migrate`, `model-new`, `model-apply`, `model-apply-network`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-structural`, `model-set-correlation`, `model-set-residual-error`, `model-add-covariate-effect`, `model-add-covariate-term`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-hidden-chain`, `model-remove-hidden-chain`, `model-add-reaction`, `model-remove-reaction`, `model-derive-derivatives`, `model-add-model-event`, `model-remove-model-event`, `model-add-model-event-register`, `model-remove-model-event-register`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-add-network`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-add-output`, `model-remove-output`, `model-add-input`, `model-remove-input`, `model-set-block-structure`, `model-set-imputation`, `model-set-level`, `model-add-occasion-effect`, `model-add-iov-lumped`, `model-rename`, `postre-bank`, `model-add-assignment`, `model-remove-assignment`, `frem-construct`, `design-sampling`, `benchmark-fit`, `propose-effect-folds`, `fit (first-order recovery)`, `fit-pipeline`, `fit (variational)`, `fit (amortized variational)`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot frames`, `plot render html`, `plot render`, `commands` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `de174fbf9b14aa9bac4dbb221ec42912a2ceb276` |
-| `bindings/r` revision | `8d5a0d6ac9b342a58949844e09e9a6230a47c6a6` |
+| MANTRA revision | `f0bf96959c9da083f8095bdb54b5b290355c7f01` |
+| `bindings/r` revision | `ae2305451ce4d1ba2e63bf67e506ff6e68066ff4` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -106,6 +107,8 @@ written once and committed as inputs:
 | Case | Command | Report | Other files written | Run bundle | Masked keys |
 |---|---|---|---|---|---|
 | bind-data | `bind-data` | identical | 1 / 1 identical | — | — |
+| bind-data-adppk | `bind-data` | identical | 4 / 4 identical | — | — |
+| generate-events | `generate-events` | identical | 1 / 1 identical | — | — |
 | validate-data | `validate-data` | identical | — | — | — |
 | document-schemas | `document schemas` | identical | — | — | — |
 | document-schemas-json | `document schemas` | identical | — | — | — |
@@ -134,6 +137,7 @@ written once and committed as inputs:
 | model-kinds | `model kinds` | identical | — | — | — |
 | model-templates | `model templates` | identical | — | — | — |
 | model-apply | `model apply` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-apply-network | `model apply-network` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-patch | `model patch` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-add-parameter | `model add-parameter` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-set-parameter | `model set-parameter` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
@@ -145,6 +149,7 @@ written once and committed as inputs:
 | model-explain | `model explain` | identical | — | — | — |
 | model-explain-listing | `model explain` | identical | — | — | — |
 | model-review | `model review` | identical | — | — | — |
+| model-coordinates | `model coordinates` | identical | — | — | — |
 | model-add-structural | `model add-structural` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-set-correlation | `model set-covariance` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-set-residual-error | `model set-residual-error` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
@@ -180,7 +185,9 @@ written once and committed as inputs:
 | model-set-imputation | `model set-imputation` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-set-level | `model set-level` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-add-occasion-effect | `model add-occasion-effect` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-iov-lumped | `model add-iov-lumped` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-rename | `model rename` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-expand | `model expand` | identical | 1 / 1 identical | — | — |
 | inspect-model | `inspect-model` | identical | — | — | — |
 | compose | `compose` | identical | 1 / 1 identical | — | — |
 | compose-stage | `compose-stage` | identical | 2 / 2 identical | — | — |
@@ -194,6 +201,7 @@ written once and committed as inputs:
 | model-events | `model-events` | identical | — | — | — |
 | simulate (eta-zero template) | `simulate` | identical | — | — | — |
 | simulate (stochastic) | `simulate` | identical | — | — | — |
+| simulate (FREM experiment) | `simulate` | identical | — | — | — |
 | simulate (parameter uncertainty) | `simulate` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | screen-models (dry run) | `screen-models` | identical | — | — | — |
 | screen-models | `screen-models` | identical | — | 39 / 39 files; manifest identical; verifies: yes | — |
@@ -222,6 +230,7 @@ written once and committed as inputs:
 | discriminate-geometry | `discriminate geometry` | identical | — | — | — |
 | aggregate-check | `aggregate check` | identical | — | — | — |
 | aggregate-moments | `aggregate moments` | identical | — | — | — |
+| geometric-residuals | `geometric-residuals` | identical | — | — | — |
 | aggregate-evaluate | `aggregate evaluate` | identical | — | — | — |
 | aggregate-fit | `aggregate fit` | identical | — | — | — |
 | aggregate-simulate | `aggregate simulate` | identical | — | — | — |
@@ -238,6 +247,8 @@ written once and committed as inputs:
 | qsp-sensitivity | `qsp sensitivity` | identical | 1 / 1 identical | — | — |
 | qsp-surrogate-cohort | `qsp surrogate-cohort` | identical | 1 / 1 identical | — | — |
 | qsp-abc | `qsp abc` | identical | — | — | — |
+| qsp-posterior | `qsp posterior` | identical | 1 / 1 identical | — | — |
+| qsp-pareto | `qsp pareto` | identical | — | — | — |
 | structural-identifiability | `structural-identifiability` | identical | — | — | — |
 | model-add-assignment | `model add-assignment` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-remove-assignment | `model remove-assignment` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
@@ -245,6 +256,13 @@ written once and committed as inputs:
 | exchange-omex-export | `exchange omex-export` | identical | 2 / 2 identical | — | — |
 | reduce-trace | `reduce trace` | identical | — | — | — |
 | reduce-limit | `reduce limit` | identical | 1 / 1 identical | — | — |
+| pbpk-compile | `pbpk compile` | identical | 1 / 1 identical | — | — |
+| pbpk-audit | `pbpk audit` | identical | — | — | — |
+| pbpk-trial | `pbpk trial` | identical | — | — | — |
+| pbpk-population | `pbpk population` | identical | 1 / 1 identical | — | — |
+| pbpk-calibrate | `pbpk calibrate` | identical | — | — | — |
+| pbpk-credibility | `pbpk credibility` | identical | — | — | — |
+| spatial-refinement | `spatial-refinement` | identical | — | — | — |
 | postre-refit | `postre refit` | identical | — | — | — |
 | frem-construct | `frem construct` | identical | 1 / 1 identical | — | `package` |
 | frem-report | `frem report` | identical | — | — | — |
@@ -280,6 +298,11 @@ written once and committed as inputs:
 | identifiability (pre-fit design) | `identifiability` | identical | — | — | — |
 | identifiability (post-fit) | `identifiability` | identical | — | — | — |
 | benchmark-fit | `benchmark-fit` | identical | — | — | `finish_seconds`, `fit_seconds`, `max`, `median`, `median_attempt_seconds`, `min`, `parallel_efficiency`, `preparation_seconds`, `q1`, `q3`, `seconds`, `setup_seconds`, `speedup_vs_one_thread` |
+| average-models | `average-models` | identical | — | — | — |
+| geometric-residuals | `geometric-residuals` | identical | — | — | — |
+| mmf-check | `mmf check` | identical | — | — | — |
+| mmf-build | `mmf build` | identical | 4 / 4 identical | — | — |
+| mmf-verify | `mmf verify` | identical | — | — | — |
 | mie-be | `mie-be` | identical | — | — | — |
 | design-mie-be | `design-mie-be` | identical | — | — | — |
 | causal-er | `causal-er` | identical | — | — | — |
@@ -288,10 +311,11 @@ written once and committed as inputs:
 | propose-effect-propose | `propose-effect propose` | identical | — | — | — |
 | propose-effect-lower | `propose-effect lower` | identical | — | — | — |
 | propose-effect-refit | `propose-effect refit` | identical | — | — | — |
+| propose-effect-replay | `propose-effect replay` | identical | 1 / 1 identical | — | — |
 | uncertainty | `uncertainty` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | sir | `sir` | identical | 1 / 1 identical | — | — |
 | fit | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
-| fit (uncertainty unavailable) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| fit (uncertainty unavailable) | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
 | fit (held parameters) | `fit` | identical | — | — | — |
 | fit (saddle audit) | `fit` | identical | — | — | — |
 | fit (population search) | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
@@ -299,14 +323,20 @@ written once and committed as inputs:
 | evaluate-population (first-order) | `evaluate-population` | identical | — | — | — |
 | fit (first-order recovery) | `fit` | identical | — | 5 / 5 files; manifest identical; verifies: yes | `wall_seconds` |
 | fit-pipeline | `fit-pipeline` | identical | — | 7 / 7 files; manifest identical; verifies: yes | `total_wall_seconds`, `wall_seconds` |
+| fit (variational) | `fit` | identical | — | 5 / 5 files; manifest identical; verifies: yes | `wall_seconds` |
+| fit (amortized variational) | `fit` | identical | — | 5 / 5 files; manifest identical; verifies: yes | `wall_seconds` |
+| fit (alternating blocks) | `fit` | identical | — | — | — |
 | fit (iterative two-stage) | `fit` | identical | — | 5 / 5 files; manifest identical; verifies: yes | `wall_seconds` |
 | fit-pipeline (iterative two-stage) | `fit-pipeline` | identical | — | 7 / 7 files; manifest identical; verifies: yes | `total_wall_seconds`, `wall_seconds` |
 | fit (occasion) | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
 | fit (group, single tier) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | fit (group chain) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | fit (group and occasion) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| verify-bundle (failure report) | `verify-bundle` | identical | — | — | — |
+| evaluate-population (error) | `evaluate-population` | identical | — | — | — |
 | verify-bundle | `verify-bundle` | identical | — | — | — |
 | objective-decomposition | `objective-decomposition` | identical | — | — | — |
+| plot decision | `plot decision` | identical | — | — | — |
 | plot timeline | `plot timeline` | identical | — | — | — |
 | plot observations | `plot observations` | identical | — | — | — |
 | plot residuals | `plot residuals` | identical | — | — | — |
@@ -325,6 +355,7 @@ written once and committed as inputs:
 | plot sensitivity | `plot sensitivity` | identical | — | — | — |
 | plot simulation | `plot simulation` | identical | — | — | — |
 | plot trace | `plot trace` | identical | — | — | — |
+| plot posterior-trace | `plot posterior-trace` | identical | — | — | — |
 | plot residual-histogram | `plot residual-histogram` | identical | — | — | — |
 | plot residual-qq | `plot residual-qq` | identical | — | — | — |
 | plot forest | `plot forest` | identical | — | — | — |
@@ -354,6 +385,8 @@ written once and committed as inputs:
 | plot migrate | `plot migrate` | identical | — | — | — |
 | plot theme | `plot theme` | identical | — | — | — |
 | project ls | `project ls` | identical | — | — | — |
+| project find | `project find` | identical | — | — | — |
+| project starter-kinds | `project starter-kinds` | identical | — | — | — |
 | project show | `project show` | identical | — | — | — |
 | project artifact | `project artifact` | identical | — | — | — |
 | project verify | `project verify` | identical | — | — | — |
@@ -366,9 +399,10 @@ written once and committed as inputs:
 | job list | `job list` | identical | — | — | — |
 | job status | `job status` | identical | — | — | — |
 | optimizers | `optimizers` | identical | — | — | — |
-| commands | `commands` | identical | — | — | — |
+| commands | `commands` | identical | — | — | `features`, `surface` |
 | references | `references` | identical | — | — | — |
 | references json | `references` | identical | — | — | — |
+| update check | `update-check` | identical | — | — | — |
 <!-- cases:end -->
 
 ## Reproducing

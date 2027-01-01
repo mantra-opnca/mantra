@@ -54,7 +54,7 @@ def main():
     claim("the interactive ui command is left out", "ui" not in report["commands"] and "ui" in report.get("left_out", ["schema", "ui"]))
     stateful = {"project init", "project add-model", "project add-data", "project new-step", "project submit",
                 "project record-attempt", "project materialize", "project transform", "project compose",
-                "project transfer"}
+                "project transfer", "project add-build"}
     claim("the project commands that write a store are left out by name",
           stateful <= set(report.get("left_out", [])) and not (stateful & set(report["commands"])))
     claim("the project commands that only read a store are in the matrix",
@@ -106,6 +106,9 @@ def main():
     claim("the only commands the binary has and R lacks are those of `mantra dsl`",
           all(case["command"] == "commands" and name.split(" ")[0] == "dsl"
               for case in cases for name in case.get("binary_only_commands", [])))
+    claim("the only arguments the binary has and R lacks are the two that keep a document's build",
+          all(case["command"] == "commands" and name in ("fit --build-record", "fit --keep-source")
+              for case in cases for name in case.get("binary_only_arguments", [])))
     if failures:
         raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))
     print(f"r_cli_parity: {len(cases)} cases, all claims hold")

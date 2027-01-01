@@ -1,12 +1,10 @@
 //! Lumped-eta IOV execution (issue #183): reuses the occasion-boundary detection machinery in
 //! [`crate::occasions`] purely to determine which of a `CompiledIovLumped` declaration's
 //! `max_groups` etas is active for a given record, masking every other declared group's eta to
-//! zero and re-evaluating the individual-parameter expression once per occasion segment. This is
-//! deliberately independent of the occasion-level (kappa/Pi) execution path in
-//! [`crate::occasion_execution`] — a model with `iov_lumped` declarations compiles with
-//! `occasion_block: None`, so it never reaches that path, and this module never reaches
-//! `occasion_execution`'s heavier machinery (Pi, marginalization, the composed latent-treatment
-//! policy) either.
+//! zero and re-evaluating the individual-parameter expression once per occasion segment. The loops
+//! here run a model whose only occasion effects are lumped. One that also has an occasion-level block
+//! (issue #512) runs on the occasion-aware loops of [`crate::occasion_execution`], which take each
+//! occasion's masked plan from [`OccasionPlans`].
 //!
 //! Scope (issue #183): the one-compartment analytical kernel only (`generic_ode` support remains
 //! deferred). Round 1 landed plain forward simulation (`simulate_subject_with_iov_lumped`); round
@@ -48,6 +46,15 @@ pub fn resolve_iov_lumped_schedule(
     subject: &SubjectEvents,
 ) -> Result<SubjectOccasionSchedule> {
     let schedule = build_subject_schedule(&decl.rule, subject)?;
+    require_enough_group_effects(decl, subject, &schedule)?;
+    Ok(schedule)
+}
+
+fn require_enough_group_effects(
+    decl: &CompiledIovLumped,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+) -> Result<()> {
     if schedule.group_count() > decl.max_groups {
         return Err(MantraError::Validation(format!(
             "subject {}: iov_lumped declaration {} observed {} occasion groups, exceeding its \
@@ -59,7 +66,70 @@ truncating or pooling its later occasions",
             decl.max_groups
         )));
     }
-    Ok(schedule)
+    Ok(())
+}
+
+/// The plan each occasion of a schedule reads (issue #512), for the occasion-aware loops. A model
+/// with lumped effects beside an occasion block seeds another set of subject effects in every
+/// occasion ([`ExecutableModelPlan::for_occasion`]); any other model reads itself in all of them,
+/// and nothing is copied.
+pub(crate) struct OccasionPlans<'a> {
+    model: &'a ExecutableModelPlan,
+    /// One plan per occasion group; empty where the model reads the same in every occasion.
+    by_group: Vec<ExecutableModelPlan>,
+}
+
+impl<'a> OccasionPlans<'a> {
+    /// Refuses a subject with more occasions than a lumped declaration has effects, as
+    /// [`resolve_iov_lumped_schedule`] does: a later occasion would have no effect of its own.
+    pub(crate) fn new(
+        model: &'a ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+    ) -> Result<Self> {
+        if !model.has_lumped_effects_beside_occasions() {
+            return Ok(Self {
+                model,
+                by_group: Vec::new(),
+            });
+        }
+        for decl in &model.iov_lumped {
+            require_enough_group_effects(decl, subject, schedule)?;
+        }
+        Ok(Self {
+            model,
+            by_group: (0..schedule.group_count().max(1))
+                .map(|group| model.for_occasion(group).into_owned())
+                .collect(),
+        })
+    }
+
+    /// The model itself, for what no occasion changes.
+    pub(crate) fn model(&self) -> &'a ExecutableModelPlan {
+        self.model
+    }
+
+    /// The plan occasion group `group` reads.
+    pub(crate) fn of(&self, group: usize) -> &ExecutableModelPlan {
+        self.by_group.get(group).unwrap_or(self.model)
+    }
+
+    /// The plan of `group` where it is not the model itself.
+    pub(crate) fn masked(&self, group: usize) -> Option<&ExecutableModelPlan> {
+        self.by_group.get(group)
+    }
+
+    /// A dose context evaluated against the plan of `group`, as that occasion's own parameters are.
+    pub(crate) fn dose_context<T: DualNumber>(
+        &self,
+        group: usize,
+        context: DoseContext<T>,
+    ) -> DoseContext<T> {
+        match self.by_group.get(group) {
+            Some(plan) => context.with_plan(std::borrow::Cow::Owned(plan.clone())),
+            None => context,
+        }
+    }
 }
 
 /// Copies `eta`, replacing every other occasion group's eta (`decl.eta_indices[g]` for `g !=
@@ -182,7 +252,7 @@ crate::simulate_subject_forward for a model without one"
     };
     let mut predictions = Vec::new();
     loop {
-        if let Some(at) = covariates.due(feed.peek_time()) {
+        if let Some(at) = covariates.due(feed.changes_due_by()) {
             propagate(&mut state, at, &rates)?;
             covariates.advance(at);
             rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
@@ -245,7 +315,14 @@ crate::simulate_subject_forward for a model without one"
                         } else {
                             vec![state.central.value()]
                         }),
-                        generator: None,
+                        generator: Some(
+                            crate::derived_metrics::probe::LinearGenerator::one_compartment(
+                                rates.k.value(),
+                                rates.ka.as_ref().map(|ka| ka.value()),
+                                rates.v.value(),
+                                state.infusion_rate.value(),
+                            ),
+                        ),
                     });
                 }
             }

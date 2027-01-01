@@ -1,0 +1,336 @@
+{
+  "$defs": {
+    "AscentRule": {
+      "additionalProperties": false,
+      "description": "The ascent rule of Caffo, Jank and Jones (2005), sections 2.1 to 2.3.",
+      "properties": {
+        "alpha": {
+          "description": "The step is accepted when `dQ - z_alpha ASE > 0` (their expression 12).",
+          "format": "double",
+          "type": "number"
+        },
+        "beta": {
+          "description": "The type-2 error rate the next iterate's starting sample is sized for (their equation 15).",
+          "format": "double",
+          "type": "number"
+        },
+        "gamma": {
+          "description": "The stage is stationary when `dQ + z_gamma ASE < tolerance` (their expression 13).",
+          "format": "double",
+          "type": "number"
+        },
+        "growth_divisor": {
+          "description": "An unresolved step appends `m / growth_divisor` draws per subject (their `k`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_draws": {
+          "description": "The largest sample per subject; a step that would need more stops the stage as\n`draw_budget`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tolerance": {
+          "description": "In nats of the population's sum.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "alpha",
+        "beta",
+        "gamma",
+        "tolerance",
+        "growth_divisor",
+        "maximum_draws"
+      ],
+      "type": "object"
+    },
+    "ConditionalMaximizationMethod": {
+      "description": "The derivatives the M-step's conditional maximization reads (issue #177). Both descend the same\nsurrogate.",
+      "enum": [
+        "trust_region",
+        "first_order"
+      ],
+      "type": "string"
+    },
+    "FailedSubjectPolicy": {
+      "description": "What the M-step does for a subject with no Gaussian at an iterate.",
+      "oneOf": [
+        {
+          "const": "refuse_iteration",
+          "description": "The iteration is refused and the stage stops at its last accepted iterate.",
+          "type": "string"
+        },
+        {
+          "const": "carry_previous",
+          "description": "The subject's last good Gaussian stands in for it, its age traced; a subject that never had\none refuses the iteration.",
+          "type": "string"
+        }
+      ]
+    },
+    "ImportanceDiagnosticsRequest": {
+      "additionalProperties": false,
+      "description": "What an evaluation reports beyond its estimate (issue #304). Off by default.",
+      "properties": {
+        "mode_probe": {
+          "default": false,
+          "description": "The estimate repeated with each subject's proposal centred at its weights' own mean.",
+          "type": "boolean"
+        },
+        "pareto_k": {
+          "default": false,
+          "description": "Each subject's Pareto `k` of its weights, against `min(1 - 1/log10 S, 0.7)`.",
+          "type": "boolean"
+        },
+        "tail_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TailProbe"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportanceSamplingPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage.",
+      "properties": {
+        "diagnostics": {
+          "$ref": "#/$defs/ImportanceDiagnosticsRequest",
+          "description": "Diagnostics beyond the estimate (issue #304); none by default."
+        },
+        "draws": {
+          "description": "Draws per subject.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum_effective_sample_size": {
+          "description": "The smallest effective sample size of a subject's weights for the estimate to be\nqualified.",
+          "format": "double",
+          "type": "number"
+        },
+        "population_updates": {
+          "description": "Population updates from the draws. Zero, an evaluation at the point given, is the only\nvalue this stage runs: importance-sampling EM is the `importance-em` optimizer.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ImportanceProposal"
+        },
+        "proposal_scale": {
+          "description": "A multiplier on the proposal's scale: one is the conditional covariance at the mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "draws",
+        "proposal",
+        "proposal_scale",
+        "minimum_effective_sample_size",
+        "population_updates"
+      ],
+      "type": "object"
+    },
+    "ProposalPolicy": {
+      "description": "Where each iterate's proposals come from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every iterate: each subject's conditional mode and the inverse of its conditional Hessian,\nfrom a production Laplace evaluation at the iterate (as NONMEM's `IMPMAP` re-centres each\niteration; the curvature here is the Laplace term's own exact factor).",
+          "properties": {
+            "kind": {
+              "const": "mode_curvature",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The previous iterate's weighted mean and covariance of each subject's draws, moved with\nthe M-step's means and re-expressed in the new factor (as NONMEM's `IMP`). A subject whose\ndraws' effective sample size fell below the floor, or whose weighted covariance has no\nCholesky factor, is refreshed from its mode, counted and named.",
+          "properties": {
+            "kind": {
+              "const": "moment_adaptation",
+              "type": "string"
+            },
+            "refresh_below_effective_sample_size": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "refresh_below_effective_sample_size"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`moment_adaptation`, with every subject refreshed from its mode every\n`mode_refresh_every` iterates.",
+          "properties": {
+            "kind": {
+              "const": "hybrid",
+              "type": "string"
+            },
+            "mode_refresh_every": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "refresh_below_effective_sample_size": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mode_refresh_every",
+            "refresh_below_effective_sample_size"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TailProbe": {
+      "additionalProperties": false,
+      "description": "The tail probe: the estimate repeated with a Student's t proposal of fewer degrees of freedom.",
+      "properties": {
+        "degrees_of_freedom": {
+          "description": "More than two, and fewer than the estimate's own proposal has where it is a Student's t.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "degrees_of_freedom"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.importance-em-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The declared rules of the stage.",
+  "properties": {
+    "ascent": {
+      "$ref": "#/$defs/AscentRule"
+    },
+    "conditional_maximization": {
+      "$ref": "#/$defs/ConditionalMaximizationMethod",
+      "description": "How those steps are taken: `trust_region` in the surrogate's exact Hessian, or\n`first_order` by limited-memory BFGS on its gradient, whose cost does not grow with the\nsquare of a network's weights (issue #177)."
+    },
+    "conditional_maximization_steps": {
+      "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "draws": {
+      "description": "Draws per subject at the first iterate.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failed_subject": {
+      "$ref": "#/$defs/FailedSubjectPolicy",
+      "description": "What the M-step does with a subject whose draws have no weight."
+    },
+    "final_evaluation": {
+      "$ref": "#/$defs/ImportanceSamplingPolicy",
+      "description": "The evaluation at the last iterate that is the stage's reported objective: the\n`importance-sampling` stage's rules, on its own streams."
+    },
+    "iterations": {
+      "description": "Accepted iterates at most; the stage stops as `budget` after them.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "proposal": {
+      "$ref": "#/$defs/ImportanceProposal"
+    },
+    "proposal_policy": {
+      "$ref": "#/$defs/ProposalPolicy"
+    },
+    "proposal_scale": {
+      "description": "A multiplier on the proposal's scale.",
+      "format": "double",
+      "type": "number"
+    },
+    "seed": {
+      "description": "The master seed of every E-step stream.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "seed",
+    "draws",
+    "proposal",
+    "proposal_scale",
+    "proposal_policy",
+    "iterations",
+    "ascent",
+    "conditional_maximization_steps",
+    "failed_subject",
+    "final_evaluation"
+  ],
+  "title": "MANTRA importance-sampling EM request",
+  "type": "object"
+}

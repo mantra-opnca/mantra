@@ -364,8 +364,8 @@ with two) emits nothing for that subject.
   occasion-level plan on the `generic_ode` occasion loop.
 - The lane passes, the recorded kernel programs (interpreted, compiled or on a device), the factored
   joint pass, the log-space rerun, the closed-form loops of an occasion- or period-level block and
-  derived metrics refuse or step aside for a plan with rules, so a native one takes the per-subject
-  loop. Issue #332 closed with these decided: a threshold, guard or state read on a closed form stays
+  the decision gradient of a derived metric refuse or step aside for a plan with rules, so a native
+  one takes the per-subject loop. Issue #332 closed with these decided: a threshold, guard or state read on a closed form stays
   on the integrator, whose trajectory decides it, and the batched paths keep stepping aside.
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
@@ -453,11 +453,20 @@ with two) emits nothing for that subject.
   beside rules. `crates/mantra-engine/tests/model_events_dose_values.rs` holds each case against
   closed forms, finite differences and the explicit table.
 
-Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped` on a
+A population mixture runs beside rules (issue #512): a subject has a schedule in each class, resolved
+at that class's values, and its marginal is the sum over the classes as it is without rules. The trace
+and a result's `model_events` list a subject once for each class it can be in, with its
+`mixture_class`, at its conditional mode in that class; a simulation draws the class first. The cells
+of a FREM model's categorical covariates are such classes, and a recorded cell is the only one listed.
+`crates/mantra-fit/tests/mixture_model_events.rs` holds the marginal, the trace, the simulation and a
+fit to two ordinary models that declare no mixture.
+
+Refused by name, each with its own test: transit dosing, `iov_lumped` on a
 `generic_ode` kernel, an individual parameter that reads the event time, a value that reads the state without `state_read`,
 and every command except
 `simulate`, `evaluate-population`, `classify`, `diagnostics`, `information`, `fit`, `fit-pipeline`,
-`uncertainty`, `model-events` and `vpc` (`MODEL_EVENT_COMMANDS`), and the leaves of `mantra qsp` (`QSP_MODEL_EVENT_COMMANDS`, #479), whose
+`uncertainty`, `model-events`, `vpc`, `outputs`, `metrics`, `explore` and `explore-sensitivity`
+(`MODEL_EVENT_COMMANDS`), and the leaves of `mantra qsp` (`QSP_MODEL_EVENT_COMMANDS`, #479), whose
 experiments are subjects of the same solve; `mantra reduce` refuses a plan with rules. `vpc` (issue #393) compares the replicates' own generated events and reads
 no dose time of the design: an uncorrected check against `x: time`; `time_after_dose`, a dose-number
 or after-dose selection, a correction and a derived-metric check are refused by name
@@ -487,6 +496,29 @@ queue from the schedule's total order. A closed-form kernel that runs its rules 
 their instants, moving ones with their derivatives, in the total order. A breakpoint and a `set`
 change no state, so a closed form makes no stop for them; the trace lists them.
 
+### Reading past the last record (issue #512)
+
+Rules run to the subject's last record or to the last time an analysis reads, whichever is later. So
+a metric's window or an output's schedule may end after the last observation, and the events due
+before that end happen. A time that is read is no record: no event ties with it, an
+observation-anchored rule does not fire at it, and the values at the records do not move. A read at
+an event's own time has the two sides every boundary has: `before` is the trajectory the event has
+not changed.
+
+`mantra metrics` cuts its trajectory at every generated instant, as at a supplied dose, and lists
+them in each metric's `certificate.discontinuities_considered`. They are the instants the solve that
+answers the reads resolved (`trajectory::generated_instants`), and every read of a refinement ends at
+the same time, so a crossing is the same in all of them. Still refused:
+
+- a decision gradient: it holds the ends of each piece fixed, and these events move with the decision;
+- `integral_to_infinity` beside a threshold, a guard or a condition, which can act at any time after
+  the window. With rules of known times it is `tail_not_certified` where one is due after the window;
+- the `periodic_convergence` burn-in: equal amounts at two cycle ends do not show that the rules'
+  memory repeats. `fixed_cycles` runs.
+
+`crates/mantra-engine/tests/model_events_native.rs` holds the metrics and both sides of every event
+to the same model given the events as supplied doses and resets, on every kernel.
+
 ## The trace and the counts in results
 
 A result of a run whose model declares rules carries `model_events` (issue #194): the counts of the
@@ -500,7 +532,9 @@ events are each draw's own (issue #512). A
 stochastic single-level `simulate` instead records what each subject's rules generated and decided in
 each replicate (`model_events`, a list by replicate and subject; issue #399), since each replicate
 draws its own random effects and so its own events: counts at one set of values would describe none
-of them. The zero-eta template `simulate` writes a bare array and carries neither (use `mantra
+of them. `outputs`, `metrics`, `explore` and `explore-sensitivity` carry no counts either: each
+reads the model at many values or at effects it declares (issue #512). The zero-eta template
+`simulate` writes a bare array and carries neither (use `mantra
 model-events`). The full trace is the command below.
 
 `mantra model-events MODEL EVENTS [--random-effects FILE] [--output FILE]` writes

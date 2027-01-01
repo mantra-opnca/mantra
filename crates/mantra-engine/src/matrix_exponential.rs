@@ -321,6 +321,11 @@ impl LinearCompartmentalSystem {
 /// The fixed and random maps a `matrix_exponential` kernel is evaluated against.
 pub(crate) type SeedMaps<T> = (BTreeMap<SemanticId, T>, BTreeMap<SemanticId, T>);
 
+/// What an occasion drive seeds this kernel's loop with: the maps, and the plan they are evaluated
+/// against where it is not the model itself (a lumped effect's transform is zero in the occasions
+/// that are not its own).
+pub(crate) type DrivenSeeds<T> = (SeedMaps<T>, Option<ExecutableModelPlan>);
+
 /// The width of a pass seeded with `fixed`.
 fn width<T: DualNumber>(fixed: &BTreeMap<SemanticId, T>) -> usize {
     fixed.values().next().map(|v| v.dimension()).unwrap_or(0)
@@ -460,7 +465,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber + 'static>(
     random: &BTreeMap<SemanticId, T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
-    occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, SeedMaps<T>>>,
+    occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, DrivenSeeds<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
     simulate_linear_system(
         model,
@@ -747,7 +752,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
     random: &BTreeMap<SemanticId, T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
-    mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, SeedMaps<T>>>,
+    mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, DrivenSeeds<T>>>,
     mut breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
     mut integral: Option<CompartmentIntegral<'_>>,
 ) -> Result<Vec<(Prediction, T)>> {
@@ -775,8 +780,9 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
         occasion.as_deref(),
     )?;
     let mut active = source.first_keys()?;
+    let mut in_force: Option<ExecutableModelPlan> = None;
     if let Some(drive) = occasion.as_mut() {
-        (fixed, random) = (drive.params)(active.0, active.1, &Default::default())?;
+        ((fixed, random), in_force) = (drive.params)(active.0, active.1, &Default::default())?;
     }
     // Every series-covariate value entered so far, kept so an occasion reseed (which rebuilds
     // `fixed` from the seeds) carries the values in force across the switch, as the integrator's
@@ -790,15 +796,18 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
         start,
         dim,
     );
-    let mut generator = system.generator(model, &fixed, &random)?;
+    let mut generator = system.generator(in_force.as_ref().unwrap_or(model), &fixed, &random)?;
     // The exponentials taken under the generator and the infusion rates in force, cleared
     // wherever either changes.
     let mut memo = crate::kernel_steps::matrix_exponential::ExponentialMemo::new();
-    let mut initial = model.initial_state_forward(&fixed, &random, dim, start)?;
+    let mut initial = in_force
+        .as_ref()
+        .unwrap_or(model)
+        .initial_state_forward(&fixed, &random, dim, start)?;
     // An equilibrated state start (issue #329, slice 3) begins at the equilibrium; a reset still
     // restores the declared state, `initial`.
     let equilibrium = match subject.start_equilibration() {
-        Some(equilibrate) => Some(model.initial_state_forward(
+        Some(equilibrate) => Some(in_force.as_ref().unwrap_or(model).initial_state_forward(
             &fixed,
             &random,
             dim,
@@ -825,7 +834,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
         // under the outgoing covariate value, the rest under the incoming one.
         while breakpoints
             .first()
-            .is_some_and(|breakpoint| breakpoint.time <= step.time.value)
+            .is_some_and(|breakpoint| breakpoint.time <= step.changes_due_by())
         {
             let at = crate::dose_events::EventTime::<T>::fixed(breakpoints[0].time);
             let elapsed = current_time.until(&at)?;
@@ -850,7 +859,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 time,
                 dim,
             );
-            generator = system.generator(model, &fixed, &random)?;
+            generator = system.generator(in_force.as_ref().unwrap_or(model), &fixed, &random)?;
             memo.clear();
         }
         let elapsed = current_time.until(&step.time)?;
@@ -873,15 +882,19 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
             // the rate matrix and baseline for the incoming one.
             active = (group, period);
             if let Some(drive) = occasion.as_mut() {
-                (fixed, random) = (drive.params)(group, period, &Default::default())?;
+                ((fixed, random), in_force) = (drive.params)(group, period, &Default::default())?;
                 fixed.extend(
                     entered
                         .iter()
                         .map(|(id, value)| (id.clone(), value.clone())),
                 );
-                generator = system.generator(model, &fixed, &random)?;
+                generator =
+                    system.generator(in_force.as_ref().unwrap_or(model), &fixed, &random)?;
                 memo.clear();
-                initial = model.initial_state_forward(&fixed, &random, dim, start)?;
+                initial = in_force
+                    .as_ref()
+                    .unwrap_or(model)
+                    .initial_state_forward(&fixed, &random, dim, start)?;
             }
         }
         let contexts = occasion.as_ref().map(|drive| &drive.contexts);
@@ -962,15 +975,30 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 let clocks = record_clocks.as_ref().map_or_else(BTreeMap::new, |clocks| {
                     clocks.at(subject, record.time, Some(record.source_row))
                 });
-                let observed =
-                    system.read(model, endpoint, &amounts, &fixed, &random, record, &clocks)?;
+                let observed = system.read(
+                    in_force.as_ref().unwrap_or(model),
+                    endpoint,
+                    &amounts,
+                    &fixed,
+                    &random,
+                    record,
+                    &clocks,
+                )?;
                 if let Some(sink) = probes.as_mut() {
                     // The linear system in force (issue #237): the read-out's coefficients are
                     // its reads of the unit states less its read of the zero state, which is the
                     // offset a read-out not linear in the state shows.
                     let read_at = |values: Vec<T>| -> Result<f64> {
                         Ok(system
-                            .read(model, endpoint, &values, &fixed, &random, record, &clocks)?
+                            .read(
+                                in_force.as_ref().unwrap_or(model),
+                                endpoint,
+                                &values,
+                                &fixed,
+                                &random,
+                                record,
+                                &clocks,
+                            )?
                             .value())
                     };
                     let zero = vec![T::constant(0.0, dim); n];
@@ -1029,7 +1057,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                     )?;
                     &at_reset
                 } else if model.initial_state_reads_time() || assignment.is_some() {
-                    at_reset = model.initial_state_forward(
+                    at_reset = in_force.as_ref().unwrap_or(model).initial_state_forward(
                         &fixed,
                         &random,
                         dim,

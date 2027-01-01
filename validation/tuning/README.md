@@ -201,7 +201,7 @@ That test also covers a rerun from pinned inputs, which is repeated here in sect
 | run records (every trial) | 24 |
 | completed full-data runs | 4 |
 | copies of it if each were a standalone bundle | 4 |
-| export: artifacts | fit_configuration, fit_estimates, parameter_uncertainty_report, parameter_uncertainty_request, population_diagnostics, population_evaluation, tuning_export, tuning_inventory, tuning_report |
+| export: artifacts | fit_configuration, fit_estimates, fit_stage_request_source, parameter_uncertainty_report, parameter_uncertainty_request, population_diagnostics, population_evaluation, tuning_export, tuning_inventory, tuning_report |
 | export: verifies with the project moved away | yes |
 <!-- storage:end -->
 

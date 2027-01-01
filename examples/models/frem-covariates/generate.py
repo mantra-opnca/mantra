@@ -2,8 +2,8 @@
 
     .venv/bin/python3 examples/models/frem-covariates/generate.py --output examples/models/frem-covariates/events.json
 
-`mantra simulate` refuses a FREM package (it would ignore the covariates' density), so the data come
-from this script, which is independent of MANTRA: Python's own `random` (Mersenne Twister, seeded)
+The data are to come from a model other than the one that is fitted, so they are drawn by this
+script, which is independent of MANTRA: Python's own `random` (Mersenne Twister, seeded)
 and the closed-form one-compartment oral solution. The generating model is the conventional one a
 FREM fit should recover:
 

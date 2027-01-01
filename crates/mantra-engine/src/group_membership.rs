@@ -220,6 +220,100 @@ impl GroupChainUnit {
     }
 }
 
+/// The group effects of one top-level unit, and where each member's own are among them (issue
+/// #512): the unit's hub holds the effects of every `(tier, group)` its members belong to once, and
+/// a member reads those of its own path, in the plan's tier order. With one tier the hub is the
+/// group's own effects and every member reads all of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnitHub {
+    /// How many coordinates the hub has.
+    pub dimension: usize,
+    /// `(offset in the hub, tier)` of every group in the hub, by offset.
+    pub groups: Vec<(usize, usize)>,
+    /// Per member, the hub coordinate of each of its `group_dimension()` group effects.
+    places: Vec<Vec<usize>>,
+}
+
+impl UnitHub {
+    /// The hub of a plan with one group tier, or with none, shared by `members` subjects.
+    pub fn single_tier(plan: &ExecutableModelPlan, members: usize) -> Self {
+        let dimension = plan.group_dimension();
+        Self {
+            dimension,
+            groups: if dimension > 0 {
+                vec![(0, 0)]
+            } else {
+                Vec::new()
+            },
+            places: vec![(0..dimension).collect(); members],
+        }
+    }
+
+    /// The hub of `unit`, for its `members` in the order its joint mode holds them.
+    pub fn of_unit(
+        plan: &ExecutableModelPlan,
+        unit: &GroupChainUnit,
+        membership: &GroupMembership,
+        members: &[&mantra_data::SubjectEvents],
+    ) -> Result<Self> {
+        let mut groups: Vec<(usize, usize)> = unit
+            .offsets
+            .iter()
+            .map(|((tier, _), offset)| (*offset, *tier))
+            .collect();
+        groups.sort_unstable();
+        let places = members
+            .iter()
+            .map(|member| {
+                let path = membership
+                    .subject_group_path
+                    .get(&member.subject)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "subject {} has no resolved group path",
+                            member.subject.0
+                        ))
+                    })?;
+                let mut places = Vec::with_capacity(plan.group_dimension());
+                for (tier, (block, label)) in plan.group_chain.iter().zip(path).enumerate() {
+                    let start = unit.offset(tier, label).ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "subject {} belongs to group '{label}', which unit '{}' does not hold",
+                            member.subject.0, unit.root_label
+                        ))
+                    })?;
+                    places.extend(start..start + block.group_effect_ids.len());
+                }
+                Ok(places)
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            dimension: unit.hub_dimension,
+            groups,
+            places,
+        })
+    }
+
+    /// The hub coordinate of each of a member's group effects.
+    pub fn places(&self, member: usize) -> &[usize] {
+        &self.places[member]
+    }
+
+    /// A member's own group effects, read from a latent vector that starts with the hub.
+    pub fn effects_of(&self, member: usize, latent: &[f64]) -> Vec<f64> {
+        self.places[member].iter().map(|at| latent[*at]).collect()
+    }
+
+    /// The tier whose group starts at `offset`.
+    pub(crate) fn tier_at(&self, offset: usize) -> usize {
+        self.groups
+            .iter()
+            .find(|(at, _)| *at == offset)
+            .expect("a hub's prior blocks start where its groups do")
+            .1
+    }
+}
+
 /// Partitions a validated (single-tree) `group_chain`'s membership into one [`GroupChainUnit`] per
 /// distinct root-tier label, each carrying the hub layout its own joint mode search needs. Requires
 /// [`require_connected_group_tree`] to have already accepted `plan` — panics (via the root-index

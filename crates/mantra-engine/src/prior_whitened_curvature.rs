@@ -490,11 +490,12 @@ pub fn group_mode_curvature(
     joint_mode_curvature(&observation.hessian, prior)
 }
 
-/// The prior-whitened curvature of a group's joint `[kappa_g; latent_1; ..; latent_m]` Hessian at
-/// `point` (one group tier above occasion-aware members): `Sigma_group`, then each member's own
-/// `Omega`, `Pi` and `Rho` blocks at that member's own widths.
+/// The prior-whitened curvature of a unit's joint `[hub; latent_1; ..; latent_m]` Hessian at
+/// `point` (group tiers above occasion-aware members): the covariance of each group of the hub, then
+/// each member's own `Omega`, `Pi` and `Rho` blocks at that member's own widths.
 pub fn group_occasion_mode_curvature(
     model: &ExecutableModelPlan,
+    hub: &crate::group_membership::UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
@@ -502,12 +503,14 @@ pub fn group_occasion_mode_curvature(
 ) -> Result<ModeCurvature> {
     let observation = crate::group_occasion_execution::group_occasion_joint_observation_carrier(
         model,
+        hub,
         members,
         schedules,
         point,
         generic_ode_solver,
     )?;
-    let prior = crate::group_occasion_execution::group_occasion_prior_blocks(model, schedules)?;
+    let prior =
+        crate::group_occasion_execution::group_occasion_prior_blocks(model, hub, schedules)?;
     joint_mode_curvature(&observation.hessian, prior)
 }
 

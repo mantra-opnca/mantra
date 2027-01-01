@@ -1011,11 +1011,11 @@
    "seconds": 4792.0
   },
   "frem-recovery": {
-   "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
+   "head": "67a296ffd51e72096b4201f40f3d4441479a6f43",
    "reports": [
     "validation/frem/reports/recovery.json"
    ],
-   "seconds": 244.3
+   "seconds": 154.1
   },
   "generate-hidden-markov-grid": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
@@ -2166,11 +2166,11 @@
    "seconds": 28.4
   },
   "r-cli-parity": {
-   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "head": "f0bf96959c9da083f8095bdb54b5b290355c7f01",
    "reports": [
     "validation/r_cli_parity/reports/r_cli_parity.json"
    ],
-   "seconds": 114.4
+   "seconds": 1509.4
   },
   "remote-slurm": {
    "head": "32d0b90f88e8606fb6ee34dd9817240c2604eafb",
@@ -2233,11 +2233,11 @@
    "seconds": 1230.4
   },
   "segmented-iov-critical-care": {
-   "head": "c4a632bcd8d6244384462e565b0c889b4549b508",
+   "head": "67a296ffd51e72096b4201f40f3d4441479a6f43",
    "reports": [
     "validation/segmented_iov/reports/critical_care.json"
    ],
-   "seconds": 54.9
+   "seconds": 1201.0
   },
   "segmented-iov-full": {
    "head": "f430b320ec2b3dffd75bccacc33f2f177d6fdbb1",

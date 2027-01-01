@@ -29,6 +29,7 @@ use crate::carrier::{
 };
 use crate::dose_events;
 use crate::initial_state;
+use crate::iov_lumped::OccasionPlans;
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{
     kappa_slot_map, period_slot_map_with_group, DoseContexts, OccasionFeed,
@@ -321,6 +322,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
             // Renamed to avoid shadowing `seed`'s own `group: usize` (occasion-group index)
             // parameter below.
             let group_vector = group;
+            let plans = OccasionPlans::new(model, subject, schedule)?;
             let mut feed = OccasionFeed::<ForwardValue>::new(model, &stream, subject, schedule)?;
             if let Some(period_schedule) = period_schedule {
                 feed = feed.with_period_schedule(subject, period_schedule)?;
@@ -331,13 +333,16 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                 if !model.resolves_doses_at_execution() {
                     return Ok(None);
                 }
-                let (fixed, random) = model.seeds_with_latents_value(
+                let (fixed, random) = plans.of(group).seeds_with_latents_value(
                     eta,
                     group_kappa(group),
                     group_period_kappa(period),
                     group_vector,
                 )?;
-                Ok(Some(dose_events::DoseContext::new(fixed, random, 0)))
+                Ok(Some(plans.dose_context(
+                    group,
+                    dose_events::DoseContext::new(fixed, random, 0),
+                )))
             })?;
             let mut active_group = feed.first_group()?;
             let mut active_period_group = feed.first_period_group()?;
@@ -347,7 +352,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                         covariates: &CovariateTrack|
              -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
                 let individual = covariates
-                    .plan(model)?
+                    .plan(plans.of(group))?
                     .individual_values_with_kappa_and_period_and_group(
                         eta,
                         group_kappa(group),
@@ -367,13 +372,15 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
             )?);
             // A baseline is (re)evaluated with the *active* group's kappa: here for the first
             // record's group, and again at every reset below (issue #105).
-            let initial = model.initial_state_with_kappa_and_period_and_group_value(
-                eta,
-                group_kappa(active_group),
-                group_period_kappa(active_period_group),
-                group_vector,
-                subject.state_start(),
-            )?;
+            let initial = plans
+                .of(active_group)
+                .initial_state_with_kappa_and_period_and_group_value(
+                    eta,
+                    group_kappa(active_group),
+                    group_period_kappa(active_period_group),
+                    group_vector,
+                    subject.state_start(),
+                )?;
             let mut state = State {
                 gut: initial_state::amount_or_zero(&initial, 1, 0),
                 central: initial_state::amount_or_zero(&initial, 0, 0),
@@ -383,7 +390,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
             };
             let mut predictions = Vec::new();
             loop {
-                if let Some(at) = covariates.due(feed.peek_time()) {
+                if let Some(at) = covariates.due(feed.changes_due_by()) {
                     propagate(&mut state, at, &rates)?;
                     covariates.advance(at);
                     rates = crate::OneCompartmentRates::new(seed(
@@ -480,7 +487,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                             group_period_kappa(active_period_group),
                         );
                         let baseline = crate::steady_state::with_seeds(
-                            model,
+                            plans.of(active_group),
                             crate::steady_state::at_record(
                                 model,
                                 subject,
@@ -489,21 +496,25 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                             )?,
                             0,
                             || {
-                                model.seeds_with_kappa_and_period_and_group_value(
-                                    eta,
-                                    kappa,
-                                    period,
-                                    group_vector,
-                                )
+                                plans
+                                    .of(active_group)
+                                    .seeds_with_kappa_and_period_and_group_value(
+                                        eta,
+                                        kappa,
+                                        period,
+                                        group_vector,
+                                    )
                             },
                             |time| {
-                                model.initial_state_with_kappa_and_period_and_group_value(
-                                    eta,
-                                    kappa,
-                                    period,
-                                    group_vector,
-                                    time,
-                                )
+                                plans
+                                    .of(active_group)
+                                    .initial_state_with_kappa_and_period_and_group_value(
+                                        eta,
+                                        kappa,
+                                        period,
+                                        group_vector,
+                                        time,
+                                    )
                             },
                         )?;
                         for index in initial_state::reset_indices(
@@ -661,7 +672,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
         | CompiledComponent::GenericOde(_) => {
             // One loop per kernel, shared with the second-order pass; only the seeding differs.
             let seeder = crate::occasion_kernel_loops::ValueSeeder {
-                model,
+                plans: OccasionPlans::new(model, subject, schedule)?,
                 latents: crate::occasion_kernel_loops::Latents {
                     eta,
                     kappa_by_group: &kappa_by_group,
@@ -1348,6 +1359,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
             truncation,
         } = self;
         let table = model.kernel.route_table();
+        let plans = OccasionPlans::new(model, subject, schedule)?;
         let q = model.eta_dimension();
         let r = model.kappa_dimension();
         let k = schedule.group_count();
@@ -1404,25 +1416,29 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
          -> Result<Vec<Option<SecondOrderDual>>> {
             if fixed_dim > 0 {
                 let local = crate::steady_state::with_seeds(
-                    model,
+                    plans.of(group),
                     time,
                     fixed_dim + q + r + s + group_dim,
                     || {
-                        model.joint_seeds_with_kappa_and_period_and_group_second_order(
-                            eta,
-                            group_kappa(group),
-                            group_period_kappa(period_group),
-                            group_vector,
-                        )
+                        plans
+                            .of(group)
+                            .joint_seeds_with_kappa_and_period_and_group_second_order(
+                                eta,
+                                group_kappa(group),
+                                group_period_kappa(period_group),
+                                group_vector,
+                            )
                     },
                     |time| {
-                        model.joint_initial_state_with_kappa_and_period_and_group_second_order(
-                            eta,
-                            group_kappa(group),
-                            group_period_kappa(period_group),
-                            group_vector,
-                            time,
-                        )
+                        plans
+                            .of(group)
+                            .joint_initial_state_with_kappa_and_period_and_group_second_order(
+                                eta,
+                                group_kappa(group),
+                                group_period_kappa(period_group),
+                                group_vector,
+                                time,
+                            )
                     },
                 )?;
                 let slot_map = period_slot_map_with_group(
@@ -1442,25 +1458,29 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     .collect());
             }
             let local = crate::steady_state::with_seeds(
-                model,
+                plans.of(group),
                 time,
                 q + r + s + group_dim,
                 || {
-                    model.seeds_with_kappa_and_period_and_group_second_order(
-                        eta,
-                        group_kappa(group),
-                        group_period_kappa(period_group),
-                        group_vector,
-                    )
+                    plans
+                        .of(group)
+                        .seeds_with_kappa_and_period_and_group_second_order(
+                            eta,
+                            group_kappa(group),
+                            group_period_kappa(period_group),
+                            group_vector,
+                        )
                 },
                 |time| {
-                    model.initial_state_with_kappa_and_period_and_group_second_order(
-                        eta,
-                        group_kappa(group),
-                        group_period_kappa(period_group),
-                        group_vector,
-                        time,
-                    )
+                    plans
+                        .of(group)
+                        .initial_state_with_kappa_and_period_and_group_second_order(
+                            eta,
+                            group_kappa(group),
+                            group_period_kappa(period_group),
+                            group_vector,
+                            time,
+                        )
                 },
             )?;
             let slot_map =
@@ -1484,7 +1504,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
              -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
                 // A series-backed covariate changes the values at a breakpoint, never the slots
                 // they are embedded into (issue #245).
-                let plan = covariates.plan(model)?;
+                let plan = covariates.plan(plans.of(group))?;
                 if fixed_dim > 0 {
                     // Joint carrier: fixed effects are live coordinates, seeded through their
                     // domain charts at local width `p + q + r + s + group_dim` and embedded
@@ -1564,19 +1584,23 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 group_dim,
             );
             let (mut fixed, mut random) = if fixed_dim > 0 {
-                model.joint_seeds_with_kappa_and_period_and_group_second_order(
-                    eta,
-                    group_kappa(group),
-                    group_period_kappa(period_group),
-                    group_vector,
-                )?
+                plans
+                    .of(group)
+                    .joint_seeds_with_kappa_and_period_and_group_second_order(
+                        eta,
+                        group_kappa(group),
+                        group_period_kappa(period_group),
+                        group_vector,
+                    )?
             } else {
-                model.seeds_with_kappa_and_period_and_group_second_order(
-                    eta,
-                    group_kappa(group),
-                    group_period_kappa(period_group),
-                    group_vector,
-                )?
+                plans
+                    .of(group)
+                    .seeds_with_kappa_and_period_and_group_second_order(
+                        eta,
+                        group_kappa(group),
+                        group_period_kappa(period_group),
+                        group_vector,
+                    )?
             };
             for value in fixed.values_mut().chain(random.values_mut()) {
                 *value = if fixed_dim > 0 {
@@ -1585,8 +1609,9 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     embed_local(value.clone(), &slot_map)
                 };
             }
-            Ok(Some(lower_dose_context(dose_events::DoseContext::new(
-                fixed, random, width,
+            Ok(Some(lower_dose_context(plans.dose_context(
+                group,
+                dose_events::DoseContext::new(fixed, random, width),
             ))))
         })?;
         let mut feed = OccasionFeed::<C>::new(model, stream, subject, schedule)?;
@@ -1673,7 +1698,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
             Ok(())
         };
         loop {
-            if let Some(at) = covariates.due(feed.peek_time()) {
+            if let Some(at) = covariates.due(feed.changes_due_by()) {
                 propagate(&mut state, at, &rates)?;
                 covariates.advance(at);
                 rates = crate::OneCompartmentRates::new(seed(
@@ -2829,10 +2854,17 @@ fn occasion_aware_with_group_joint_observation_terms_over(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
     )?;
-    crate::group_membership::require_single_group_tier(
+    crate::group_membership::require_connected_group_tree(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
     )?;
+    // Where each tier's effects start in `group`, which holds every tier's in the plan's order.
+    let tier_start = |tier: usize| -> usize {
+        model.group_chain[..tier]
+            .iter()
+            .map(|above| above.group_effect_ids.len())
+            .sum()
+    };
     if let Some(kind) = crate::hidden_markov::subject_scored(model) {
         return Err(MantraError::Unsupported(format!(
             "conditional_nll_occasion_aware_with_group_joint_gradient_hessian does not support a \
@@ -2910,7 +2942,7 @@ contribution is not group-aware yet"
                     })?;
                     Ok(rho_all[pg * period_dim + effect_index])
                 }
-                ResidualEffectLevel::Group(_) => Ok(group[effect_index]),
+                ResidualEffectLevel::Group(tier) => Ok(group[tier_start(tier) + effect_index]),
             }
         };
         let target_for = |level: ResidualEffectLevel, effect_index: usize| -> Result<usize> {
@@ -2925,7 +2957,7 @@ contribution is not group-aware yet"
                     })?;
                     p + period_offset + pg * period_dim + effect_index
                 }
-                ResidualEffectLevel::Group(_) => p + n_latent + effect_index,
+                ResidualEffectLevel::Group(tier) => p + n_latent + tier_start(tier) + effect_index,
             };
             Ok(struct_index(index))
         };
@@ -3141,6 +3173,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let table = model.kernel.route_table();
+            let plans = OccasionPlans::new(model, subject, schedule)?;
             let stream = dose_events::events_for_execution(model, subject)?;
             if stream.events.is_empty() {
                 // See the matching guard in `simulate_subject_occasion_aware`.
@@ -3206,7 +3239,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                     max_order,
                 };
                 let group_direction = group_latent_direction(group);
-                let individual = covariates.plan(model)?.joint_higher_order_individual_values_with_kappa_seeded(
+                let individual = covariates.plan(plans.of(group))?.joint_higher_order_individual_values_with_kappa_seeded(
                     eta,
                     group_kappa(group),
                     &seeding,
@@ -3243,14 +3276,14 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                     max_order,
                 };
                 let group_direction = group_latent_direction(group);
-                let (fixed, random) = model.joint_higher_order_seeds_with_kappa(
+                let (fixed, random) = plans.of(group).joint_higher_order_seeds_with_kappa(
                     eta,
                     group_kappa(group),
                     &seeding,
                     group_direction.as_deref(),
                 )?;
                 let local = crate::steady_state::linear_baseline(
-                    model,
+                    plans.of(group),
                     &fixed,
                     &random,
                     p + q + r + usize::from(has_direction),
@@ -3282,7 +3315,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                 let group_direction = group_latent_direction(group);
                 let slot_map = group_slots(group);
                 dose_events::styles::occasion_higher_order(
-                    model,
+                    plans.of(group),
                     eta,
                     group_kappa(group),
                     &seeding,
@@ -3297,6 +3330,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                         ))
                     },
                 )
+                .map(|context| context.map(|context| plans.dose_context(group, context)))
             })?;
             let mut feed = OccasionFeed::<HigherOrderDual>::new(model, &stream, subject, schedule)?;
             let mut active_group = feed.first_group()?;
@@ -3318,7 +3352,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
             };
             let mut sensitivities = Vec::new();
             loop {
-                if let Some(at) = covariates.due(feed.peek_time()) {
+                if let Some(at) = covariates.due(feed.changes_due_by()) {
                     propagate(&mut state, at, &rates)?;
                     covariates.advance(at);
                     rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);

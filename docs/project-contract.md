@@ -114,6 +114,20 @@ manifest that names its own id is refused (`validate_acyclic`,
 `a_transform_whose_source_is_its_own_digest_is_refused`). A source outside the set is allowed:
 availability is a separate report (§8).
 
+A revision made by a build of a `.mantra` document (issue #503, [`model-text.md`](model-text.md) "In a project")
+carries an optional `built`: the build's manifest and, where it was given, the document, as objects; the recipe that
+made this model of its source, with its report; and the digest of the events the recipe read. Without a build the
+field is absent, so no earlier id moves.
+
+- `mantra project add-build DIR` and the import of a bundle that keeps a build record register the model as written
+  and each recipe's result, never the document's other builds. Every file is held to the manifest's digest before
+  anything is written.
+- A revision is used again where its bytes, its kind of derivation, its sources, its operations and its construction
+  data are the same. The names of builds and recipes are labels and are not compared.
+- The same bytes under two histories are two revisions. If the model as written could be either, the command names
+  them and asks for `--base`. Descent from an edited base is recorded only as the caller's own word (`--revises`,
+  `capture: asserted`).
+
 ## 6. The analysis fingerprint
 
 `afp1:<sha256 of the canonical JSON of a ResolvedAnalysis>`: the command, the model digest and
@@ -130,6 +144,11 @@ Exact-input reuse, when it is enabled, matches on this fingerprint alone, record
 attempt in `reused_from`, and never counts as a new replicate; a failed, cancelled or unknown
 attempt is never a reuse source. Until it meets those tests it stays off; deduplication of
 storage does not depend on it.
+
+An imported bundle's analysis is taken from its command line and its artifacts. Since issue #503 its request
+documents have the roles a step gives them, by the flag that passes each (`held_request`, `population_prior`), a
+population prior among them, and its arguments leave out where the result went, where the model came from and the
+path of a request the bundle has. Analyses recorded before keep their fingerprints.
 
 ## 7. Three transport forms
 
@@ -328,7 +347,9 @@ portability and migration (Stage 2).
   search of one file are runs of one revision; the bundle's own provenance is its run record's.
   Where the project holds none, it is a new revision `imported_from` the bundle's manifest digest
   (adapter `mantra.run-bundle/v1alpha1`, capture `unknown`). A revision recorded by any other
-  command stays its own, equal bytes or not: it says where that model came from. A record materializes to
+  command stays its own, equal bytes or not: it says where that model came from. Its events are found the same way
+  (issue #503): runs of one event document have one data artifact and view, whenever they are ingested, so the
+  same analysis ingested twice is one analysis. A record materializes to
   a bundle the verifier accepts, byte for byte the golden bundle in the tests.
 - **The registrar** (`record_attempt_from_job`): `mantra project record-attempt --job DIR`,
   run by `submit` on exit, is idempotent, refuses a job that has not ended, records an

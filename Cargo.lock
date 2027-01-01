@@ -2063,6 +2063,7 @@ dependencies = [
  "mantra-engine",
  "mantra-kernel-cuda",
  "mantra-kernel-jit",
+ "mantra-lua",
  "mantra-macros",
  "mantra-model-text",
  "mantra-reference",
@@ -2499,6 +2500,7 @@ dependencies = [
  "mantra-authoring",
  "mantra-model",
  "mantra-types",
+ "schemars",
  "serde",
  "serde_json",
 ]

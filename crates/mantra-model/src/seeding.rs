@@ -29,6 +29,15 @@ use crate::{
 /// `id -> position in the `[fixed_log_coordinates(); eta_ids]` joint coordinate — the same
 /// convention every forward-mode seeding below uses.
 impl ExecutableModelPlan {
+    /// Whether subject effect `index` is out of force in the occasion this plan is bound to (issue
+    /// #512, [`ExecutableModelPlan::for_occasion`]).
+    pub(crate) fn is_masked_effect(&self, index: usize) -> bool {
+        self.binding
+            .masked_effects
+            .as_ref()
+            .is_some_and(|masked| masked.contains(&index))
+    }
+
     pub fn coordinate_index(&self) -> BTreeMap<SemanticId, usize> {
         let mut index = BTreeMap::new();
         for (position, id) in self.fixed_parameter_ids.iter().enumerate() {
@@ -87,7 +96,7 @@ impl ExecutableModelPlan {
             .cloned()
             .enumerate()
             .map(|(index, id)| {
-                let value = if masked_indices.contains(&index) {
+                let value = if masked_indices.contains(&index) || self.is_masked_effect(index) {
                     0.0
                 } else {
                     eta[index]
@@ -387,7 +396,7 @@ impl ExecutableModelPlan {
             .cloned()
             .enumerate()
             .map(|(index, id)| {
-                let dual = if masked_indices.contains(&index) {
+                let dual = if masked_indices.contains(&index) || self.is_masked_effect(index) {
                     SecondOrderDual::constant(0.0, dimension)
                 } else {
                     seeded_second_order_dual(eta[index], index, dimension)
@@ -500,7 +509,7 @@ impl ExecutableModelPlan {
             .cloned()
             .enumerate()
             .map(|(index, id)| {
-                let dual = if masked_indices.contains(&index) {
+                let dual = if masked_indices.contains(&index) || self.is_masked_effect(index) {
                     SecondOrderDual::constant(0.0, dimension)
                 } else {
                     seeded_second_order_dual(eta[index], p + index, dimension)

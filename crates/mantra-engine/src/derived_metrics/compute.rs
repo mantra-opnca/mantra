@@ -1,9 +1,10 @@
 //! Request validation and the population-level driver for derived metrics (issue #64).
 
 use crate::derived_metrics::report::{
-    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricProvenance,
-    MetricResult, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
-    RealisationResult, RngProvenance, SeriesProvenance, DERIVED_METRIC_REPORT_SCHEMA,
+    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, FremRealisation,
+    FremRealisationCovariate, MetricProvenance, MetricResult, MetricStatus,
+    ParameterUncertaintyProvenance, PopulationSummary, RealisationResult, RngProvenance,
+    SeriesProvenance, DERIVED_METRIC_REPORT_SCHEMA,
 };
 use crate::derived_metrics::request::{
     DerivedMetricRequest, Detection, IndividualEffectSource, MetricKind, MetricSpec, MetricTarget,
@@ -13,8 +14,8 @@ use crate::derived_metrics::request::{
 };
 use crate::derived_metrics::summaries;
 use crate::derived_metrics::trajectory::{
-    discontinuities, evaluate_continuous, evaluate_observed, evaluate_sampled,
-    scenario_without_observations, segments_for, KernelSampler,
+    discontinuities, evaluate_continuous, evaluate_observed, evaluate_sampled, event_horizon,
+    generated_instants, scenario_of, segments_for, KernelSampler, LevelEffects,
 };
 use crate::rng::KeyedRng;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -798,22 +799,53 @@ fn validate_model(
     request: &DerivedMetricRequest,
     policy: &RuntimePolicy,
 ) -> Result<()> {
-    crate::reject_occasion_level_random_effects(model, "derived metrics")?;
     crate::reject_unassigned_mixture_class(model, "derived metrics")?;
     validate_model_at_supplied_latent(model, request, policy)
 }
 
-/// The reducers cut the trajectory at its jumps, which they read from the records; a generated event
-/// is none of them, whichever kernel runs it (issue #332).
-fn refuse_model_events(model: &ExecutableModelPlan) -> Result<()> {
+/// What a model with event rules cannot be asked (issue #512), each with its reason.
+fn validate_model_events(
+    model: &ExecutableModelPlan,
+    request: &DerivedMetricRequest,
+) -> Result<()> {
     if model.model_events.is_empty() {
         return Ok(());
     }
-    Err(MantraError::Unsupported(
-        "derived metrics do not support a model with model event rules: the times its rules \
-         generate are not among the trajectory's known discontinuities (issue #332)"
-            .into(),
-    ))
+    if model.decision_seeds.is_some() {
+        return Err(MantraError::Unsupported(
+            "a decision gradient holds the ends of each piece of the trajectory fixed, and the \
+             events of a model's own rules move with the decision: the gradient would leave out \
+             what their moving jumps add"
+                .into(),
+        ));
+    }
+    if request.regimen.as_ref().is_some_and(|regimen| {
+        matches!(
+            regimen.burn_in,
+            crate::derived_metrics::request::BurnInPolicy::PeriodicConvergence { .. }
+        )
+    }) {
+        return Err(MantraError::Unsupported(
+            "periodic_convergence takes equal compartment amounts at two cycle ends as a repeated \
+             state, and a model with event rules also carries what its rules have done (events \
+             still due, registers, a threshold not yet re-armed); use fixed_cycles"
+                .into(),
+        ));
+    }
+    if (model.model_events.needs_decisions() || !model.model_events.conditions.is_empty())
+        && request
+            .metrics
+            .iter()
+            .any(|metric| matches!(metric.kind, MetricKind::IntegralToInfinity))
+    {
+        return Err(MantraError::Unsupported(
+            "an integral to infinity needs a system that nothing changes after the window, and a \
+             rule that watches the state (a threshold, a guard or a condition) can act at any time \
+             after it"
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 /// [`validate_model`] for a caller that supplies the latent vector (issue #237,
@@ -849,17 +881,9 @@ fn validate_model_at_supplied_latent(
         }
     }
     validate_scale_units(model, request)?;
+    validate_levels(model, request)?;
+    validate_model_events(model, request)?;
     validate_integral_to_infinity(model, request, policy)?;
-    crate::reject_group_level_random_effects(model, "derived metrics")?;
-    if !model.iov_lumped.is_empty() {
-        return Err(MantraError::Unsupported(
-            "derived metrics do not support iov_lumped models: a metric is read from one curve with \
-             one set of effects, and a lumped occasion effect acts in its own occasion only; \
-             `mantra outputs` traces the model's endpoints with each occasion's effects"
-                .into(),
-        ));
-    }
-    refuse_model_events(model)?;
     // A decision-seeded plan resolves doses at execution only to carry the decision block through
     // them (issue #66 stage 3); its dose times are still data, so its discontinuities are known.
     let mut resolves = crate::dose_events::resolves_doses_at_execution(model);
@@ -883,6 +907,56 @@ fn validate_model_at_supplied_latent(
              kernel resamples them only at the subject's own record times"
                 .into(),
         ));
+    }
+    Ok(())
+}
+
+/// What a plan with occasion, period, lumped or group effects cannot be asked (issue #512), each
+/// with its reason.
+fn validate_levels(model: &ExecutableModelPlan, request: &DerivedMetricRequest) -> Result<()> {
+    let by_occasion = model.occasion_block.is_some() || !model.iov_lumped.is_empty();
+    if !by_occasion && model.group_chain.is_empty() {
+        return Ok(());
+    }
+    if let Some(block) = &model.occasion_block {
+        block.observed_rule("derived metrics")?;
+    }
+    if by_occasion && request.regimen.is_some() {
+        return Err(MantraError::Unsupported(
+            "a periodic regimen repeats one cycle until the state repeats, and a model whose \
+             effects change by occasion has no such state: nothing says which occasion a generated \
+             cycle belongs to. Give the doses, and whatever the occasion rule reads, in the events"
+                .into(),
+        ));
+    }
+    if request.numerics.integration_method
+        == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
+    {
+        return Err(MantraError::Unsupported(
+            "integration_method `ode_output_integral` integrates one solve with one set of \
+             effects; `adaptive_probe` reads the same integral of a model with occasion, period, \
+             lumped or group effects"
+                .into(),
+        ));
+    }
+    if model.decision_seeds.is_some() {
+        return Err(MantraError::Unsupported(
+            "a decision gradient is carried through the loop of a plan with subject-level effects \
+             alone; a model with occasion, period, lumped or group effects has none"
+                .into(),
+        ));
+    }
+    if matches!(request.trajectory, TrajectorySpec::ObservedOutcome { .. })
+        || request
+            .metrics
+            .iter()
+            .any(|metric| matches!(metric.kind, MetricKind::ProbabilityOfCondition { .. }))
+    {
+        // A sample schedule names times, not the records a residual effect of an occasion scales.
+        crate::reject_occasion_or_period_residual_effect_bindings(
+            model,
+            "a derived metric of an observed value",
+        )?;
     }
     Ok(())
 }
@@ -985,12 +1059,109 @@ fn dose_values_move_event_times(model: &ExecutableModelPlan) -> bool {
 
 /// The latent effects of one realisation (issue #237): the subject-level `eta`, one kappa vector
 /// per occasion group and one effect vector per period group of the scenario's own schedules, in
-/// schedule order. Empty `occasion`/`period` on a single-level plan.
+/// schedule order, and the effects of the subject's own group at every tier, in the group chain's
+/// order. Empty `occasion`/`period`/`group` on a single-level plan.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SubjectLatent {
     pub eta: Vec<f64>,
     pub occasion: Vec<Vec<f64>>,
     pub period: Vec<Vec<f64>>,
+    pub group: Vec<f64>,
+}
+
+/// The numbers of occasion and period groups a plan's scenario has; zero where it has no such
+/// block (a lumped declaration's effects are subject-level ones).
+pub(super) fn level_groups(
+    model: &ExecutableModelPlan,
+    scenario: &SubjectEvents,
+) -> Result<(usize, usize)> {
+    if model.occasion_block.is_none() {
+        return Ok((0, 0));
+    }
+    let (schedule, periods) =
+        crate::occasions::build_subject_schedules_with_period(model, scenario)?;
+    Ok((
+        schedule.group_count(),
+        periods
+            .as_ref()
+            .map_or(0, crate::occasions::SubjectPeriodSchedule::group_count),
+    ))
+}
+
+impl SubjectLatent {
+    /// Every effect of every level exactly zero.
+    fn zero(model: &ExecutableModelPlan, scenario: &SubjectEvents) -> Result<Self> {
+        let (occasions, periods) = level_groups(model, scenario)?;
+        Ok(Self {
+            eta: vec![0.0; model.eta_dimension()],
+            occasion: vec![vec![0.0; model.kappa_dimension()]; occasions],
+            period: vec![vec![0.0; model.period_dimension()]; periods],
+            group: vec![0.0; model.group_dimension()],
+        })
+    }
+
+    /// The effects above and below the subject level as the evaluators take them, refused unless
+    /// they are exactly those the plan and the scenario have.
+    fn levels(
+        &self,
+        model: &ExecutableModelPlan,
+        scenario: &SubjectEvents,
+    ) -> Result<LevelEffects> {
+        if self.eta.len() != model.eta_dimension() || self.eta.iter().any(|v| !v.is_finite()) {
+            return Err(MantraError::Validation(format!(
+                "the supplied eta needs {} finite entries, got {}",
+                model.eta_dimension(),
+                self.eta.len()
+            )));
+        }
+        if self.group.len() != model.group_dimension() || self.group.iter().any(|v| !v.is_finite())
+        {
+            return Err(MantraError::Validation(format!(
+                "the model has {} group effect(s), each of which must be supplied and finite; got \
+                 {}",
+                model.group_dimension(),
+                self.group.len()
+            )));
+        }
+        let occasion = if model.occasion_block.is_some() {
+            let (occasions, periods) = level_groups(model, scenario)?;
+            if self.occasion.len() != occasions || self.period.len() != periods {
+                return Err(MantraError::Validation(format!(
+                    "the scenario has {occasions} occasion group(s) and {periods} period group(s); \
+                     the supplied latent has {} and {}",
+                    self.occasion.len(),
+                    self.period.len()
+                )));
+            }
+            let mut whole = self.eta.clone();
+            for (vectors, width, tier) in [
+                (&self.occasion, model.kappa_dimension(), "occasion"),
+                (&self.period, model.period_dimension(), "period"),
+            ] {
+                for vector in vectors {
+                    if vector.len() != width || vector.iter().any(|v| !v.is_finite()) {
+                        return Err(MantraError::Validation(format!(
+                            "each {tier} effect vector needs {width} finite entries, got {}",
+                            vector.len()
+                        )));
+                    }
+                    whole.extend_from_slice(vector);
+                }
+            }
+            Some(whole)
+        } else {
+            if !self.occasion.is_empty() || !self.period.is_empty() {
+                return Err(MantraError::Validation(
+                    "a plan without an occasion block takes no occasion or period effects".into(),
+                ));
+            }
+            None
+        };
+        Ok(LevelEffects {
+            occasion,
+            group: self.group.clone(),
+        })
+    }
 }
 
 /// Every metric of `request` on one subject's scenario at a supplied latent vector (issue #237):
@@ -999,9 +1170,9 @@ pub struct SubjectLatent {
 /// scenarios). The request's `population` layer is not read. On an occasion- or period-level plan
 /// the occasion-aware loop runs, the effects of the (occasion, period) pair in force at each read;
 /// the scenario's schedules must have exactly as many groups as `latent` has vectors. Observation
-/// records are dropped first. Refused by name: `observed_outcome` (a residual draw is not
-/// residual-free and needs a stream), a `regimen`, `ode_output_integral` on an occasion plan, a
-/// group-level plan and everything [`compute_derived_metrics`] refuses for the model itself.
+/// records are dropped where nothing reads them. A group-level plan takes the effects of the subject's own group.
+/// Refused by name: `observed_outcome` (a residual draw is not residual-free and needs a stream),
+/// a `regimen` and everything [`compute_derived_metrics`] refuses for the model itself.
 pub fn evaluate_subject_metrics(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -1025,63 +1196,9 @@ pub fn evaluate_subject_metrics(
                 .into(),
         ));
     }
-    if latent.eta.len() != model.eta_dimension() || latent.eta.iter().any(|v| !v.is_finite()) {
-        return Err(MantraError::Validation(format!(
-            "the supplied eta needs {} finite entries, got {}",
-            model.eta_dimension(),
-            latent.eta.len()
-        )));
-    }
     let endpoint_index = target_endpoint_index(model, request)?;
-    let scenario = scenario_without_observations(subject);
-    let occasion_latent = if model.occasion_block.is_some() || model.period_block.is_some() {
-        if request.numerics.integration_method
-            == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
-        {
-            return Err(MantraError::Unsupported(
-                "integration_method `ode_output_integral` does not run the occasion-aware loop; \
-                 use `adaptive_probe` on an occasion- or period-level plan"
-                    .into(),
-            ));
-        }
-        let (schedule, period_schedule) =
-            crate::occasions::build_subject_schedules_with_period(model, &scenario)?;
-        let groups = period_schedule
-            .as_ref()
-            .map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
-        if latent.occasion.len() != schedule.group_count() || latent.period.len() != groups {
-            return Err(MantraError::Validation(format!(
-                "the scenario has {} occasion group(s) and {groups} period group(s); the supplied \
-                 latent has {} and {}",
-                schedule.group_count(),
-                latent.occasion.len(),
-                latent.period.len()
-            )));
-        }
-        let mut whole = latent.eta.clone();
-        for (vectors, width, tier) in [
-            (&latent.occasion, model.kappa_dimension(), "occasion"),
-            (&latent.period, model.period_dimension(), "period"),
-        ] {
-            for vector in vectors {
-                if vector.len() != width || vector.iter().any(|v| !v.is_finite()) {
-                    return Err(MantraError::Validation(format!(
-                        "each {tier} effect vector needs {width} finite entries, got {}",
-                        vector.len()
-                    )));
-                }
-                whole.extend_from_slice(vector);
-            }
-        }
-        Some(whole)
-    } else {
-        if !latent.occasion.is_empty() || !latent.period.is_empty() {
-            return Err(MantraError::Validation(
-                "a single-level plan takes no occasion or period effects".into(),
-            ));
-        }
-        None
-    };
+    let scenario = scenario_of(model, subject);
+    let levels = latent.levels(model, &scenario)?;
     evaluate_scenario(
         model,
         &scenario,
@@ -1090,7 +1207,7 @@ pub fn evaluate_subject_metrics(
         endpoint_index,
         policy,
         None,
-        occasion_latent,
+        &levels,
     )
 }
 
@@ -1120,7 +1237,7 @@ pub(super) fn evaluate_scenario(
     endpoint_index: usize,
     policy: &RuntimePolicy,
     noise: Option<&mut KeyedRng>,
-    occasion_latent: Option<Vec<f64>>,
+    levels: &LevelEffects,
 ) -> Result<Vec<MetricResult>> {
     let mut cuts = discontinuities(model, scenario)?;
     let phase_cuts = if model.decision_seeds.is_some() {
@@ -1128,23 +1245,25 @@ pub(super) fn evaluate_scenario(
     } else {
         Vec::new()
     };
-    if !phase_cuts.is_empty() {
+    let horizon = event_horizon(model, &request.trajectory);
+    let generated = generated_instants(
+        model,
+        scenario,
+        eta,
+        levels,
+        policy.generic_ode_solver,
+        horizon,
+    )?;
+    if !(phase_cuts.is_empty() && generated.is_empty()) {
         cuts.extend(phase_cuts.iter().copied());
+        cuts.extend(generated);
         cuts.sort_by(f64::total_cmp);
         cuts.dedup();
     }
     let target = match &request.target {
         MetricTarget::Composite(target) => {
             return crate::derived_metrics::composite::evaluate(
-                model,
-                scenario,
-                eta,
-                request,
-                target,
-                policy,
-                noise,
-                occasion_latent,
-                &cuts,
+                model, scenario, eta, request, target, policy, noise, levels, &cuts,
             )
         }
         MetricTarget::Endpoint(target) => target,
@@ -1163,7 +1282,8 @@ pub(super) fn evaluate_scenario(
         track: model.decision_seeds.is_some(),
         phase_cuts,
         cache: Default::default(),
-        occasion_latent,
+        levels: levels.clone(),
+        horizon,
     };
     match &request.trajectory {
         TrajectorySpec::ContinuousPrediction { window, .. } => evaluate_continuous(
@@ -1211,26 +1331,29 @@ pub(super) fn evaluate_scenario(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn evaluate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    eta: &[f64],
+    scenario: &SubjectEvents,
+    latent: &SubjectLatent,
     request: &DerivedMetricRequest,
     endpoint_index: usize,
     policy: &RuntimePolicy,
     noise: Option<&mut KeyedRng>,
 ) -> Result<RealisationResult> {
+    let levels = latent.levels(model, scenario)?;
     let (metrics, steady_state) = match &request.regimen {
         None => (
             evaluate_scenario(
                 model,
-                &scenario_without_observations(subject),
-                eta,
+                scenario,
+                &latent.eta,
                 request,
                 endpoint_index,
                 policy,
                 noise,
-                None,
+                &levels,
             )?,
             None,
         ),
@@ -1238,7 +1361,8 @@ fn evaluate_subject(
             let (metrics, evidence) = crate::derived_metrics::periodic::evaluate(
                 model,
                 subject,
-                eta,
+                &latent.eta,
+                &levels,
                 request,
                 regimen,
                 endpoint_index,
@@ -1254,6 +1378,7 @@ fn evaluate_subject(
         noise_draw: None,
         metrics,
         steady_state,
+        frem: None,
     })
 }
 
@@ -1430,6 +1555,86 @@ fn summarise(
     summaries
 }
 
+/// One draw of every effect a subject has (issue #512): its own, one vector per occasion and per
+/// period group of its schedule, and its groups'. `stream(key, level)` is the stream of one draw at
+/// one level; a group's is keyed by its label, so every member of the group reads the same draw.
+fn drawn_latent(
+    model: &ExecutableModelPlan,
+    scenario: &SubjectEvents,
+    membership: &crate::group_membership::GroupMembership,
+    stream: &dyn Fn(&str, &str) -> KeyedRng,
+) -> Result<SubjectLatent> {
+    let own = &scenario.subject.0;
+    let eta = crate::simulate::sample_eta(model.omega_lower()?, &mut stream(own, ""));
+    let (occasion, period) = if model.occasion_block.is_some() {
+        let (schedule, periods) =
+            crate::occasions::build_subject_schedules_with_period(model, scenario)?;
+        crate::simulate::draw_occasion_levels(model, &schedule, periods.as_ref(), &|purpose| {
+            stream(own, &format!(":{purpose}"))
+        })?
+    } else {
+        Default::default()
+    };
+    let mut group = Vec::with_capacity(model.group_dimension());
+    if !model.group_chain.is_empty() {
+        for (tier, label) in membership.subject_group_path[&scenario.subject]
+            .iter()
+            .enumerate()
+        {
+            let purpose = crate::simulate::group_stream(&membership.tier_labels, tier, label);
+            group.extend(crate::simulate::sample_eta(
+                model.sigma_group_lower(tier)?,
+                &mut stream(label, &format!(":{purpose}")),
+            ));
+        }
+    }
+    Ok(SubjectLatent {
+        eta,
+        occasion,
+        period,
+        group,
+    })
+}
+
+/// The streams [`drawn_latent`] reads beside the subject's own, as the report names them.
+fn level_purposes(
+    model: &ExecutableModelPlan,
+    experiment: Option<crate::frem::FremSimulationExperiment>,
+) -> Vec<String> {
+    let mut purposes = Vec::new();
+    let mut add = |present: bool, purpose: &str| {
+        if present {
+            purposes.push(format!(
+                "{VARIABILITY_PURPOSE}:<variability_draw>:{purpose}"
+            ));
+        }
+    };
+    add(
+        model.occasion_block.is_some(),
+        "occasion_random_effects:<occasion_group>:<label>",
+    );
+    add(
+        model.period_block.is_some(),
+        "period_random_effects:<period_group>:<label>",
+    );
+    add(
+        !model.group_chain.is_empty(),
+        "group_random_effects[/<tier>], keyed by the group's label",
+    );
+    let frem = experiment.and(model.frem());
+    let joint = experiment == Some(crate::frem::FremSimulationExperiment::Joint);
+    add(frem.is_some() && joint, "frem_covariates");
+    add(
+        frem.is_some_and(|block| block.categories.is_some()),
+        "frem_cell",
+    );
+    add(
+        frem.is_some_and(|block| block.covariates.iter().any(|c| c.ordinal.is_some())) && !joint,
+        "frem_latents",
+    );
+    purposes
+}
+
 /// Applies a [`DerivedMetricRequest`] to every subject's scenario of `population` on the compiled
 /// `model`, returning per-realisation results, typed statuses, certificates and provenance.
 ///
@@ -1594,7 +1799,11 @@ fn run(
         .iter()
         .find_map(|draw| draw.model.as_ref().ok())
         .ok_or_else(|| {
-            MantraError::Validation("no parameter draw produced a usable model".into())
+            let first = draws.iter().find_map(|draw| draw.model.as_ref().err());
+            MantraError::Validation(format!(
+                "no parameter draw produced a usable model{}",
+                first.map_or(String::new(), |why| format!("; the first says: {why}"))
+            ))
         })?;
     let endpoint_index = target_endpoint_index(first_model, request)?;
     let (metric_provenance, series_provenance) =
@@ -1645,9 +1854,15 @@ fn run(
             )));
         }
     }
-    let fixed_eta = match &request.population {
+    let fixed = match &request.population {
         PopulationSpec::Individual {
-            source: IndividualEffectSource::Explicit { eta },
+            source:
+                IndividualEffectSource::Explicit {
+                    eta,
+                    occasion,
+                    period,
+                    group,
+                },
         } => {
             if eta.len() != first_model.eta_dimension() || eta.iter().any(|v| !v.is_finite()) {
                 return Err(MantraError::Validation(format!(
@@ -1657,7 +1872,12 @@ fn run(
                     eta.iter().filter(|v| v.is_finite()).count()
                 )));
             }
-            Some(eta.clone())
+            Some(SubjectLatent {
+                eta: eta.clone(),
+                occasion: occasion.clone(),
+                period: period.clone(),
+                group: group.clone(),
+            })
         }
         PopulationSpec::Individual {
             source: IndividualEffectSource::Ebe { .. },
@@ -1665,12 +1885,12 @@ fn run(
             let effects = individual.ok_or_else(|| {
                 MantraError::Validation("an EBE source needs its effects read first".into())
             })?;
-            if effects.eta.len() != first_model.eta_dimension() {
+            if effects.latent.eta.len() != first_model.eta_dimension() {
                 return Err(MantraError::Validation(
                     "the EBE's dimension is not the model's".into(),
                 ));
             }
-            Some(effects.eta.clone())
+            Some(effects.latent.clone())
         }
         _ => None,
     };
@@ -1686,6 +1906,19 @@ fn run(
             seed,
         } => (Some(*variability_draws), *seed, Some(quantiles), true),
         _ => (None, None, None, false),
+    };
+    // A FREM model's subjects are drawn under a named experiment; where none is drawn there is
+    // nothing for one to name.
+    let experiment = if variability_draws.is_some() {
+        crate::frem::experiment_for(first_model, request.frem_experiment)?
+    } else if request.frem_experiment.is_some() {
+        return Err(MantraError::Validation(
+            "frem_experiment names how `population` and `parameter_uncertainty` draw a FREM \
+             model's subjects; `typical` and `individual` draw none"
+                .into(),
+        ));
+    } else {
+        None
     };
     let default_quantiles = Vec::new();
     let probabilities = probabilities.or(observed.map(|_| &default_quantiles));
@@ -1716,6 +1949,12 @@ fn run(
         }
     }
 
+    // The members of a group share its effects, so a population draw needs every subject's groups.
+    let membership = if variability_draws.is_some() {
+        crate::group_membership::resolve_group_membership(first_model, population)?
+    } else {
+        Default::default()
+    };
     let evaluate = |task: &Task| -> Result<RealisationResult> {
         let draw = &draws[task.parameter_draw.unwrap_or(0)];
         let model = draw.model.as_ref().map_err(|message| {
@@ -1725,19 +1964,49 @@ fn run(
             ))
         })?;
         let subject = &population.subjects[task.subject];
-        let eta = match (&fixed_eta, task.variability_draw) {
-            (Some(eta), _) => eta.clone(),
-            (None, Some(index)) => {
-                let mut rng = KeyedRng::new(
+        let scenario = scenario_of(model, subject);
+        let drawn = experiment
+            .zip(task.variability_draw)
+            .map(|(experiment, index)| {
+                crate::frem::draw_subject(model, subject, index, true, experiment, &|name| {
+                    let level = match name {
+                        "random_effects" => String::new(),
+                        other => format!(":{other}"),
+                    };
+                    KeyedRng::new(
+                        seed.expect("validated: a stochastic layer carries a seed"),
+                        None,
+                        task.parameter_draw.unwrap_or(0),
+                        &subject.subject.0,
+                        &format!("{VARIABILITY_PURPOSE}:{index}{level}"),
+                    )
+                })
+            })
+            .transpose()?;
+        let cell;
+        let model = match &drawn {
+            Some(drawn) => &drawn.model,
+            None => {
+                cell = crate::frem::recorded_cell(model, subject)?;
+                &*cell
+            }
+        };
+        let latent = match (&fixed, task.variability_draw) {
+            (Some(latent), _) => latent.clone(),
+            (None, Some(_)) if drawn.is_some() => SubjectLatent {
+                eta: drawn.as_ref().expect("checked").eta.clone(),
+                ..SubjectLatent::default()
+            },
+            (None, Some(index)) => drawn_latent(model, &scenario, &membership, &|key, level| {
+                KeyedRng::new(
                     seed.expect("validated: a stochastic layer carries a seed"),
                     None,
                     task.parameter_draw.unwrap_or(0),
-                    &subject.subject.0,
-                    &format!("{VARIABILITY_PURPOSE}:{index}"),
-                );
-                crate::simulate::sample_eta(model.omega_lower()?, &mut rng)
-            }
-            (None, None) => vec![0.0; model.eta_dimension()],
+                    key,
+                    &format!("{VARIABILITY_PURPOSE}:{index}{level}"),
+                )
+            })?,
+            (None, None) => SubjectLatent::zero(model, &scenario)?,
         };
         let mut noise_rng = observed
             .zip(task.noise_draw)
@@ -1756,7 +2025,8 @@ fn run(
         let mut result = evaluate_subject(
             model,
             subject,
-            &eta,
+            &scenario,
+            &latent,
             request,
             endpoint_index,
             policy,
@@ -1765,6 +2035,21 @@ fn run(
         result.parameter_draw = task.parameter_draw;
         result.variability_draw = task.variability_draw;
         result.noise_draw = task.noise_draw;
+        result.frem = drawn.map(|drawn| {
+            Box::new(FremRealisation {
+                covariates: drawn
+                    .covariates
+                    .into_iter()
+                    .map(|covariate| FremRealisationCovariate {
+                        covariate: covariate.covariate,
+                        value: covariate.value,
+                        unit: covariate.unit,
+                        level: covariate.level,
+                    })
+                    .collect(),
+                cell: drawn.cell.map(|cell| cell.levels).unwrap_or_default(),
+            })
+        });
         Ok(result)
     };
     // Issue #76: an aggregate count of the draw x subject tasks done.
@@ -1838,6 +2123,11 @@ fn run(
             rng: stochastic.then(|| RngProvenance {
                 algorithm: "ChaCha8".into(),
                 variability_purpose: format!("{VARIABILITY_PURPOSE}:<variability_draw>"),
+                level_purposes: if variability_draws.is_some() {
+                    level_purposes(first_model, experiment)
+                } else {
+                    Vec::new()
+                },
                 observation_noise_purpose: observed
                     .map(|_| format!("{NOISE_PURPOSE}:<variability_draw>:<noise_draw>")),
                 parameter_draw_keying: if parameter_axis {
@@ -1886,6 +2176,32 @@ pub fn endpoint_window_integral(
     start: f64,
     end: f64,
 ) -> Result<MetricResult> {
+    endpoint_window_integral_at(
+        model,
+        &scenario_of(model, subject),
+        eta,
+        &LevelEffects::default(),
+        policy,
+        endpoint,
+        endpoint_index,
+        start,
+        end,
+    )
+}
+
+/// [`endpoint_window_integral`] of a prepared `scenario` at the effects of every level.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn endpoint_window_integral_at(
+    model: &ExecutableModelPlan,
+    scenario: &SubjectEvents,
+    eta: &[f64],
+    levels: &LevelEffects,
+    policy: &RuntimePolicy,
+    endpoint: &mantra_types::SemanticId,
+    endpoint_index: usize,
+    start: f64,
+    end: f64,
+) -> Result<MetricResult> {
     use crate::derived_metrics::request::{
         EndpointTarget, EventSide, NumericsPolicy, PopulationSpec, Window,
     };
@@ -1894,7 +2210,6 @@ pub fn endpoint_window_integral(
             "cumulative integral window [{start}, {end}] has no positive length"
         )));
     }
-    refuse_model_events(model)?;
     let request = DerivedMetricRequest {
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
@@ -1913,16 +2228,18 @@ pub fn endpoint_window_integral(
         numerics: NumericsPolicy::default(),
         summary: None,
         regimen: None,
+        frem_experiment: None,
     };
+    validate_model_events(model, &request)?;
     let mut results = evaluate_scenario(
         model,
-        &scenario_without_observations(subject),
+        scenario,
         eta,
         &request,
         endpoint_index,
         policy,
         None,
-        None,
+        levels,
     )?;
     results
         .pop()

@@ -212,7 +212,7 @@ impl ImportanceEmPolicy {
         }
     }
 
-    pub(crate) fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         let refuse = |message: String| Err(MantraError::Validation(message));
         self.settings(self.draws).validate()?;
         if self.iterations == 0 {

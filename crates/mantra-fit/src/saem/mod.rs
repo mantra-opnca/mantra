@@ -161,7 +161,7 @@ impl SaemPolicy {
         self.burn_in_iterations + self.accumulation_iterations
     }
 
-    pub(crate) fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         let refuse = |message: String| Err(MantraError::Validation(message));
         if self.chains == 0 {
             return refuse("saem.chains must be at least one".into());

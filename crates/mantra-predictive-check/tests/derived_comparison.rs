@@ -78,6 +78,7 @@ fn draw(replicate: usize, r: &CheckRecord, value: f64) -> SimulatedRecord {
 /// `values[replicate][record]`.
 fn simulation(records: &[CheckRecord], values: &[Vec<f64>]) -> SimulationReport {
     SimulationReport {
+        frem: None,
         schema_version: "mantra.simulation-report/v1alpha1".into(),
         model_id: SemanticId("hand-built".into()),
         model_hash: "sha256:hand-built".into(),

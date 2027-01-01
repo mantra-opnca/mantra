@@ -132,6 +132,7 @@ fn draw_censored(rep: usize, r: &CheckRecord, value: Option<f64>) -> SimulatedRe
 
 fn report(replicates: usize, records: Vec<SimulatedRecord>) -> SimulationReport {
     SimulationReport {
+        frem: None,
         schema_version: "mantra.simulation-report/v1alpha1".into(),
         model_id: SemanticId("hand-built".into()),
         model_hash: "sha256:hand-built".into(),

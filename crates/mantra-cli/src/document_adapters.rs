@@ -77,6 +77,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "population-prior",
         &[
             ("fit", "population_prior"),
+            ("dsl export", "population_prior"),
             ("prior check", "request"),
             ("prior predictive", "request"),
             ("prior policy", "base"),
@@ -103,7 +104,11 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("score-definition", &[("score", "definition")]),
     (
         "output-trace-request",
-        &[("outputs", "request"), ("fit", "output_trace_request")],
+        &[
+            ("outputs", "request"),
+            ("fit", "output_trace_request"),
+            ("dsl fit", "output_trace_request"),
+        ],
     ),
     ("decision-request", &[("design", "request")]),
     (
@@ -197,37 +202,109 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("fit-benchmark-request", &[("benchmark-fit", "request")]),
     (
         "parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     (
         "occasion-parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     (
         "group-parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     (
         "group-occasion-parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     ("sir-request", &[("sir", "request")]),
     (
         "global-search-request",
         &[
             ("fit", "search_request"),
+            ("dsl fit", "search_request"),
             ("model coordinates", "search_request"),
         ],
     ),
-    ("group-lasso-request", &[("fit", "group_lasso_request")]),
+    (
+        "group-lasso-request",
+        &[
+            ("fit", "group_lasso_request"),
+            ("dsl fit", "group_lasso_request"),
+        ],
+    ),
     (
         "conventional-trust-region",
         &[
             ("fit", "trust_region_bounds"),
+            ("dsl fit", "trust_region_bounds"),
             ("model coordinates", "trust_region_bounds"),
         ],
     ),
-    ("fit-stage-request", &[("fit", "stage_request")]),
+    (
+        "fit-stage-request",
+        &[("fit", "stage_request"), ("dsl fit", "stage_request")],
+    ),
+    (
+        "fisher-rao-request",
+        &[
+            ("fit", "fisher_rao_request"),
+            ("dsl fit", "fisher_rao_request"),
+        ],
+    ),
+    (
+        "iterative-two-stage-request",
+        &[("fit", "its_request"), ("dsl fit", "its_request")],
+    ),
+    (
+        "saem-request",
+        &[("fit", "saem_request"), ("dsl fit", "saem_request")],
+    ),
+    (
+        "importance-sampling-request",
+        &[
+            ("fit", "importance_request"),
+            ("dsl fit", "importance_request"),
+        ],
+    ),
+    (
+        "importance-em-request",
+        &[
+            ("fit", "importance_em_request"),
+            ("dsl fit", "importance_em_request"),
+        ],
+    ),
+    (
+        "variational-request",
+        &[
+            ("fit", "variational_request"),
+            ("dsl fit", "variational_request"),
+        ],
+    ),
+    (
+        "posterior-sampling-request",
+        &[("fit", "sampling_request"), ("dsl fit", "sampling_request")],
+    ),
+    (
+        "support-distribution-request",
+        &[("fit", "support_request"), ("dsl fit", "support_request")],
+    ),
+    ("louis-request", &[("information", "louis_request")]),
     ("fit-pipeline-request", &[("fit-pipeline", "request")]),
     ("screening-request", &[("screen-models", "request")]),
     (
@@ -509,6 +586,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("*", "project", "store"),
     ("*", "jobs_root", "store"),
     ("fit", "search_project", "store"),
+    ("dsl fit", "search_project", "store"),
     ("*", "dir", "directory"),
     ("project import", "into", "directory"),
     ("project import", "archive", "archive"),
@@ -529,8 +607,13 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     // A `.mantra` document (issue #503), the text a package is built from.
     ("dsl check", "file", "model_text"),
     ("dsl build", "file", "model_text"),
+    ("dsl fit", "file", "model_text"),
     ("dsl builds", "file", "model_text"),
     ("dsl fmt", "file", "model_text"),
+    ("dsl expand", "file", "model_text"),
+    // A directory of the project whose `mantra.lua` is meant.
+    ("dsl lock", "directory", "directory"),
+    ("dsl extensions", "directory", "directory"),
     // The document service's own subjects: any registered contract.
     ("document show", "file", "any_document"),
     ("document check", "file", "any_document"),
@@ -543,6 +626,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("document apply", "ops", "document_operations"),
     // What another command wrote, read back.
     ("*", "bundle", "result"),
+    ("*", "build_record", "result"),
     ("*", "fit", "result"),
     ("*", "fit_result", "result"),
     ("reduce limit", "trace", "result"),
@@ -580,26 +664,21 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("plot observations", "diagnostics", "result"),
     ("plot observations", "trace", "result"),
     ("plot covariate-effects", "draws", "result"),
+    ("project add-build", "build", "directory"),
     ("project add-model", "imported_from", "result"),
     ("project add-model", "certificate", "result"),
     ("project submit", "step", "result"),
     ("project record-attempt", "job", "result"),
     ("fit", "latent_seed", "result"),
+    ("dsl fit", "latent_seed", "result"),
     ("outputs", "evaluation", "result"),
+    // A flag of `mantra fit` whose document a section of the `.mantra` file writes: refused.
+    ("dsl fit", "population_prior", "refused"),
     // JSON a command reads that no registered schema describes yet.
     ("*", "theme_patch", "unregistered"),
     ("project add-theme", "patches", "unregistered"),
     ("model-events", "random_effects", "unregistered"),
     ("design", "point", "unregistered"),
-    ("information", "louis_request", "unregistered"),
-    ("fit", "fisher_rao_request", "unregistered"),
-    ("fit", "its_request", "unregistered"),
-    ("fit", "saem_request", "unregistered"),
-    ("fit", "importance_request", "unregistered"),
-    ("fit", "importance_em_request", "unregistered"),
-    ("fit", "variational_request", "unregistered"),
-    ("fit", "sampling_request", "unregistered"),
-    ("fit", "support_request", "unregistered"),
 ];
 
 /// The category [`NOT_A_DOCUMENT`] gives a path argument, where it gives one: the command's own
@@ -685,6 +764,24 @@ pub(crate) fn attach(entry: &mut Entry) {
         "mie-bioequivalence-request" => mie_bioequivalence(entry),
         "model-averaging-request" => model_averaging(entry),
         "geometric-residual-request" => geometric_residuals(entry),
+        "fisher-rao-request" => validated::<fit::FisherRaoTrustRegionPolicy>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
+        "iterative-two-stage-request" => validated::<fit::IterativeTwoStagePolicy>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
+        "saem-request" => {
+            validated::<fit::SaemPolicy>(entry, |r| r.validate().map_err(|e| e.to_string()))
+        }
+        "importance-sampling-request" => validated::<fit::ImportanceSamplingPolicy>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
+        "importance-em-request" => {
+            validated::<fit::ImportanceEmPolicy>(entry, |r| r.validate().map_err(|e| e.to_string()))
+        }
+        "louis-request" => validated::<information::louis::LouisRequest>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
         "mmf-request" => validated(entry, mantra_api::mmf::MmfRequest::validate),
         "mmf-evidence-plan" => validated(entry, mantra_api::mmf::MmfEvidencePlan::validate),
         "mmf-assessment" => validated(entry, mantra_api::mmf::MmfAssessment::validate),

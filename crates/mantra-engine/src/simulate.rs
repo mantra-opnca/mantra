@@ -81,11 +81,16 @@ pub struct SimulationConfig {
     /// design's records after a drawn event are kept as excluded, with that reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow_up_ends_at: Option<SemanticId>,
+    /// How a FREM model's covariates are treated (issue #512): required of one, refused of any
+    /// other model, and never defaulted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem_experiment: Option<crate::frem::FremSimulationExperiment>,
 }
 
 impl Default for SimulationConfig {
     fn default() -> Self {
         Self {
+            frem_experiment: None,
             grid_rows: Default::default(),
             follow_up_ends_at: None,
             seed: 20260901,
@@ -217,6 +222,10 @@ pub struct SimulationReport {
     /// #293), by replicate and subject: the truth an analysis of the data is scored against.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub segmentations: Vec<crate::segmentation::SimulatedSegmentation>,
+    /// What a simulation of a FREM model drew beside the records, and the experiment it ran
+    /// (issue #512).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<Box<crate::frem::FremSimulation>>,
 }
 
 /// Samples $\eta \sim \mathcal{N}(0, \Omega)$ using the lower Cholesky factor $L$: $\eta = L z$.
@@ -515,32 +524,6 @@ as a value at its template time (issue #387)"
     }
 }
 
-/// One subject's records for one replicate at a random-effect vector a caller drew itself, with
-/// the replicate's residual noise: the FREM simulation's (issue #212), whose `eta` depends on the
-/// experiment it runs.
-pub(crate) fn simulate_subject_at_eta(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    replicate: usize,
-    config: &SimulationConfig,
-    eta: &[f64],
-) -> Result<Vec<SimulatedRecord>> {
-    crate::time_to_event::refuse(model, "a FREM simulation")?;
-    let predictions = predictions_with_grid(model, subject, eta, config)?;
-    add_residual_noise(
-        model,
-        subject,
-        replicate,
-        config,
-        predictions,
-        eta,
-        &[],
-        None,
-        ResidualStreams::PerSubject,
-        None,
-    )
-}
-
 /// Simulates a single subject for a single replicate under the specified simulation config.
 ///
 /// When `model` declares a `population_mixture` (issue #175), draws which class this
@@ -652,6 +635,16 @@ pub fn simulate_subject_stochastic_drawn(
     draws: Option<&crate::simulation_draws::DrawsRequest>,
 ) -> Result<Vec<SimulatedRecord>> {
     simulate_subject_stochastic_shared(model, subject, replicate, config, draws, None)
+        .map(|(records, _)| records)
+}
+
+/// One subject's records in one replicate, and for a FREM plan what was drawn beside them.
+type DrawnRecords = (Vec<SimulatedRecord>, Option<FremDrawn>);
+
+/// The covariates and the cell a FREM experiment drew for one subject in one replicate.
+struct FremDrawn {
+    covariates: Vec<crate::frem::SimulatedFremCovariate>,
+    cell: Option<crate::frem::SimulatedFremCell>,
 }
 
 fn simulate_subject_stochastic_shared(
@@ -661,7 +654,7 @@ fn simulate_subject_stochastic_shared(
     config: &SimulationConfig,
     draws: Option<&crate::simulation_draws::DrawsRequest>,
     shared: Option<SharedSubject<'_>>,
-) -> Result<Vec<SimulatedRecord>> {
+) -> Result<DrawnRecords> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::subject_unit::refuse(model, "simulate_subject_stochastic")?;
@@ -674,8 +667,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
                 .into(),
         ));
     }
-    // A FREM plan's simulation names its experiment (issue #212; `crate::frem::simulate_frem`).
-    crate::reject_frem_covariate_density(model, "simulate_subject_stochastic")?;
+    crate::frem::experiment_for(model, config.frem_experiment)?;
     // No `reject_residual_effect_bindings` call here (issue #81 axis 3 phase 3): the two guards
     // above already rule out an occasion- or group-bearing plan, so any binding a compiled plan
     // reaching this point declares must be `Subject`-level, which `add_residual_noise` (via
@@ -695,10 +687,33 @@ fn simulate_drawn_subject(
     draws: Option<&crate::simulation_draws::DrawsRequest>,
     shared: Option<SharedSubject<'_>>,
     draw: usize,
-) -> Result<Option<Vec<SimulatedRecord>>> {
+) -> Result<Option<DrawnRecords>> {
     let stream = |name| crate::time_to_event::origin_stream(name, draw);
+    // A FREM plan's effects, covariates and cell are one draw under its experiment (issue #212).
+    let frem_draw = config
+        .frem_experiment
+        .map(|experiment| {
+            crate::frem::draw_subject(
+                model,
+                subject,
+                replicate,
+                config.with_random_effects,
+                experiment,
+                &|name| {
+                    KeyedRng::new(
+                        config.seed,
+                        config.run_id.as_deref(),
+                        replicate,
+                        &subject.subject.0,
+                        &crate::time_to_event::origin_stream(name, draw),
+                    )
+                },
+            )
+        })
+        .transpose()?;
     let class_bound;
     let (model, mixture_class) = match &model.population_mixture {
+        _ if frem_draw.is_some() => (&frem_draw.as_ref().expect("checked").model, None),
         Some(mixture) => {
             let mut class_rng = KeyedRng::new(
                 config.seed,
@@ -721,7 +736,17 @@ fn simulate_drawn_subject(
     let measured = draws
         .is_some_and(|draws| draws.guard_reads == crate::simulation_draws::GuardReads::Measured);
     let eta = if let Some(eta) = supplied.and_then(|draws| draws.eta(model)) {
+        if frem_draw.is_some() {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: supplied random effects are the response effects alone, and a FREM \
+                 experiment draws them with the covariates or given them; supply residual draws \
+                 only",
+                subject.subject.0
+            )));
+        }
         eta
+    } else if let Some(drawn) = &frem_draw {
+        drawn.eta.clone()
     } else if config.with_random_effects && model.eta_dimension() > 0 {
         let mut eta_rng = KeyedRng::new(
             config.seed,
@@ -793,7 +818,13 @@ fn simulate_drawn_subject(
         },
         supplied,
     )
-    .map(Some)
+    .map(|records| {
+        let drawn = frem_draw.map(|drawn| FremDrawn {
+            covariates: drawn.covariates,
+            cell: drawn.cell,
+        });
+        Some((records, drawn))
+    })
 }
 
 /// Group-aware sibling of `simulate_subject_stochastic` (issue #81 axis 1, phase 4b-i): `group` is
@@ -900,7 +931,7 @@ pub(crate) const GROUP_STREAM: &str = "group_random_effects";
 
 /// The stream of the group `label` of one tier. Site "1" and study "1" are two groups with
 /// independent effects, so a label an earlier tier has too draws on its tier's own stream.
-fn group_stream(tier_labels: &[Vec<String>], tier: usize, label: &str) -> String {
+pub(crate) fn group_stream(tier_labels: &[Vec<String>], tier: usize, label: &str) -> String {
     let repeated = tier_labels[..tier]
         .iter()
         .any(|labels| labels.iter().any(|other| other == label));
@@ -1433,80 +1464,8 @@ pub fn simulate_subject_occasion_aware_stochastic_with_period(
         )
     })?;
     let q = model.eta_dimension();
-    let r = model.kappa_dimension();
-    let s = model.period_dimension();
-    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
-    let mut latent = Vec::with_capacity(q + r * schedule.group_count() + s * m);
-    if config.with_random_effects && q > 0 {
-        let mut eta_rng = KeyedRng::new(
-            config.seed,
-            config.run_id.as_deref(),
-            replicate,
-            &subject.subject.0,
-            "random_effects",
-        );
-        latent.extend(sample_eta(model.omega_lower()?, &mut eta_rng));
-    } else {
-        latent.extend(std::iter::repeat_n(0.0, q));
-    }
-    let pi_lower = if config.with_random_effects && r > 0 {
-        Some(model.pi_lower()?)
-    } else {
-        None
-    };
-    for group in &schedule.groups {
-        match &pi_lower {
-            Some(lower) => {
-                let purpose = format!("occasion_random_effects:{}:{}", group.index, group.label);
-                let mut kappa_rng = KeyedRng::new(
-                    config.seed,
-                    config.run_id.as_deref(),
-                    replicate,
-                    &subject.subject.0,
-                    &purpose,
-                );
-                latent.extend(sample_eta(lower, &mut kappa_rng));
-            }
-            None => latent.extend(std::iter::repeat_n(0.0, r)),
-        }
-    }
-    if let Some(period_schedule) = period_schedule {
-        model.period_block.as_ref().ok_or_else(|| {
-            MantraError::Validation(
-                "simulate_subject_occasion_aware_stochastic was given a period schedule but the \
-model has no period-level block"
-                    .into(),
-            )
-        })?;
-        let rho_lower = if config.with_random_effects && s > 0 {
-            Some(model.rho_lower()?)
-        } else {
-            None
-        };
-        let mut global_index = 0usize;
-        for occasion_local_schedule in &period_schedule.by_occasion {
-            for period_group in &occasion_local_schedule.groups {
-                match &rho_lower {
-                    Some(lower) => {
-                        let purpose = format!(
-                            "period_random_effects:{global_index}:{}",
-                            period_group.label
-                        );
-                        let mut period_rng = KeyedRng::new(
-                            config.seed,
-                            config.run_id.as_deref(),
-                            replicate,
-                            &subject.subject.0,
-                            &purpose,
-                        );
-                        latent.extend(sample_eta(lower, &mut period_rng));
-                    }
-                    None => latent.extend(std::iter::repeat_n(0.0, s)),
-                }
-                global_index += 1;
-            }
-        }
-    }
+    let latent =
+        occasion_aware_latent(model, subject, schedule, period_schedule, replicate, config)?;
     refuse_grid(subject, config, "an occasion-aware simulation")?;
     crate::time_to_event::refuse(model, "an occasion-aware simulation")?;
     let predictions = crate::occasion_execution::simulate_subject_occasion_aware_with_period(
@@ -1532,6 +1491,85 @@ model has no period-level block"
         None,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
+}
+
+/// The latent vector `[eta; kappa per occasion group; period effects per period group]` of one
+/// simulated subject: drawn, or zero with the random effects off.
+fn occasion_aware_latent(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &crate::occasions::SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<Vec<f64>> {
+    if period_schedule.is_some() && model.period_block.is_none() {
+        return Err(MantraError::Validation(
+            "an occasion-aware simulation was given a period schedule but the model has no \
+             period-level block"
+                .into(),
+        ));
+    }
+    let q = model.eta_dimension();
+    if !config.with_random_effects {
+        let periods = period_schedule.map_or(0, |periods| periods.group_count());
+        let width = q
+            + model.kappa_dimension() * schedule.group_count()
+            + model.period_dimension() * periods;
+        return Ok(vec![0.0; width]);
+    }
+    let stream = |purpose: &str| {
+        KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            purpose,
+        )
+    };
+    let mut latent = if q > 0 {
+        sample_eta(model.omega_lower()?, &mut stream("random_effects"))
+    } else {
+        Vec::new()
+    };
+    let (occasion, period) = draw_occasion_levels(model, schedule, period_schedule, &stream)?;
+    latent.extend(occasion.into_iter().chain(period).flatten());
+    Ok(latent)
+}
+
+/// One draw of a subject's occasion and period effects: `kappa ~ N(0, Pi)` for each occasion group
+/// and `N(0, Rho)` for each period group, every group on the stream `stream` gives for its index
+/// and label.
+#[allow(clippy::type_complexity)]
+pub(crate) fn draw_occasion_levels(
+    model: &ExecutableModelPlan,
+    schedule: &crate::occasions::SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
+    stream: &dyn Fn(&str) -> KeyedRng,
+) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
+    let mut occasion = Vec::with_capacity(schedule.group_count());
+    for group in &schedule.groups {
+        occasion.push(if model.kappa_dimension() > 0 {
+            let purpose = format!("occasion_random_effects:{}:{}", group.index, group.label);
+            sample_eta(model.pi_lower()?, &mut stream(&purpose))
+        } else {
+            Vec::new()
+        });
+    }
+    let mut period = Vec::new();
+    let groups = period_schedule
+        .iter()
+        .flat_map(|periods| &periods.by_occasion)
+        .flat_map(|within| &within.groups);
+    for (index, group) in groups.enumerate() {
+        period.push(if model.period_dimension() > 0 {
+            let purpose = format!("period_random_effects:{index}:{}", group.label);
+            sample_eta(model.rho_lower()?, &mut stream(&purpose))
+        } else {
+            Vec::new()
+        });
+    }
+    Ok((occasion, period))
 }
 
 /// Group-aware sibling of [`simulate_subject_occasion_aware_stochastic_with_period`] (issue #81
@@ -1563,83 +1601,8 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
         )
     })?;
     let q = model.eta_dimension();
-    let r = model.kappa_dimension();
-    let s = model.period_dimension();
-    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
-    let mut latent = Vec::with_capacity(q + r * schedule.group_count() + s * m);
-    if config.with_random_effects && q > 0 {
-        let mut eta_rng = KeyedRng::new(
-            config.seed,
-            config.run_id.as_deref(),
-            replicate,
-            &subject.subject.0,
-            "random_effects",
-        );
-        latent.extend(sample_eta(model.omega_lower()?, &mut eta_rng));
-    } else {
-        latent.extend(std::iter::repeat_n(0.0, q));
-    }
-    let pi_lower = if config.with_random_effects && r > 0 {
-        Some(model.pi_lower()?)
-    } else {
-        None
-    };
-    for occasion_group in &schedule.groups {
-        match &pi_lower {
-            Some(lower) => {
-                let purpose = format!(
-                    "occasion_random_effects:{}:{}",
-                    occasion_group.index, occasion_group.label
-                );
-                let mut kappa_rng = KeyedRng::new(
-                    config.seed,
-                    config.run_id.as_deref(),
-                    replicate,
-                    &subject.subject.0,
-                    &purpose,
-                );
-                latent.extend(sample_eta(lower, &mut kappa_rng));
-            }
-            None => latent.extend(std::iter::repeat_n(0.0, r)),
-        }
-    }
-    if let Some(period_schedule) = period_schedule {
-        model.period_block.as_ref().ok_or_else(|| {
-            MantraError::Validation(
-                "simulate_subject_occasion_aware_stochastic_with_group was given a period \
-schedule but the model has no period-level block"
-                    .into(),
-            )
-        })?;
-        let rho_lower = if config.with_random_effects && s > 0 {
-            Some(model.rho_lower()?)
-        } else {
-            None
-        };
-        let mut global_index = 0usize;
-        for occasion_local_schedule in &period_schedule.by_occasion {
-            for period_group in &occasion_local_schedule.groups {
-                match &rho_lower {
-                    Some(lower) => {
-                        let purpose = format!(
-                            "period_random_effects:{global_index}:{}",
-                            period_group.label
-                        );
-                        let mut period_rng = KeyedRng::new(
-                            config.seed,
-                            config.run_id.as_deref(),
-                            replicate,
-                            &subject.subject.0,
-                            &purpose,
-                        );
-                        latent.extend(sample_eta(lower, &mut period_rng));
-                    }
-                    None => latent.extend(std::iter::repeat_n(0.0, s)),
-                }
-                global_index += 1;
-            }
-        }
-    }
+    let latent =
+        occasion_aware_latent(model, subject, schedule, period_schedule, replicate, config)?;
     let group: Vec<f64> = if config.with_random_effects {
         group.to_vec()
     } else {
@@ -1886,7 +1849,7 @@ fn simulate_population_stochastic_replicates_drawn(
     // `simulate_subject_stochastic_with_group` (via `add_residual_noise`) now apply it for real.
     // Only `Occasion`/`Period`-level bindings still reject explicitly.
     for model in replicate_models {
-        crate::reject_frem_covariate_density(model, "simulate_population_stochastic")?;
+        crate::frem::experiment_for(model, config.frem_experiment)?;
         crate::reject_occasion_level_random_effects(model, "simulate_population_stochastic")?;
         crate::reject_occasion_or_period_residual_effect_bindings(
             model,
@@ -1934,9 +1897,22 @@ fn simulate_population_stochastic_replicates_drawn(
         };
     let recorded: std::sync::Mutex<Vec<crate::model_events::SimulatedModelEvents>> =
         std::sync::Mutex::new(Vec::new());
-    // One plan for every replicate is what the replicates can share a subject's program of.
+    let frem_drawn: std::sync::Mutex<Vec<(usize, String, FremDrawn)>> =
+        std::sync::Mutex::new(Vec::new());
+    let keep = |replicate: usize, subject: &SubjectEvents, (records, drawn): DrawnRecords| {
+        if let Some(drawn) = drawn {
+            frem_drawn.lock().expect("a recording lock").push((
+                replicate,
+                subject.subject.0.clone(),
+                drawn,
+            ));
+        }
+        records
+    };
+    // One plan for every replicate is what the replicates can share a subject's program of. A FREM
+    // plan is bound to each subject's covariates or cell, so it has none to share.
     let shared = match replicate_models {
-        [model] if replicates.len() > 1 => {
+        [model] if replicates.len() > 1 && model.frem().is_none() => {
             SharedPredictions::new(model, ordered_subjects.len(), config)
         }
         _ => None,
@@ -1950,7 +1926,8 @@ fn simulate_population_stochastic_replicates_drawn(
          replicate: usize,
          draws: Option<&crate::simulation_draws::DrawsRequest>| {
             let (records, captured) = crate::model_events::capturing(|| {
-                simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
+                simulate_subject_stochastic_shared(model, subject, replicate, config, draws, None)
+                    .map(|drawn| keep(replicate, subject, drawn))
             });
             if let Some((events, guards)) = captured {
                 recorded.lock().expect("a recording lock").push(
@@ -1988,6 +1965,7 @@ fn simulate_population_stochastic_replicates_drawn(
                     subject,
                 });
                 simulate_subject_stochastic_shared(model, subject, replicate, config, draws, shared)
+                    .map(|drawn| keep(replicate, subject, drawn))
             } else if draws.is_some() {
                 Err(MantraError::Unsupported(
                     "measured guard reads and supplied draws are defined for single-level plans \
@@ -2089,8 +2067,11 @@ fn simulate_population_stochastic_replicates_drawn(
     } else {
         let named = |(replicate, _, subject): &(usize, usize, &SubjectEvents), err| {
             MantraError::Numerical(format!(
-                "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
-                replicate, subject.subject.0, err
+                "replicate {} subject {} failed {}simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
+                replicate,
+                subject.subject.0,
+                if config.frem_experiment.is_some() { "FREM " } else { "" },
+                err
             ))
         };
         let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
@@ -2157,6 +2138,21 @@ fn simulate_population_stochastic_replicates_drawn(
             recorded
         },
         segmentations: Vec::new(),
+        frem: config.frem_experiment.map(|experiment| {
+            let mut drawn = frem_drawn.into_inner().expect("a recording lock");
+            drawn.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+            let (mut covariates, mut cells) = (Vec::new(), Vec::new());
+            for (_, _, subject) in drawn {
+                covariates.extend(subject.covariates);
+                cells.extend(subject.cell);
+            }
+            Box::new(crate::frem::FremSimulation {
+                experiment,
+                experiment_description: experiment.description().into(),
+                covariates,
+                cells,
+            })
+        }),
     })
 }
 
@@ -2236,13 +2232,9 @@ fn simulate_occasion_population(
                     .into(),
             ));
         }
-        // Issue #81 axis 1 item C, phase C-xiv: a group-bearing replicate model may now be
-        // stochastically simulated together with an occasion block (mirrors the deterministic
-        // combination, `occasion_execution::simulate_subject_occasion_aware_with_period_and_group`,
-        // already in production since phase C-vii), but only within item C's existing scope — a
-        // single, unparented group tier. `require_single_group_tier` is the same scope guard every
-        // other item-C module uses, and a no-op when `group_chain` is empty.
-        group_membership::require_single_group_tier(
+        // A subject's group effects are drawn once per group and tier (`draw_group_values`) and read
+        // in every occasion, for any tree of group tiers.
+        group_membership::require_connected_group_tree(
             model,
             "simulate_population_occasion_aware_stochastic",
         )?;
@@ -2456,6 +2448,7 @@ fn simulate_occasion_population(
         .unwrap_or_else(mantra_exec::current_threads);
 
     Ok(SimulationReport {
+        frem: None,
         schema_version: SIMULATION_REPORT_SCHEMA.into(),
         model_id: model_for(0).model.id.clone(),
         model_hash: model_hash.into(),
@@ -3084,6 +3077,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 7,
@@ -3116,6 +3110,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 123,
@@ -3177,6 +3172,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 999,
@@ -3223,6 +3219,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 777,
@@ -3256,6 +3253,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 555,
@@ -3299,6 +3297,7 @@ mod tests {
             .unwrap();
 
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 111,
@@ -3364,6 +3363,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 1,
@@ -3395,6 +3395,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 304,
@@ -3564,6 +3565,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
@@ -3657,6 +3659,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
@@ -3729,6 +3732,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
@@ -4081,60 +4085,62 @@ mod tests {
             assert!(report.records.is_empty(), "empty population, no records");
         }
 
-        /// A group tier *chained* (multi-tier or parented) combined with an occasion block stays an
-        /// explicit, named rejection — item C's own scope (`require_single_group_tier`) is narrower
-        /// than "any group_chain", and phase C-xiv only lifted the single-tier restriction.
+        /// Nested group tiers beside an occasion block are simulated (issue #512); tiers of which
+        /// neither is in the other are a crossed design and are refused by name.
         #[test]
-        fn occasion_aware_population_loop_rejects_a_chained_group_tier() {
-            let mut source = group_occasion_plan().model.clone();
-            // Reparent the existing `IOG` tier under a new, unparented `STUDY` tier, mirroring
-            // `group_chain_execution.rs`'s own `two_tier_model()` fixture construction.
-            for block in &mut source.random_effects {
-                if block.id.0 == "IOG" {
-                    if let mantra_model::RandomEffectLevel::Group { parent, .. } = &mut block.level
+        fn occasion_aware_population_loop_takes_a_tree_of_tiers_and_refuses_a_forest() {
+            let simulated = |parent: Option<&str>| {
+                let mut source = group_occasion_plan().model.clone();
+                for block in &mut source.random_effects {
+                    if let mantra_model::RandomEffectLevel::Group { parent: of, .. } =
+                        &mut block.level
                     {
-                        *parent = Some(SemanticId("STUDY".into()));
+                        *of = parent.map(|id| SemanticId(id.into()));
                     }
                 }
-            }
-            source.random_effects.push(RandomEffectBlock {
-                id: SemanticId("IOG_STUDY".into()),
-                effects: vec![SemanticId("KAPPA_STUDY".into())],
-                covariance: vec![vec![0.02]],
-                level: mantra_model::RandomEffectLevel::Group {
-                    covariate: SemanticId("STUDY".into()),
-                    parent: None,
-                },
-                same: Vec::new(),
-                covariance_cholesky: None,
-                structure: None,
-            });
-            let plan = source
-                .compile()
-                .expect("a 2-tier group chain combined with an occasion block compiles");
-            assert_eq!(plan.group_chain.len(), 2);
-
-            let empty = SegmentedPopulation {
-                subjects: Vec::new(),
-                total_records: 0,
-                declarations: Default::default(),
+                source.random_effects.push(RandomEffectBlock {
+                    id: SemanticId("IOG_STUDY".into()),
+                    effects: vec![SemanticId("KAPPA_STUDY".into())],
+                    covariance: vec![vec![0.02]],
+                    level: mantra_model::RandomEffectLevel::Group {
+                        covariate: SemanticId("STUDY".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                    covariance_cholesky: None,
+                    structure: None,
+                });
+                let plan = source.compile().unwrap();
+                assert_eq!(plan.group_chain.len(), 2);
+                let covariate = |id: &str| mantra_data::CovariateDeclaration {
+                    id: id.into(),
+                    value: mantra_data::DeclaredValueType::Categorical {
+                        levels: vec!["A".into()],
+                    },
+                    missingness: mantra_data::MissingnessDeclaration::Forbidden,
+                };
+                let empty = SegmentedPopulation {
+                    subjects: Vec::new(),
+                    total_records: 0,
+                    declarations: mantra_data::EventDeclarations {
+                        covariates: vec![covariate("SITE"), covariate("STUDY")],
+                        ..mantra_data::EventDeclarations::default()
+                    },
+                };
+                simulate_population_occasion_aware_stochastic(
+                    &plan,
+                    &empty,
+                    &SimulationConfig::default(),
+                    &RuntimePolicy::default(),
+                    "hash",
+                )
             };
-            let error = simulate_population_occasion_aware_stochastic(
-                &plan,
-                &empty,
-                &SimulationConfig::default(),
-                &RuntimePolicy::default(),
-                "hash",
-            )
-            .unwrap_err();
-            let message = error.to_string();
+            assert!(simulated(Some("STUDY")).unwrap().records.is_empty());
+            let message = simulated(None).unwrap_err().to_string();
             assert!(
-                message.contains("simulate_population_occasion_aware_stochastic"),
+                message.contains("simulate_population_occasion_aware_stochastic")
+                    && message.contains("forest"),
                 "{message}"
-            );
-            assert!(
-                message.contains("chained"),
-                "must name the still-rejected multi-tier/parented case: {message}"
             );
         }
     }

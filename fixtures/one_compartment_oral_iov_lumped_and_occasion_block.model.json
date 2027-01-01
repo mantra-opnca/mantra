@@ -225,8 +225,17 @@
             {
               "op": "exp",
               "arg": {
-                "op": "random_effect",
-                "id": "ETA_V"
+                "op": "add",
+                "args": [
+                  {
+                    "op": "random_effect",
+                    "id": "ETA_V"
+                  },
+                  {
+                    "op": "random_effect",
+                    "id": "KAPPA_V"
+                  }
+                ]
               }
             }
           ]

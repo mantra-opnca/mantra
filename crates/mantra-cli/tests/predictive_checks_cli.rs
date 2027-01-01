@@ -1343,6 +1343,32 @@ fn a_frem_model_is_checked_against_its_simulation_s_experiment() {
         &request,
     ]);
     assert_eq!(joint["frem"]["experiment"], json!("joint"));
+    // The same draws from `mantra simulate --experiment` are checked alike (issue #512).
+    let plain = dir.join("plain.json");
+    ok_status(&[
+        "simulate",
+        model,
+        events,
+        "--experiment",
+        "joint",
+        "--replicates",
+        "20",
+        "--seed",
+        "405",
+        "--output",
+        &s(&plain),
+    ]);
+    let checked = ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &s(&plain),
+        "--request",
+        &request,
+    ]);
+    assert_eq!(checked["frem"], joint["frem"]);
+    assert_eq!(checked["strata"], joint["strata"]);
     let recorded = read(Path::new(events));
     for check in joint["frem"]["continuous"].as_array().unwrap() {
         let covariate = check["covariate"].as_str().unwrap();

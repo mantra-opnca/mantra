@@ -141,7 +141,7 @@ pub fn plan_collection(store: &Store, options: &GcOptions) -> Result<GcReport> {
     for id in store.list_ids(REVISIONS_DIR)? {
         let revision = store.revision(&id)?;
         kept.insert(revision.model.digest.hex.clone());
-        for digest in revision.derivation.objects() {
+        for digest in revision.objects() {
             kept.insert(digest.hex.clone());
         }
         if let Derivation::InitializedFrom { attempt, .. } = &revision.derivation {

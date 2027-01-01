@@ -495,6 +495,7 @@ fn expected_information(
     let parameters = theta_parameter_names(model);
     let d = parameters.len();
     let config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: draws.seed,

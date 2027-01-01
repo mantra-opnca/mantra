@@ -220,6 +220,10 @@ Simulation names its experiment; neither is a default.
 - **`conditional`** draws the response effects from their conditional distribution given each
   subject's recorded covariates, or from the marginal where none is recorded.
 
+`mantra simulate --experiment` runs the same experiments (issue #512). With random effects off, a
+conditional simulation is read at the effects' mean given everything recorded, the ordinal levels
+included.
+
 ### `frem predict`
 
 History-conditioned prediction from a `mantra.frem-prediction-request/v1alpha1`. The request
@@ -280,7 +284,17 @@ predictive.
   covariates as one Gaussian law linearized at zero effects. Categorical and ordinal covariates are
   refused by name, and so is every covariate under the conditional and prior-moment laws;
 - `frem construct`, `report`, `simulate` and `predict`;
-- `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a `frem simulate` report only: uncorrected,
+- `simulate` (issue #512), under a named `--experiment`: the same draws as `frem simulate`, with
+  everything else `mantra simulate` does (a time grid, parameter uncertainty, measured guards, event
+  times). What was drawn beside the records is the report's `frem`. Without draws, `joint` gives the
+  prediction at zero effects and `conditional` the one at the effects' mean given the covariates;
+- `metrics` (issue #512): `population` and `parameter_uncertainty` need the request's
+  `frem_experiment`; `typical` is every effect at zero and `individual` the effects given, and neither
+  takes one. Each drawn subject's covariates and cell are its result's `frem`;
+- `outputs` (issue #512). Under a cell table `outputs`, `typical` and `individual` read each subject in
+  the cell its recorded categories give, and a subject with a category missing is refused by name: it
+  has a curve in each cell and none of its own;
+- `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a simulation under a named experiment: uncorrected,
   under either experiment; under `joint` the drawn covariates are checked as their own variables, and a
   stratification or selection that reads one is refused by name;
 - `classify` (issue #512), for a categorical covariate: the posterior probabilities of the cells;
@@ -293,7 +307,6 @@ predictive.
 - `inspect-model` and `lower-model`, which carry the section.
 
 **Refused by name:**
-- `simulate`, `metrics` and `outputs`;
 - every expected-information kind and the expected block-product uncertainty metric;
 - the `nuts`, `metropolis-gibbs`, `npag` and `variational` stages, and adaptive Gauss-Hermite
   quadrature;

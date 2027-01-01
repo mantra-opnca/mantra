@@ -101,11 +101,11 @@ impl Command {
             | Command::Classify { model, bundle, model_source, .. }
             | Command::Uncertainty { model, bundle, model_source, .. }
             | Command::Sir { model, bundle, model_source, .. }
-            | Command::Fit { model, bundle, model_source, .. }
             | Command::FitPipeline { model, bundle, model_source, .. }
             | Command::ScreenModels { model, bundle, model_source, .. }
             | Command::ScreenCovariates { model, bundle, model_source, .. }
             | Command::SearchCovariates { model, bundle, model_source, .. } => (model, bundle, model_source),
+            Command::Fit { model, args, .. } => (model, &args.bundle, &args.model_source),
             _ => return None,
         };
         let source = args.model_source.as_deref()?;

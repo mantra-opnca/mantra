@@ -3051,7 +3051,7 @@
     {
       "analysis": "estimate_differences",
       "command": "mantra plot comparison --project validation/project/fixtures/store compared",
-      "figure_digest": "sha256:b5cb480eb4ede17aa1b610296fc1c67d1298d41f5fe26b3a71598ce9426292af",
+      "figure_digest": "sha256:2b7a44ba2ba37b54affe02fbd8acf1c40cfb9cfda59ecd97817570c0535da84d",
       "layers": 3,
       "name": "comparison_estimates",
       "notes": [
@@ -3059,9 +3059,9 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:230fb2e135c7993ad790d0576193d21726d57a2127e91608a60e049c0462e3c8",
+          "byte_digest": "sha256:81f65809a1be9426c86f4a700ac5ed24cede849f5c6d81aa91eac46951814ac9",
           "bytes": 19909,
-          "figure_digest": "sha256:b5cb480eb4ede17aa1b610296fc1c67d1298d41f5fe26b3a71598ce9426292af",
+          "figure_digest": "sha256:2b7a44ba2ba37b54affe02fbd8acf1c40cfb9cfda59ecd97817570c0535da84d",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3072,7 +3072,7 @@
         {
           "byte_digest": "sha256:afc7cc49d703cdcd85b8ad0e6f9f7cffecfa070d01aeedfa06558e657f332740",
           "bytes": 98984,
-          "figure_digest": "sha256:b5cb480eb4ede17aa1b610296fc1c67d1298d41f5fe26b3a71598ce9426292af",
+          "figure_digest": "sha256:2b7a44ba2ba37b54affe02fbd8acf1c40cfb9cfda59ecd97817570c0535da84d",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3081,9 +3081,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:a2344c580f74c173e52cf09e4eb0d95e7837eaca048827a13eba269e77fc097c",
+          "byte_digest": "sha256:4f2780d255757529b29a317c6735f4c512ec2261afd7275f03f5e495309d31b9",
           "bytes": 19907,
-          "figure_digest": "sha256:b5cb480eb4ede17aa1b610296fc1c67d1298d41f5fe26b3a71598ce9426292af",
+          "figure_digest": "sha256:2b7a44ba2ba37b54affe02fbd8acf1c40cfb9cfda59ecd97817570c0535da84d",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3094,7 +3094,7 @@
         {
           "byte_digest": "sha256:13b618ab55117562cccb7cb1c940988252ece42e0b4cbf5dd6da68fe0f5663c8",
           "bytes": 108837,
-          "figure_digest": "sha256:b5cb480eb4ede17aa1b610296fc1c67d1298d41f5fe26b3a71598ce9426292af",
+          "figure_digest": "sha256:2b7a44ba2ba37b54affe02fbd8acf1c40cfb9cfda59ecd97817570c0535da84d",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3103,9 +3103,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:5bf3264374c7bf1113b5b56033153eef8625eb80ff2f96731da6794bb6a6486f",
+          "byte_digest": "sha256:520606ecc3b8bb38da021593854c754b7ddeb094de7bf77b6f10dec1b021221a",
           "bytes": 19909,
-          "figure_digest": "sha256:b5cb480eb4ede17aa1b610296fc1c67d1298d41f5fe26b3a71598ce9426292af",
+          "figure_digest": "sha256:2b7a44ba2ba37b54affe02fbd8acf1c40cfb9cfda59ecd97817570c0535da84d",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3116,7 +3116,7 @@
         {
           "byte_digest": "sha256:e4fe139e42dbf3c090378a1f15ef288227618edbff51ff6e52f1573f0a87a01e",
           "bytes": 98102,
-          "figure_digest": "sha256:b5cb480eb4ede17aa1b610296fc1c67d1298d41f5fe26b3a71598ce9426292af",
+          "figure_digest": "sha256:2b7a44ba2ba37b54affe02fbd8acf1c40cfb9cfda59ecd97817570c0535da84d",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3128,7 +3128,7 @@
       "rows": 33,
       "sources": [
         {
-          "id": "cmp:4e1a155617449eb48e6b6f69d7ba935e9d29c7a02f72dbc1013e476d71cf0642",
+          "id": "cmp:b731d6025b47c0256243400f2861a8d2af0673a4159b3be37c689d629063aae1",
           "kind": "comparison"
         }
       ],
@@ -3139,7 +3139,7 @@
     {
       "analysis": "subject_term_differences",
       "command": "mantra plot comparison --project validation/project/fixtures/store compared --view subjects",
-      "figure_digest": "sha256:b2cf5887c7209c16830c2636c16c4a83aa03246e161d26adac17877895b165b9",
+      "figure_digest": "sha256:72cbb113bde5a438cf26b77cbeb86513286235f33ce5b84960c6402946588b35",
       "layers": 1,
       "name": "comparison_subjects",
       "notes": [
@@ -3147,9 +3147,9 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:5d78131cd1b9285f6948aa3aa30e4a6ddef449f5841b2090239cfb0bbbc9c4ef",
+          "byte_digest": "sha256:cb71a2564e402671cba645aef460a98a76c79c5db5121c5712500d45ca532625",
           "bytes": 7694,
-          "figure_digest": "sha256:b2cf5887c7209c16830c2636c16c4a83aa03246e161d26adac17877895b165b9",
+          "figure_digest": "sha256:72cbb113bde5a438cf26b77cbeb86513286235f33ce5b84960c6402946588b35",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3160,7 +3160,7 @@
         {
           "byte_digest": "sha256:420a88112fc9f659e9d23933b3bbee1fef605547c826c6993429a72affeffdda",
           "bytes": 59705,
-          "figure_digest": "sha256:b2cf5887c7209c16830c2636c16c4a83aa03246e161d26adac17877895b165b9",
+          "figure_digest": "sha256:72cbb113bde5a438cf26b77cbeb86513286235f33ce5b84960c6402946588b35",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3169,9 +3169,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:d4267666d1ca4a36ce15c4bb2d84e5bdd42169137d333439f6e9329df66f6895",
+          "byte_digest": "sha256:314bf6dbb41731b603cff5b18bdeff040a9f02555254d70325bfb8846006aa9c",
           "bytes": 7692,
-          "figure_digest": "sha256:b2cf5887c7209c16830c2636c16c4a83aa03246e161d26adac17877895b165b9",
+          "figure_digest": "sha256:72cbb113bde5a438cf26b77cbeb86513286235f33ce5b84960c6402946588b35",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3182,7 +3182,7 @@
         {
           "byte_digest": "sha256:7d85b9ab2629146997894beb2de0738e92f528dd9259016ec2d86f9010646bd3",
           "bytes": 67097,
-          "figure_digest": "sha256:b2cf5887c7209c16830c2636c16c4a83aa03246e161d26adac17877895b165b9",
+          "figure_digest": "sha256:72cbb113bde5a438cf26b77cbeb86513286235f33ce5b84960c6402946588b35",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3191,9 +3191,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:7ed74987e82bebdc39f2488f9713c3c792c7eb8aea9698df34ec424fb0577855",
+          "byte_digest": "sha256:9d53903f6a3265a624fcffae2b122584ed8d272eb43a8e69156dd7a683d24e72",
           "bytes": 7694,
-          "figure_digest": "sha256:b2cf5887c7209c16830c2636c16c4a83aa03246e161d26adac17877895b165b9",
+          "figure_digest": "sha256:72cbb113bde5a438cf26b77cbeb86513286235f33ce5b84960c6402946588b35",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3204,7 +3204,7 @@
         {
           "byte_digest": "sha256:eda3a91d47a6976a1aef62aa8fadfd92c1b8db82d85f0af3ea8bef4731e334bb",
           "bytes": 59889,
-          "figure_digest": "sha256:b2cf5887c7209c16830c2636c16c4a83aa03246e161d26adac17877895b165b9",
+          "figure_digest": "sha256:72cbb113bde5a438cf26b77cbeb86513286235f33ce5b84960c6402946588b35",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3216,7 +3216,7 @@
       "rows": 8,
       "sources": [
         {
-          "id": "cmp:4e1a155617449eb48e6b6f69d7ba935e9d29c7a02f72dbc1013e476d71cf0642",
+          "id": "cmp:b731d6025b47c0256243400f2861a8d2af0673a4159b3be37c689d629063aae1",
           "kind": "comparison"
         }
       ],
@@ -4137,7 +4137,7 @@
       "valid": true
     }
   ],
-  "head": "9c3c248dffb14b9ba43e7949f4a2f102bcda2d56",
+  "head": "e5c1da2feed55094990e1d8cb9fdf9458b07a1f8",
   "migration": {
     "layers": 3,
     "migrated": true,

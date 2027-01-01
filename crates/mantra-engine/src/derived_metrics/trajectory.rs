@@ -15,7 +15,9 @@
 //! The window is partitioned at every state-action record of the lowered event stream (bolus and
 //! extravascular doses, infusion start/stop, resets) and at every series-covariate breakpoint.
 //! Each partition is one [`Segment`]; every refinement stays inside a segment, so no root finder or
-//! bracketing search ever straddles a jump. The full list is echoed in each metric's certificate.
+//! bracketing search ever straddles a jump. So is every record at which another occasion's or
+//! period's effects come into force, and every event the model's own rules generate, whose times
+//! the solve itself gives (issue #512). The full list is echoed in each metric's certificate.
 //!
 //! # Window edges
 //!
@@ -34,6 +36,7 @@ use crate::derived_metrics::request::{
     ObservationCensoring, SampleInterpolation, SeriesSpec, TrajectorySpec,
 };
 use crate::derived_metrics::series::{self, Bounded, SampledContext, SampledSeries, SeriesBank};
+use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::rng::KeyedRng;
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
@@ -56,20 +59,79 @@ pub(crate) fn scenario_without_observations(subject: &SubjectEvents) -> SubjectE
             .events
             .iter()
             .filter(|record| {
-                !matches!(
-                    record.event,
-                    EventKind::Observation { .. }
-                        | EventKind::CensoredObservation { .. }
-                        | EventKind::AggregateObservation { .. }
-                        | EventKind::MissingObservation
-                        | EventKind::ExcludedObservation { .. }
-                        | EventKind::OccasionSwitch { .. }
-                        | EventKind::AnalysisProbe { .. }
-                )
+                !is_observation_like(&record.event)
+                    && !matches!(
+                        record.event,
+                        EventKind::OccasionSwitch { .. } | EventKind::AnalysisProbe { .. }
+                    )
             })
             .cloned()
             .collect(),
     }
+}
+
+/// The occasion schedule that says which effects are in force at each record, with the period
+/// schedule nested in it: an occasion block's own, or a lumped declaration's. `None` for a plan
+/// with neither.
+pub(crate) fn schedules_of(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Option<(SubjectOccasionSchedule, Option<SubjectPeriodSchedule>)>> {
+    if model.occasion_block.is_some() {
+        return crate::occasions::build_subject_schedules_with_period(model, subject).map(Some);
+    }
+    match model.iov_lumped.first() {
+        Some(declaration) => crate::iov_lumped::resolve_iov_lumped_schedule(declaration, subject)
+            .map(|schedule| Some((schedule, None))),
+        None => Ok(None),
+    }
+}
+
+/// The scenario a metric of `subject` runs on: its records without its observations, which act on
+/// no state. Where the effects change by occasion the subject's own records are all kept (issue
+/// #512): occasions are numbered from them, and one occasion's effects give way to the next at the
+/// first record of it that a kernel executes, which may be an observation. They are kept too where
+/// the model has event rules, which run to the last record and refuse a tie with any.
+pub(crate) fn scenario_of<'a>(
+    model: &ExecutableModelPlan,
+    subject: &'a SubjectEvents,
+) -> std::borrow::Cow<'a, SubjectEvents> {
+    if model.occasion_block.is_some()
+        || !model.iov_lumped.is_empty()
+        || !model.model_events.is_empty()
+    {
+        std::borrow::Cow::Borrowed(subject)
+    } else {
+        std::borrow::Cow::Owned(scenario_without_observations(subject))
+    }
+}
+
+fn is_observation_like(event: &EventKind) -> bool {
+    matches!(
+        event,
+        EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. }
+    )
+}
+
+/// The times at which another occasion's or period's effects come into force: the trajectory can
+/// jump there (a volume) or turn (a clearance), whether or not a dose is given (issue #512).
+fn effect_switches(model: &ExecutableModelPlan, scenario: &SubjectEvents) -> Result<Vec<f64>> {
+    let Some((schedule, periods)) = schedules_of(model, scenario)? else {
+        return Ok(Vec::new());
+    };
+    let stream = crate::occasions::grouped_execution_stream(model, scenario, &schedule)?;
+    let periods = crate::occasions::period_groups_for_stream(&stream, scenario, periods.as_ref())?;
+    let pairs: Vec<(usize, usize)> = stream.groups.iter().copied().zip(periods).collect();
+    Ok(pairs
+        .windows(2)
+        .zip(&stream.events.events[1..])
+        .filter(|(pair, _)| pair[0] != pair[1])
+        .map(|(_, record)| record.time)
+        .collect())
 }
 
 /// Sorted, de-duplicated times at which the endpoint trajectory may be discontinuous or its
@@ -104,6 +166,7 @@ pub(crate) fn discontinuities(
             .iter()
             .map(|breakpoint| breakpoint.time),
     );
+    times.extend(effect_switches(model, scenario)?);
     times.sort_by(f64::total_cmp);
     times.dedup();
     Ok(times)
@@ -132,11 +195,85 @@ pub(crate) struct KernelSampler<'a> {
     /// Empty outside `track` mode.
     pub phase_cuts: Vec<f64>,
     pub cache: std::collections::HashMap<(u64, u8), (f64, Vec<f64>)>,
-    /// The subject's whole latent vector `[eta; kappa per occasion group; period effects per
-    /// period group]` on an occasion- or period-level plan (issue #237): every read then runs the
-    /// occasion-aware loop, the pair in force at each probe read as an observation of it would be.
-    /// `None` on a single-level plan, which reads `eta` alone.
-    pub occasion_latent: Option<Vec<f64>>,
+    /// The effects at every other level (issues #237, #512): a read runs the loop that owns the
+    /// plan's latent structure, each probe under the effects an observation of it would have.
+    pub levels: LevelEffects,
+    /// On a model with event rules, the last time the request reads (issue #512). Rules run to
+    /// the last record or read, so every read carries one here: the same events at the same times,
+    /// whichever points a refinement asks for.
+    pub horizon: Option<f64>,
+}
+
+/// The last time `trajectory` is read at, where `model` has event rules.
+pub(crate) fn event_horizon(
+    model: &ExecutableModelPlan,
+    trajectory: &TrajectorySpec,
+) -> Option<f64> {
+    if model.model_events.is_empty() {
+        return None;
+    }
+    match trajectory {
+        TrajectorySpec::ContinuousPrediction { window, .. } => Some(window.end),
+        TrajectorySpec::SampledPrediction { times, .. }
+        | TrajectorySpec::ObservedOutcome { times, .. } => times.iter().copied().reduce(f64::max),
+    }
+}
+
+/// The times of the events `model`'s rules generate for `scenario` at these effects, up to the
+/// last record or `horizon` and any known to follow it (issue #512). They are what the solve that
+/// answers a read resolves, never a second resolution.
+pub(crate) fn generated_instants(
+    model: &ExecutableModelPlan,
+    scenario: &SubjectEvents,
+    eta: &[f64],
+    levels: &LevelEffects,
+    solver: GenericOdeSolverPolicy,
+    horizon: Option<f64>,
+) -> Result<Vec<f64>> {
+    let (Some(horizon), Some(endpoint)) = (horizon, model.endpoints.first()) else {
+        return Ok(Vec::new());
+    };
+    let mut sampler = KernelSampler {
+        model,
+        scenario,
+        eta,
+        solver,
+        endpoint: endpoint.id.clone(),
+        endpoint_index: 0,
+        factor: 1.0,
+        segments: Vec::new(),
+        evaluations: 0,
+        track: false,
+        phase_cuts: Vec::new(),
+        cache: Default::default(),
+        levels: levels.clone(),
+        horizon: Some(horizon),
+    };
+    let (read, generated) =
+        crate::model_events::capturing(|| sampler.read(&[(horizon, AnalysisProbeSide::After)]));
+    read?;
+    let (events, _) = generated.ok_or_else(|| {
+        MantraError::Numerical(format!(
+            "subject {}: the solve resolved no schedule of the model's event rules",
+            scenario.subject.0
+        ))
+    })?;
+    Ok(events
+        .into_iter()
+        .filter(|event| event.status != crate::model_events::GeneratedStatus::Cancelled)
+        .map(|event| event.time)
+        .collect())
+}
+
+/// The random effects above and below the subject level at one realisation (issue #512), as the
+/// structured evaluators take them. Empty on a plan with subject-level effects alone.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct LevelEffects {
+    /// `[eta; kappa per occasion group; period effects per period group]`, `Some` exactly where
+    /// the plan has an occasion block.
+    pub occasion: Option<Vec<f64>>,
+    /// The effects of the subject's own group at every tier, in the group chain's order.
+    pub group: Vec<f64>,
 }
 
 impl KernelSampler<'_> {
@@ -231,12 +368,41 @@ impl KernelSampler<'_> {
         &self,
         points: &[(f64, AnalysisProbeSide)],
     ) -> Result<Vec<crate::derived_metrics::probe::TrajectoryPoint>> {
+        let beyond = self
+            .horizon
+            .filter(|horizon| points.last().is_none_or(|last| last.0 < *horizon));
+        if let Some(horizon) = beyond {
+            let mut extended = points.to_vec();
+            extended.push((horizon, AnalysisProbeSide::After));
+            let mut probes = self.probe_points(&extended)?;
+            probes.truncate(points.len());
+            return Ok(probes);
+        }
         let with_probes = lower_probes_for_execution(self.scenario, &self.endpoint, points);
-        let probes = match &self.occasion_latent {
+        if !self.levels.group.is_empty() && self.levels.occasion.is_none() {
+            return Ok(crate::evaluate_probes_with_group(
+                self.model,
+                &with_probes,
+                self.eta,
+                &self.levels.group,
+                self.solver,
+            )?
+            .0);
+        }
+        if !self.model.iov_lumped.is_empty() {
+            let bound = crate::covariates::bind_subject_covariates(self.model, &with_probes)?;
+            return Ok(crate::iov_lumped::evaluate_probes_iov_lumped(
+                bound.as_ref().unwrap_or(self.model),
+                &with_probes,
+                self.eta,
+            )?
+            .0);
+        }
+        let probes = match &self.levels.occasion {
             None => crate::evaluate_probes(self.model, &with_probes, self.eta, self.solver)?,
             Some(latent) => {
-                // The schedules are built from the probe-bearing subject, so every probe takes
-                // its own occasion and period group.
+                // The schedules are built from the probe-bearing subject, whose loop reads each
+                // probe under the effects in force there.
                 let (schedule, period_schedule) =
                     crate::occasions::build_subject_schedules_with_period(
                         self.model,
@@ -249,7 +415,7 @@ impl KernelSampler<'_> {
                     &schedule,
                     period_schedule.as_ref(),
                     latent,
-                    &[],
+                    &self.levels.group,
                     self.solver,
                     Some(&mut probes),
                 )?;
@@ -886,7 +1052,7 @@ fn probability_context(
     Ok(Some(ProbabilityContext {
         residual: sampler
             .model
-            .resolved_endpoint_residual(sampler.endpoint_index, sampler.eta, &[])?
+            .resolved_endpoint_residual(sampler.endpoint_index, sampler.eta, &sampler.levels.group)?
             .into_owned(),
         factor: sampler.factor,
     }))
@@ -938,10 +1104,11 @@ pub(crate) fn evaluate_observed(
         None
     };
     let evaluations = sampler.evaluations() - before;
-    let residual =
-        sampler
-            .model
-            .resolved_endpoint_residual(sampler.endpoint_index, sampler.eta, &[])?;
+    let residual = sampler.model.resolved_endpoint_residual(
+        sampler.endpoint_index,
+        sampler.eta,
+        &sampler.levels.group,
+    )?;
     let mut samples = Vec::with_capacity(times.len());
     // Issue #255: every scheduled visit with what is known of it (a removed censored sample is
     // known to lie beyond its limit).

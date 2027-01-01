@@ -52,6 +52,7 @@ fn sample(kernel: OptimizerKind, retain_latent: bool) -> PosteriorSampleResult {
 
 fn simulation(random_effects: bool, residual_noise: bool) -> SimulationConfig {
     SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: 20261304,

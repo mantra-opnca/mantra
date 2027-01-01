@@ -47,7 +47,8 @@ pub enum Determinism {
     /// Version 1 hooks: `math.random` and Lua's own order of `pairs`.
     Unchecked,
     /// `pairs` visits a table's keys in a fixed order (integers, then strings, each ascending),
-    /// and there is no `next`, `math.random` or `math.randomseed`.
+    /// there is no `next`, `math.random` or `math.randomseed`, and a table or a function is
+    /// written as the word for it, never as its address.
     Ordered,
 }
 
@@ -61,6 +62,8 @@ pub fn lua_version() -> String {
 pub struct Sandbox {
     lua: Lua,
     spent: Arc<AtomicU64>,
+    /// What the script returned as it loaded.
+    returned: Value,
 }
 
 /// The standard functions replaced: a protected call that caught the budget's own error would let
@@ -76,7 +79,26 @@ function xpcall(...) return through(raw_xpcall(...)) end
 "#;
 
 const ORDERED: &str = r#"
-local raw_next, sort, kind, raise = ...
+local raw_next, sort, kind, raise, raw_tostring, meta, text, pack, unpack = ...
+local format, find, gsub = text.format, text.find, text.gsub
+local unnamed = { table = true, ["function"] = true, userdata = true, thread = true }
+-- Lua writes such a value as its address, which is another in the next run.
+function tostring(v)
+  local own = meta(v)
+  if unnamed[kind(v)] and not (kind(own) == "table" and own.__tostring) then return kind(v) end
+  return raw_tostring(v)
+end
+local written = tostring
+function text.format(pattern, ...)
+  if find(gsub(pattern, "%%%%", ""), "%%[^%a]*p") then
+    raise("string.format: `%p` is an address, which differs between runs", 2)
+  end
+  local given = pack(...)
+  for i = 1, given.n do
+    if unnamed[kind(given[i])] then given[i] = written(given[i]) end
+  end
+  return format(pattern, unpack(given, 1, given.n))
+end
 local rank = { number = 1, string = 2 }
 function pairs(t)
   local keys = {}
@@ -103,6 +125,17 @@ end
 impl Sandbox {
     /// Runs `source` (named `name` in its errors) once; its global functions are then callable.
     pub fn load(
+        source: &str,
+        name: &str,
+        limits: Limits,
+        determinism: Determinism,
+    ) -> Result<Self, String> {
+        Self::load_after("", source, name, limits, determinism)
+    }
+
+    /// [`Self::load`] with the host's own functions, `prelude`, defined before the script runs.
+    pub fn load_after(
+        prelude: &str,
         source: &str,
         name: &str,
         limits: Limits,
@@ -151,6 +184,11 @@ impl Sandbox {
                     get(&table, "sort")?,
                     get(&globals, "type")?,
                     get(&globals, "error")?,
+                    get(&globals, "tostring")?,
+                    get(&globals, "getmetatable")?,
+                    get(&globals, "string")?,
+                    get(&table, "pack")?,
+                    get(&table, "unpack")?,
                 ))
                 .map_err(error)?;
             globals.set("next", Value::Nil).map_err(error)?;
@@ -178,11 +216,31 @@ impl Sandbox {
             },
         )
         .map_err(error)?;
-        lua.load(source)
-            .set_name(name)
+        lua.load(prelude)
+            .set_name("prelude")
             .exec()
+            .map_err(error)?;
+        let returned = lua
+            .load(source)
+            .set_name(name)
+            .call(())
             .map_err(|e| format!("{name} did not load: {e}"))?;
-        Ok(Self { lua, spent })
+        Ok(Self {
+            lua,
+            spent,
+            returned,
+        })
+    }
+
+    /// What a script that is data returns, as JSON.
+    pub fn answer(
+        source: &str,
+        name: &str,
+        limits: Limits,
+        determinism: Determinism,
+    ) -> Result<serde_json::Value, String> {
+        let sandbox = Self::load(source, name, limits, determinism)?;
+        Self::json_of(&sandbox.returned, name)
     }
 
     /// A global of the script.
@@ -379,6 +437,25 @@ mod tests {
             let error = ordered(reached).err().expect(reached);
             assert!(error.contains("did not load"), "{reached}: {error}");
         }
+    }
+
+    #[test]
+    fn no_address_is_written() {
+        // Two states of one process may give a table one address, and two processes do not.
+        for written in [
+            "tostring({})",
+            "string.format('%s', {})",
+            "('%s'):format({})",
+        ] {
+            let script = format!("function f() return {written} end");
+            assert_eq!(answer(&script).unwrap(), json!("table"), "{written}");
+        }
+        let refused = answer("function f() return ('%% %-20p'):format({}) end").unwrap_err();
+        assert!(refused.contains("address"), "{refused}");
+        // What a script names itself it still writes, and every other value as Lua does.
+        let script = "function f() local own = setmetatable({}, { __tostring = function() return 'x' end }) \
+                      return tostring(own) .. ('|%s|%5.2f|%d|%%p|%s'):format(own, 1.5, 3, nil) end";
+        assert_eq!(answer(script).unwrap(), json!("x|x| 1.50|3|%p|nil"));
     }
 
     #[test]

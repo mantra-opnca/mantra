@@ -372,7 +372,7 @@ fn an_ebe_from_an_evaluation_or_diagnostics_reproduces_the_explicit_vector() {
     .unwrap();
     let from_diagnostics =
         individual_effects_from_diagnostics(&diagnostics, &model, &hash, subject, "sha").unwrap();
-    assert_eq!(from_diagnostics.eta, from_evaluation.eta);
+    assert_eq!(from_diagnostics.latent.eta, from_evaluation.latent.eta);
 
     let wrong_hash =
         individual_effects_from_evaluation(&evaluation, None, &model, "other", subject, "e", "s");

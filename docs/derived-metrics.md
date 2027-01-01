@@ -214,8 +214,10 @@ Every summary keeps `requested`, `evaluated`, `failed` and `status_counts`. By o
 ## Empirical Bayes sources
 
 `individual { source: { kind: ebe, artifact, subject } }` reads a subject's conditional mode from a
-`mantra diagnostics` report, a `mantra evaluate-population` evaluation, or a single-level fit's
-estimates. The path is relative to the request file. The run checks that:
+`mantra diagnostics` report, a `mantra evaluate-population` evaluation, or a fit's estimates. For a
+model with occasion, period or group effects, give the evaluation or an occasion-level fit: they
+hold the subject's effects at every level (a group fit does not list them, and the run says so).
+The path is relative to the request file. The run checks that:
 
 - the artifact records the semantic hash of the model the metrics run on (for a fit, pass the
   fitted package);
@@ -260,6 +262,52 @@ A mean, loss or attainment of an indicator, count or event time is refused by na
 experimental-design estimand and an exploration surface read only real-valued outputs (scalar,
 time, fraction): an indicator is not an information-criterion contrast.
 
+## Models with event rules (#512)
+
+A model whose rules give doses or resets (`docs/model-events.md`) is read with the events they
+generate up to the window's end, past the last record too. Every generated instant is a boundary of
+the trajectory, listed in the certificate. What is refused, and why, is in `docs/model-events.md`
+("Reading past the last record").
+
+## Models with occasion, period, lumped and group effects (#512)
+
+`mantra metrics` and `outputs`' `cumulative_integral` read these models. The occasions are the ones
+the subject's own events make, as in every other command, and the value between two times is read
+under the effects in force there. Those change at the first record of an occasion that a kernel
+executes (`docs/model-ir.md`, "Occasion-level random effects"): a dose, a reset or an observation,
+missing ones included. That time is a boundary of the trajectory even where no dose is given. A time
+a metric reads is no record, so it never brings an occasion's effects in early.
+
+| `population` | Effects |
+| --- | --- |
+| `typical` | every effect zero, at every level |
+| `population` | fresh draws for each subject, occasion and period; members of a group share its draw |
+| `parameter_uncertainty` | the same, under each draw of the structure's own uncertainty report |
+| `individual`, `explicit` | `eta`, and `occasion`, `period` (one vector per group of the schedule) and `group` (every tier, in the model's order); one that is missing is refused, never zero |
+| `individual`, `ebe` | the subject's modes at every level |
+
+The report's `rng.level_purposes` names the streams of the other levels; the subject's own stream is
+unchanged. Refused, with the reason:
+
+- a periodic `regimen` on a model with occasions: nothing says which occasion a generated cycle is;
+- `ode_output_integral`, which integrates one solve with one set of effects (`adaptive_probe` reads
+  the same integral);
+- decision gradients;
+- an observed value whose residual error has an occasion or period effect: a sample schedule names
+  times, not records;
+- `integral_to_infinity` where another occasion or dose starts after the window.
+
+## FREM models (#512)
+
+A FREM model's covariates are random variables, so a drawn subject answers one of two questions, and
+the request's `frem_experiment` says which: `joint` draws the effects and the covariates together and
+does not read the recorded ones; `conditional_on_recorded_covariates` draws the effects given them.
+It is required where subjects are drawn (`population`, `parameter_uncertainty`) and refused
+everywhere else. Each result's `frem` holds the covariates drawn and the subject's cell.
+
+`typical` is every effect at zero, and `individual` the effects given. Both read a subject in the cell
+its recorded categories give; a subject with a category missing is refused by name.
+
 ## Metrics at a supplied latent vector (#237)
 
 `derived_metrics::evaluate_subject_metrics(model, subject, latent, request, policy)` is the
@@ -269,7 +317,8 @@ kernel). `SubjectLatent` holds:
 
 - the subject's `eta`;
 - one kappa vector per occasion group of the scenario's own schedule;
-- one vector per period group.
+- one vector per period group;
+- the effects of the subject's group at every tier.
 
 On an occasion- or period-level plan, the occasion-aware loop answers every read under the
 (occasion, period) pair in force there, as it answers an observation. The vector counts must match
@@ -277,11 +326,9 @@ the scenario's schedules. The request's `population` layer is not read. Refused 
 
 - `observed_outcome` (it is not residual-free);
 - a `regimen`;
-- `ode_output_integral` on an occasion plan;
-- a group-level plan.
+- what the section above refuses for the model.
 
-The population report (`mantra metrics`) still refuses occasion and group plans, since how their
-effects are drawn and paired is the caller's estimand.
+The occasions here are those of the scenario supplied, its observations counted.
 
 A model whose doses are resolved at execution (`dose_values`) is accepted wherever its dose values
 move no event time: a model amount or bioavailability scales a dose at its data time. A model lag,
@@ -297,8 +344,6 @@ These are refused by name, never approximated:
   hazards;
 - a residual-noise path between independent scheduled draws;
 - `observed_outcome` endpoints whose draw needs record history or state;
-- occasion and group latent structures in the population report (an occasion plan is read at a
-  supplied latent, above);
 - a `population_mixture` model: a subject has a curve in each class and none of its own (issue #512);
 - dose values that move an event time;
 - on a composite-score target (`docs/composite-scores.md`): a `continuous_prediction`, a periodic

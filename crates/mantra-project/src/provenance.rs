@@ -39,7 +39,7 @@ pub use mantra_model::estimate_transfer::{ParameterTransfer, TransferSourceStatu
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CompositionObjects {
-    /// The `mantra.model-composition/v1alpha1` document.
+    /// The `mantra.model-composition` document (v1alpha2; v1alpha1 still read).
     pub document: Digest,
     /// The `mantra.composition-record` flattening wrote (v1alpha2; v1alpha1 still read).
     pub record: Digest,

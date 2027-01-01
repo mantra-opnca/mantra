@@ -17,6 +17,24 @@ pub fn revision_bytes(store: &Store, revision: &ModelRevision) -> Result<Vec<u8>
     store.read_object(&revision.model.digest)
 }
 
+/// The ids of a package's structural components.
+pub(crate) fn component_ids(bytes: &[u8]) -> Result<Vec<String>> {
+    let package = mantra_model::load_model_package(bytes)
+        .map_err(|e| StoreError::Invalid(format!("model package: {e}")))?
+        .package;
+    Ok(components_of(&package))
+}
+
+fn components_of(package: &mantra_model::ModelPackage) -> Vec<String> {
+    let components = package.scientific_model.components.iter();
+    let id = |c| {
+        serde_json::to_value(c).ok()?["id"]
+            .as_str()
+            .map(String::from)
+    };
+    components.filter_map(id).collect()
+}
+
 /// Applies `operations` to `source` and records the result as `transformed_from` it, with the
 /// operations and the structural diff, `capture: recorded`. A list that changes nothing, or a
 /// result that does not compile, is refused and nothing is written.
@@ -85,16 +103,7 @@ pub fn compose_models(
     let mut sources = Vec::new();
     for child in &flattened.record.children {
         let revision = &revisions[&child.namespace];
-        let components = packages[&child.namespace]
-            .scientific_model
-            .components
-            .iter()
-            .filter_map(|c| {
-                serde_json::to_value(c)
-                    .ok()
-                    .and_then(|v| v["id"].as_str().map(String::from))
-            })
-            .collect();
+        let components = components_of(&packages[&child.namespace]);
         sources.push(ComposedSource {
             source: revision.revision_id.clone(),
             components,

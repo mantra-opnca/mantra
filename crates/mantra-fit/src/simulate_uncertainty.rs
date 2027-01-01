@@ -513,7 +513,7 @@ fn sample_parameter_draw(
     let omega = sample_diagonal_block(base.omega(), omega_curvature, rng)?;
     let residual = sample_diagonal_block(base.residual(), residual_curvature, rng)?;
     debug_assert!(
-        base.pi().is_empty() && base.rho().is_empty() && base.sigma_group().is_empty(),
+        base.pi().is_empty() && base.rho().is_empty() && !base.has_sigma_group(),
         "uncertainty simulation rejects occasion/period/group blocks"
     );
     // Issue #175: uncertainty-aware simulation for a population_mixture model is a deferred
@@ -696,6 +696,7 @@ mod tests {
     fn default_config(seed: u64, replicates: usize) -> ParameterUncertaintySimulationConfig {
         ParameterUncertaintySimulationConfig {
             simulation: SimulationConfig {
+                frem_experiment: None,
                 follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed,
@@ -1026,6 +1027,7 @@ mod tests {
         };
         let mut config = UncertaintySimulationConfig {
             simulation: SimulationConfig {
+                frem_experiment: None,
                 follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed: 11,

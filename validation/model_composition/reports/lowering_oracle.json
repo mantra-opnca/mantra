@@ -485,6 +485,12 @@
       "status": "lowered, not compared"
     },
     {
+      "fixture": "fixtures/one_compartment_oral_iov_lumped_and_occasion_block.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: the one_compartment_linear component written as a generic_ode: unsupported feature: iov_lumped declaration CL_IOV beside an occasion-level random-effect block: the model runs as a generic_ode, whose integrators seed a subject effect once for all occasions; declare a closed-form component, and nothing beside it that is compiled as a generic_ode (some model-triggered events and output ports are) (issue #512)",
+      "status": "refused"
+    },
+    {
       "accepted_shapes": [
         "extravascular instantaneous"
       ],

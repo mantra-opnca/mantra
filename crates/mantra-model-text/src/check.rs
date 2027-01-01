@@ -1,18 +1,20 @@
 //! What a check of a document says, in the one form every reader of it takes: `mantra dsl check`
 //! once, under `--watch`, and as JSON.
 
+use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::analysis::{Analysis, Compiled};
 use crate::builds::{Host, Listed};
 use crate::diagnostic::{Diagnostic, Position, Range, Severity, Suggestion};
+use crate::extension::CallReport;
 use crate::LANGUAGE_VERSION;
 
 /// The form of [`CheckReport`] as JSON.
 pub const CHECK_REPORT_SCHEMA: &str = "mantra.model-text-check/v1alpha1";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckStatus {
     /// The compiler takes the model.
@@ -28,7 +30,7 @@ pub enum CheckStatus {
 
 /// A range of the source in bytes and in lines and columns, both from 1, the end past the last
 /// character.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Place {
     pub bytes: Range,
     pub start: Position,
@@ -45,14 +47,14 @@ impl Place {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct PlacedRelated {
     pub place: Place,
     pub message: String,
 }
 
 /// A [`Diagnostic`] with its lines and columns.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Finding {
     pub code: String,
     pub severity: Severity,
@@ -62,7 +64,7 @@ pub struct Finding {
     pub suggestions: Vec<Suggestion>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CheckReport {
     pub schema_version: &'static str,
     pub language_version: &'static str,
@@ -78,6 +80,9 @@ pub struct CheckReport {
     pub notices: Vec<Value>,
     /// Every build of the document, the model as written first.
     pub builds: Vec<Listed>,
+    /// Each call of an extension, with what it was given and the core rows it stands for.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<CallReport>,
     pub diagnostics: Vec<Finding>,
     /// The findings as a terminal shows them.
     #[serde(skip)]
@@ -121,12 +126,16 @@ impl CheckReport {
                 (Some(_), _) if builds_stand => CheckStatus::Compiles,
                 (None, None) if builds_stand => CheckStatus::BuildsOnly,
                 (Some(_), _) | (None, None) => CheckStatus::BuildsHaveErrors,
+                (None, Some(_)) if analysis.draft.is_some() && builds_stand => {
+                    CheckStatus::BuildsOnly
+                }
                 (None, Some(_)) => CheckStatus::HasErrors,
             },
             semantic_hash: of(|c| &c.semantic_hash),
             canonical_digest: of(|c| &c.canonical_digest),
             notices: compiled.map(|c| c.notices.clone()).unwrap_or_default(),
             builds: analysis.builds(),
+            calls: analysis.calls().to_vec(),
             rendered: diagnostics.iter().map(|d| d.render(source, text)).collect(),
             diagnostics: diagnostics.into_iter().map(placed).collect(),
         }
@@ -161,10 +170,12 @@ impl CheckReport {
                 format!("{name}: the model compiles, semantic hash {hash}; {errors} beside it")
             }
             CheckStatus::BuildsOnly => {
-                format!(
-                    "{name}: no model of its own, {}",
-                    of(self.builds.len(), "build")
-                )
+                let why = if self.diagnostics.iter().any(|d| d.code == "draft") {
+                    "the model compiles only when it is expanded"
+                } else {
+                    "no model of its own"
+                };
+                format!("{name}: {why}, {}", of(self.builds.len(), "build"))
             }
             CheckStatus::BuildsHaveErrors | CheckStatus::HasErrors => {
                 format!("{name}: no model, {errors}")

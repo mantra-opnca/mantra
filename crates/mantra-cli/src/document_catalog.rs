@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 
 /// One registration: the schema generated from `T`, and `T`'s deserializer as the entry's typed
 /// reader.
-fn reg<T: JsonSchema + DeserializeOwned + 'static>(
+pub(crate) fn reg<T: JsonSchema + DeserializeOwned + 'static>(
     role: Role,
     key: &str,
     id: &str,
@@ -46,7 +46,7 @@ fn also_reads(mut entry: Entry, versions: &[&str]) -> Entry {
 }
 
 /// A registration whose type no command reads back, so it has no typed reader.
-fn reg_unread<T: JsonSchema + 'static>(
+pub(crate) fn reg_unread<T: JsonSchema + 'static>(
     role: Role,
     key: &str,
     id: &str,
@@ -1375,6 +1375,12 @@ PFIM; issue #49)",
             project::STALENESS_REPORT_SCHEMA,
             "MANTRA staleness report",
         ),
+        reg::<project::RegisteredBuild>(
+            Role::Output,
+            "registered-build",
+            project::REGISTERED_BUILD_SCHEMA,
+            "MANTRA registered build",
+        ),
         reg::<project::Lineage>(
             Role::Record,
             "lineage",
@@ -1792,8 +1798,66 @@ PFIM; issue #49)",
             ui_contract::UI_AGENT_RESPONSE_SCHEMA,
             "MANTRA ui agent response",
         ),
+        // Requests that state no version of their own: the argument that reads one says what it is,
+        // and `mantra document` takes its key.
+        reg::<information::louis::LouisRequest>(
+            Role::Input,
+            "louis-request",
+            "mantra.louis-request/v1alpha1",
+            "MANTRA Louis information request",
+        ),
+        reg::<fit::FisherRaoTrustRegionPolicy>(
+            Role::Input,
+            "fisher-rao-request",
+            "mantra.fisher-rao-request/v1alpha1",
+            "MANTRA Fisher-Rao trust-region request",
+        ),
+        reg::<fit::IterativeTwoStagePolicy>(
+            Role::Input,
+            "iterative-two-stage-request",
+            "mantra.iterative-two-stage-request/v1alpha1",
+            "MANTRA iterative two-stage request",
+        ),
+        reg::<fit::SaemPolicy>(
+            Role::Input,
+            "saem-request",
+            "mantra.saem-request/v1alpha1",
+            "MANTRA SAEM request",
+        ),
+        reg::<fit::ImportanceSamplingPolicy>(
+            Role::Input,
+            "importance-sampling-request",
+            "mantra.importance-sampling-request/v1alpha1",
+            "MANTRA importance-sampling evaluation request",
+        ),
+        reg::<fit::ImportanceEmPolicy>(
+            Role::Input,
+            "importance-em-request",
+            "mantra.importance-em-request/v1alpha1",
+            "MANTRA importance-sampling EM request",
+        ),
+        reg::<fit::VariationalPolicy>(
+            Role::Input,
+            "variational-request",
+            "mantra.variational-request/v1alpha1",
+            "MANTRA variational stage request",
+        ),
+        reg::<fit::PosteriorSamplingPolicy>(
+            Role::Input,
+            "posterior-sampling-request",
+            "mantra.posterior-sampling-request/v1alpha1",
+            "MANTRA posterior-sampling request",
+        ),
+        reg::<fit::SupportDistributionPolicy>(
+            Role::Input,
+            "support-distribution-request",
+            "mantra.support-distribution-request/v1alpha1",
+            "MANTRA support-distribution (NPAG) request",
+        ),
     ];
     let mut entries = entries.into_iter().collect::<Result<Vec<_>>>()?;
+    #[cfg(feature = "model-text")]
+    entries.extend(crate::dsl_cli::contracts()?);
     for entry in &mut entries {
         crate::document_adapters::attach(entry);
     }

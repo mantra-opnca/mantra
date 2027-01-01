@@ -18,6 +18,7 @@ pub(super) fn simulation(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> SimulationConfig {
     SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,

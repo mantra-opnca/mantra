@@ -53,7 +53,7 @@ them. None widens the model, the events or any other report.
 | `residual_scale {endpoint, form}` | the endpoint's residual SD or variance at the row's residual-free prediction and latents (`standard_deviation` or `variance`, never defaulted) | the built-in normal-family error models (`additive`, `proportional`, `combined`, `power`, `combined_sd`, `lognormal`, the last on its log scale) |
 | `residual_parameter {parameter, form}` | a declared residual parameter as `scale` or `variance` (the `sigma` leaf's contract) | any residual parameter |
 | `covariance_cell {block,row,col,form}` | a cell of a declared random-effect block's Omega, `variance` (covariance off the diagonal) or `sd` (correlation off it), the `omega` leaf's contract | any declared block |
-| `cumulative_integral {endpoint, from?}` | the integral of the endpoint's residual-free prediction from `from` (default the subject's first dose) to the row time, an AUC for a concentration endpoint | plain single-level models |
+| `cumulative_integral {endpoint, from?}` | the integral of the endpoint's residual-free prediction from `from` (default the subject's first dose) to the row time, an AUC for a concentration endpoint | every model but one with a population mixture, FREM or model-triggered events |
 
 **Component flows** are the dynamics' own rate laws read off the compiled component, in amount per
 time, at the row's state, covariates and latents (so under an occasion draw each row carries its own
@@ -71,12 +71,13 @@ component state (transit-dosed `generic_ode`) answers a flow `unavailable`, as i
 **Cumulative integrals** reach the trajectory evaluator of derived metrics (issue #64) through the
 same scenario reduction, event-boundary segmentation and adaptive quadrature `mantra metrics`
 applies to an `integral`, not a second evaluator; a row before `from` is `unavailable` and a row at
-it is exactly zero. They are explicit rejections on occasion, period, group and `iov_lumped` models,
-which that evaluator does not execute. The model carries no time unit, so no unit is inferred for
-the result.
+it is exactly zero. On an occasion, period, group or `iov_lumped` model the integral is cut where the
+effects in force change, and each piece is read under its own. The model carries no time unit, so no
+unit is inferred for the result.
 
 A `population_mixture` model is refused by name (issue #512): a subject has a curve in each class and
-none of its own.
+none of its own. A FREM model's cells are recorded, so each subject is read in its own; a subject with
+a category missing is refused by name.
 
 Units follow the source: a residual SD carries the endpoint's unit and a variance its square, a
 residual parameter its declared unit (squared for `variance`), and a covariance cell none.
@@ -130,6 +131,10 @@ whose stamp disagrees. An evaluation without a stamp (older JSON) is accepted un
   group]`; its `hessian_log_determinant` is the log-determinant inside that evaluation's own
   `laplace_nll` — the carrier's, so the arrow form of the truncated Hessian under block elimination — and
   reads as `unavailable` only for a group evaluation or a file written before it was reported).
+  A model with nested group tiers takes the evaluation with each outermost group's modes: `group`
+  holds its own effects, `nested_groups` those of every group inside it, once each, named by the
+  tier's covariate and the label, and each member lists the groups it belongs to (issue #512). A
+  subject reads its own group at every tier.
 
 Residual noise is out of scope: an endpoint prediction is the residual-free value.
 
@@ -209,5 +214,7 @@ The events a model's rules generate are traced by `mantra model-events`, not by 
 request: `mantra.model-event-trace/v1alpha1` lists, per subject, each generated event in the total
 order with its time, its first derivative with respect to every coordinate, the kind and payload, the
 rule and ordinal, the trigger's identity, its rank and status (`applied` or `beyond_horizon`), with
-per-subject and population counts in which a refused subject stays (`docs/model-events.md`). Output
-traces and diagnostics do not include them.
+per-subject and population counts in which a refused subject stays (`docs/model-events.md`). An
+output trace reads the trajectory those events made (issue #512), `before` or `after` one at a row on
+it, and does not list them. A rate at such a row reads the clocks in force on the row's side, so a rate
+`before` an event that switches the dynamics is the rate before it.

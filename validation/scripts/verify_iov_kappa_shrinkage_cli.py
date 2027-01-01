@@ -10,7 +10,8 @@ output for fixtures/one_compartment_oral_iov_formulation.model.json, and fails o
 - the default candidate set not being exactly `KappaShrinkageCandidate::default_candidates()`
   (`posterior_variance`, `pooled`, `per_index`, `stratified` — `geometry_first` excluded by
   Decision Gate 2, since a default-request smoke run must never eagerly pay its cost);
-- `eta_level_diagnostics_computed` not being `false` for this occasion-block model;
+- `eta_level_diagnostics_computed` not being `true`: the subjects' own effects are read beside their
+  occasions' (issue #512);
 - per-subject detail (`kappa_shrinkage.subjects`) being non-empty, since the smoke run makes no
   request document and `include_subject_detail` defaults to `false`.
 
@@ -62,8 +63,8 @@ if kappa_shrinkage is not None:
     )
 
 check(
-    report.get("eta_level_diagnostics_computed") is False,
-    "eta_level_diagnostics_computed must be false for this occasion-block model",
+    report.get("eta_level_diagnostics_computed") is True and report.get("eta_shrinkage"),
+    "the subjects' own effects must be reported beside the kappas",
 )
 
 if failures:

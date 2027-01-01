@@ -397,6 +397,7 @@ pub fn expected_below_limit(
     policy: &RuntimePolicy,
 ) -> Result<Vec<ExpectedBelowLimit>> {
     let config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: draws.seed,
@@ -538,10 +539,10 @@ pub fn monte_carlo_information_under_limits(
              {LIMIT_INFORMATION_BATCHES}, not {samples}"
         )));
     }
-    let estimate = if model.group_chain.len() > 1 {
-        crate::monte_carlo_group_chain_score_information
-    } else if !model.group_chain.is_empty() && model.occasion_block.is_some() {
+    let estimate = if !model.group_chain.is_empty() && model.occasion_block.is_some() {
         crate::monte_carlo_group_occasion_score_information
+    } else if model.group_chain.len() > 1 {
+        crate::monte_carlo_group_chain_score_information
     } else if !model.group_chain.is_empty() {
         crate::monte_carlo_group_score_information
     } else if model.occasion_block.is_some() {

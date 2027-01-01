@@ -898,6 +898,7 @@ fn a_posterior_predictive_simulation_reads_each_occasions_effect() {
             &population,
             &policy(4),
             &mantra_engine::SimulationConfig {
+                frem_experiment: None,
                 follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed: 494,

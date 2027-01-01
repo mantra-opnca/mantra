@@ -54,7 +54,7 @@ zero and the means to the coordinates' sample means. So `model.json` depends on 
 ## Data
 
 Synthetic, from `generate.py` (Python's seeded `random` and the closed-form solution; it does not
-use MANTRA, because `mantra simulate` refuses a FREM package). 30 subjects, each given 100 mg orally
+use MANTRA, so the data come from a model other than the one fitted). 30 subjects, each given 100 mg orally
 at time 0 and sampled at 0.5, 1, 2, 4, 8, 12 and 24 h (`DV`, mg/L; 210 observations). The generating
 model is a conventional covariate model:
 
@@ -121,10 +121,9 @@ zero at this size. Each subset's numbers are conditional on exactly that subset:
 mutually adjusted coefficients are different quantities, and both are associations under the fitted
 joint model, not causal effects.
 
-The last workflow is a declared refusal: plain `mantra simulate` would evaluate the response model
-without the joint covariate density, so it refuses a FREM package by name; `frem simulate` names its
-experiment instead (`conditional` here: response effects drawn given each subject's recorded
-covariates).
+One workflow is a declared refusal: `mantra simulate` with no experiment named. A draw given each
+subject's recorded covariates (`conditional`, as in `frem-simulate` here) and a draw of effects and
+covariates together (`joint`) answer different questions, so there is no default.
 
 ## Predictive check
 

@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "SweepSettings": {
+      "additionalProperties": false,
+      "description": "How one sweep runs.",
+      "properties": {
+        "acceptance_target": {
+          "description": "The acceptance rate a random-walk scale is adapted toward.",
+          "format": "double",
+          "type": "number"
+        },
+        "adapt": {
+          "description": "Whether this sweep adapts the random-walk scales.",
+          "type": "boolean"
+        },
+        "coordinate_walk": {
+          "description": "Passes of the coordinate-wise random walk per sweep (one proposal per coordinate each).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prior_independence": {
+          "description": "Proposals of the prior-independence kernel per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "random_walk": {
+          "description": "Proposals of the full-vector random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prior_independence",
+        "random_walk",
+        "coordinate_walk",
+        "acceptance_target",
+        "adapt"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.louis-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "How the conditional distributions are sampled.",
+  "properties": {
+    "burn_in_sweeps": {
+      "description": "Sweeps discarded at the start of each chain, during which the random-walk scales adapt;\nthey are frozen for the kept sweeps.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "chains": {
+      "description": "Chains per subject, each started at the prior mean. The Monte Carlo error is read across\nchains, so at least two.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "draws": {
+      "description": "Kept sweeps per chain: one draw each.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "sweep": {
+      "$ref": "#/$defs/SweepSettings",
+      "default": {
+        "acceptance_target": 0.4,
+        "adapt": false,
+        "coordinate_walk": 2,
+        "prior_independence": 2,
+        "random_walk": 2
+      }
+    }
+  },
+  "required": [
+    "seed",
+    "chains",
+    "burn_in_sweeps",
+    "draws"
+  ],
+  "title": "MANTRA Louis information request",
+  "type": "object"
+}

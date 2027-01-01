@@ -67,6 +67,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   variance would differ from the rest. The refusal names the pair and a `block_diagonal` structure that
   compiles; `mantra model add-iov-lumped` writes it. Never write a lumped model by hand in a test
   or fixture without the structure.
+  Beside an occasion block (#512) the plan is an occasion plan whose subject effects depend on the
+  occasion: a loop seeds occasion `g` from `plan.for_occasion(g)` (the engine's `OccasionPlans`),
+  which makes every other lumped effect the constant zero in every seed, and a seeder told no
+  occasion refuses. Refused at compile: another rule than the block's, inferred boundaries, a model
+  that runs as a `generic_ode`, and a group block. `docs/model-ir.md` has the list; keep the two in step.
 - A package may declare no random effect (#389, `docs/model-ir.md` "Models with no random
   effect"): a single-level fixed-effects model, compiled against an empty subject block, whose one
   objective is `FixedEffectsLikelihood` whatever approximation is requested; every other level, a
@@ -351,8 +356,16 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   sections stand beside the model and are in no package: a recipe runs only in `mantra dsl build`, in a build
   that names it, never on `check`, `fmt` or `export`; a build is chosen by `--build`, then the declared
   `Default build`, then `base`, never by order and never by falling back; a recipe's own names are read
-  from what it declared and listed with roles, never guessed from their spelling. Not built: compositions,
-  Lua extensions, fit settings.
+  from what it declared and listed with roles, never guessed from their spelling. `Fit settings` and `Data` are
+  the fit's options and events, resolved in one declared order. A `Composition` document names models in other
+  files and is put together by the one `flatten` `mantra compose` runs (`src/composition.rs`): the host reads the
+  files, a `Hash` row pins a child and a changed child is an error, never taken over silently, and a refusal is
+  placed by putting one row at a time together, never by its wording.
+  `Use DSL extension X` adds a heading (`docs/model-text-extensions.md`, `extension.rs`): a module returns core
+  rows, which the ordinary reader then reads, so it can say nothing the language cannot, and a finding in a
+  generated row is shown at the author's cell. Three modules are bundled. A project's own are listed in
+  `mantra.lua`, pinned in `mantra.lock`, and run only under `--trust-project`; opening a document runs none.
+  A package macro (`Expand model`) and a language extension are two registries, and neither is taken for the other.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a
@@ -456,7 +469,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   kernel the lowering cannot write (issue #332: `one_compartment_linear`, Michaelis-Menten, zero-order elimination,
   `matrix_exponential`, a mammillary dosed into central, into depots or into an absorption submodel, split fractions and release windows
   included (a generated dose joins the submodel's history and only a full reset, which empties it, is taken), and a transit kernel with a fixed integer stage count (on `staged_absorption`'s stage chain, a
-  partial reset refused at compile) run `state_start`, `record` and `event` rules themselves through
+  partial reset refused at compile; a population mixture included, a schedule per class, #512) run `state_start`, `record` and `event` rules themselves through
   `EventScheduler`; `model_events::lowering_reason`, exhaustive over the model's fields, says structurally what
   compiles the model as the `generic_ode` it solves instead, notice `lowered_for_model_events`: a threshold, a guard, a
   state read, any level but the subject, `dose_values` and the rest of that list; a new fast path must refuse
@@ -465,7 +478,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `OccasionFeed::for_lumped`), an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`, `classify`, `diagnostics`, `information` (#512, each with the events' counts),
-  `fit`, `fit-pipeline`, `uncertainty`, `model-events`, `vpc` and the leaves of `mantra qsp` (#479;
+  `fit`, `fit-pipeline`, `uncertainty`, `model-events`, `vpc`, the trajectory's readers `outputs`, `metrics`,
+  `explore` and `explore-sensitivity` (#512: rules run to the last record or read, and a metric is cut at every
+  generated instant) and the leaves of `mantra qsp` (#479;
   every marginal optimizer, approximation and population objective on a
   single-level plan; the stages that read values alone, importance evaluation, both posterior samplers and NPAG, too; the
   EM stages over draws only where every free structural parameter is mu-referenced, and never the variational stage, issue #308,

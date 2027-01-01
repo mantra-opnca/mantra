@@ -570,14 +570,27 @@ fn collect_relative_files(
     Ok(())
 }
 
-/// Cryptographically verifies a run bundle directory.
-///
-/// Ensures:
-/// 1. `manifest.json` exists, parses, and matches schema version `mantra.run-bundle/v1alpha1`.
-/// 2. Every declared file exists, matches its recorded byte length, and matches its recorded SHA-256 hash.
-/// 3. The model package matches the manifest model ID and canonical scientific hash.
-/// 4. The canonical event document matches the manifest record count and subject count.
-/// 5. No untracked or rogue files exist anywhere within the bundle directory.
+/// A path a manifest names inside its bundle: relative, and made only of ordinary
+/// components, so reading or materializing it never leaves the bundle directory.
+pub fn safe_relative_path(path: &str) -> std::result::Result<(), String> {
+    use std::path::{Component, Path};
+    if path.is_empty() {
+        return Err("is empty".into());
+    }
+    if path.contains('\\') {
+        return Err("holds a backslash".into());
+    }
+    for component in Path::new(path).components() {
+        match component {
+            Component::Normal(_) => {}
+            Component::CurDir => return Err("holds a `.` component".into()),
+            Component::ParentDir => return Err("leaves the bundle (`..`)".into()),
+            Component::RootDir | Component::Prefix(_) => return Err("is absolute".into()),
+        }
+    }
+    Ok(())
+}
+
 fn check_single_file(
     bundle_dir: &Path,
     rel_path: &str,
@@ -587,6 +600,10 @@ fn check_single_file(
     errors: &mut Vec<String>,
     verified_files: &mut usize,
 ) -> Option<Vec<u8>> {
+    if let Err(why) = safe_relative_path(rel_path) {
+        errors.push(format!("declared file '{rel_path}' {why}"));
+        return None;
+    }
     tracked_files.insert(rel_path.to_string());
     let full_path = bundle_dir.join(rel_path);
     if !full_path.exists() {
@@ -616,6 +633,14 @@ fn check_single_file(
     Some(bytes)
 }
 
+/// Cryptographically verifies a run bundle directory.
+///
+/// Ensures:
+/// 1. `manifest.json` exists, parses, and matches schema version `mantra.run-bundle/v1alpha1`.
+/// 2. Every declared file exists, matches its recorded byte length, and matches its recorded SHA-256 hash.
+/// 3. The model package matches the manifest model ID and canonical scientific hash.
+/// 4. The canonical event document matches the manifest record count and subject count.
+/// 5. No untracked or rogue files exist anywhere within the bundle directory.
 pub fn verify_run_bundle(bundle_dir: &Path) -> Result<RunBundleVerificationReport> {
     let mut errors = Vec::new();
     let mut verified_files = 0;

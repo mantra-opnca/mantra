@@ -1136,15 +1136,74 @@ only itself out of `mantra.diagnostics-report/v1alpha2`.
   A `time_to_event` record has no residual (a time less a hazard); the report points to `mantra vpc`.
   An ordinary endpoint beside either keeps its residuals, at the joint mode.
 - **Units**: residuals are whitened over what is independent, a subject or a whole group, in member
-  order (`units.rs`); nested group tiers have a shrinkage report per tier.
+  order (`units.rs`); nested group tiers have a shrinkage report per tier, beside an occasion block too.
+- **Nested groups beside occasions** (#512, `validation/nested_random_effects/README.md`): a top-level
+  group is one Laplace block whose hub holds the effects of every group inside it, laid out by
+  `mantra-engine`'s `UnitHub` (`group_membership.rs`). Every reader of `group_occasion_*` places a
+  member's group effects through it and never by `0..group_dimension`, which is right for one tier only.
+  The structure keeps the name `group_occasion` at any depth, so test for an occasion block before
+  counting tiers. A forest is refused. The modes document of `evaluate-population` has one writer for every depth
+  (`split_unit_mode`), which `outputs` and `metrics` read.
 - **Information kinds** (`mantra-information`'s `kind_support.rs`): a kind a model has no value of is
   refused before any solve, with the kinds that have one. The default is never changed for the
   caller. An average over simulated subjects, and Louis' identity where a free parameter has no
   random effect of its own, are refused where a model-triggered event's time moves: the density
-  jumps where the event crosses a record.
+  jumps where the event crosses a record. The observed Hessian and the score outer product of the
+  fixed effects read a held parameter and a relation between residual parameters: the block is the
+  leading one of the Laplace closure's free coordinates.
+- **Modes of nested group tiers**: `evaluate-population` writes each outermost group's modes with
+  `nested_groups`, every group inside it once, and each member's own groups
+  (`group_occasion_population.rs`, `GroupModes::group_effects_of` the one reader).
+- **FREM models drawn by name** (`docs/frem.md`): `simulate --experiment` and a metric request's
+  `frem_experiment` are required of a FREM model and refused of any other, never defaulted
+  (`mantra-engine`'s `frem::experiment_for`). One draw serves `simulate`, `frem simulate` and
+  `metrics` (`frem::draw_subject`); a read at given effects is in the subject's recorded cell
+  (`frem::recorded_cell`).
+- **Model events under a mixture** (`docs/model-events.md`): each class has its own schedule.
+  `model_events::trace_population_by_class` takes a subject's effects class by class; never trace a
+  mixture's plan before a class is bound.
+- **Derived metrics at every level** (`docs/derived-metrics.md`): occasion, period, lumped and group
+  effects, `typical` with each at zero, drawn on keyed streams (a group's by its label, so its
+  members share it), given, or read from an evaluation or an occasion fit. One scenario keeps the
+  subject's own occasion numbering (`trajectory::scenario_of`), and the record that brings another
+  occasion's effects in is a discontinuity. A probe is no record: it reads under the effects in
+  force (`occasions.rs`) and, on its `before` side, ahead of a covariate that changes at its time
+  (`covariates::changes_due_by`). `outputs`' `cumulative_integral` takes the same path. A structured uncertainty
+  report gives the parameter draws (`parameter_draws_from_any_uncertainty_report`).
+  A model with event rules is read by `metrics`, `outputs`, `explore` and `explore-sensitivity`: rules
+  run to the last record or read, every read of a metric carries the same last time
+  (`KernelSampler::horizon`), and the instants its solve resolved are cuts
+  (`generated_instants`); `validate_model_events` refuses what has no value, each with its reason.
 - **The matrix**: `validation/diagnostics_capabilities/` runs nine commands on every kind of model
   and holds the reasons (`crates/mantra-cli/tests/diagnostics_capabilities.rs`,
   `just check-heavy`). Add a row with a new structure or likelihood.
+
+**Models as text** (issue #503, `docs/model-text.md`, `docs/model-text-extensions.md`, `mantra dsl`): a `.mantra`
+document says one model, and beside it what to hold, a population prior, recipes, builds, fit settings and events.
+
+- **A source, never a second model.** `dsl build` gives an ordinary package and separate request documents, and
+  `dsl fit` runs the `mantra fit` command the build prints. Nothing in a package says it came from text. An export
+  is read back to the same canonical digest or refused by path.
+- **Chosen by name.** A build is the one `--build` names, then `Default build`, then `base`. One named set of
+  settings holds over the common section, and a flag typed on the command line holds over both. Nothing is chosen by
+  order, and every value is listed with where it came from.
+- **Recipes run only in a build that names them**, through the function the command of that name runs (`Construct
+  FREM`, `Add lumped occasion variability`, `Create network`, `Expand model`). `check`, `fmt`, `export` and
+  `restore` run none, and events a recipe reads are recorded apart from events a fit reads.
+- **Extensions** (`Use DSL extension`) write core rows that the ordinary reader then reads. Three are bundled. A
+  project's own run only as locked and only under `--trust-project`.
+- **Back from a run.** `dsl export --bundle` gives a document only where its fit would have the run's configuration
+  and policy, and refuses by name what the bundle lacks. `dsl restore` gives the kept document byte for byte. The
+  document itself goes into a bundle only under `--keep-source`, since it may have builds that were not made.
+- **In a project** (`mantra-project`'s `built.rs`, `mantra project add-build`, `record-attempt`): a revision for the
+  model as written and for each recipe's result, none for the other builds. Names, comments, threads and places are
+  no identity. Descent from an edited model is the caller's word (`--revises`), and `project stale` lists models made
+  from data that were corrected.
+- **What a document cannot say** is listed with the reason in `docs/model-text-coverage.md`, generated from the
+  command catalog, the document catalog and the authoring operations (`mantra-cli`'s `dsl_coverage.rs`). A new
+  input contract, operation or command fails its test until it is classified there; a new flag of `mantra fit`
+  needs a row in `mantra-model-text`'s `settings.rs`.
+- **Evidence**: `validation/model_text/` on every validation run. No usability claim is made.
 
 **Virtual population events** (issue #470, `docs/virtual-population-events.md`,
 `mantra generate-events`, `mantra-engine`'s `virtual_population.rs`): a

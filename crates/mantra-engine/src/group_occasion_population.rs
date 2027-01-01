@@ -20,7 +20,7 @@
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -28,8 +28,8 @@ use std::collections::BTreeMap;
 use crate::group_chain_execution::group_chain_joint_mode_search;
 use crate::group_execution::{group_joint_mode_search, GroupModeCache};
 use crate::group_membership::{
-    group_chain_units, require_connected_group_tree, require_single_group_tier,
-    resolve_group_membership, GroupChainUnit, GroupMembership,
+    group_chain_root_tier, group_chain_units, require_connected_group_tree,
+    require_single_group_tier, resolve_group_membership, GroupChainUnit, GroupMembership, UnitHub,
 };
 use crate::group_occasion_execution::{
     group_occasion_joint_mode_search, GroupOccasionModeCache, MemberSchedule,
@@ -107,14 +107,19 @@ pub struct GroupPopulationEvaluation {
     pub failures: Vec<GroupFailure>,
 }
 
-/// One group's own joint mode-search result (group+occasion/period case): `mode`/
-/// `posterior_variance` are `[kappa_g; latent_1; ...; latent_m]`, each `latent_i` itself
+/// One top-level unit's own joint mode-search result (group+occasion/period case): `mode`/
+/// `posterior_variance` are `[hub; latent_1; ...; latent_m]`, the hub in the layout of `unit` (one
+/// group tier: that group's own effects), each `latent_i` itself
 /// `[eta; kappa_by_occasion_group; period_by_occasion_group]` at its own member-specific width
 /// (`crate::group_occasion_execution::GroupOccasionJointModeResult`'s own contract; widths from
 /// `crate::group_occasion_execution::member_latent_width`). `schedules` is index-aligned with
 /// `members`.
 pub struct GroupOccasionEvaluation {
+    /// The label of the unit's root group.
     pub group_label: String,
+    pub unit: GroupChainUnit,
+    /// Where each member's group effects are in `mode`, index-aligned with `members`.
+    pub hub: UnitHub,
     pub members: Vec<SubjectEvents>,
     pub schedules: Vec<MemberSchedule>,
     pub mode: Vec<f64>,
@@ -129,6 +134,8 @@ pub struct GroupOccasionEvaluation {
 
 pub struct GroupOccasionPopulationEvaluation {
     pub groups: Vec<GroupOccasionEvaluation>,
+    /// The groups each subject belongs to, one per tier.
+    pub membership: GroupMembership,
     /// Empty unless the settings capture failures.
     pub failures: Vec<GroupFailure>,
 }
@@ -141,6 +148,11 @@ pub struct GroupChainEvaluation {
     pub mode: Vec<f64>,
     pub posterior_variance: Vec<f64>,
     pub converged: bool,
+    pub iterations: usize,
+    /// The unit's term of the objective, the one the group-chain fit sums.
+    pub laplace_nll: f64,
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 pub struct GroupChainPopulationEvaluation {
@@ -162,7 +174,7 @@ pub fn evaluate_population_group_chain_aware(
     if model.group_chain.is_empty() || model.occasion_block.is_some() {
         return Err(MantraError::Unsupported(
             "evaluate_population_group_chain_aware reads a plan with group tiers and no occasion \
-             effect: no joint mode search joins nested group tiers with occasion effects"
+             effect; evaluate_population_group_occasion_aware reads one with both"
                 .into(),
         ));
     }
@@ -196,6 +208,9 @@ pub fn evaluate_population_group_chain_aware(
             mode: result.mode,
             posterior_variance: result.posterior_variance,
             converged: result.converged,
+            iterations: result.iterations,
+            laplace_nll: result.laplace_nll,
+            objective_decomposition: result.objective_decomposition,
         })
     });
     let named: Vec<(&String, &Vec<SubjectId>)> = units
@@ -305,8 +320,8 @@ pub fn evaluate_population_group_aware(
 }
 
 /// [`evaluate_population_group_aware`]'s group+occasion(+period) sibling. Errs when the plan has no
-/// group-level block, no occasion-level block, or a chained/parented group tier. `warm_start`/
-/// `record_into` mirror [`evaluate_population_group_aware`]'s own (see its doc comment).
+/// group-level block, no occasion-level block, or a forest of group tiers; any number of nested
+/// tiers is one evaluation per top-level unit (issue #512). `warm_start`/`record_into` mirror [`evaluate_population_group_aware`]'s own (see its doc comment).
 pub fn evaluate_population_group_occasion_aware(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -314,7 +329,7 @@ pub fn evaluate_population_group_occasion_aware(
     warm_start: Option<&GroupOccasionModeCache>,
     record_into: Option<&mut GroupOccasionModeCache>,
 ) -> Result<GroupOccasionPopulationEvaluation> {
-    require_single_group_tier(model, "evaluate_population_group_occasion_aware")?;
+    require_connected_group_tree(model, "evaluate_population_group_occasion_aware")?;
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "evaluate_population_group_occasion_aware needs a group-level block".into(),
@@ -325,20 +340,26 @@ pub fn evaluate_population_group_occasion_aware(
             "evaluate_population_group_occasion_aware needs an occasion-level block".into(),
         ));
     }
-    let groups_by_label = group_membership_by_label(model, population)?;
+    let membership = resolve_group_membership(model, population)?;
+    let units = group_chain_units(model, &membership);
     let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
         .subjects
         .iter()
         .map(|subject| (&subject.subject, subject))
         .collect();
-    let ordered: Vec<(&String, &Vec<SubjectId>)> = groups_by_label.iter().collect();
+    let ordered: Vec<(&String, &Vec<SubjectId>)> = units
+        .iter()
+        .map(|unit| (&unit.root_label, &unit.subject_ids))
+        .collect();
     // Ordered `Vec<Result>` then a serial fold: rayon's parallel `Result` collect keeps whichever
     // worker's error lands first, which would make the reported failure scheduling-dependent.
     let outcomes: Vec<Result<GroupOccasionEvaluation>> = mantra_exec::map(
         mantra_exec::Axis::Group,
-        &ordered,
-        |(label, subject_ids)| -> Result<GroupOccasionEvaluation> {
-            let members: Vec<&SubjectEvents> = subject_ids
+        &units,
+        |unit| -> Result<GroupOccasionEvaluation> {
+            let label = &unit.root_label;
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
                 .iter()
                 .map(|id| {
                     *subjects_by_id.get(id).expect(
@@ -350,8 +371,10 @@ pub fn evaluate_population_group_occasion_aware(
                 .iter()
                 .map(|subject| build_subject_schedules_with_period(model, subject))
                 .collect::<Result<Vec<_>>>()?;
+            let hub = UnitHub::of_unit(model, unit, &membership, &members)?;
             let result = group_occasion_joint_mode_search(
                 model,
+                &hub,
                 &members,
                 &schedules,
                 settings.tolerance,
@@ -361,7 +384,9 @@ pub fn evaluate_population_group_occasion_aware(
             )
             .map_err(|error| crate::occasion_execution::in_block("group", label, error))?;
             Ok(GroupOccasionEvaluation {
-                group_label: (*label).clone(),
+                group_label: label.clone(),
+                unit: unit.clone(),
+                hub,
                 members: members.into_iter().cloned().collect(),
                 schedules,
                 mode: result.mode,
@@ -379,7 +404,11 @@ pub fn evaluate_population_group_occasion_aware(
             cache.record(group.group_label.clone(), group.mode.clone());
         }
     }
-    Ok(GroupOccasionPopulationEvaluation { groups, failures })
+    Ok(GroupOccasionPopulationEvaluation {
+        groups,
+        membership,
+        failures,
+    })
 }
 
 /// The conditional modes of a group-bearing population evaluation, in a serializable form (issue
@@ -408,8 +437,13 @@ pub struct GroupModesEvaluation {
 #[serde(deny_unknown_fields)]
 pub struct GroupModes {
     pub group_label: String,
-    /// The group-level mode, in group-chain effect order.
+    /// The group-level mode, in group-chain effect order. Where group tiers are nested, the
+    /// outermost group's own effects; `nested_groups` holds the others.
     pub group: Vec<f64>,
+    /// The groups inside this one, of every tier below the outermost (issue #512). Absent where
+    /// the model has one group tier.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nested_groups: Vec<NestedGroupModes>,
     pub converged: bool,
     pub iterations: usize,
     pub subjects: Vec<GroupMemberModes>,
@@ -427,6 +461,70 @@ pub struct GroupModes {
 pub struct GroupMemberModes {
     pub subject: SubjectId,
     pub latent: Vec<f64>,
+    /// The nested groups the subject belongs to, one of each tier below the outermost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nested_groups: Vec<GroupInstance>,
+}
+
+/// One group, named by the covariate that defines its tier and its label there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupInstance {
+    pub covariate: SemanticId,
+    pub group_label: String,
+}
+
+/// The mode of one group inside another.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NestedGroupModes {
+    pub covariate: SemanticId,
+    pub group_label: String,
+    /// The group's effects, in its tier's own order.
+    pub group: Vec<f64>,
+}
+
+impl GroupModes {
+    /// A member's effects of every group tier, in the model's group-chain order.
+    pub fn group_effects_of(
+        &self,
+        model: &ExecutableModelPlan,
+        member: &GroupMemberModes,
+    ) -> Result<Vec<f64>> {
+        if model.group_chain.len() < 2 {
+            return Ok(self.group.clone());
+        }
+        let root = group_chain_root_tier(model).ok_or_else(|| {
+            MantraError::Validation("the model's group tiers have no outermost one".into())
+        })?;
+        let mut effects = Vec::with_capacity(model.group_dimension());
+        for (index, tier) in model.group_chain.iter().enumerate() {
+            let values = if index == root {
+                Some(&self.group)
+            } else {
+                member
+                    .nested_groups
+                    .iter()
+                    .find(|instance| instance.covariate == tier.covariate)
+                    .and_then(|instance| {
+                        self.nested_groups.iter().find(|nested| {
+                            nested.covariate == instance.covariate
+                                && nested.group_label == instance.group_label
+                        })
+                    })
+                    .map(|nested| &nested.group)
+            };
+            let values = values.filter(|values| values.len() == tier.group_effect_ids.len());
+            effects.extend_from_slice(values.ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "the evaluation of group `{}` holds no mode of the `{}` effects of subject \
+                     `{}`: it is not an evaluation of this model",
+                    self.group_label, tier.covariate.0, member.subject.0
+                ))
+            })?);
+        }
+        Ok(effects)
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -456,12 +554,14 @@ fn split_group_mode(
         subjects.push(GroupMemberModes {
             subject: member.subject.clone(),
             latent: mode[offset..offset + width].to_vec(),
+            nested_groups: Vec::new(),
         });
         offset += width;
     }
     Ok(GroupModes {
         group_label: label.to_string(),
         group: mode[..gdim].to_vec(),
+        nested_groups: Vec::new(),
         converged,
         iterations,
         subjects,
@@ -524,8 +624,98 @@ impl GroupPopulationEvaluation {
     }
 }
 
+/// The modes of one outermost group of a plan with nested tiers: each group inside it once, and the
+/// groups each member is in. `widths` is each member's share of `mode` after the groups' effects.
+fn split_unit_mode(
+    model: &ExecutableModelPlan,
+    membership: &GroupMembership,
+    unit: &GroupChainUnit,
+    mode: &[f64],
+    members: &[SubjectEvents],
+    widths: &[usize],
+) -> Result<(Vec<f64>, Vec<NestedGroupModes>, Vec<GroupMemberModes>)> {
+    let root = group_chain_root_tier(model).ok_or_else(|| {
+        MantraError::Validation("the model's group tiers have no outermost one".into())
+    })?;
+    if mode.len() != unit.hub_dimension + widths.iter().sum::<usize>() {
+        return Err(MantraError::Validation(format!(
+            "group `{}`: mode width {} does not match its groups and members",
+            unit.root_label,
+            mode.len()
+        )));
+    }
+    let mut group = Vec::new();
+    let mut nested_groups = Vec::new();
+    for ((tier, label), &offset) in &unit.offsets {
+        let block = &model.group_chain[*tier];
+        let values = mode[offset..offset + block.group_effect_ids.len()].to_vec();
+        if *tier == root {
+            group = values;
+        } else {
+            nested_groups.push(NestedGroupModes {
+                covariate: block.covariate.clone(),
+                group_label: label.clone(),
+                group: values,
+            });
+        }
+    }
+    let mut offset = unit.hub_dimension;
+    let mut subjects = Vec::with_capacity(members.len());
+    for (member, width) in members.iter().zip(widths) {
+        subjects.push(GroupMemberModes {
+            subject: member.subject.clone(),
+            latent: mode[offset..offset + width].to_vec(),
+            nested_groups: membership.subject_group_path[&member.subject]
+                .iter()
+                .enumerate()
+                .filter(|(tier, _)| *tier != root)
+                .map(|(tier, label)| GroupInstance {
+                    covariate: model.group_chain[tier].covariate.clone(),
+                    group_label: label.clone(),
+                })
+                .collect(),
+        });
+        offset += width;
+    }
+    Ok((group, nested_groups, subjects))
+}
+
+impl GroupChainPopulationEvaluation {
+    /// The serializable modes of an evaluation with nested group tiers: one entry for each
+    /// outermost group, every group inside it once.
+    pub fn modes(&self, model: &ExecutableModelPlan) -> Result<GroupModesEvaluation> {
+        let groups = self
+            .units
+            .iter()
+            .map(|unit| {
+                let widths = vec![model.eta_dimension(); unit.members.len()];
+                let (group, nested_groups, subjects) = split_unit_mode(
+                    model,
+                    &self.membership,
+                    &unit.unit,
+                    &unit.mode,
+                    &unit.members,
+                    &widths,
+                )?;
+                Ok(GroupModes {
+                    group_label: unit.unit.root_label.clone(),
+                    group,
+                    nested_groups,
+                    converged: unit.converged,
+                    iterations: unit.iterations,
+                    subjects,
+                    laplace_nll: Some(unit.laplace_nll),
+                    objective_decomposition: unit.objective_decomposition.clone(),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        modes_document(model, groups)
+    }
+}
+
 impl GroupOccasionPopulationEvaluation {
-    /// The serializable modes of a group + occasion/period evaluation.
+    /// The serializable modes of a group + occasion/period evaluation, of one group tier or of
+    /// nested ones.
     pub fn modes(&self, model: &ExecutableModelPlan) -> Result<GroupModesEvaluation> {
         let groups = self
             .groups
@@ -538,17 +728,24 @@ impl GroupOccasionPopulationEvaluation {
                         crate::group_occasion_execution::member_latent_width(model, schedule)
                     })
                     .collect();
-                split_group_mode(
+                let (group, nested_groups, subjects) = split_unit_mode(
                     model,
-                    &g.group_label,
+                    &self.membership,
+                    &g.unit,
                     &g.mode,
                     &g.members,
                     &widths,
-                    g.converged,
-                    g.iterations,
-                    g.laplace_nll,
-                    g.objective_decomposition.clone(),
-                )
+                )?;
+                Ok(GroupModes {
+                    group_label: g.group_label.clone(),
+                    group,
+                    nested_groups,
+                    converged: g.converged,
+                    iterations: g.iterations,
+                    subjects,
+                    laplace_nll: Some(g.laplace_nll),
+                    objective_decomposition: g.objective_decomposition.clone(),
+                })
             })
             .collect::<Result<Vec<_>>>()?;
         modes_document(model, groups)

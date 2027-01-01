@@ -441,10 +441,24 @@ fn a_misspelled_parameter_of_a_mixture_is_refused_and_never_a_panic() {
     );
 }
 
+/// The capabilities have one older spelling, and a document says them once.
 #[test]
-fn a_composition_is_refused_by_name() {
-    let analysis = analyze("Composition pkpd\n    Child pk = pk.mantra\n", 1);
-    assert!(errors(&analysis).iter().any(|d| d.code == "unsupported"));
+fn capabilities_are_said_once_by_either_name() {
+    let heading = BOLUS.lines().next().unwrap();
+    let with = |rows: &str| BOLUS.replacen(heading, &format!("{heading}\n{rows}"), 1);
+    let digests: Vec<String> = ["Capabilities", "Requires"]
+        .map(|word| digest(&with(&format!("    {word} = nothing"))))
+        .into();
+    assert_eq!(digests[0], digests[1]);
+    assert_ne!(digests[0], digest(BOLUS));
+    let agreeing = with("    Capabilities = nothing\n    Requires = nothing");
+    assert_eq!(digests[0], digest(&agreeing));
+    let both = with("    Capabilities = nothing\n    Requires = iiv.lognormal");
+    let analysis = analyze(&both, 1);
+    let found = errors(&analysis);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].code, "duplicate_field");
+    assert!(both[..found[0].range.start].ends_with("nothing\n    "));
 }
 
 /// What a package carries beside its model, in every shape JSON has.

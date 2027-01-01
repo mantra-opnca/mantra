@@ -56,6 +56,78 @@ same comparison. All four documents compile, so the compiler alone would not not
 | a free covariance at zero read as a fixed one | `one-compartment-iv-bolus` | yes | 1 | `/scientific_model/random_effects/0/structure` | yes |
 <!-- controls:end -->
 
+## Documents written with an extension
+
+Three documents in [`extensions/`](extensions) were written by hand with a heading a module adds
+([`docs/model-text-extensions.md`](../../docs/model-text-extensions.md)). Each must build to the package of the
+example library that was written without it, and so must the core rows `mantra dsl expand` gives for it.
+
+<!-- extensions:start -->
+| document | lines | lines of its core rows | both build the committed package |
+|---|---:|---:|---|
+| `friberg-myelosuppression.mantra` | 61 | 66 | yes |
+| `hmm-fev1-pro-bivariate.mantra` | 76 | 80 | yes |
+| `irt-mixed-item-3pl.mantra` | 37 | 99 | yes |
+<!-- extensions:end -->
+
+## Compositions
+
+Every committed composition is exported as documents, one for it and one for each of its models, and built.
+`mantra compose` makes the package and the record it is compared with.
+
+<!-- compositions:start -->
+| composition | models | lines of text | same package and record |
+|---|---:|---:|---|
+| `pkpd` | 2 | 8 | yes |
+| `weight_pk` | 2 | 8 | yes |
+| `auc_driven` | 2 | 13 | yes |
+| `auc_window_driven` | 2 | 14 | yes |
+| `autoinduction` | 2 | 9 | yes |
+| `biomarker_duration_er` | 2 | 14 | yes |
+| `cavg_ss_driven` | 2 | 23 | yes |
+| `chain_four` | 4 | 14 | yes |
+| `chain_three` | 3 | 11 | yes |
+| `cmax_driven` | 2 | 14 | yes |
+| `disconnected_pk_biomarker` | 2 | 7 | yes |
+| `lagged_auc_driven` | 2 | 14 | yes |
+| `pkpd_biomarker` | 2 | 7 | yes |
+| `pkpd_effect_emax` | 2 | 8 | yes |
+| `pkpd_irm` | 2 | 8 | yes |
+<!-- compositions:end -->
+
+## One document, three builds, three sets of settings
+
+One document holds an oral model, a recipe for lumped occasion variability, a recipe for a FREM and three sets of
+fit settings. Each of the nine fits is made by `mantra dsl fit`, then
+
+- by `mantra fit` on the build's package with the flags its manifest lists,
+- by `mantra dsl fit` on the document `mantra dsl export --bundle` writes of the run,
+
+and the estimates, the resolved configuration and the runtime policy must be the same bytes. `mantra dsl restore`
+must give the document back byte for byte. One or two iterations are enough for that; these are no fits to read.
+
+<!-- runs:start -->
+| build | settings | flags of the fit | the fit of the build, by hand, is the same | the fit of the run's exported document is the same | the restored document is the one written |
+|---|---|---|---|---|---|
+| base | default | `--max-iterations 2 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty` | yes | yes | yes |
+| base | quick | `--max-iterations 1 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty` | yes | yes | yes |
+| base | careful | `--max-iterations 2 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty --generic-ode-rtol 1e-9` | yes | yes | yes |
+| covariates | default | `--max-iterations 2 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty` | yes | yes | yes |
+| covariates | quick | `--max-iterations 1 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty` | yes | yes | yes |
+| covariates | careful | `--max-iterations 2 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty --generic-ode-rtol 1e-9` | yes | yes | yes |
+| occasions | default | `--max-iterations 2 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty` | yes | yes | yes |
+| occasions | quick | `--max-iterations 1 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty` | yes | yes | yes |
+| occasions | careful | `--max-iterations 2 --allow-fewer-subjects-than-omega-coordinates --no-uncertainty --generic-ode-rtol 1e-9` | yes | yes | yes |
+<!-- runs:end -->
+
+<!-- study:start -->
+| over the nine runs | holds |
+|---|---|
+| a set of settings changes no package | yes |
+| each build has its own package | yes |
+| each set has its own flags | yes |
+<!-- study:end -->
+
 ## What this does not show
 
 That the notation is easy to read or to write. No one was asked to use it for this study.
@@ -69,4 +141,4 @@ That the notation is easy to read or to write. No one was asked to use it for th
 just model-text
 ```
 
-A few seconds with a built binary. It is part of `just validation`.
+Under a minute with a built binary. It is part of `just validation`.

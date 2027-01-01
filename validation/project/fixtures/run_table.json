@@ -2,7 +2,7 @@
   "project_id": "proj-20261017-120000-1a2b",
   "rows": [
     {
-      "analysis_id": "an:722d2bc2d628dd0452b096d7fa9ee0f781a2a247cfd634ae8a1bb5d0ddf2ee94",
+      "analysis_id": "an:0cbbab90382de0e5d1892c4b0a467ddd30adef62df7572e10d918f8aea1393df",
       "attempt_id": "import-20261017-120000-0001",
       "attempt_names": [
         "golden"
@@ -10,7 +10,7 @@
       "command": "fit",
       "execution_state": "completed",
       "failures_count": 0,
-      "fingerprint": "afp1:4ebf2c6243bc90841a21ffc6f61d91c75003ab181e7534d090db44df59a4d6de",
+      "fingerprint": "afp1:8a34fcc4a665a07288e4276b6e57547dae3726cc52429bba07d58c8960fcf52d",
       "result": {
         "converged": true,
         "objective": -32.98432451841073,
@@ -24,12 +24,12 @@
       "warnings_count": 0
     },
     {
-      "analysis_id": "an:5e4dbc5c6420451f6a22da45e7ea197bf7b24babb8e6a9ec88775208e81bb74a",
+      "analysis_id": "an:499fb179a8b9c50e9b0fb92633d9fa6d413ec7005d5c5f7d081af53e8e05f8d6",
       "attempt_id": "import-20261017-120000-0002",
       "command": "fit",
       "execution_state": "partial",
       "failures_count": 0,
-      "fingerprint": "afp1:ed7f33413345e912870add03f6978831b5c52b6ce267a727832638cebd75ca2f",
+      "fingerprint": "afp1:b761ef1e776d65dbb75c512b9a365fe092e211b8bd7bd4586b2ea4069e1763a9",
       "result": {
         "converged": false,
         "objective": -32.98410344860631,
@@ -43,12 +43,12 @@
       "warnings_count": 1
     },
     {
-      "analysis_id": "an:e0357ce8d8a7a6d4801210e3ed8c3a03ed927e3d4dc2ee7275c98ad4d75246b5",
+      "analysis_id": "an:2ed3f3c8f2f2c715a675a224740ae0272a4642466c79636c484212726592a993",
       "attempt_id": "import-20261017-120000-0003",
       "command": "surface-exploration",
       "execution_state": "completed",
       "failures_count": 0,
-      "fingerprint": "afp1:1cc20d8644ba4e8d5e12140404c3b68ea6eca22e347ef2b5dd62248b5d9b831f",
+      "fingerprint": "afp1:f1adbf17ba1d5f1e0e0af5b4e3b989400e5b52aa406d2504d4c6103b6b0ebf73",
       "revision_id": "rev:638e00a95ccdfa32f90dd87b83b3571a03ad6b41f6404a3afdd96dae622ff9d0",
       "run_id": "run-run-20261001035609",
       "scientific_status": "success",
@@ -56,12 +56,12 @@
       "warnings_count": 0
     },
     {
-      "analysis_id": "an:4107087d69d5d77a76f57cba7c901d82438b94fecd2da971221fe95cb4f7a8ea",
+      "analysis_id": "an:4727f56ad0cd18fbf5d29366ab621b052107b6b0dbe0dea202f8bf2ed59d7963",
       "attempt_id": "import-20261017-120000-0004",
       "command": "fit",
       "execution_state": "completed",
       "failures_count": 0,
-      "fingerprint": "afp1:ee4ae65a5dab41586b59f009077544cb3ceb544be2299b6fa2d786260529e617",
+      "fingerprint": "afp1:10894fb1762ce7d5b670d7ecfa22433943aef183d7f6e8884edf4966c1de5f51",
       "result": {
         "converged": true,
         "objective": -32.984324519140564,

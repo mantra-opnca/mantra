@@ -126,6 +126,16 @@ pub struct IndividualEffectProvenance {
     /// The latent-effect labels in order, checked equal to the model's.
     pub eta_labels: Vec<String>,
     pub eta: Vec<f64>,
+    /// The subject's occasion effects, one vector per occasion group in the schedule's order, each
+    /// in the model's order (issue #512). Absent for a model without an occasion block.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub occasion: Vec<Vec<f64>>,
+    /// The subject's period effects, one vector per period group.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub period: Vec<Vec<f64>>,
+    /// The effects of the subject's own group at every tier, in the model's order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group: Vec<f64>,
     /// The objective the modes were computed under, when the artifact records it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective: Option<String>,
@@ -136,6 +146,11 @@ pub struct IndividualEffectProvenance {
 pub struct RngProvenance {
     pub algorithm: String,
     pub variability_purpose: String,
+    /// The streams of the effects above and below the subject level (issue #512): a subject's
+    /// occasion and period effects on one stream per group of its schedule, a group's on a stream
+    /// keyed by the group's label, which every member shares. Absent for a model without them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub level_purposes: Vec<String>,
     /// How the outer parameter-draw index enters the stream key (`replicate`), if it does.
     pub parameter_draw_keying: String,
     /// `observed_outcome` only: the residual-noise stream, separate from the latent draws.
@@ -171,6 +186,34 @@ pub struct RealisationResult {
     /// `periodic_convergence`, the evidence for or against convergence of this realisation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steady_state: Option<SteadyStateEvidence>,
+    /// What a FREM model's experiment drew for this subject beside its effects (issue #512).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<Box<FremRealisation>>,
+}
+
+/// The covariates of one drawn subject of a FREM model (issue #512).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremRealisation {
+    /// The covariates the joint experiment drew; absent under the conditional one, which reads the
+    /// recorded ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariates: Vec<FremRealisationCovariate>,
+    /// The level of each categorical covariate in the subject's cell, drawn or recorded.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub cell: std::collections::BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremRealisationCovariate {
+    pub covariate: mantra_types::SemanticId,
+    /// In the model's declared unit for the covariate; an ordinal covariate's latent coordinate.
+    pub value: f64,
+    pub unit: mantra_types::Unit,
+    /// An ordinal covariate's level.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
 }
 
 /// Typed metric outcomes — never `NaN` or a silently missing value.

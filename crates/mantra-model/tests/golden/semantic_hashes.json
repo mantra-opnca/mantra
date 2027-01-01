@@ -40,7 +40,7 @@
   "fixtures/one_compartment_oral_heavy_tail_t_dist.model.json": "9855444ec22aa3d57895e81e5669c424066e4dd5c223a17a27791019c0293cbc",
   "fixtures/one_compartment_oral_iov_formulation.model.json": "df64389855bad81ac77ce9905010687064c66273cf73c9273e2edee3f71aa0cd",
   "fixtures/one_compartment_oral_iov_lumped.model.json": "1fb0dacbf38b096215cd24d06d50f6bb99aece6e488755399b5f1ba4ed74fe55",
-  "fixtures/one_compartment_oral_iov_lumped_and_occasion_block.model.json": "2b7ee9aa058f623b085fdd718b2013a4b96bf40cc511c5d01175067f862e380b",
+  "fixtures/one_compartment_oral_iov_lumped_and_occasion_block.model.json": "5daeaa559db6a21901feafe11901e42d90a64c6b486f040db5ab4357597e7ca1",
   "fixtures/one_compartment_oral_iov_same.model.json": "97bb8940c765a7032a9aa7059d1cea4490f857342e6ce70112636c0c6eda2160",
   "fixtures/one_compartment_oral_segmented_iov.model.json": "f9e1b84249f54583a16cc5cacfebd23767abb58b5a5237485592bdedbe4c4856",
   "fixtures/one_compartment_oral_shash.model.json": "74692e4bc29209bd405b81319d73f48cd9e0dbf48d6880e8859dd51c8fce4ec3",

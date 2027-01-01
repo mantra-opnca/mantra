@@ -124,6 +124,27 @@ fn input(role: &str, path: &Path) -> PreviewInput {
     }
 }
 
+/// What a `mantra fit` given as words would fit, and under which policy. Nothing is fitted.
+#[cfg(feature = "model-text")]
+pub(crate) fn of_fit(
+    words: &[String],
+    frontend: &dyn Frontend,
+) -> Result<(FitPreview, Option<model::RuntimePolicy>)> {
+    let cli = <Cli as clap::Parser>::try_parse_from(words)
+        .map_err(|error| anyhow::anyhow!("{}", error.to_string().trim_end()))?;
+    let policy = crate::runtime_policy_of(&cli)?;
+    let notices = Notices::default();
+    let quiet = Quiet {
+        inner: frontend,
+        notices: &notices,
+    };
+    let sink = Sink::default();
+    crate::run(cli, &quiet, &crate::progress::Reporter::off(), Some(&sink))?;
+    let fit = sink.fit.into_inner();
+    let fit = fit.ok_or_else(|| anyhow::anyhow!("the command fits nothing"))?;
+    Ok((fit, policy))
+}
+
 /// The preview of a submission that passed the submitter's own checks.
 pub fn request_preview(
     prepared: &PreparedSubmission,
@@ -137,7 +158,9 @@ pub fn request_preview(
     let (name, sub) = matches
         .subcommand()
         .ok_or_else(|| anyhow::anyhow!("a job needs a mantra subcommand to run"))?;
-    let root = Cli::command();
+    // Built, so that each command has the global flags too (the solvers, the tolerances, the device).
+    let mut root = Cli::command();
+    root.build();
     let command = root
         .find_subcommand(name)
         .ok_or_else(|| anyhow::anyhow!("`{name}` is not a mantra subcommand"))?;

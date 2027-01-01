@@ -15,8 +15,11 @@
 //! the group-hub's own `[kappa_g; latent_1; ...; latent_m]` order") with `latent_i`'s width
 //! generalized from a fixed `q` to a per-member `width_i`.
 //!
-//! Scope: a single, unparented group tier only (`group_membership::require_single_group_tier`),
-//! mirroring `group_execution.rs`'s own scope.
+//! Scope: one tree of group tiers of any depth (issue #512). The root of the arrow is the top-level
+//! unit's hub (`group_membership::UnitHub`): the effects of every group of every tier its members
+//! belong to, each once, with one prior each. A member is coupled to the groups of its own path. With
+//! one tier the hub is that group's own effects, and every sum below is taken in the same order as
+//! for one group, so a one-tier result has the same bits. `kappa_g` below is the hub.
 use mantra_types::math;
 
 use std::collections::BTreeMap;
@@ -28,6 +31,7 @@ use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::Result;
 
 use crate::block_elimination::ArrowSchur;
+use crate::group_membership::UnitHub;
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_with_group_joint_gradient_hessian, laplace_nll_from,
@@ -126,13 +130,22 @@ pub struct GroupOccasionJointModeResult {
 /// shared `N(0, Sigma_group)` prior exactly once.
 pub fn group_occasion_full_joint_gradient_hessian(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
-    group_occasion_full_joint_terms(model, members, schedules, point, generic_ode_solver, true)
-        .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
+    group_occasion_full_joint_terms(
+        model,
+        hub,
+        members,
+        schedules,
+        point,
+        generic_ode_solver,
+        true,
+    )
+    .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
 }
 
 /// [`group_occasion_full_joint_gradient_hessian`]'s observation term: every member's own, with
@@ -140,30 +153,40 @@ pub fn group_occasion_full_joint_gradient_hessian(
 /// the basis it works in (issue #280, [`crate::prior_whitening`]).
 pub fn group_occasion_full_joint_observation_term(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
-    group_occasion_full_joint_terms(model, members, schedules, point, generic_ode_solver, false)
-        .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
+    group_occasion_full_joint_terms(
+        model,
+        hub,
+        members,
+        schedules,
+        point,
+        generic_ode_solver,
+        false,
+    )
+    .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
 }
 
-/// The prior of a group's latent vector `[kappa_g; latent_1; ..; latent_m]` as blocks:
-/// `Sigma_group`, then each member's own `Omega`, `Pi` and `Rho` blocks at that member's widths.
+/// The prior of a unit's latent vector `[hub; latent_1; ..; latent_m]` as blocks: the covariance of
+/// each group of the hub, then each member's own `Omega`, `Pi` and `Rho` blocks at that member's
+/// widths.
 pub fn group_occasion_prior_blocks(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     schedules: &[MemberSchedule],
 ) -> Result<Vec<PriorBlock>> {
-    let group_r = model.group_dimension();
     let mut blocks = Vec::new();
-    if group_r > 0 {
+    for &(offset, tier) in &hub.groups {
         blocks.push(PriorBlock {
-            offset: 0,
-            covariance_lower: model.sigma_group_lower(0)?.to_vec(),
+            offset,
+            covariance_lower: model.sigma_group_lower(tier)?.to_vec(),
         });
     }
-    let mut offset = group_r;
+    let mut offset = hub.dimension;
     for (occasion_schedule, period_schedule) in schedules {
         let member_prior = LatentPrior::new(
             model,
@@ -181,6 +204,7 @@ pub fn group_occasion_prior_blocks(
 #[allow(clippy::type_complexity)]
 fn group_occasion_full_joint_terms(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
@@ -206,17 +230,18 @@ fn group_occasion_full_joint_terms(
         offsets.push(acc);
         acc += width;
     }
-    let n_x = group_r + acc;
+    let n_x = hub.dimension + acc;
     let n = theta_prefix + n_x;
-    let group = &point[..group_r];
     let mut conditional_nll = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
     let mut member_endpoints = Vec::with_capacity(members.len());
     for (member_index, subject) in members.iter().enumerate() {
         let width_i = widths[member_index];
-        let leaf_offset = group_r + offsets[member_index];
+        let leaf_offset = hub.dimension + offsets[member_index];
         let latent = &point[leaf_offset..leaf_offset + width_i];
+        let group = &hub.effects_of(member_index, point);
+        let places = hub.places(member_index);
         let (occasion_schedule, period_schedule) = &schedules[member_index];
         // `member_*` is `[fixed(p); residual(r); latent_i(width_i); group(group_r)]`-ordered
         // (this subject's own `conditional_nll_occasion_aware_with_group_joint_gradient_hessian`'s
@@ -262,8 +287,8 @@ fn group_occasion_full_joint_terms(
             }
             for c in 0..group_r {
                 let cross = member_hessian[a][theta_prefix + width_i + c];
-                hessian[a][theta_prefix + c] += cross;
-                hessian[theta_prefix + c][a] += cross;
+                hessian[a][theta_prefix + places[c]] += cross;
+                hessian[theta_prefix + places[c]][a] += cross;
             }
         }
         for a in 0..width_i {
@@ -274,14 +299,14 @@ fn group_occasion_full_joint_terms(
             }
             for c in 0..group_r {
                 let cross = member_hessian[theta_prefix + a][theta_prefix + width_i + c];
-                hessian[theta_prefix + leaf_offset + a][theta_prefix + c] += cross;
-                hessian[theta_prefix + c][theta_prefix + leaf_offset + a] += cross;
+                hessian[theta_prefix + leaf_offset + a][theta_prefix + places[c]] += cross;
+                hessian[theta_prefix + places[c]][theta_prefix + leaf_offset + a] += cross;
             }
         }
         for c in 0..group_r {
-            gradient[theta_prefix + c] += member_gradient[theta_prefix + width_i + c];
+            gradient[theta_prefix + places[c]] += member_gradient[theta_prefix + width_i + c];
             for d in 0..group_r {
-                hessian[theta_prefix + c][theta_prefix + d] +=
+                hessian[theta_prefix + places[c]][theta_prefix + places[d]] +=
                     member_hessian[theta_prefix + width_i + c][theta_prefix + width_i + d];
             }
         }
@@ -289,26 +314,32 @@ fn group_occasion_full_joint_terms(
     if !with_priors {
         return Ok((conditional_nll, gradient, hessian, member_endpoints));
     }
-    let sigma_group_lower = model.sigma_group_lower(0)?;
-    let sigma_group_inv_kappa = solve_cholesky(sigma_group_lower, group)?;
-    let quad = group
-        .iter()
-        .zip(&sigma_group_inv_kappa)
-        .map(|(a, b)| a * b)
-        .sum::<f64>();
-    let logdet = logdet_from_cholesky(sigma_group_lower);
-    let group_prior_nll =
-        0.5 * quad + 0.5 * logdet + 0.5 * group_r as f64 * math::ln(2.0 * std::f64::consts::PI);
-    conditional_nll += group_prior_nll;
-    for (k, o) in sigma_group_inv_kappa.into_iter().enumerate() {
-        gradient[theta_prefix + k] += o;
-    }
-    for a in 0..group_r {
-        let mut basis = vec![0.0; group_r];
-        basis[a] = 1.0;
-        let column = solve_cholesky(sigma_group_lower, &basis)?;
-        for (b, value) in column.into_iter().enumerate() {
-            hessian[theta_prefix + b][theta_prefix + a] += value;
+    // Each group of the hub has its own prior, added once whatever number of members share it.
+    for &(offset, tier) in &hub.groups {
+        let lower = model.sigma_group_lower(tier)?;
+        let dimension = lower.len();
+        let effects = &point[offset..offset + dimension];
+        let precision_effects = solve_cholesky(lower, effects)?;
+        let quad = effects
+            .iter()
+            .zip(&precision_effects)
+            .map(|(a, b)| a * b)
+            .sum::<f64>();
+        let logdet = logdet_from_cholesky(lower);
+        conditional_nll += 0.5 * quad
+            + 0.5 * logdet
+            + 0.5 * dimension as f64 * math::ln(2.0 * std::f64::consts::PI);
+        let start = theta_prefix + offset;
+        for (k, value) in precision_effects.into_iter().enumerate() {
+            gradient[start + k] += value;
+        }
+        for a in 0..dimension {
+            let mut basis = vec![0.0; dimension];
+            basis[a] = 1.0;
+            let column = solve_cholesky(lower, &basis)?;
+            for (b, value) in column.into_iter().enumerate() {
+                hessian[start + b][start + a] += value;
+            }
         }
     }
     Ok((conditional_nll, gradient, hessian, member_endpoints))
@@ -318,27 +349,46 @@ fn group_occasion_full_joint_terms(
 /// fixed — the occasion/period-aware sibling of `group_execution::group_joint_carrier`.
 pub(crate) fn group_occasion_joint_carrier(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
-    group_occasion_joint_carrier_terms(model, members, schedules, point, generic_ode_solver, true)
+    group_occasion_joint_carrier_terms(
+        model,
+        hub,
+        members,
+        schedules,
+        point,
+        generic_ode_solver,
+        true,
+    )
 }
 
 /// [`group_occasion_joint_carrier`]'s observation term, with no prior (issue #280).
 pub(crate) fn group_occasion_joint_observation_carrier(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
-    group_occasion_joint_carrier_terms(model, members, schedules, point, generic_ode_solver, false)
+    group_occasion_joint_carrier_terms(
+        model,
+        hub,
+        members,
+        schedules,
+        point,
+        generic_ode_solver,
+        false,
+    )
 }
 
 fn group_occasion_joint_carrier_terms(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
@@ -350,6 +400,7 @@ fn group_occasion_joint_carrier_terms(
     let offset = p + r;
     let (conditional_nll, gradient, hessian, member_endpoints) = group_occasion_full_joint_terms(
         model,
+        hub,
         members,
         schedules,
         point,
@@ -366,10 +417,8 @@ fn group_occasion_joint_carrier_terms(
         .iter()
         .map(|row| row[offset..offset + n_local].to_vec())
         .collect();
-    let group_r = model.group_dimension();
-    let group = &point[..group_r];
     let mut predictions = Vec::new();
-    let mut acc = group_r;
+    let mut acc = hub.dimension;
     for (member_index, subject) in members.iter().enumerate() {
         let width_i = member_latent_width(model, &schedules[member_index]);
         let latent = &point[acc..acc + width_i];
@@ -380,7 +429,7 @@ fn group_occasion_joint_carrier_terms(
             occasion_schedule,
             period_schedule.as_ref(),
             latent,
-            group,
+            &hub.effects_of(member_index, point),
             generic_ode_solver,
         )?);
         acc += width_i;
@@ -399,13 +448,14 @@ fn group_occasion_joint_carrier_terms(
 /// this crate.
 pub fn group_occasion_joint_nll_gradient_hessian(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let carrier =
-        group_occasion_joint_carrier(model, members, schedules, point, generic_ode_solver)?;
+        group_occasion_joint_carrier(model, hub, members, schedules, point, generic_ode_solver)?;
     Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
 }
 
@@ -414,8 +464,10 @@ pub fn group_occasion_joint_nll_gradient_hessian(
 /// needed here, exactly like `group_execution::group_joint_mode_search`'s own reasoning), using
 /// `ArrowSchur::contiguous(group_r, widths)` — the non-uniform-leaf-width generalization of
 /// `group_execution.rs`'s own `ArrowSchur::uniform(r, q, m)` — for the Newton step and `logdet`.
+#[allow(clippy::too_many_arguments)]
 pub fn group_occasion_joint_mode_search(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     tolerance: f64,
@@ -423,7 +475,7 @@ pub fn group_occasion_joint_mode_search(
     generic_ode_solver: GenericOdeSolverPolicy,
     seed: Option<&[f64]>,
 ) -> Result<GroupOccasionJointModeResult> {
-    let group_r = model.group_dimension();
+    let group_r = hub.dimension;
     let widths: Vec<usize> = schedules
         .iter()
         .map(|schedule| member_latent_width(model, schedule))
@@ -433,7 +485,7 @@ pub fn group_occasion_joint_mode_search(
     // inside that member's leaf, so the whitened Hessian keeps the arrow shape.
     // (In the search's own coordinates, `PriorWhitening::for_search`: a diagonal rescaling.)
     let whitening =
-        PriorWhitening::new(group_occasion_prior_blocks(model, schedules)?, n)?.for_search();
+        PriorWhitening::new(group_occasion_prior_blocks(model, hub, schedules)?, n)?.for_search();
     let start = match seed {
         Some(seed) if seed.len() == n => whitening.warm_start(seed)?,
         _ => whitening.cold_start(),
@@ -445,6 +497,7 @@ pub fn group_occasion_joint_mode_search(
                 z,
                 group_occasion_joint_observation_carrier(
                     model,
+                    hub,
                     members,
                     schedules,
                     &whitening.latent_from(&start, z),
@@ -469,7 +522,7 @@ pub fn group_occasion_joint_mode_search(
         .laplace_terms(&arrow, &outcome.carrier.hessian)?
         .ok_or_else(|| no_laplace_term(outcome.termination, outcome.iterations))?;
     let laplace_nll = laplace_nll_from(outcome.carrier.conditional_nll, logdet, n);
-    // `group_occasion_prior_blocks`' layout: `Sigma_group` at offset 0, then each member's
+    // `group_occasion_prior_blocks`' layout: each group of the hub, then each member's
     // `Omega`, `Pi` and `Rho` blocks inside that member's leaf.
     let q = model.eta_dimension();
     let kappa = model.kappa_dimension();
@@ -489,7 +542,8 @@ pub fn group_occasion_joint_mode_search(
         .map(|block| {
             use crate::objective_decomposition::{BlockOwner, TermLevel};
             if block.offset < group_r {
-                return (BlockOwner::Group { tier: 0 }, block);
+                let tier = hub.tier_at(block.offset);
+                return (BlockOwner::Group { tier }, block);
             }
             let member = leaves
                 .iter()
@@ -674,7 +728,12 @@ mod tests {
         // point = [group(1); latent_a(3); latent_b(2)], width 6.
         let point = vec![0.05, 0.10, -0.05, 0.03, -0.02, 0.04];
         let (nll, gradient, hessian) = group_occasion_full_joint_gradient_hessian(
-            &model, &members, &schedules, &point, solver,
+            &model,
+            &UnitHub::single_tier(&model, members.len()),
+            &members,
+            &schedules,
+            &point,
+            solver,
         )
         .unwrap();
         assert!(nll.is_finite());
@@ -683,9 +742,16 @@ mod tests {
 
         let step = 1e-6;
         let nll_at = |p: &[f64]| {
-            group_occasion_full_joint_gradient_hessian(&model, &members, &schedules, p, solver)
-                .unwrap()
-                .0
+            group_occasion_full_joint_gradient_hessian(
+                &model,
+                &UnitHub::single_tier(&model, members.len()),
+                &members,
+                &schedules,
+                p,
+                solver,
+            )
+            .unwrap()
+            .0
         };
         for i in 0..point.len() {
             let mut plus = point.clone();
@@ -701,9 +767,16 @@ mod tests {
             );
         }
         let gradient_at = |p: &[f64]| {
-            group_occasion_full_joint_gradient_hessian(&model, &members, &schedules, p, solver)
-                .unwrap()
-                .1
+            group_occasion_full_joint_gradient_hessian(
+                &model,
+                &UnitHub::single_tier(&model, members.len()),
+                &members,
+                &schedules,
+                p,
+                solver,
+            )
+            .unwrap()
+            .1
         };
         for i in 0..point.len() {
             let mut plus = point.clone();
@@ -864,7 +937,12 @@ mod tests {
 
             let point = vec![0.05, 0.10, -0.05, 0.03, -0.02, 0.04];
             let (nll, gradient, hessian) = group_occasion_full_joint_gradient_hessian(
-                &model, &members, &schedules, &point, solver,
+                &model,
+                &UnitHub::single_tier(&model, members.len()),
+                &members,
+                &schedules,
+                &point,
+                solver,
             )
             .unwrap_or_else(|error| panic!("effect {effect}: {error}"));
             assert!(nll.is_finite(), "effect {effect}");
@@ -943,9 +1021,17 @@ mod tests {
             build_subject_schedules_with_period(&model, &member_b).unwrap(),
         ];
         let solver = mantra_model::GenericOdeSolverPolicy::default();
-        let result =
-            group_occasion_joint_mode_search(&model, &members, &schedules, 1e-8, 500, solver, None)
-                .unwrap();
+        let result = group_occasion_joint_mode_search(
+            &model,
+            &UnitHub::single_tier(&model, members.len()),
+            &members,
+            &schedules,
+            1e-8,
+            500,
+            solver,
+            None,
+        )
+        .unwrap();
         assert!(
             result.converged,
             "mode search did not converge: {:?}",

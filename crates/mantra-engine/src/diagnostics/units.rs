@@ -23,7 +23,7 @@ use super::single_level::{
 use super::SubjectDiagnostic;
 use crate::geometric::is_knot;
 use crate::group_chain_execution::group_chain_prior_blocks;
-use crate::group_membership::{GroupChainUnit, GroupMembership};
+use crate::group_membership::{GroupChainUnit, GroupMembership, UnitHub};
 use crate::group_occasion_execution::{group_occasion_prior_blocks, MemberSchedule};
 use crate::hidden_markov_decoding::decode_predictions;
 use crate::occasion_execution::{
@@ -117,12 +117,20 @@ impl Unit<'_> {
     }
 
     fn prior(&self, model: &ExecutableModelPlan) -> Result<LatentPriorLaw> {
-        let blocks = if let Some(tiers) = self.tiers {
-            group_chain_prior_blocks(model, tiers.layout, self.members.len())?
-        } else if self.schedules.is_empty() {
-            crate::group_execution::group_prior_blocks(model, self.members.len())?
-        } else {
-            group_occasion_prior_blocks(model, &self.schedules)?
+        let blocks = match (self.tiers, self.schedules.is_empty()) {
+            (Some(tiers), true) => {
+                group_chain_prior_blocks(model, tiers.layout, self.members.len())?
+            }
+            (None, true) => crate::group_execution::group_prior_blocks(model, self.members.len())?,
+            (tiers, false) => {
+                let hub = match tiers {
+                    Some(tiers) => {
+                        UnitHub::of_unit(model, tiers.layout, tiers.membership, &self.members)?
+                    }
+                    None => UnitHub::single_tier(model, self.members.len()),
+                };
+                group_occasion_prior_blocks(model, &hub, &self.schedules)?
+            }
         };
         let dimension = self.mode.len();
         let mut covariance = vec![vec![0.0; dimension]; dimension];

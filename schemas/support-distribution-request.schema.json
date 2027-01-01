@@ -1,0 +1,265 @@
+{
+  "$defs": {
+    "BootstrapMode": {
+      "description": "What a subject bootstrap re-solves.",
+      "oneOf": [
+        {
+          "const": "fixed_support",
+          "description": "The weights on the stage's support, from the cached likelihoods' resampled rows.",
+          "type": "string"
+        },
+        {
+          "const": "adaptive",
+          "description": "The whole search on each resampled population, at the stage's shared parameters.",
+          "type": "string"
+        }
+      ]
+    },
+    "BootstrapRules": {
+      "additionalProperties": false,
+      "description": "A declared subject bootstrap.",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/BootstrapMode"
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "replicates",
+        "seed",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "GridSettings": {
+      "additionalProperties": false,
+      "description": "The adaptive grid's declared settings; the defaults are the paper's.",
+      "properties": {
+        "condensation": {
+          "default": 0.001,
+          "description": "`Delta_lambda`, the fraction of the largest weight a point must exceed to be kept (1e-3).",
+          "format": "double",
+          "type": "number"
+        },
+        "eps_floor": {
+          "default": 0.0001,
+          "description": "`Delta_e`, the floor `eps` halves to (1e-4).",
+          "format": "double",
+          "type": "number"
+        },
+        "initial_eps": {
+          "default": 0.2,
+          "description": "`eps`'s starting value, as a fraction of each effect's box width (0.2).",
+          "format": "double",
+          "type": "number"
+        },
+        "likelihood_tolerance": {
+          "default": 0.0001,
+          "description": "`Delta_L`, the change in the log-likelihood under which `eps` halves (1e-4).",
+          "format": "double",
+          "type": "number"
+        },
+        "max_cycles": {
+          "default": 1000,
+          "description": "The cycles allowed before the named budget stop.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum_distance": {
+          "default": 0.0001,
+          "description": "`Delta_D`, the least normalized L1 distance of a daughter from every point (1e-4).",
+          "format": "double",
+          "type": "number"
+        },
+        "restart_tolerance": {
+          "default": 0.01,
+          "description": "`Delta_F`, the change between two floors under which the search stops (1e-2).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "InteriorPointSettings": {
+      "additionalProperties": false,
+      "description": "The interior point's declared settings.",
+      "properties": {
+        "max_iterations": {
+          "default": 100,
+          "description": "The iterations allowed before the named budget stop.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tolerance": {
+          "default": 1e-8,
+          "description": "The tolerance on `mu`, the residuals and the scaled duality gap (the paper's `1e-8`).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "SharedParameterRules": {
+      "additionalProperties": false,
+      "description": "How the shared parameters (the residual parameters and every free fixed effect no random effect\nis mu-referenced to) move: rounds of an exact EM step at fixed support, each followed by a\ngrid search at the new values.",
+      "properties": {
+        "gradient_tolerance": {
+          "default": 1e-6,
+          "description": "The surrogate's gradient tolerance.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_rounds": {
+          "default": 20,
+          "description": "The rounds allowed before the named budget stop.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "steps": {
+          "default": 20,
+          "description": "The surrogate's trust-region steps per EM step.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tolerance": {
+          "default": 0.0001,
+          "description": "The log-likelihood gain of an EM step at fixed support under which the shared parameters\nhave settled, in nats.",
+          "format": "double",
+          "type": "number"
+        },
+        "update": {
+          "default": true,
+          "description": "Whether they move at all; held, the stage is one grid search at the package's values.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "SupportBox": {
+      "additionalProperties": false,
+      "description": "A box of random-effect coordinates, one interval per effect.",
+      "properties": {
+        "lower": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "upper": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.support-distribution-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The declared rules of an NPAG stage.",
+  "properties": {
+    "bootstrap": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BootstrapRules"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "box": {
+      "$ref": "#/$defs/SupportBox",
+      "description": "The box of random-effect coordinates the support lives in, one interval per effect in the\nplan's order. Required: the package's Omega is not read."
+    },
+    "grid": {
+      "$ref": "#/$defs/GridSettings",
+      "default": {
+        "condensation": 0.001,
+        "eps_floor": 0.0001,
+        "initial_eps": 0.2,
+        "likelihood_tolerance": 0.0001,
+        "max_cycles": 1000,
+        "minimum_distance": 0.0001,
+        "restart_tolerance": 0.01
+      }
+    },
+    "initial_points": {
+      "default": 2048,
+      "description": "The initial grid's size: a prefix of an Owen-scrambled Sobol' sequence.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "interior_point": {
+      "$ref": "#/$defs/InteriorPointSettings",
+      "default": {
+        "max_iterations": 100,
+        "tolerance": 1e-8
+      }
+    },
+    "max_subjects": {
+      "default": 2000,
+      "description": "The most subjects the stage takes: each interior-point iteration factors an `N x N` matrix.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "occasion_nodes_per_effect": {
+      "description": "The Gauss-Hermite nodes per effect of the integral over a plan's occasion effects (issue\n#494). Read only where the plan has some.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "probes": {
+      "default": 256,
+      "description": "Scrambled Sobol' points in the box, off the support, at which the directional derivative is\nprobed after the search: a lower bound on its supremum, never a certificate.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "seed": {
+      "default": 20261304,
+      "description": "The Sobol' scramble's seed.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "shared": {
+      "$ref": "#/$defs/SharedParameterRules",
+      "default": {
+        "gradient_tolerance": 1e-6,
+        "max_rounds": 20,
+        "steps": 20,
+        "tolerance": 0.0001,
+        "update": true
+      }
+    }
+  },
+  "required": [
+    "box"
+  ],
+  "title": "MANTRA support-distribution (NPAG) request",
+  "type": "object"
+}

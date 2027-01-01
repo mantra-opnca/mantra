@@ -1171,8 +1171,81 @@ pub(crate) struct OccasionFeed<'a, T: mantra_model::DualNumber> {
     period_by_source_row: Option<BTreeMap<usize, usize>>,
     subject: SubjectId,
     /// The group in force: the last popped step's, the first record's before that. An event a
-    /// rule generates is applied in it (issue #332).
+    /// rule generates is applied in it (issue #332), and a probe reads under it (issue #512).
     current: usize,
+    /// [`Self::current`] for the period tier.
+    current_period: usize,
+    /// The source rows of the stream's probes, which are in no occasion of their own.
+    probes: std::collections::BTreeSet<usize>,
+    /// The source row of the stream's first record that is not a probe.
+    first_record: Option<usize>,
+}
+
+fn is_probe(record: &mantra_data::EventRecord) -> bool {
+    matches!(record.event, EventKind::AnalysisProbe { .. })
+}
+
+/// Gives every probe of a slice-driven stream the group in force where it reads: the record's
+/// before it, or the first record's (issue #512). A kernel switches effects at the first record of
+/// an occasion that it executes, and a read is no record of the subject: one that switched them
+/// would change the trajectory it reads, by where it was asked for.
+fn read_probes_under_the_group_in_force(events: &[mantra_data::EventRecord], groups: &mut [usize]) {
+    let Some(mut in_force) = events
+        .iter()
+        .position(|record| !is_probe(record))
+        .map(|first| groups[first])
+    else {
+        return;
+    };
+    for (record, group) in events.iter().zip(groups) {
+        if is_probe(record) {
+            *group = in_force;
+        } else {
+            in_force = *group;
+        }
+    }
+}
+
+/// For every record of `subject`, a probe-bearing stream, the position of the record whose effects
+/// are in force there: its own, and a probe's the last record a kernel executed before it, or the
+/// first one ([`read_probes_under_the_group_in_force`]).
+pub(crate) fn positions_in_force(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<usize>> {
+    let by_row: BTreeMap<usize, usize> = subject
+        .events
+        .iter()
+        .enumerate()
+        .filter(|(_, record)| !is_probe(record))
+        .map(|(position, record)| (record.source_row, position))
+        .collect();
+    let executed = crate::dose_events::events_for_execution(model, subject)?;
+    let mut in_force = executed
+        .events
+        .iter()
+        .find(|record| !is_probe(record))
+        .and_then(|record| by_row.get(&record.source_row).copied());
+    let mut probes: BTreeMap<usize, usize> = BTreeMap::new();
+    for record in executed.events.iter() {
+        if !is_probe(record) {
+            in_force = by_row.get(&record.source_row).copied().or(in_force);
+        } else if let Some(position) = in_force {
+            probes.insert(record.source_row, position);
+        }
+    }
+    Ok(subject
+        .events
+        .iter()
+        .enumerate()
+        .map(|(position, record)| {
+            if is_probe(record) {
+                probes.get(&record.source_row).copied().unwrap_or(position)
+            } else {
+                position
+            }
+        })
+        .collect())
 }
 
 /// The dose context of each `iov_lumped` group and the group each chain root is in (issue #332).
@@ -1302,9 +1375,24 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
             period_by_source_row: None,
             subject: subject.subject.clone(),
             current: 0,
+            current_period: 0,
+            probes: stream
+                .events
+                .iter()
+                .filter(|record| is_probe(record))
+                .map(|record| record.source_row)
+                .collect(),
+            first_record: stream
+                .order()
+                .iter()
+                .map(|&index| &stream.events[index as usize])
+                .find(|record| !is_probe(record))
+                .map(|record| record.source_row),
         };
         // Before anything is queued the next step is the first record.
-        feed.current = feed.first_group()?;
+        if let Some(row) = feed.first_record {
+            feed.current = feed.group_of(row)?;
+        }
         Ok(feed)
     }
 
@@ -1337,11 +1425,16 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
                 .map(|(record, &group)| (record.source_row, group))
                 .collect(),
         );
+        if let Some(row) = self.first_record {
+            self.current_period = self.period_group_of(row)?;
+        }
         Ok(self)
     }
 
     fn group_of(&self, source_row: usize) -> Result<usize> {
-        if source_row == crate::dose_events::GENERATED_SOURCE_ROW {
+        if source_row == crate::dose_events::GENERATED_SOURCE_ROW
+            || self.probes.contains(&source_row)
+        {
             return Ok(self.current);
         }
         self.group_by_source_row
@@ -1363,6 +1456,7 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
     pub fn period_group_of(&self, source_row: usize) -> Result<usize> {
         match &self.period_by_source_row {
             None => Ok(0),
+            Some(_) if self.probes.contains(&source_row) => Ok(self.current_period),
             Some(map) => map.get(&source_row).copied().ok_or_else(|| {
                 MantraError::Validation(format!(
                     "subject {}: execution record at source row {source_row} has no period schedule entry",
@@ -1391,9 +1485,9 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         }
     }
 
-    /// The data time of the step [`Self::pop`] would return next.
-    pub fn peek_time(&self) -> Option<f64> {
-        self.scheduler.peek_time()
+    /// As [`crate::dose_events::EventScheduler::changes_due_by`].
+    pub fn changes_due_by(&self) -> Option<f64> {
+        self.scheduler.changes_due_by()
     }
 
     /// Pops the next occasion-aware step. A caller that also carries a period schedule (issue #81
@@ -1412,6 +1506,9 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         };
         let group = self.group_of(step.source_row)?;
         self.current = group;
+        if step.source_row != crate::dose_events::GENERATED_SOURCE_ROW {
+            self.current_period = self.period_group_of(step.source_row)?;
+        }
         Ok(Some((step, group)))
     }
 
@@ -1480,7 +1577,10 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
                 dose_context,
             )?)),
             Some(drive) => {
-                let mut feed = if model.iov_lumped.is_empty() {
+                // Lumped effects beside an occasion block (issue #512) run over the block's own
+                // contexts, one per (occasion, period) pair.
+                let lumped_alone = !model.iov_lumped.is_empty() && model.occasion_block.is_none();
+                let mut feed = if !lumped_alone {
                     OccasionFeed::new(model, events, subject, drive.schedule)?
                 } else {
                     OccasionFeed::for_lumped(
@@ -1520,6 +1620,14 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
         match self {
             Self::Plain(scheduler) => scheduler.peek_time(),
             Self::Occasion(feed) => feed.scheduler.peek_time(),
+        }
+    }
+
+    /// As [`crate::dose_events::EventScheduler::changes_due_by`].
+    pub fn changes_due_by(&self) -> Option<f64> {
+        match self {
+            Self::Plain(scheduler) => scheduler.changes_due_by(),
+            Self::Occasion(feed) => feed.changes_due_by(),
         }
     }
 
@@ -1583,7 +1691,7 @@ pub(crate) fn grouped_execution_stream<'a>(
         .map(|(record, &group)| (record.source_row, group))
         .collect();
     let events = crate::dose_events::events_for_execution(model, subject)?;
-    let groups = events
+    let mut groups = events
         .events
         .iter()
         .map(|record| {
@@ -1598,6 +1706,7 @@ pub(crate) fn grouped_execution_stream<'a>(
                 })
         })
         .collect::<Result<Vec<_>>>()?;
+    read_probes_under_the_group_in_force(&events.events, &mut groups);
     Ok(GroupedStream { events, groups })
 }
 
@@ -1633,7 +1742,7 @@ pub(crate) fn period_groups_for_stream(
         .zip(period_schedule.record_period_group.iter())
         .map(|(record, &group)| (record.source_row, group))
         .collect();
-    stream
+    let mut groups = stream
         .events
         .events
         .iter()
@@ -1648,7 +1757,9 @@ pub(crate) fn period_groups_for_stream(
                     ))
                 })
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    read_probes_under_the_group_in_force(&stream.events.events, &mut groups);
+    Ok(groups)
 }
 
 /// One dose context per occasion group, built with `build`, or none at all for a model that

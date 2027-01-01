@@ -26,7 +26,7 @@ pub use expand::{
     expand, CallExpansion, ExpandedModel, Expansion, ExpansionReport, ModuleUsed,
     MODEL_EXPANSION_SCHEMA,
 };
-pub use module::{ArgumentKind, ArgumentSpec, ModuleDeclaration, MACRO_API_VERSION};
+pub use module::{declaration, ArgumentKind, ArgumentSpec, ModuleDeclaration, MACRO_API_VERSION};
 pub use source::{
     AuthoredFile, LoadedSource, ModelSource, ModuleCall, ModuleRef, PinnedFile, MODEL_SOURCE_SCHEMA,
 };

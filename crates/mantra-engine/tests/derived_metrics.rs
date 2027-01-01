@@ -57,6 +57,7 @@ fn set_scale(target: &mut mantra_engine::derived_metrics::MetricTarget, scale: S
 
 fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
     DerivedMetricRequest {
+        frem_experiment: None,
         series: Vec::new(),
         summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
@@ -391,6 +392,9 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     individual.population = PopulationSpec::Individual {
         source: IndividualEffectSource::Explicit {
             eta: vec![0.0, 0.0, 0.0],
+            occasion: Vec::new(),
+            period: Vec::new(),
+            group: Vec::new(),
         },
     };
     let zero = compute_derived_metrics(
@@ -410,6 +414,9 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     individual.population = PopulationSpec::Individual {
         source: IndividualEffectSource::Explicit {
             eta: vec![math::ln(2.0_f64), 0.0, 0.0],
+            occasion: Vec::new(),
+            period: Vec::new(),
+            group: Vec::new(),
         },
     };
     let moved = compute_derived_metrics(
@@ -921,6 +928,7 @@ fn iv_dose(offset: f64, amount: f64) -> RegimenAction {
 
 fn steady_request(burn_in: BurnInPolicy, tau: f64, endpoint: &str) -> DerivedMetricRequest {
     DerivedMetricRequest {
+        frem_experiment: None,
         series: Vec::new(),
         summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),

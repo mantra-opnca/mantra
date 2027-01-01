@@ -1055,3 +1055,202 @@ fn a_subject_s_category_is_one_modelled_level_or_a_declared_missing_state() {
         "{error}"
     );
 }
+
+/// Issue #512: a read at given effects is made in the cell a subject's records put it in, in closed
+/// form here; a subject with no recorded category has no curve of its own.
+#[test]
+fn metrics_and_outputs_read_a_subject_in_its_recorded_cell() {
+    use mantra_engine::derived_metrics::compute_derived_metrics;
+    use mantra_engine::output_trace::{compute_output_traces, OutputTraceInputs};
+    let design = race();
+    let subject = |name, level| Subject {
+        name,
+        observations: observations(0),
+        continuous: [Some(82.0), None],
+        categories: vec![level],
+    };
+    let levels = ["W", "B", "A", "O"];
+    let recorded: Vec<Subject> = levels.iter().map(|l| subject(*l, Some(*l))).collect();
+    let bind = |subjects: &[Subject]| {
+        let population = population(&events(&design, subjects));
+        let plan = bind_series_backed_covariates(
+            compile(&model(&design)).unwrap(),
+            &population.declarations,
+        )
+        .unwrap();
+        (plan, population)
+    };
+    let (plan, population) = bind(&recorded);
+    let end = 4.0;
+    let request = |population: Value, experiment: Option<&str>| {
+        let mut request = json!({
+            "schema_version": "mantra.derived-metric-request/v1alpha2",
+            "target": {"endpoint": "DV1"},
+            "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": end},
+                "event_side": "after", "end_event_side": "before"},
+            "metrics": [{"id": "auc", "kind": "integral"}],
+            "population": population,
+            "numerics": {"absolute_tolerance": 1e-10, "relative_tolerance": 1e-10,
+                "maximum_refinements": 40}
+        });
+        if let Some(experiment) = experiment {
+            request["frem_experiment"] = json!(experiment);
+        }
+        serde_json::from_value(request).unwrap()
+    };
+    let typical = json!({"kind": "typical"});
+    let report = compute_derived_metrics(
+        &plan,
+        &population,
+        &request(typical.clone(), None),
+        &policy(),
+        "hash",
+    )
+    .unwrap();
+    let traces_request = serde_json::from_value(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "times", "values": [end], "event_side": "after"},
+        "row_quantities": [
+            {"id": "C", "source": {"kind": "endpoint_prediction", "endpoint": "DV1"}},
+            {"id": "R", "source": {"kind": "individual_parameter", "parameter": "r1_i"}}]
+    }))
+    .unwrap();
+    let inputs = || OutputTraceInputs {
+        model_hash: "hash".into(),
+        event_fingerprint: "e".into(),
+        solver: GenericOdeSolverPolicy::default(),
+        threads: 1,
+        evaluation: None,
+    };
+    let traces = compute_output_traces(&plan, &population, &traces_request, &inputs()).unwrap();
+    let cells = oracle_cells(&design);
+    for (position, level) in levels.iter().enumerate() {
+        let rate = R1 + cells.iter().find(|cell| cell.0 == [position]).unwrap().2[0];
+        let result = report
+            .results
+            .iter()
+            .find(|r| r.subject.0 == *level)
+            .unwrap();
+        let area = result.metrics[0].value.unwrap();
+        let exact = DOSE * end + 0.5 * rate * end * end;
+        assert!(
+            (area - exact).abs() < 1e-8,
+            "{level}: {area} against {exact}"
+        );
+        let row = traces.rows.iter().find(|r| r.subject == *level).unwrap();
+        let read = |quantity: usize| row.values[quantity].value.unwrap();
+        assert!((read(1) - rate).abs() < 1e-12, "{level}: {}", read(1));
+        assert!(
+            (read(0) - (DOSE + rate * end)).abs() < 1e-8,
+            "{level}: {}",
+            read(0)
+        );
+    }
+
+    let (plan, population) = bind(&[subject("none", None)]);
+    let refused = compute_derived_metrics(
+        &plan,
+        &population,
+        &request(typical, None),
+        &policy(),
+        "hash",
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(refused.contains("has no recorded RACE"), "{refused}");
+
+    // Drawn jointly, it is in each cell as often as the cell is probable.
+    let draws = 4_000;
+    let drawn = json!({"kind": "population", "draws": draws, "seed": 5});
+    let report = compute_derived_metrics(
+        &plan,
+        &population,
+        &request(drawn, Some("joint")),
+        &policy(),
+        "hash",
+    )
+    .unwrap();
+    for (levels_of, probability, _, _) in &cells {
+        let level = levels[levels_of[0]];
+        let count = report
+            .results
+            .iter()
+            .filter(|r| r.frem.as_ref().unwrap().cell["RACE"] == level)
+            .count() as f64;
+        let n = draws as f64;
+        let se = (probability * (1.0 - probability) / n).sqrt();
+        assert!(
+            (count / n - probability).abs() < 4.0 * se,
+            "{level}: {} against {probability}",
+            count / n
+        );
+    }
+}
+
+/// Issue #512: the cells of a categorical covariate are a mixture's classes, each with its own
+/// schedule. The same dose written as a supplied record gives the same objective, subject by
+/// subject, whether a category is recorded or missing.
+#[test]
+fn a_models_own_doses_are_given_in_every_cell() {
+    let design = race();
+    let subjects = vec![
+        Subject {
+            name: "observed",
+            observations: observations(0),
+            continuous: [Some(82.0), Some(35.0)],
+            categories: vec![Some("B")],
+        },
+        Subject {
+            name: "missing",
+            observations: observations(1),
+            continuous: [Some(61.0), None],
+            categories: vec![None],
+        },
+    ];
+    let document = events(&design, &subjects);
+    let mut supplied = document.clone();
+    for (row, subject) in ["observed", "missing"].into_iter().enumerate() {
+        supplied["records"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"subject": subject,
+            "time": 2.5, "order": null, "source_row": 100 + row, "kind": "dose",
+            "administration": "iv", "amount": 3.0}));
+    }
+    let mut ruled = model(&design);
+    ruled["scientific_model"]["model_events"] = json!([{"id": "again",
+        "trigger": {"kind": "state_start"},
+        "events": [{"delay": {"source": "literal", "value": 2.5}, "unit": {"symbol": "h"},
+            "action": {"kind": "dose", "administration": "iv",
+                "amount": {"source": "literal", "value": 3.0}}}]}]);
+    let evaluate = |model: &Value, document: &Value| {
+        let population = population(document);
+        let plan = bind_series_backed_covariates(compile(model).unwrap(), &population.declarations)
+            .unwrap();
+        let evaluation = evaluate_population(&plan, &population, &policy()).unwrap();
+        (plan, population, evaluation)
+    };
+    let (plan, population, with_rule) = evaluate(&ruled, &document);
+    let (_, _, with_record) = evaluate(&model(&design), &supplied);
+    let (_, _, without) = evaluate(&model(&design), &document);
+    for ((rule, record), none) in with_rule
+        .subjects
+        .iter()
+        .zip(&with_record.subjects)
+        .zip(&without.subjects)
+    {
+        let (rule, record) = (rule.laplace_nll, record.laplace_nll);
+        assert!(
+            (rule - record).abs() < 1e-7 * record.abs(),
+            "{rule} against {record}"
+        );
+        assert!((rule - none.laplace_nll).abs() > 0.1);
+    }
+    // The schedule of the recorded cell alone, and of each cell a missing category allows.
+    let trace =
+        mantra_engine::model_events::trace_population(&plan, &population, &Default::default())
+            .unwrap();
+    let listed = |name: &str| trace.subjects.iter().filter(|s| s.subject == name).count();
+    assert_eq!((listed("observed"), listed("missing")), (1, 4));
+}

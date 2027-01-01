@@ -291,7 +291,8 @@ fn lowered_model(
     });
     if lumped {
         let kappas = &levels[0].1.effects;
-        model.iov_lumped = lumped_declarations(&plan.model, kappas, rule, groups)?;
+        // Beside what the model declares itself (issue #512), under the same rule.
+        (model.iov_lumped).extend(lumped_declarations(&plan.model, kappas, rule, groups)?);
     } else {
         for (level, _, copies, _) in &levels {
             model

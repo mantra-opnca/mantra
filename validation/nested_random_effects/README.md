@@ -21,7 +21,7 @@ three and sequenced them axis 2, then axis 1, then axis 3.
 | Axis | Grammar | Shipped |
 |---|---|---|
 | 2: period within occasion | `RandomEffectLevel::Period(OccasionRule)`, at most three tiers (subject, occasion, period) | Kernel execution (analytical and `generic_ode`, value, second order, Gate B), the `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` latent prior, expected information, the occasion Laplace closure and `mantra fit` on an occasion-level plan, `DerivativeScope::Truncated` and the default block-elimination fast path, the composed treatment behind `mantra diagnostics`, held-Rho, the period carry-over lookahead, deterministic and stochastic `mantra simulate` |
-| 1: group above subject | `RandomEffectLevel::Group { covariate, parent }`, membership from a declared categorical covariate (issues #219/#220), a single tree of any depth | Stochastic and deterministic simulation; cross-subject group-hub mode search; population closures, `mantra fit` on group-level plans (single tier and chain) and on group- and occasion-level ones; expected information, parameter uncertainty and run bundles; Monte Carlo score information (item A) and a conditional-mode fixed-effect fallback (item B); `ConnectionAware` draws; the generic `mantra information` command; `mantra geometry` (fixed-effect kinds); `mantra diagnostics`; the group+occasion(+period) combination |
+| 1: group above subject | `RandomEffectLevel::Group { covariate, parent }`, membership from a declared categorical covariate (issues #219/#220), a single tree of any depth | Stochastic and deterministic simulation; cross-subject group-hub mode search; population closures, `mantra fit` on group-level plans (single tier and chain) and on group- and occasion-level ones; expected information, parameter uncertainty and run bundles; Monte Carlo score information (item A) and a conditional-mode fixed-effect fallback (item B); `ConnectionAware` draws; the generic `mantra information` command; `mantra geometry` (fixed-effect kinds); `mantra diagnostics`; the group+occasion(+period) combination, with group tiers nested to any depth (issue #512) |
 | 3: residual-effect bindings | `ScientificModel.residual_effects: Vec<ResidualEffectBinding>`, binding a closed-form endpoint's residual scale to a declared effect at any level: `scale_i = scale * exp(effect)` | `Subject`/`Occasion`/`Period`/`Group`-level bindings, alone or in the `Group`+`Occasion` combination, through conditional-NLL derivatives to fourth order, every `OptimizerKind`, the occasion, group, group-chain and group+occasion fitters and their uncertainty, `mantra-information` and `mantra-geometry`; stochastic simulation for `Subject`/`Group`-level bindings |
 
 **Decisions.**
@@ -50,8 +50,7 @@ three and sequenced them axis 2, then axis 1, then axis 3.
   a 2-tier chain does not reliably recover (the combined site+study variance does). With one group
   tier, single-digit study counts still carry a substantial group-variance bias (RQ3).
 - A **forest** of unrelated root tiers (a crossed, not nested, design) is rejected everywhere
-  (`require_connected_group_tree`). A chained (parented) group tier combined with an occasion block is
-  rejected (`reject_group_level_random_effects` still gates on `require_single_group_tier` there).
+  (`require_connected_group_tree`), beside an occasion block too.
 - `mantra geometry` does not support `VarianceComponentExpectedInformationLogCholesky` on a
   group/occasion plan: its per-branch diagnostic reports a prediction change at `latent = 0`, which a
   variance-component perturbation leaves exactly unchanged (only the objective moves). A separate
@@ -464,7 +463,8 @@ but stochastic simulation cannot draw from one). Two subjects with the same `SIT
 from "silently zeroed" (both pairs would coincide) and from "drawn per subject" (same-label predictions
 would differ by about `KAPPA_SITE`'s standard deviation). The same file runs the MBMA trial-nested
 fixture (20 arms, 4 trials) end to end with bit-identical reproduction at the same seed/run id, and
-checks that a `group_chain` combined with an occasion block is rejected by name.
+checks that `simulate_population_stochastic` refuses an occasion block by name; the occasion-aware
+simulator runs such a plan.
 
 <!-- group-hub-evidence:start -->
 ### Phase 4b-ii-G evidence: individual-level recovery, the exact control, and the real MBMA aggregate case
@@ -538,6 +538,34 @@ Each naive control's missing tier has nowhere else to go: naive #1's subject var
 ![Group+occasion+period recovery vs. two naive controls](assets/group-occasion-period-recovery.png)
 
 <!-- group-occasion-evidence:end -->
+
+### Nested group tiers beside an occasion block (issue #512)
+
+A model may put sites in studies, subjects in sites, and occasions in subjects. What is integrated
+together is then a top-level group (a study): its hub holds every effect of every group inside it once,
+and each member's own effects and occasions hang from that hub. One tier is the same code with a hub of
+one group, and its outputs are unchanged byte for byte.
+
+`crates/mantra-fit/tests/nested_groups_beside_occasions.rs` is the evidence, run by `cargo test`. Its
+main case is a linear Gaussian hierarchy: one study effect, two correlated site effects, one subject
+effect and one occasion effect, over unequal groups and unequal numbers of doses. Its marginal law is
+exact, and the test writes the design from the model's equations.
+
+| Quantity | Checked against | Held to |
+|:---|:---|:---|
+| objective | the exact Gaussian density (`mantra-reference`) | 1e-8 relative |
+| gradient, nine coordinates | differences of that density | 1e-5 |
+| expected information and its cross blocks | the exact Fisher information | 1e-6 in standard-error units |
+| fitted point (8 studies, 20 sites, 60 subjects) | the exact density's own gradient there | 1e-3 of a standard error |
+| uncertainty report's metric | the exact Fisher information at the estimate | 1e-5 in standard-error units |
+| effects by tier, their variances, and the whitened residuals | the exact conditional law | 1e-7, and 1e-6 |
+| covariance of simulated records, 20,000 replicates | the exact covariance of each of 45 pairs | 4.5 Monte Carlo standard errors |
+
+Two nonlinear checks go with it. With an occasion effect that nothing reads, the objective and gradient
+are the group chain's own. With one that is read, they are those of the single-level form of each study,
+which scores every member on its own. The closure, information, fit and simulation are the same bytes at 1, 2 and 8
+threads.
+
 
 The group+occasion stochastic simulation is checked for shared-draw correctness and determinism,
 including on `fixtures/one_compartment_iv_bolus_group_iov.*` and through

@@ -248,10 +248,10 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.5329988340090495,
-    "base_fit_seconds_median": 0.3207505000027595,
-    "frem_peak_rss_bytes_median": 67469312.0,
-    "base_peak_rss_bytes_median": 62062592.0
+    "frem_fit_seconds_median": 0.5682448750012554,
+    "base_fit_seconds_median": 0.32517366600222886,
+    "frem_peak_rss_bytes_median": 78266368.0,
+    "base_peak_rss_bytes_median": 67059712.0
    }
   },
   {
@@ -421,10 +421,10 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.5369798750034533,
-    "base_fit_seconds_median": 0.3225183340109652,
-    "frem_peak_rss_bytes_median": 68059136.0,
-    "base_peak_rss_bytes_median": 62537728.0
+    "frem_fit_seconds_median": 0.5090583749988582,
+    "base_fit_seconds_median": 0.34324779102462344,
+    "frem_peak_rss_bytes_median": 77348864.0,
+    "base_peak_rss_bytes_median": 66191360.0
    },
    "ffem": {
     "replicates": 3,
@@ -459,7 +459,12 @@
   {
    "command": "simulate",
    "outcome": "refused by name",
-   "message": "Error: `mantra simulate` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, c"
+   "message": "Error: validation error: this model's covariates are modelled jointly with its random effects (FREM), so a draw of a subject has to say which question it answers; name the experiment: `joint` draws th"
+  },
+  {
+   "command": "simulate --experiment joint",
+   "outcome": "runs",
+   "message": null
   },
   {
    "command": "diagnostics",
@@ -493,13 +498,13 @@
   },
   {
    "command": "metrics",
-   "outcome": "refused by name",
-   "message": "Error: `mantra metrics` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, cl"
+   "outcome": "runs",
+   "message": null
   },
   {
    "command": "outputs",
-   "outcome": "refused by name",
-   "message": "Error: `mantra outputs` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, cl"
+   "outcome": "runs",
+   "message": null
   },
   {
    "command": "design",

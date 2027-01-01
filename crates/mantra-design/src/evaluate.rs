@@ -814,6 +814,7 @@ scenarios needs `enumerate` or `optimize`",
         let mut outputs = Vec::new();
         for (group, regimen) in self.groups.iter().zip(regimens) {
             let request = DerivedMetricRequest {
+                frem_experiment: None,
                 // A composite target is a `v1alpha3` field; an endpoint keeps `v1alpha2`.
                 schema_version: if group.target.composite().is_some() {
                     mantra_engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3

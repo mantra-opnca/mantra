@@ -1250,8 +1250,7 @@ impl LatentStructure {
 }
 
 /// Classifies `model` by where its random effects sit. A combination no fitter fits is refused
-/// by name: a group tree deeper than one tier with an occasion block, a forest of group tiers,
-/// and a population mixture above the subject level.
+/// by name: a forest of group tiers, and a population mixture above the subject level.
 pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Result<LatentStructure> {
     let inferred = model
         .occasion_block
@@ -1267,13 +1266,10 @@ pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Resul
         (_, occasion) => {
             group_membership::require_connected_group_tree(model, entry_point)?;
             if occasion {
-                return Err(MantraError::Unsupported(format!(
-                    "{entry_point}: a plan with a group tree deeper than one tier and an \
-                     occasion-level block has no fitter; the group- and occasion-level fitter \
-                     takes one group tier (issue #185)"
-                )));
+                LatentStructure::GroupOccasion
+            } else {
+                LatentStructure::GroupChain
             }
-            LatentStructure::GroupChain
         }
     };
     if structure != LatentStructure::SingleLevel && model.population_mixture.is_some() {
@@ -1287,17 +1283,35 @@ pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Resul
 }
 
 /// Rejects a population mixture where a subject is run once: its class is not observed, so it has a
-/// typical curve, and a mode, in each class and none of its own (issue #512).
+/// typical curve, and a mode, in each class and none of its own (issue #512). The cells of a FREM
+/// model's categorical covariates are recorded, so they pass here and the caller reads each subject
+/// in its own ([`frem::recorded_cell`]).
 pub(crate) fn reject_unassigned_mixture_class(
     model: &ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
-    if model.population_mixture.is_some() {
+    if model.population_mixture.is_some()
+        && model.frem().is_none_or(|block| block.categories.is_none())
+    {
         return Err(MantraError::Unsupported(format!(
             "{entry_point}: a subject of a population_mixture model has a curve in each class and \
              none of its own, because its class is not observed; `mantra simulate \
              --with-variability` draws a class for each subject, and `mantra diagnostics` reports \
              the subjects within each class"
+        )));
+    }
+    Ok(())
+}
+
+/// Rejects a FREM model with categorical covariates where neither a cell is drawn nor the recorded
+/// one read (issue #512).
+pub(crate) fn reject_unassigned_cell(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if model.frem().is_some_and(|block| block.categories.is_some()) {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} under the joint experiment does not read the recorded categories, and \
+             the model has a curve in each of its cells; simulate with draws (--with-variability, \
+             --seed or --replicates), which draws each subject's cell, or name the conditional \
+             experiment, which reads the recorded one"
         )));
     }
     Ok(())
@@ -4902,7 +4916,10 @@ fn simulate_subject_forward<T: DualNumber>(
         // scheduler at all. A model with no series-backed covariate never enters this branch, since
         // `breakpoints` is then always empty.
         if let Some(bp_time) = next_breakpoint_time(&breakpoints, &categorical_breakpoints) {
-            if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
+            if scheduler
+                .changes_due_by()
+                .is_none_or(|next| bp_time <= next)
+            {
                 propagate(&mut state, bp_time, &rates)?;
                 apply_due_series_breakpoints_map(
                     &mut breakpoints,
@@ -17239,6 +17256,7 @@ mod tests {
         }
         let population = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 7,

@@ -425,7 +425,7 @@ impl SubjectClocks {
     /// the trajectory, not a record, so the probe's own side decides, never the clock's. `After`
     /// is the piece starting at `time` (every anchor at `time` has passed, a wrap has happened);
     /// `Before` is the piece ending at `time`, read at its interior.
-    fn at_probe(&self, time: f64, side: AnalysisProbeSide) -> BTreeMap<SemanticId, f64> {
+    pub(crate) fn at_probe(&self, time: f64, side: AnalysisProbeSide) -> BTreeMap<SemanticId, f64> {
         let inside = match side {
             AnalysisProbeSide::After => time,
             AnalysisProbeSide::Before => {

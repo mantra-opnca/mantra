@@ -60,7 +60,8 @@ pub(crate) struct CoordinateLayout {
     chart_to_theta: Vec<Option<usize>>,
 }
 
-/// The single-tier fitters' chart order. A block absent from a plan is present here with length
+/// The fitters' chart order; a group chain's further tiers follow its first
+/// ([`CoordinateLayout::with_deeper_tiers`]). A block absent from a plan is present here with length
 /// zero, which is what makes an eta-only fit the historical `[fixed; omega; residual]`.
 const JOINT_CHART_ORDER: [ParameterBlockKind; 8] = [
     ParameterBlockKind::Fixed,
@@ -333,13 +334,34 @@ pub(crate) struct JointCoordinates {
 }
 
 impl JointCoordinates {
-    /// Builds a single-tier point from named blocks (see [`CoordinateLayout::joint`]).
+    /// Builds a point from named blocks (see [`CoordinateLayout::joint`]). The group tiers past
+    /// the first follow it in tier order; naming one without every tier before it is an error.
     pub(crate) fn from_blocks(blocks: Vec<(ParameterBlockKind, Vec<f64>)>) -> Result<Self> {
         let lengths: Vec<(ParameterBlockKind, usize)> = blocks
             .iter()
             .map(|(kind, values)| (*kind, values.len()))
             .collect();
-        let layout = CoordinateLayout::joint(&lengths)?;
+        let is_deeper = |kind: &ParameterBlockKind| matches!(kind, ParameterBlockKind::GroupSigma { tier } if *tier > 0);
+        let (deeper, single): (Vec<_>, Vec<_>) =
+            lengths.into_iter().partition(|(kind, _)| is_deeper(kind));
+        let mut layout = CoordinateLayout::joint(&single)?;
+        if !deeper.is_empty() {
+            let named_first = single
+                .iter()
+                .any(|(kind, _)| *kind == ParameterBlockKind::GroupSigma { tier: 0 });
+            let in_order = deeper
+                .iter()
+                .enumerate()
+                .all(|(k, (kind, _))| *kind == ParameterBlockKind::GroupSigma { tier: k + 1 });
+            if !(named_first && in_order) {
+                return Err(MantraError::Validation(
+                    "a chart names its group tiers from the first, in order, with none left out"
+                        .into(),
+                ));
+            }
+            let deeper: Vec<usize> = deeper.into_iter().map(|(_, length)| length).collect();
+            layout = layout.with_deeper_tiers(&deeper)?;
+        }
         let mut values = vec![0.0; layout.dimension()];
         for (kind, block) in &blocks {
             values[layout.range(*kind)].copy_from_slice(block);
@@ -387,10 +409,19 @@ impl JointCoordinates {
         self.block(ParameterBlockKind::Rho)
     }
 
-    /// The first group tier's covariance block; the multi-tier chain uses
-    /// `block(ParameterBlockKind::GroupSigma { tier })`.
-    pub(crate) fn sigma_group(&self) -> &[f64] {
-        self.block(ParameterBlockKind::GroupSigma { tier: 0 })
+    /// Each group tier's covariance block, `(tier, coordinates)`. A plan with no group tier has the
+    /// first one's, empty.
+    pub(crate) fn sigma_group_tiers(&self) -> impl Iterator<Item = (usize, &[f64])> + '_ {
+        self.layout.blocks().filter_map(|(kind, range)| match kind {
+            ParameterBlockKind::GroupSigma { tier } => Some((tier, &self.values[range])),
+            _ => None,
+        })
+    }
+
+    /// Whether any group tier has a covariance coordinate.
+    pub(crate) fn has_sigma_group(&self) -> bool {
+        self.sigma_group_tiers()
+            .any(|(_, coordinates)| !coordinates.is_empty())
     }
 
     pub(crate) fn residual(&self) -> &[f64] {

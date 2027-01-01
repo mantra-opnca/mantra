@@ -121,6 +121,7 @@ fn simulation(hash: &str) -> SimulationReport {
         ..records[0].clone()
     });
     SimulationReport {
+        frem: None,
         schema_version: "mantra.simulation-report/v1alpha1".into(),
         model_id: SemanticId("simple".into()),
         model_hash: hash.into(),

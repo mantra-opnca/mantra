@@ -62,9 +62,8 @@ a run of its own; `mantra vpc` reads it and runs nothing.
   that (occasion, group, mixture or chain structure, or model-triggered events), a corrected check
   declares its reference (`reference_prediction`, "Reference predictions" below); undeclared, it is
   refused by name, and the refusal names the kinds to declare.
-- **A FREM model** is checked only against a FREM simulation (`mantra frem simulate`), which says which
-  experiment it ran ("FREM models" below). A plain simulation of a FREM plan is refused by name: its
-  covariate records belong to the joint objective.
+- **A FREM model** is checked only against a simulation that says which experiment it ran (`mantra
+  frem simulate`, or `mantra simulate --experiment`; "FREM models" below).
 - **Model-triggered events.** The doses a model's `model_events` rules generate are not in the
   observed events, and each replicate generates them at its own times. A check of such a model reads
   no dose time of the design: `x: time_after_dose`, a selection by dose number or by a time window
@@ -292,8 +291,8 @@ drawn as declared.
 
 ## FREM models
 
-A FREM model is checked against a FREM simulation (`mantra frem simulate`, issue #405), which declares
-its experiment, and the summary names it:
+A FREM model is checked against a FREM simulation (`mantra frem simulate`, issue #405, or `mantra
+simulate --experiment`, issue #512), which declares its experiment, and the summary names it:
 
 - `conditional_on_recorded_covariates`: the response model given each subject's recorded covariates.
   The response records are checked as any plan's.

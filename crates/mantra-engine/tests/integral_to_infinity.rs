@@ -74,6 +74,7 @@ fn at_zero(plan: &ExecutableModelPlan) -> SubjectLatent {
         eta: vec![0.0; plan.eta_dimension()],
         occasion: Vec::new(),
         period: Vec::new(),
+        group: Vec::new(),
     }
 }
 

@@ -131,6 +131,15 @@ fn with_occasions(model: &mut Value, _: &mut Value) {
     );
 }
 
+/// A dose every subject gets by rule.
+fn with_a_dose_by_rule(model: &mut Value, _: &mut Value) {
+    model["scientific_model"]["model_events"] = json!([{"id": "again",
+        "trigger": {"kind": "state_start"},
+        "events": [{"delay": {"source": "literal", "value": 2.25}, "unit": {"symbol": "h"},
+            "action": {"kind": "dose", "administration": "extravascular",
+                "amount": {"source": "literal", "value": 50.0}}}]}]);
+}
+
 /// The first subjects of a large example: enough for its random effects' covariance.
 fn of_seven_subjects(_: &mut Value, events: &mut Value) {
     let mut kept = std::collections::BTreeSet::new();
@@ -310,6 +319,13 @@ const FEATURES: &[Feature] = &[
         "fixtures/one_compartment_iv_bolus_group_iov.events.json",
         Check::Continuous,
     ),
+    edited(
+        "group effects at two tiers beside occasion effects",
+        "validation/r_cli_parity/fixtures/group_chain.model.json",
+        "validation/r_cli_parity/fixtures/group_chain.events.json",
+        Check::Continuous,
+        with_occasions,
+    ),
     feature(
         "model-triggered events",
         RESCUE,
@@ -353,6 +369,13 @@ const FEATURES: &[Feature] = &[
         RESCUE_EVENTS,
         Check::Continuous,
         in_two_classes,
+    ),
+    edited(
+        "FREM, categorical covariate, with model-triggered events",
+        "fixtures/frem/one_compartment_oral_frem_categorical.model.json",
+        "fixtures/frem/one_compartment_oral_frem_categorical.events.json",
+        Check::Continuous,
+        with_a_dose_by_rule,
     ),
     edited(
         "group effects with model-triggered events",
@@ -697,19 +720,13 @@ fn row(at: usize, feature: &Feature) -> Map<String, Value> {
     let mut simulated = with("simulate", &drawn);
     put("simulate --with-variability", &simulated);
     if requests.frem {
-        simulated = mantra(&[
-            "frem",
-            "simulate",
-            &requests.data[0],
-            &requests.data[1],
-            "--experiment",
-            "joint",
-            "--replicates",
-            "5",
-            "--output",
-            &simulation,
-        ]);
-        put("frem simulate --experiment joint", &simulated);
+        // How its covariates are treated has to be named; the check reads the joint experiment.
+        for experiment in ["conditional", "joint"] {
+            let mut named = drawn.clone();
+            named.extend(["--experiment", experiment]);
+            simulated = with("simulate", &named);
+            put(&format!("simulate --experiment {experiment}"), &simulated);
+        }
     }
     let mut vpc = |name: &str, correction: &str| {
         let result = match &simulated {
@@ -741,6 +758,17 @@ fn row(at: usize, feature: &Feature) -> Map<String, Value> {
         "metrics, typical subject",
         "metrics.json",
         requests.metrics(json!({"kind": "typical"})),
+    );
+    let mut drawn = requests.metrics(json!({"kind": "population", "draws": 2, "seed": 1}));
+    drawn["schema_version"] = json!("mantra.derived-metric-request/v1alpha2");
+    if requests.frem {
+        drawn["frem_experiment"] = json!("joint");
+    }
+    asked(
+        "metrics",
+        "metrics, drawn subjects",
+        "metrics-drawn.json",
+        drawn,
     );
     asked(
         "metrics",
