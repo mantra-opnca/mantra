@@ -29,7 +29,7 @@ use crate::group_chain_execution::group_chain_joint_mode_search;
 use crate::group_execution::{group_joint_mode_search, GroupModeCache};
 use crate::group_membership::{
     group_chain_units, require_connected_group_tree, require_single_group_tier,
-    resolve_group_membership, GroupChainUnit, GroupMembership,
+    resolve_group_membership, GroupChainUnit, GroupMembership, UnitHub,
 };
 use crate::group_occasion_execution::{
     group_occasion_joint_mode_search, GroupOccasionModeCache, MemberSchedule,
@@ -107,14 +107,19 @@ pub struct GroupPopulationEvaluation {
     pub failures: Vec<GroupFailure>,
 }
 
-/// One group's own joint mode-search result (group+occasion/period case): `mode`/
-/// `posterior_variance` are `[kappa_g; latent_1; ...; latent_m]`, each `latent_i` itself
+/// One top-level unit's own joint mode-search result (group+occasion/period case): `mode`/
+/// `posterior_variance` are `[hub; latent_1; ...; latent_m]`, the hub in the layout of `unit` (one
+/// group tier: that group's own effects), each `latent_i` itself
 /// `[eta; kappa_by_occasion_group; period_by_occasion_group]` at its own member-specific width
 /// (`crate::group_occasion_execution::GroupOccasionJointModeResult`'s own contract; widths from
 /// `crate::group_occasion_execution::member_latent_width`). `schedules` is index-aligned with
 /// `members`.
 pub struct GroupOccasionEvaluation {
+    /// The label of the unit's root group.
     pub group_label: String,
+    pub unit: GroupChainUnit,
+    /// Where each member's group effects are in `mode`, index-aligned with `members`.
+    pub hub: UnitHub,
     pub members: Vec<SubjectEvents>,
     pub schedules: Vec<MemberSchedule>,
     pub mode: Vec<f64>,
@@ -129,6 +134,8 @@ pub struct GroupOccasionEvaluation {
 
 pub struct GroupOccasionPopulationEvaluation {
     pub groups: Vec<GroupOccasionEvaluation>,
+    /// The groups each subject belongs to, one per tier.
+    pub membership: GroupMembership,
     /// Empty unless the settings capture failures.
     pub failures: Vec<GroupFailure>,
 }
@@ -162,7 +169,7 @@ pub fn evaluate_population_group_chain_aware(
     if model.group_chain.is_empty() || model.occasion_block.is_some() {
         return Err(MantraError::Unsupported(
             "evaluate_population_group_chain_aware reads a plan with group tiers and no occasion \
-             effect: no joint mode search joins nested group tiers with occasion effects"
+             effect; evaluate_population_group_occasion_aware reads one with both"
                 .into(),
         ));
     }
@@ -305,8 +312,8 @@ pub fn evaluate_population_group_aware(
 }
 
 /// [`evaluate_population_group_aware`]'s group+occasion(+period) sibling. Errs when the plan has no
-/// group-level block, no occasion-level block, or a chained/parented group tier. `warm_start`/
-/// `record_into` mirror [`evaluate_population_group_aware`]'s own (see its doc comment).
+/// group-level block, no occasion-level block, or a forest of group tiers; any number of nested
+/// tiers is one evaluation per top-level unit (issue #512). `warm_start`/`record_into` mirror [`evaluate_population_group_aware`]'s own (see its doc comment).
 pub fn evaluate_population_group_occasion_aware(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -314,7 +321,7 @@ pub fn evaluate_population_group_occasion_aware(
     warm_start: Option<&GroupOccasionModeCache>,
     record_into: Option<&mut GroupOccasionModeCache>,
 ) -> Result<GroupOccasionPopulationEvaluation> {
-    require_single_group_tier(model, "evaluate_population_group_occasion_aware")?;
+    require_connected_group_tree(model, "evaluate_population_group_occasion_aware")?;
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "evaluate_population_group_occasion_aware needs a group-level block".into(),
@@ -325,20 +332,26 @@ pub fn evaluate_population_group_occasion_aware(
             "evaluate_population_group_occasion_aware needs an occasion-level block".into(),
         ));
     }
-    let groups_by_label = group_membership_by_label(model, population)?;
+    let membership = resolve_group_membership(model, population)?;
+    let units = group_chain_units(model, &membership);
     let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
         .subjects
         .iter()
         .map(|subject| (&subject.subject, subject))
         .collect();
-    let ordered: Vec<(&String, &Vec<SubjectId>)> = groups_by_label.iter().collect();
+    let ordered: Vec<(&String, &Vec<SubjectId>)> = units
+        .iter()
+        .map(|unit| (&unit.root_label, &unit.subject_ids))
+        .collect();
     // Ordered `Vec<Result>` then a serial fold: rayon's parallel `Result` collect keeps whichever
     // worker's error lands first, which would make the reported failure scheduling-dependent.
     let outcomes: Vec<Result<GroupOccasionEvaluation>> = mantra_exec::map(
         mantra_exec::Axis::Group,
-        &ordered,
-        |(label, subject_ids)| -> Result<GroupOccasionEvaluation> {
-            let members: Vec<&SubjectEvents> = subject_ids
+        &units,
+        |unit| -> Result<GroupOccasionEvaluation> {
+            let label = &unit.root_label;
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
                 .iter()
                 .map(|id| {
                     *subjects_by_id.get(id).expect(
@@ -350,8 +363,10 @@ pub fn evaluate_population_group_occasion_aware(
                 .iter()
                 .map(|subject| build_subject_schedules_with_period(model, subject))
                 .collect::<Result<Vec<_>>>()?;
+            let hub = UnitHub::of_unit(model, unit, &membership, &members)?;
             let result = group_occasion_joint_mode_search(
                 model,
+                &hub,
                 &members,
                 &schedules,
                 settings.tolerance,
@@ -361,7 +376,9 @@ pub fn evaluate_population_group_occasion_aware(
             )
             .map_err(|error| crate::occasion_execution::in_block("group", label, error))?;
             Ok(GroupOccasionEvaluation {
-                group_label: (*label).clone(),
+                group_label: label.clone(),
+                unit: unit.clone(),
+                hub,
                 members: members.into_iter().cloned().collect(),
                 schedules,
                 mode: result.mode,
@@ -379,7 +396,11 @@ pub fn evaluate_population_group_occasion_aware(
             cache.record(group.group_label.clone(), group.mode.clone());
         }
     }
-    Ok(GroupOccasionPopulationEvaluation { groups, failures })
+    Ok(GroupOccasionPopulationEvaluation {
+        groups,
+        membership,
+        failures,
+    })
 }
 
 /// The conditional modes of a group-bearing population evaluation, in a serializable form (issue
@@ -525,8 +546,10 @@ impl GroupPopulationEvaluation {
 }
 
 impl GroupOccasionPopulationEvaluation {
-    /// The serializable modes of a group + occasion/period evaluation.
+    /// The serializable modes of a group + occasion/period evaluation of one group tier: the
+    /// document has no place for the groups inside a group.
     pub fn modes(&self, model: &ExecutableModelPlan) -> Result<GroupModesEvaluation> {
+        require_single_group_tier(model, "a group's modes document")?;
         let groups = self
             .groups
             .iter()

@@ -430,8 +430,8 @@ fn the_real_mbma_trial_nested_worked_example_simulates_deterministically() {
     );
 }
 
-/// A plan declaring both a group-level tier and an occasion-level block is an explicit, named
-/// rejection (issue #81 axis 1) — not a silent drop of one or the other.
+/// The simulator that holds one vector of effects over a subject refuses a plan with an occasion
+/// block by name (issue #81 axis 1), never dropping it; the occasion-aware simulator runs the plan.
 #[test]
 fn a_group_chain_combined_with_an_occasion_block_is_rejected_by_name() {
     use mantra_model::{OccasionRule, OccasionSharing, OccasionTrigger, PreBoundaryPolicy};
@@ -495,13 +495,6 @@ fn a_group_chain_combined_with_an_occasion_block_is_rejected_by_name() {
     let policy = RuntimePolicy::default();
     let error = simulate_population_stochastic(&model, &population, &config, &policy, "h")
         .expect_err("group + occasion combined must be rejected, not silently resolved");
-    // `simulate_population_stochastic` rejects *any* occasion-bearing plan outright, regardless of
-    // whether it also carries a group tier (issue #52's own pre-existing guard, run before this
-    // phase's per-model group_chain check ever gets a chance to look at it) — so the combination is
-    // caught here, just not by a group-specific message. `simulate_subject_with_group`'s own
-    // "together with an occasion- or period-level random-effect block" rejection (see the model
-    // module doc) would be the one to fire for an entry point that supported occasion-only plans
-    // but not this combination; no such entry point exists yet.
     let message = error.to_string();
     assert!(
         message.contains("occasion"),

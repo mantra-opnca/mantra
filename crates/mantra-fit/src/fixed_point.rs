@@ -111,7 +111,7 @@ pub fn fixed_point_direction_experimental(
     )?;
     if !gradient.pi().is_empty()
         || !gradient.rho().is_empty()
-        || !gradient.sigma_group().is_empty()
+        || gradient.has_sigma_group()
         || !gradient.weights().is_empty()
     {
         return Err(MantraError::Validation(

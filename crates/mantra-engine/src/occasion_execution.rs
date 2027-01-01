@@ -2854,10 +2854,17 @@ fn occasion_aware_with_group_joint_observation_terms_over(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
     )?;
-    crate::group_membership::require_single_group_tier(
+    crate::group_membership::require_connected_group_tree(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
     )?;
+    // Where each tier's effects start in `group`, which holds every tier's in the plan's order.
+    let tier_start = |tier: usize| -> usize {
+        model.group_chain[..tier]
+            .iter()
+            .map(|above| above.group_effect_ids.len())
+            .sum()
+    };
     if let Some(kind) = crate::hidden_markov::subject_scored(model) {
         return Err(MantraError::Unsupported(format!(
             "conditional_nll_occasion_aware_with_group_joint_gradient_hessian does not support a \
@@ -2935,7 +2942,7 @@ contribution is not group-aware yet"
                     })?;
                     Ok(rho_all[pg * period_dim + effect_index])
                 }
-                ResidualEffectLevel::Group(_) => Ok(group[effect_index]),
+                ResidualEffectLevel::Group(tier) => Ok(group[tier_start(tier) + effect_index]),
             }
         };
         let target_for = |level: ResidualEffectLevel, effect_index: usize| -> Result<usize> {
@@ -2950,7 +2957,7 @@ contribution is not group-aware yet"
                     })?;
                     p + period_offset + pg * period_dim + effect_index
                 }
-                ResidualEffectLevel::Group(_) => p + n_latent + effect_index,
+                ResidualEffectLevel::Group(tier) => p + n_latent + tier_start(tier) + effect_index,
             };
             Ok(struct_index(index))
         };

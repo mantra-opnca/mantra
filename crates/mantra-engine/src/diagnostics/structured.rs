@@ -304,71 +304,37 @@ pub fn compute_population_diagnostics_for_group_chain(
 ) -> Result<PopulationDiagnostics> {
     request.validate()?;
     let paths = &evaluation.membership.subject_group_path;
-    let mut group_tier_shrinkage = Vec::with_capacity(model.group_chain.len());
-    for (tier, block) in model.group_chain.iter().enumerate() {
-        let dimension = block.group_effect_ids.len();
-        let mut inputs = Vec::new();
-        for unit in &evaluation.units {
-            for ((at, label), start) in &unit.unit.offsets {
-                if *at != tier {
-                    continue;
-                }
-                let members = || {
-                    unit.members
-                        .iter()
-                        .filter(|member| paths[&member.subject][tier] == *label)
-                };
-                let places = *start..*start + dimension;
-                let block_places = places.clone();
-                inputs.push(crate::group_diagnostics::GroupModeInput {
-                    group_label: label.clone(),
-                    member_subjects: members().map(|member| member.subject.clone()).collect(),
-                    informativeness: group_informativeness(members()),
-                    kappa_group: unit.mode[places.clone()].to_vec(),
-                    kappa_group_posterior_variance: unit.posterior_variance[places].to_vec(),
-                    converged: unit.converged,
-                    fisher_information_kappa_g_block: Box::new(move || {
-                        let members: Vec<&SubjectEvents> = unit.members.iter().collect();
-                        let (_, _, hessian) =
-                            crate::group_chain_execution::group_chain_full_joint_gradient_hessian(
-                                model,
-                                &unit.unit,
-                                paths,
-                                &members,
-                                &unit.mode,
-                                policy.generic_ode_solver,
-                            )?;
-                        let prefix =
-                            model.fixed_parameter_ids.len() + model.residual_parameter_count();
-                        Ok(block_places
-                            .clone()
-                            .map(|a| {
-                                block_places
-                                    .clone()
-                                    .map(|b| hessian[prefix + a][prefix + b])
-                                    .collect()
-                            })
-                            .collect())
-                    }),
-                });
-            }
-        }
-        let mut report = crate::group_diagnostics::compute_group_population_diagnostics(
-            model_hash,
-            dimension,
-            &block.group_effect_ids,
-            &block.sigma_group,
-            inputs,
-            &request.candidates,
-        )?;
-        if !request.include_group_detail {
-            report.groups.clear();
-        }
-        group_tier_shrinkage.push(GroupTierShrinkage {
-            covariate: block.covariate.clone(),
-            shrinkage: report,
-        });
-    }
+    let tier_units: Vec<TierUnit<'_>> = evaluation
+        .units
+        .iter()
+        .map(|unit| TierUnit {
+            layout: &unit.unit,
+            members: &unit.members,
+            mode: &unit.mode,
+            posterior_variance: &unit.posterior_variance,
+            converged: unit.converged,
+            hessian: Box::new(move || {
+                let members: Vec<&SubjectEvents> = unit.members.iter().collect();
+                crate::group_chain_execution::group_chain_full_joint_gradient_hessian(
+                    model,
+                    &unit.unit,
+                    paths,
+                    &members,
+                    &unit.mode,
+                    policy.generic_ode_solver,
+                )
+                .map(|(_, _, hessian)| hessian)
+            }),
+        })
+        .collect();
+    let group_tier_shrinkage = shrinkage_by_tier(
+        model,
+        model_hash,
+        &evaluation.membership,
+        &tier_units,
+        &request.candidates,
+        request.include_group_detail,
+    )?;
     let units: Vec<Unit<'_>> = evaluation
         .units
         .iter()
@@ -438,8 +404,6 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
     }
     request.validate()?;
 
-    let group_dimension = model.group_dimension();
-
     // ---- occasion tier: slice each member's own latent sub-vector, reuse the occasion-only path
     let mut ordered_members: Vec<(SubjectId, usize, usize)> = Vec::new(); // (subject, group_idx, member_idx)
     for (group_idx, group) in evaluation.groups.iter().enumerate() {
@@ -456,7 +420,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
             .iter()
             .map(|schedule| crate::group_occasion_execution::member_latent_width(model, schedule))
             .collect();
-        let offset: usize = group_dimension + widths[..*member_idx].iter().sum::<usize>();
+        let offset: usize = group.hub.dimension + widths[..*member_idx].iter().sum::<usize>();
         let width = widths[*member_idx];
         let mode = group.mode[offset..offset + width].to_vec();
         let posterior_variance = group.posterior_variance[offset..offset + width].to_vec();
@@ -539,6 +503,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
                 let (_, _, hessian) =
                     crate::group_occasion_execution::group_occasion_full_joint_gradient_hessian(
                         model,
+                        &group.hub,
                         &member_refs,
                         &group.schedules,
                         &group.mode,
@@ -554,7 +519,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
                 let mut member_offset = 0usize;
                 for (member_idx, member) in group.members.iter().enumerate() {
                     let width = widths[member_idx];
-                    let base = theta_prefix + group_dimension + member_offset;
+                    let base = theta_prefix + group.hub.dimension + member_offset;
                     let block = (0..width)
                         .map(|a| (0..width).map(|b| hessian[base + a][base + b]).collect())
                         .collect();
@@ -581,73 +546,44 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         occasion_report.subjects.clear();
     }
 
-    // ---- group tier
-    let kappa_group_ids = &model.group_chain[0].group_effect_ids;
-    let sigma_group = &model.group_chain[0].sigma_group;
-    let compute_geometry_first = request
-        .group_candidates
-        .contains(&crate::group_diagnostics::GroupKappaShrinkageCandidate::GeometryFirst);
-    let group_inputs: Result<Vec<_>> = evaluation
+    // ---- group tiers
+    let tier_units: Vec<TierUnit<'_>> = evaluation
         .groups
         .iter()
-        .map(|group| {
-            let solver = generic_ode_solver;
-            let fisher_block: Box<dyn Fn() -> Result<Vec<Vec<f64>>>> = if compute_geometry_first {
-                let members = group.members.clone();
-                let schedules = group.schedules.clone();
-                let mode = group.mode.clone();
-                Box::new(move || {
-                    let member_refs: Vec<&SubjectEvents> = members.iter().collect();
-                    let (_, _, hessian) =
-                        crate::group_occasion_execution::group_occasion_full_joint_gradient_hessian(
-                            model,
-                            &member_refs,
-                            &schedules,
-                            &mode,
-                            solver,
-                        )?;
-                    let p = model.fixed_parameter_ids.len();
-                    let r = model.residual_parameter_count();
-                    let prefix = p + r;
-                    Ok((0..group_dimension)
-                        .map(|a| {
-                            (0..group_dimension)
-                                .map(|b| hessian[prefix + a][prefix + b])
-                                .collect()
-                        })
-                        .collect())
-                })
-            } else {
-                Box::new(|| {
-                    Err(MantraError::Numerical(
-                        "fisher_information_kappa_g_block called without GeometryFirst requested"
-                            .into(),
-                    ))
-                })
-            };
-            Ok(crate::group_diagnostics::GroupModeInput {
-                group_label: group.group_label.clone(),
-                member_subjects: group.members.iter().map(|s| s.subject.clone()).collect(),
-                informativeness: group_informativeness(group.members.iter()),
-                kappa_group: group.mode[..group_dimension].to_vec(),
-                kappa_group_posterior_variance: group.posterior_variance[..group_dimension]
-                    .to_vec(),
-                converged: group.converged,
-                fisher_information_kappa_g_block: fisher_block,
-            })
+        .map(|group| TierUnit {
+            layout: &group.unit,
+            members: &group.members,
+            mode: &group.mode,
+            posterior_variance: &group.posterior_variance,
+            converged: group.converged,
+            hessian: Box::new(move || {
+                let members: Vec<&SubjectEvents> = group.members.iter().collect();
+                crate::group_occasion_execution::group_occasion_full_joint_gradient_hessian(
+                    model,
+                    &group.hub,
+                    &members,
+                    &group.schedules,
+                    &group.mode,
+                    generic_ode_solver,
+                )
+                .map(|(_, _, hessian)| hessian)
+            }),
         })
         .collect();
-    let mut group_report = crate::group_diagnostics::compute_group_population_diagnostics(
+    let mut by_tier = shrinkage_by_tier(
+        model,
         model_hash,
-        group_dimension,
-        kappa_group_ids,
-        sigma_group,
-        group_inputs?,
+        &evaluation.membership,
+        &tier_units,
         &request.group_candidates,
+        request.include_subject_detail,
     )?;
-    if !request.include_subject_detail {
-        group_report.groups.clear();
-    }
+    let nested = model.group_chain.len() > 1;
+    let kappa_group_shrinkage = if nested {
+        None
+    } else {
+        by_tier.pop().map(|tier| tier.shrinkage)
+    };
 
     let units: Vec<Unit<'_>> = evaluation
         .groups
@@ -658,7 +594,10 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
             schedules: group.schedules.clone(),
             mode: &group.mode,
             posterior_variance: &group.posterior_variance,
-            tiers: None,
+            tiers: nested.then_some(Tiers {
+                layout: &group.unit,
+                membership: &evaluation.membership,
+            }),
         })
         .collect();
     self::report(
@@ -671,10 +610,91 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         Beside {
             failures: group_failures(&evaluation.failures),
             kappa_shrinkage: Some(occasion_report),
-            kappa_group_shrinkage: Some(group_report),
+            kappa_group_shrinkage,
+            group_tier_shrinkage: by_tier,
             ..Default::default()
         },
     )
+}
+
+/// One top-level unit as the group tiers' shrinkage reads it.
+struct TierUnit<'a> {
+    layout: &'a crate::group_membership::GroupChainUnit,
+    members: &'a [SubjectEvents],
+    mode: &'a [f64],
+    posterior_variance: &'a [f64],
+    converged: bool,
+    /// The joint Hessian at the mode, `[fixed; residual; hub; members]`, evaluated where a
+    /// geometry-first candidate reads it.
+    hessian: Box<dyn Fn() -> Result<Vec<Vec<f64>>> + 'a>,
+}
+
+/// The group effects' shrinkage of each tier, over every group of that tier in every unit.
+fn shrinkage_by_tier(
+    model: &ExecutableModelPlan,
+    model_hash: &str,
+    membership: &crate::group_membership::GroupMembership,
+    units: &[TierUnit<'_>],
+    candidates: &[crate::group_diagnostics::GroupKappaShrinkageCandidate],
+    include_group_detail: bool,
+) -> Result<Vec<GroupTierShrinkage>> {
+    let paths = &membership.subject_group_path;
+    let prefix = model.fixed_parameter_ids.len() + model.residual_parameter_count();
+    let mut by_tier = Vec::with_capacity(model.group_chain.len());
+    for (tier, block) in model.group_chain.iter().enumerate() {
+        let dimension = block.group_effect_ids.len();
+        let mut inputs = Vec::new();
+        for unit in units {
+            for ((at, label), start) in &unit.layout.offsets {
+                if *at != tier {
+                    continue;
+                }
+                let members = || {
+                    unit.members
+                        .iter()
+                        .filter(|member| paths[&member.subject][tier] == *label)
+                };
+                let places = *start..*start + dimension;
+                let block_places = places.clone();
+                inputs.push(crate::group_diagnostics::GroupModeInput {
+                    group_label: label.clone(),
+                    member_subjects: members().map(|member| member.subject.clone()).collect(),
+                    informativeness: group_informativeness(members()),
+                    kappa_group: unit.mode[places.clone()].to_vec(),
+                    kappa_group_posterior_variance: unit.posterior_variance[places].to_vec(),
+                    converged: unit.converged,
+                    fisher_information_kappa_g_block: Box::new(move || {
+                        let hessian = (unit.hessian)()?;
+                        Ok(block_places
+                            .clone()
+                            .map(|a| {
+                                block_places
+                                    .clone()
+                                    .map(|b| hessian[prefix + a][prefix + b])
+                                    .collect()
+                            })
+                            .collect())
+                    }),
+                });
+            }
+        }
+        let mut shrinkage = crate::group_diagnostics::compute_group_population_diagnostics(
+            model_hash,
+            dimension,
+            &block.group_effect_ids,
+            &block.sigma_group,
+            inputs,
+            candidates,
+        )?;
+        if !include_group_detail {
+            shrinkage.groups.clear();
+        }
+        by_tier.push(GroupTierShrinkage {
+            covariate: block.covariate.clone(),
+            shrinkage,
+        });
+    }
+    Ok(by_tier)
 }
 
 /// Whether any of `members` has an included (observed, censored or aggregate) record at all

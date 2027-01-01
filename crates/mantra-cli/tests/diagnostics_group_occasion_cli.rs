@@ -268,43 +268,89 @@ fn diagnostics_computes_per_group_kappa_shrinkage_on_a_group_occasion_model() {
     let _ = fs::remove_file(&request);
 }
 
-/// Fails under: a multi-tier (chained/parented) group hierarchy is silently accepted by the new
-/// group-aware diagnostics paths instead of staying explicitly out of scope, matching every other
-/// item-C module's own `require_single_group_tier` boundary.
+/// Sites in studies beside an occasion block (issue #512): each command that reads the structure
+/// runs, and the one document with no place for a group inside a group refuses by name. Fails
+/// under: a tier left out of the diagnostics, or reported under the one-tier section.
 #[test]
-fn diagnostics_still_rejects_a_chained_group_hierarchy() {
-    let model: Value =
-        serde_json::from_slice(&fs::read(root().join(GROUP_ONLY_MODEL)).unwrap()).unwrap();
-    let mut model = model;
-    let random_effects = model["scientific_model"]["random_effects"]
-        .as_array_mut()
-        .unwrap();
-    random_effects.push(serde_json::json!({
-        "id": "IOG_CHAIN",
-        "effects": ["KAPPA_REGION"],
-        "covariance": [[0.02]],
-        "level": {"group": {"covariate": "REGION", "parent": "SITE"}}
+fn nested_groups_beside_occasions_run_and_are_reported_by_tier() {
+    let read = |path: &str| -> Value {
+        serde_json::from_slice(&fs::read(root().join(path)).unwrap()).unwrap()
+    };
+    let mut model = read(GROUP_OCCASION_MODEL);
+    let science = &mut model["scientific_model"];
+    let blocks = science["random_effects"].as_array_mut().unwrap();
+    let site = blocks.iter_mut().find(|b| b["id"] == "IOG").unwrap();
+    site["level"]["group"]["parent"] = "STUDY".into();
+    blocks.push(serde_json::json!({
+        "id": "IOT", "effects": ["KAPPA_STUDY"], "covariance": [[0.05]],
+        "level": {"group": {"covariate": "STUDY"}}
     }));
-    let chained_path = std::env::temp_dir().join(format!(
-        "mantra-diagnostics-group-cli-chained-{}.json",
-        std::process::id()
-    ));
-    fs::write(&chained_path, serde_json::to_vec_pretty(&model).unwrap()).unwrap();
-
-    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
-        .current_dir(root())
-        .args(["diagnostics"])
-        .arg(&chained_path)
-        .arg(GROUP_OCCASION_EVENTS)
-        .output()
-        .unwrap();
-    // A chained group tier may also fail at compile time (no REGION covariate declared) --
-    // either way this must not silently succeed through the new group-aware diagnostics path.
-    if output.status.success() {
-        panic!(
-            "expected a chained group hierarchy to be rejected: {}",
-            String::from_utf8_lossy(&output.stdout)
+    let exponent = &mut science["individual_parameters"][0]["expression"]["args"][1]["arg"];
+    *exponent = serde_json::json!({"op": "add", "args": [
+        exponent.clone(), {"op": "random_effect", "id": "KAPPA_STUDY"}]});
+    let mut events = read(GROUP_OCCASION_EVENTS);
+    events["covariates"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "STUDY", "value": {"type": "categorical", "levels": ["T"]},
+            "missingness": {"policy": "forbidden"}
+        }));
+    let records = events["records"].as_array_mut().unwrap();
+    let studies: Vec<Value> = (records.iter())
+        .filter(|r| r["covariate"] == "SITE")
+        .map(|r| {
+            let mut record = r.clone();
+            record["covariate"] = "STUDY".into();
+            record["value"] = "T".into();
+            record["source_row"] = 100.into();
+            record
+        })
+        .collect();
+    records.extend(studies);
+    let dir = std::env::temp_dir().join(format!("mantra-nested-cli-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let (model_path, events_path) = (dir.join("model.json"), dir.join("events.json"));
+    fs::write(&model_path, serde_json::to_vec(&model).unwrap()).unwrap();
+    fs::write(&events_path, serde_json::to_vec(&events).unwrap()).unwrap();
+    let run = |command: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_mantra"))
+            .current_dir(root())
+            .arg(command[0])
+            .args([&model_path, &events_path])
+            .args(&command[1..])
+            .output()
+            .unwrap()
+    };
+    let output = |command: &[&str]| -> Value {
+        let done = run(command);
+        assert!(
+            done.status.success(),
+            "{command:?}: {}",
+            String::from_utf8_lossy(&done.stderr)
         );
+        serde_json::from_slice(&done.stdout).unwrap()
+    };
+    let report = output(&["diagnostics"]);
+    let tiers: Vec<&Value> = (report["group_tier_shrinkage"].as_array().unwrap().iter())
+        .map(|tier| &tier["covariate"])
+        .collect();
+    assert_eq!(tiers.len(), 2, "{tiers:?}");
+    assert!(tiers.iter().any(|t| **t == "SITE") && tiers.iter().any(|t| **t == "STUDY"));
+    assert!(report["kappa_group_shrinkage"].is_null());
+    assert!(!report["kappa_shrinkage"].is_null());
+    output(&["simulate", "--with-variability", "--replicates", "2"]);
+    let fit = output(&["fit", "--max-iterations", "2", "--no-uncertainty"]);
+    assert_eq!(fit["latent_structure"], "group_occasion");
+    for kind in [
+        "fixed_effect_conditional_gauss_newton_latent_modes",
+        "variance_component_expected_information_log_cholesky",
+    ] {
+        output(&["information", "--kind", kind]);
     }
-    let _ = fs::remove_file(&chained_path);
+    let refused = run(&["evaluate-population"]);
+    assert!(!refused.status.success());
+    let message = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(message.contains("more than one tier"), "{message}");
+    let _ = fs::remove_dir_all(&dir);
 }

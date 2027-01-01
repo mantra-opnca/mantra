@@ -384,6 +384,39 @@ fn group_occasion_period_plan() -> ExecutableModelPlan {
     occasion::group_occasion_period_model(5.0, 20.0, 0.3, 0.04, 0.03, 0.02, 0.09)
 }
 
+/// Sites in studies, with the occasion effect of [`group_occasion_plan`] on the clearance. `nested`
+/// is whether a site names its study as its parent.
+fn chain_occasion_plan(nested: bool) -> ExecutableModelPlan {
+    let mut value = serde_json::to_value(&chain_plan().model).unwrap();
+    let beside = serde_json::to_value(&group_occasion_plan().model).unwrap();
+    let occasion = (beside["random_effects"].as_array().unwrap().iter())
+        .find(|block| block["level"].get("occasion").is_some())
+        .unwrap()
+        .clone();
+    let clearance = (value["individual_parameters"].as_array_mut().unwrap())
+        .iter_mut()
+        .find(|parameter| parameter["id"] == "CL_i")
+        .unwrap();
+    let typical = clearance["expression"].take();
+    clearance["expression"] = serde_json::json!({"op": "multiply", "args": [
+        typical, {"op": "exp", "arg": {"op": "random_effect", "id": occasion["effects"][0]}},
+    ]});
+    let blocks = value["random_effects"].as_array_mut().unwrap();
+    if !nested {
+        for block in blocks.iter_mut() {
+            let level = block.get_mut("level");
+            if let Some(group) = level.and_then(|level| level.get_mut("group")) {
+                group.as_object_mut().unwrap().remove("parent");
+            }
+        }
+    }
+    blocks.push(occasion);
+    serde_json::from_value::<mantra_model::ScientificModel>(value)
+        .unwrap()
+        .compile()
+        .unwrap()
+}
+
 fn occasion_plan() -> ExecutableModelPlan {
     occasion::occasion_only_model(5.0, 20.0, 0.3, 0.04, 0.03)
 }
@@ -619,6 +652,22 @@ fn every_covariance_a_block_can_have_is_charted_at_every_level() {
     );
     assert_chart_is_self_consistent(&chart);
 
+    let (plan, population) = (widened(&chain_occasion_plan(true)), chain_population());
+    let chart = group_occasion_chart(&plan, &population, &policy);
+    assert_names_include(
+        &chart,
+        &[
+            "omega_covariance[",
+            "pi_covariance[",
+            "sigma_tier_covariance[",
+        ],
+    );
+    let of_tiers = (chart.names.iter())
+        .filter(|name| name.starts_with("sigma_tier_covariance["))
+        .count();
+    assert_eq!(of_tiers, 2, "{:?}", chart.names);
+    assert_chart_is_self_consistent(&chart);
+
     let (plan, population) = (widened(&occasion_plan()), occasion_population());
     let chart = occasion_chart(&plan, &population, &policy);
     assert_names_include(&chart, &["omega_covariance[", "pi_covariance["]);
@@ -716,7 +765,7 @@ fn a_group_chain_field_refuses_a_model_with_no_group_or_with_an_occasion_block_b
 }
 
 #[test]
-fn a_group_occasion_field_refuses_a_model_missing_either_level_or_with_a_chain_by_name() {
+fn a_group_occasion_field_refuses_a_model_missing_either_level_or_with_unrelated_tiers_by_name() {
     let policy = policy();
     let kind =
         GroupOccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
@@ -730,9 +779,19 @@ fn a_group_occasion_field_refuses_a_model_missing_either_level_or_with_a_chain_b
     );
     assert_refused(
         build(&chain_plan(), &chain_population(), 1e-4, 1e-6).unwrap(),
-        false,
-        "only a single, unparented group-level random-effect block",
+        true,
+        "GroupOccasionMetricField needs an occasion-level random-effect block",
     );
+    let nested = |nested| {
+        let plan = chain_occasion_plan(nested);
+        build(&plan, &chain_population(), 1e-4, 1e-6).map(|error| error.to_string())
+    };
+    let forest = nested(false).unwrap();
+    assert!(
+        forest.contains("GroupOccasionMetricField") && forest.contains("forest"),
+        "{forest}"
+    );
+    assert_eq!(nested(true), None);
     assert_refused(
         build(&group_plan(), &group_population(), 1e-4, 1e-6).unwrap(),
         true,

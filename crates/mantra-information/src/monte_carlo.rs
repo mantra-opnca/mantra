@@ -1122,9 +1122,9 @@ pub fn monte_carlo_group_chain_score_information(
 ///
 /// Same documented simplification as [`monte_carlo_group_score_information`]/
 /// [`monte_carlo_group_chain_score_information`]: a failed replicate aborts the whole replicate,
-/// with every group in it counted as a failed draw. Scope is a single, unparented group tier only
-/// (`mantra_engine::group_membership::require_single_group_tier`), mirroring every other item-C
-/// module's own scope.
+/// with every group in it counted as a failed draw. The scored group is the top-level one, and the
+/// tiers below it are in its hub (issue #512): any tree of group tiers, never a forest
+/// (`mantra_engine::group_membership::require_connected_group_tree`).
 #[allow(clippy::needless_range_loop)]
 pub fn monte_carlo_group_occasion_score_information(
     model: &ExecutableModelPlan,
@@ -1146,7 +1146,7 @@ pub fn monte_carlo_group_occasion_score_information(
                 .into(),
         ));
     }
-    mantra_engine::group_membership::require_single_group_tier(
+    mantra_engine::group_membership::require_connected_group_tree(
         model,
         "monte_carlo_group_occasion_score_information",
     )?;
@@ -1174,11 +1174,7 @@ pub fn monte_carlo_group_occasion_score_information(
     let mut failed_group_draws = 0usize;
 
     let membership = mantra_engine::group_membership::resolve_group_membership(model, population)?;
-    let mut group_labels: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for path in membership.subject_group_path.values() {
-        group_labels.insert(path[0].clone());
-    }
-    let total_groups = group_labels.len();
+    let total_groups = mantra_engine::group_membership::group_chain_units(model, &membership).len();
 
     // Issue #229: each chunk's replicates are scored as one batched dispatch across all of their
     // groups (see `monte_carlo_score_information`'s own comment for the general rationale).

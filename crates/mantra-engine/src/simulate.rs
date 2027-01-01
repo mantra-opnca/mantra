@@ -2236,13 +2236,9 @@ fn simulate_occasion_population(
                     .into(),
             ));
         }
-        // Issue #81 axis 1 item C, phase C-xiv: a group-bearing replicate model may now be
-        // stochastically simulated together with an occasion block (mirrors the deterministic
-        // combination, `occasion_execution::simulate_subject_occasion_aware_with_period_and_group`,
-        // already in production since phase C-vii), but only within item C's existing scope — a
-        // single, unparented group tier. `require_single_group_tier` is the same scope guard every
-        // other item-C module uses, and a no-op when `group_chain` is empty.
-        group_membership::require_single_group_tier(
+        // A subject's group effects are drawn once per group and tier (`draw_group_values`) and read
+        // in every occasion, for any tree of group tiers.
+        group_membership::require_connected_group_tree(
             model,
             "simulate_population_occasion_aware_stochastic",
         )?;
@@ -4081,60 +4077,62 @@ mod tests {
             assert!(report.records.is_empty(), "empty population, no records");
         }
 
-        /// A group tier *chained* (multi-tier or parented) combined with an occasion block stays an
-        /// explicit, named rejection — item C's own scope (`require_single_group_tier`) is narrower
-        /// than "any group_chain", and phase C-xiv only lifted the single-tier restriction.
+        /// Nested group tiers beside an occasion block are simulated (issue #512); tiers of which
+        /// neither is in the other are a crossed design and are refused by name.
         #[test]
-        fn occasion_aware_population_loop_rejects_a_chained_group_tier() {
-            let mut source = group_occasion_plan().model.clone();
-            // Reparent the existing `IOG` tier under a new, unparented `STUDY` tier, mirroring
-            // `group_chain_execution.rs`'s own `two_tier_model()` fixture construction.
-            for block in &mut source.random_effects {
-                if block.id.0 == "IOG" {
-                    if let mantra_model::RandomEffectLevel::Group { parent, .. } = &mut block.level
+        fn occasion_aware_population_loop_takes_a_tree_of_tiers_and_refuses_a_forest() {
+            let simulated = |parent: Option<&str>| {
+                let mut source = group_occasion_plan().model.clone();
+                for block in &mut source.random_effects {
+                    if let mantra_model::RandomEffectLevel::Group { parent: of, .. } =
+                        &mut block.level
                     {
-                        *parent = Some(SemanticId("STUDY".into()));
+                        *of = parent.map(|id| SemanticId(id.into()));
                     }
                 }
-            }
-            source.random_effects.push(RandomEffectBlock {
-                id: SemanticId("IOG_STUDY".into()),
-                effects: vec![SemanticId("KAPPA_STUDY".into())],
-                covariance: vec![vec![0.02]],
-                level: mantra_model::RandomEffectLevel::Group {
-                    covariate: SemanticId("STUDY".into()),
-                    parent: None,
-                },
-                same: Vec::new(),
-                covariance_cholesky: None,
-                structure: None,
-            });
-            let plan = source
-                .compile()
-                .expect("a 2-tier group chain combined with an occasion block compiles");
-            assert_eq!(plan.group_chain.len(), 2);
-
-            let empty = SegmentedPopulation {
-                subjects: Vec::new(),
-                total_records: 0,
-                declarations: Default::default(),
+                source.random_effects.push(RandomEffectBlock {
+                    id: SemanticId("IOG_STUDY".into()),
+                    effects: vec![SemanticId("KAPPA_STUDY".into())],
+                    covariance: vec![vec![0.02]],
+                    level: mantra_model::RandomEffectLevel::Group {
+                        covariate: SemanticId("STUDY".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                    covariance_cholesky: None,
+                    structure: None,
+                });
+                let plan = source.compile().unwrap();
+                assert_eq!(plan.group_chain.len(), 2);
+                let covariate = |id: &str| mantra_data::CovariateDeclaration {
+                    id: id.into(),
+                    value: mantra_data::DeclaredValueType::Categorical {
+                        levels: vec!["A".into()],
+                    },
+                    missingness: mantra_data::MissingnessDeclaration::Forbidden,
+                };
+                let empty = SegmentedPopulation {
+                    subjects: Vec::new(),
+                    total_records: 0,
+                    declarations: mantra_data::EventDeclarations {
+                        covariates: vec![covariate("SITE"), covariate("STUDY")],
+                        ..mantra_data::EventDeclarations::default()
+                    },
+                };
+                simulate_population_occasion_aware_stochastic(
+                    &plan,
+                    &empty,
+                    &SimulationConfig::default(),
+                    &RuntimePolicy::default(),
+                    "hash",
+                )
             };
-            let error = simulate_population_occasion_aware_stochastic(
-                &plan,
-                &empty,
-                &SimulationConfig::default(),
-                &RuntimePolicy::default(),
-                "hash",
-            )
-            .unwrap_err();
-            let message = error.to_string();
+            assert!(simulated(Some("STUDY")).unwrap().records.is_empty());
+            let message = simulated(None).unwrap_err().to_string();
             assert!(
-                message.contains("simulate_population_occasion_aware_stochastic"),
+                message.contains("simulate_population_occasion_aware_stochastic")
+                    && message.contains("forest"),
                 "{message}"
-            );
-            assert!(
-                message.contains("chained"),
-                "must name the still-rejected multi-tier/parented case: {message}"
             );
         }
     }

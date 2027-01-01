@@ -1250,8 +1250,7 @@ impl LatentStructure {
 }
 
 /// Classifies `model` by where its random effects sit. A combination no fitter fits is refused
-/// by name: a group tree deeper than one tier with an occasion block, a forest of group tiers,
-/// and a population mixture above the subject level.
+/// by name: a forest of group tiers, and a population mixture above the subject level.
 pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Result<LatentStructure> {
     let inferred = model
         .occasion_block
@@ -1267,13 +1266,10 @@ pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Resul
         (_, occasion) => {
             group_membership::require_connected_group_tree(model, entry_point)?;
             if occasion {
-                return Err(MantraError::Unsupported(format!(
-                    "{entry_point}: a plan with a group tree deeper than one tier and an \
-                     occasion-level block has no fitter; the group- and occasion-level fitter \
-                     takes one group tier (issue #185)"
-                )));
+                LatentStructure::GroupOccasion
+            } else {
+                LatentStructure::GroupChain
             }
-            LatentStructure::GroupChain
         }
     };
     if structure != LatentStructure::SingleLevel && model.population_mixture.is_some() {

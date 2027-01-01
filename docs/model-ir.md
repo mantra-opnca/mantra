@@ -1261,11 +1261,12 @@ reporting (`mantra_information::group_information`,
 is fitted by the group-chain fitter (`mantra fit`, via
 `mantra_fit::group_chain_fit::fit_trust_region_group_chain`, with
 `estimate_group_chain_parameter_uncertainty`); a forest of unrelated root tiers is refused by name.
-Every *other* entry point — deterministic
-`simulate`, `diagnostics`, `information`, `geometry`, and every eta-only optimizer — rejects any
-group-bearing plan outright regardless of chain depth
-(`mantra_engine::reject_group_level_random_effects`), mirroring exactly how `occasion_block()`
-rejected `Period` before Stage 2's `CompiledOccasionBlock`/`CompiledPeriodBlock` existed. See
+Group tiers of any depth in one tree also run beside an occasion block, with or without a period block
+(issue #512): simulation, diagnostics (shrinkage by tier), information, fit
+(`mantra_fit::group_occasion_fit`) and uncertainty. Only `mantra evaluate-population` keeps to one tier,
+because its document has no place for the groups inside a group.
+An entry point written for subject-level effects alone, such as an eta-only optimizer, refuses a
+group-bearing plan by name at any depth (`mantra_engine::reject_group_level_random_effects`). See
 `validation/nested_random_effects/README.md`'s stage table for phase history and the motivating
 meta-analysis scenario (issue #206's MBMA biomarker worked example, extended with a genuine
 trial-level draw).
