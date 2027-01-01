@@ -86,7 +86,10 @@ jobs:
           sudo mkswap /swap-mantra
           sudo swapon /swap-mantra
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --locked --target ${{ matrix.target }} -p mantra-cli
+      # One command for both programs. Built separately, a few dependency features differ between
+      # them, and every MANTRA crate compiles twice.
+      - name: Build mantra and mantra-ui
+        run: cargo build --release --locked --target ${{ matrix.target }} -p mantra-cli -p mantra-tui
       - name: Check the binary that will be distributed
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -100,9 +103,7 @@ jobs:
           if [ "$ASSET" != mantra-darwin-x64 ]; then
             bash .github/scripts/release_checks.sh "dist/$ASSET" "$VERSION"
           fi
-          # The terminal workspace, built after `mantra` so that its dependencies' features cannot
-          # change the program above. It is an extra asset outside the signed manifest.
-          cargo build --release --locked --target "$TARGET" -p mantra-tui
+          # The terminal workspace is an extra asset outside the signed manifest.
           cp "target/$TARGET/release/mantra-ui$suffix" "dist/mantra-ui-${ASSET#mantra-}"
           "dist/mantra-ui-${ASSET#mantra-}" --version
           "$(command -v python || command -v python3)" .github/scripts/third_party_licenses.py \
