@@ -380,6 +380,21 @@
       ],
       "type": "string"
     },
+    "FremSimulationExperiment": {
+      "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
+      "oneOf": [
+        {
+          "const": "joint",
+          "description": "The joint model: each subject's response effects and covariate coordinates drawn\ntogether, `w ~ N(0, I)`, `eta = Lee w`, `z = mu + Lze w + Lzz u`, `c = h^-1(z)`; the\ncovariates the events record are not read, and the drawn ones are reported.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_on_recorded_covariates",
+          "description": "The response model given each subject's recorded covariates: `eta | z_O`, the Gaussian\nconditional `N(B_O (z_O - mu_O), V_O)` of the joint block (`w` from its posterior given\n`z_O`), a subject with every covariate missing drawing from the marginal `N(0, Omega)`.",
+          "type": "string"
+        }
+      ]
+    },
     "IncompleteRule": {
       "description": "What a score is where an item has no value.",
       "oneOf": [
@@ -439,8 +454,17 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Effects given in the request, applied to every subject of the events. Every level the model\nhas must be given (issue #512): an effect that is not stated is never taken as zero.",
           "properties": {
             "eta": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "group": {
+              "description": "The effects of every group tier, in the model's order.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -450,6 +474,28 @@
             "kind": {
               "const": "explicit",
               "type": "string"
+            },
+            "occasion": {
+              "description": "One vector per occasion group of the subject's schedule, in its order.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "period": {
+              "description": "One vector per period group.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -460,7 +506,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A subject's conditional modes (empirical Bayes estimates) read from a versioned artifact\n(issue #255): a `mantra diagnostics` report, a `mantra evaluate-population` evaluation or a\nfit's estimates. The artifact must record the model the metrics run on (its semantic\nhash), the latent effects must be the model's in order, and the modes must have converged;\nthe metrics run on the events' subject of the same id. EBEs are never reconstructed from\ntabular observations. A path is read relative to the request file.",
+          "description": "A subject's conditional modes (empirical Bayes estimates) read from a versioned artifact\n(issue #255): a `mantra diagnostics` report, a `mantra evaluate-population` evaluation or a\nfit's estimates. The artifact must record the model the metrics run on (its semantic\nhash), the latent effects must be the model's in order, and the modes must have converged;\nthe metrics run on the events' subject of the same id. EBEs are never reconstructed from\ntabular observations. A path is read relative to the request file.\n\nFor a model with occasion, period or group effects the artifact is an `evaluate-population`\nevaluation or a fit (issue #512), which hold each subject's effects at every level.",
           "properties": {
             "artifact": {
               "type": "string"
@@ -2775,6 +2821,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "frem_experiment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremSimulationExperiment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How a FREM model's covariates are treated where subjects are drawn (issue #512): required\nof one by `population` and `parameter_uncertainty`, refused everywhere else, and never\ndefaulted."
+    },
     "metrics": {
       "items": {
         "$ref": "#/$defs/MetricSpec"

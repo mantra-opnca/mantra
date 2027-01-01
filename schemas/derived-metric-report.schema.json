@@ -573,6 +573,17 @@
     "DerivedMetricRequest": {
       "additionalProperties": false,
       "properties": {
+        "frem_experiment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremSimulationExperiment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a FREM model's covariates are treated where subjects are drawn (issue #512): required\nof one by `population` and `parameter_uncertainty`, refused everywhere else, and never\ndefaulted."
+        },
         "metrics": {
           "items": {
             "$ref": "#/$defs/MetricSpec"
@@ -1032,6 +1043,71 @@
       ],
       "type": "object"
     },
+    "FremRealisation": {
+      "additionalProperties": false,
+      "description": "The covariates of one drawn subject of a FREM model (issue #512).",
+      "properties": {
+        "cell": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The level of each categorical covariate in the subject's cell, drawn or recorded.",
+          "type": "object"
+        },
+        "covariates": {
+          "description": "The covariates the joint experiment drew; absent under the conditional one, which reads the\nrecorded ones.",
+          "items": {
+            "$ref": "#/$defs/FremRealisationCovariate"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "FremRealisationCovariate": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "level": {
+          "description": "An ordinal covariate's level.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "description": "In the model's declared unit for the covariate; an ordinal covariate's latent coordinate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "covariate",
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "FremSimulationExperiment": {
+      "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
+      "oneOf": [
+        {
+          "const": "joint",
+          "description": "The joint model: each subject's response effects and covariate coordinates drawn\ntogether, `w ~ N(0, I)`, `eta = Lee w`, `z = mu + Lze w + Lzz u`, `c = h^-1(z)`; the\ncovariates the events record are not read, and the drawn ones are reported.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_on_recorded_covariates",
+          "description": "The response model given each subject's recorded covariates: `eta | z_O`, the Gaussian\nconditional `N(B_O (z_O - mu_O), V_O)` of the joint block (`w` from its posterior given\n`z_O`), a subject with every covariate missing drawing from the marginal `N(0, Omega)`.",
+          "type": "string"
+        }
+      ]
+    },
     "GenericOdeBackendChoice": {
       "description": "Which backend executes a `generic_ode` component (issue #139); see\n[`GenericOdeSolverPolicy::backend`].",
       "oneOf": [
@@ -1374,12 +1450,42 @@
           },
           "type": "array"
         },
+        "group": {
+          "description": "The effects of the subject's own group at every tier, in the model's order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
         "objective": {
           "description": "The objective the modes were computed under, when the artifact records it.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "occasion": {
+          "description": "The subject's occasion effects, one vector per occasion group in the schedule's order, each\nin the model's order (issue #512). Absent for a model without an occasion block.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "period": {
+          "description": "The subject's period effects, one vector per period group.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
         },
         "subject": {
           "type": "string"
@@ -1399,8 +1505,17 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Effects given in the request, applied to every subject of the events. Every level the model\nhas must be given (issue #512): an effect that is not stated is never taken as zero.",
           "properties": {
             "eta": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "group": {
+              "description": "The effects of every group tier, in the model's order.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -1410,6 +1525,28 @@
             "kind": {
               "const": "explicit",
               "type": "string"
+            },
+            "occasion": {
+              "description": "One vector per occasion group of the subject's schedule, in its order.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "period": {
+              "description": "One vector per period group.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -1420,7 +1557,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A subject's conditional modes (empirical Bayes estimates) read from a versioned artifact\n(issue #255): a `mantra diagnostics` report, a `mantra evaluate-population` evaluation or a\nfit's estimates. The artifact must record the model the metrics run on (its semantic\nhash), the latent effects must be the model's in order, and the modes must have converged;\nthe metrics run on the events' subject of the same id. EBEs are never reconstructed from\ntabular observations. A path is read relative to the request file.",
+          "description": "A subject's conditional modes (empirical Bayes estimates) read from a versioned artifact\n(issue #255): a `mantra diagnostics` report, a `mantra evaluate-population` evaluation or a\nfit's estimates. The artifact must record the model the metrics run on (its semantic\nhash), the latent effects must be the model's in order, and the modes must have converged;\nthe metrics run on the events' subject of the same id. EBEs are never reconstructed from\ntabular observations. A path is read relative to the request file.\n\nFor a model with occasion, period or group effects the artifact is an `evaluate-population`\nevaluation or a fit (issue #512), which hold each subject's effects at every level.",
           "properties": {
             "artifact": {
               "type": "string"
@@ -3506,6 +3643,17 @@
     "RealisationResult": {
       "additionalProperties": false,
       "properties": {
+        "frem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremRealisation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a FREM model's experiment drew for this subject beside its effects (issue #512)."
+        },
         "metrics": {
           "items": {
             "$ref": "#/$defs/MetricResult"
@@ -3788,6 +3936,13 @@
       "properties": {
         "algorithm": {
           "type": "string"
+        },
+        "level_purposes": {
+          "description": "The streams of the effects above and below the subject level (issue #512): a subject's\noccasion and period effects on one stream per group of its schedule, a group's on a stream\nkeyed by the group's label, which every member shares. Absent for a model without them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "observation_noise_purpose": {
           "description": "`observed_outcome` only: the residual-noise stream, separate from the latent draws.",
@@ -4741,6 +4896,18 @@
           "type": "object"
         }
       ]
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
     },
     "WeightedTerm": {
       "additionalProperties": false,

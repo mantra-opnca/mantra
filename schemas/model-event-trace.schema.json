@@ -179,7 +179,7 @@
         },
         {
           "const": "beyond_horizon",
-          "description": "After the subject's last record: traced, applied to nothing.",
+          "description": "After the subject's last record, and the last time an analysis reads: traced, applied to\nnothing.",
           "type": "string"
         },
         {

@@ -146,6 +146,52 @@
       ],
       "type": "object"
     },
+    "FremSimulation": {
+      "additionalProperties": false,
+      "description": "What a simulation of a FREM model drew beside its records (issue #512), and the experiment it\nran.",
+      "properties": {
+        "cells": {
+          "description": "Each simulated subject's cell of the categorical covariates (issue #302).",
+          "items": {
+            "$ref": "#/$defs/SimulatedFremCell"
+          },
+          "type": "array"
+        },
+        "covariates": {
+          "description": "The covariates the joint experiment drew, by replicate and subject.",
+          "items": {
+            "$ref": "#/$defs/SimulatedFremCovariate"
+          },
+          "type": "array"
+        },
+        "experiment": {
+          "$ref": "#/$defs/FremSimulationExperiment"
+        },
+        "experiment_description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "experiment",
+        "experiment_description"
+      ],
+      "type": "object"
+    },
+    "FremSimulationExperiment": {
+      "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
+      "oneOf": [
+        {
+          "const": "joint",
+          "description": "The joint model: each subject's response effects and covariate coordinates drawn\ntogether, `w ~ N(0, I)`, `eta = Lee w`, `z = mu + Lze w + Lzz u`, `c = h^-1(z)`; the\ncovariates the events record are not read, and the drawn ones are reported.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_on_recorded_covariates",
+          "description": "The response model given each subject's recorded covariates: `eta | z_O`, the Gaussian\nconditional `N(B_O (z_O - mu_O), V_O)` of the joint block (`w` from its posterior given\n`z_O`), a subject with every covariate missing drawing from the marginal `N(0, Omega)`.",
+          "type": "string"
+        }
+      ]
+    },
     "GeneratedEventRecord": {
       "description": "One generated event as the trace states it.",
       "properties": {
@@ -296,7 +342,7 @@
         },
         {
           "const": "beyond_horizon",
-          "description": "After the subject's last record: traced, applied to nothing.",
+          "description": "After the subject's last record, and the last time an analysis reads: traced, applied to\nnothing.",
           "type": "string"
         },
         {
@@ -601,6 +647,84 @@
         "solver_step",
         "interpretation",
         "drivers"
+      ],
+      "type": "object"
+    },
+    "SimulatedFremCell": {
+      "additionalProperties": false,
+      "description": "One simulated subject's cell of a FREM plan's categorical covariates (issue #302): drawn\nfrom the cell probabilities in the joint experiment, and in the conditional one the recorded\ncell, or where a category is missing, a draw from the cells its recorded covariates allow\nwith their posterior probabilities given its recorded covariates.",
+      "properties": {
+        "drawn": {
+          "description": "Whether the cell was drawn (as against read from the subject's records).",
+          "type": "boolean"
+        },
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each categorical covariate's level.",
+          "type": "object"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "levels",
+        "drawn"
+      ],
+      "type": "object"
+    },
+    "SimulatedFremCovariate": {
+      "additionalProperties": false,
+      "description": "One simulated covariate value of a joint FREM simulation.",
+      "properties": {
+        "coordinate": {
+          "description": "Its Gaussian coordinate `z = h(c)`; an ordinal covariate's latent coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "level": {
+          "description": "An ordinal covariate's level (issue #302): the interval of its thresholds the latent\ncoordinate fell in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "description": "In the model's declared unit for the covariate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "covariate",
+        "value",
+        "unit",
+        "coordinate"
       ],
       "type": "object"
     },
@@ -912,6 +1036,17 @@
           },
           "type": "array"
         },
+        "frem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremSimulation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a simulation of a FREM model drew beside the records, and the experiment it ran\n(issue #512)."
+        },
         "model_events": {
           "description": "What each subject's model event rules generated and decided in each replicate of a\nsingle-level stochastic simulation (issues #326, #399), by replicate and subject.",
           "items": {
@@ -1088,6 +1223,18 @@
         "accepted_unqualified",
         "source_model_hash",
         "fitted_model_hash"
+      ],
+      "type": "object"
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
       ],
       "type": "object"
     }
