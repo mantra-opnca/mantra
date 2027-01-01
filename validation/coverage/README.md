@@ -83,55 +83,57 @@ machine to save time, so the table below is still the last macOS measurement. Wh
 ## Coverage by crate
 
 <!-- crates:start -->
-Measured at `fcff2f7ed5`.
+Measured at `0a576e6792`.
 
 | Crate | Lines covered | Lines | Regions | Functions | Floor (lines) |
 |---|---:|---:|---:|---:|---:|
 | `mantra-aggregation` | 3,144 / 3,272 | 96.09% | 96.34% | 97.81% | 96.12% |
-| `mantra-authoring` | 20,378 / 20,781 | 98.06% | 97.40% | 94.97% | 98.08% |
-| `mantra-averaging` | 1,592 / 1,741 | 91.44% | 91.15% | 91.38% | 91.44% |
+| `mantra-authoring` | 20,933 / 21,341 | 98.09% | 97.50% | 95.00% | 98.08% |
+| `mantra-averaging` | 1,599 / 1,748 | 91.48% | 91.17% | 91.38% | 91.44% |
 | `mantra-benchmark` | 1,434 / 1,524 | 94.09% | 91.72% | 86.36% | 94.09% |
-| `mantra-causal-er` | 4,355 / 4,735 | 91.97% | 93.69% | 93.01% | 91.97% |
-| `mantra-cli` | 28,890 / 31,058 | 93.02% | 88.94% | 80.60% | 93.09% |
-| `mantra-data` | 11,004 / 11,088 | 99.24% | 98.49% | 97.49% | 99.33% |
-| `mantra-design` | 14,898 / 15,666 | 95.10% | 95.32% | 94.72% | 95.20% |
+| `mantra-causal-er` | 4,356 / 4,736 | 91.98% | 93.68% | 93.01% | 91.97% |
+| `mantra-cli` | 32,703 / 35,216 | 92.86% | 89.00% | 79.74% | 93.09% |
+| `mantra-data` | 11,828 / 11,914 | 99.28% | 98.38% | 97.39% | 99.33% |
+| `mantra-design` | 14,992 / 15,760 | 95.13% | 95.30% | 94.74% | 95.20% |
 | `mantra-discrimination` | 3,284 / 3,553 | 92.43% | 92.32% | 88.54% | 92.43% |
 | `mantra-document` | 7,163 / 7,261 | 98.65% | 98.28% | 95.44% | 98.65% |
 | `mantra-effect-discovery` | 3,909 / 4,273 | 91.48% | 92.18% | 85.77% | 91.48% |
-| `mantra-engine` | 130,560 / 141,884 | 92.02% | 92.70% | 93.24% | 92.02% |
-| `mantra-evidence` | 1,060 / 1,160 | 91.38% | 91.84% | 89.25% | 91.38% |
-| `mantra-exchange` | 5,549 / 5,751 | 96.49% | 94.59% | 87.64% | 96.49% |
-| `mantra-exec` | 2,045 / 2,069 | 98.84% | 98.87% | 98.30% | 98.84% |
-| `mantra-explore` | 4,301 / 4,430 | 97.09% | 96.13% | 92.82% | 97.09% |
-| `mantra-fit` | 79,185 / 86,754 | 91.28% | 92.01% | 93.09% | 91.28% |
+| `mantra-engine` | 141,083 / 153,316 | 92.02% | 92.73% | 93.23% | 92.02% |
+| `mantra-evidence` | 1,063 / 1,163 | 91.40% | 91.84% | 89.25% | 91.38% |
+| `mantra-exchange` | 6,862 / 7,101 | 96.63% | 95.22% | 88.56% | 96.49% |
+| `mantra-exec` | 2,045 / 2,069 | 98.84% | 98.84% | 98.30% | 98.84% |
+| `mantra-explore` | 4,290 / 4,405 | 97.39% | 96.15% | 92.54% | 97.09% |
+| `mantra-fit` | 84,739 / 92,562 | 91.55% | 92.14% | 93.28% | 91.28% |
 | `mantra-frem` | 3,984 / 4,112 | 96.89% | 96.91% | 96.11% | 96.89% |
-| `mantra-geometry` | 4,223 / 4,502 | 93.80% | 94.72% | 96.21% | 93.80% |
-| `mantra-identifiability` | 4,343 / 4,553 | 95.39% | 96.01% | 95.70% | 95.39% |
-| `mantra-information` | 40,344 / 41,885 | 96.32% | 96.49% | 96.58% | 96.42% |
-| `mantra-interop` | 1,412 / 1,437 | 98.26% | 97.37% | 89.13% | 98.26% |
+| `mantra-geometric-residuals` | 474 / 497 | 95.37% | 94.80% | 97.78% | 92.80% |
+| `mantra-geometry` | 4,243 / 4,528 | 93.71% | 94.69% | 96.22% | 93.80% |
+| `mantra-identifiability` | 4,353 / 4,564 | 95.38% | 95.98% | 95.45% | 95.39% |
+| `mantra-information` | 41,649 / 43,219 | 96.37% | 96.56% | 96.60% | 96.42% |
+| `mantra-interop` | 1,429 / 1,456 | 98.15% | 97.19% | 89.21% | 98.26% |
 | `mantra-jobs` | 1,080 / 1,093 | 98.81% | 97.72% | 96.60% | 98.81% |
-| `mantra-kernel-cuda` | 1,383 / 2,316 | 59.72% | 58.75% | 57.30% | 59.72% |
+| `mantra-kernel-cuda` | 1,849 / 3,010 | 61.43% | 60.44% | 56.89% | 59.72% |
 | `mantra-kernel-jit` | 786 / 811 | 96.92% | 96.57% | 87.76% | 96.92% |
-| `mantra-lua` | 293 / 304 | 96.38% | 90.84% | 79.49% | 96.38% |
-| `mantra-macros` | 513 / 553 | 92.77% | 89.97% | 75.68% | 92.77% |
-| `mantra-manifolds` | 3,453 / 3,514 | 98.26% | 97.62% | 99.39% | 98.26% |
+| `mantra-lua` | 339 / 350 | 96.86% | 90.75% | 80.95% | 96.38% |
+| `mantra-macros` | 546 / 583 | 93.65% | 90.72% | 76.62% | 92.77% |
+| `mantra-manifolds` | 3,453 / 3,514 | 98.26% | 97.64% | 99.39% | 98.26% |
 | `mantra-mmf` | 3,746 / 3,978 | 94.17% | 92.29% | 90.95% | 94.17% |
-| `mantra-model` | 75,338 / 81,725 | 92.18% | 93.12% | 92.50% | 92.18% |
+| `mantra-model` | 78,048 / 84,593 | 92.26% | 93.08% | 92.68% | 92.18% |
+| `mantra-model-text` | 10,284 / 11,022 | 93.30% | 92.28% | 93.28% | 95.66% |
 | `mantra-pbpk` | 4,229 / 4,575 | 92.44% | 91.25% | 82.61% | 92.44% |
-| `mantra-plot` | 22,107 / 22,667 | 97.53% | 97.59% | 96.74% | 97.53% |
+| `mantra-plot` | 22,216 / 22,779 | 97.53% | 97.59% | 96.67% | 97.53% |
 | `mantra-plot-render` | 6,464 / 6,552 | 98.66% | 98.07% | 96.66% | 98.66% |
 | `mantra-plot-spec` | 3,624 / 3,674 | 98.64% | 98.27% | 98.93% | 98.64% |
-| `mantra-postre` | 12,705 / 13,149 | 96.62% | 95.76% | 94.63% | 96.70% |
-| `mantra-predictive-check` | 9,627 / 9,832 | 97.91% | 97.68% | 94.80% | 97.91% |
-| `mantra-project` | 8,502 / 9,200 | 92.41% | 89.05% | 75.51% | 92.41% |
-| `mantra-qsp` | 9,612 / 10,377 | 92.63% | 93.29% | 93.50% | 92.63% |
-| `mantra-reference` | 16,098 / 16,286 | 98.85% | 98.58% | 99.59% | 98.85% |
-| `mantra-screening` | 10,438 / 10,668 | 97.84% | 97.22% | 95.61% | 97.84% |
+| `mantra-postre` | 12,740 / 13,183 | 96.64% | 95.78% | 94.65% | 96.70% |
+| `mantra-predictive-check` | 9,640 / 9,850 | 97.87% | 97.68% | 94.82% | 97.91% |
+| `mantra-project` | 8,945 / 9,690 | 92.31% | 88.89% | 75.59% | 92.41% |
+| `mantra-qsp` | 9,609 / 10,362 | 92.73% | 93.37% | 93.55% | 92.63% |
+| `mantra-reference` | 16,354 / 16,548 | 98.83% | 98.59% | 99.60% | 98.85% |
+| `mantra-screening` | 10,439 / 10,673 | 97.81% | 97.20% | 95.80% | 97.84% |
 | `mantra-sites` | 1,699 / 1,826 | 93.04% | 91.19% | 79.67% | 93.04% |
-| `mantra-tui` | 15,213 / 15,494 | 98.19% | 97.56% | 93.84% | 98.19% |
+| `mantra-tui` | 15,265 / 15,545 | 98.20% | 97.58% | 93.92% | 98.19% |
 | `mantra-tuning` | 2,439 / 2,609 | 93.48% | 91.64% | 71.90% | 93.48% |
-| `mantra-types` | 1,683 / 1,767 | 95.25% | 94.67% | 81.06% | 95.25% |
-| **workspace** | 588,089 / 626,459 | **93.88%** | 93.92% | 92.70% |  |
+| `mantra-types` | 1,821 / 1,907 | 95.49% | 94.95% | 82.21% | 95.25% |
+| **workspace** | 627,174 / 668,317 | **93.84%** | 93.82% | 92.60% |  |
 <!-- crates:end -->
 
 ## The files with the most uncovered lines
@@ -139,26 +141,26 @@ Measured at `fcff2f7ed5`.
 <!-- files:start -->
 | File | Uncovered lines | Lines covered |
 |---|---:|---:|
-| `crates/mantra-model/src/lib.rs` | 2,790 | 91.07% |
-| `crates/mantra-engine/src/ode.rs` | 1,798 | 90.67% |
-| `crates/mantra-fit/src/joint_simultaneous.rs` | 821 | 81.40% |
-| `crates/mantra-engine/src/lib.rs` | 708 | 94.75% |
-| `crates/mantra-model/src/parameter_relations.rs` | 464 | 78.71% |
-| `crates/mantra-cli/src/lib.rs` | 460 | 93.99% |
-| `crates/mantra-kernel-cuda/src/device.rs` | 440 | 5.78% |
-| `crates/mantra-engine/src/occasion_execution.rs` | 433 | 93.58% |
-| `crates/mantra-engine/src/output_trace/compute.rs` | 421 | 82.10% |
-| `crates/mantra-engine/src/mammillary.rs` | 376 | 90.00% |
+| `crates/mantra-model/src/lib.rs` | 2,731 | 91.37% |
+| `crates/mantra-engine/src/ode.rs` | 1,819 | 90.65% |
+| `crates/mantra-fit/src/joint_simultaneous.rs` | 835 | 81.46% |
+| `crates/mantra-engine/src/lib.rs` | 712 | 94.78% |
+| `crates/mantra-kernel-cuda/src/device.rs` | 464 | 5.50% |
+| `crates/mantra-cli/src/lib.rs` | 461 | 94.22% |
+| `crates/mantra-model/src/parameter_relations.rs` | 459 | 78.94% |
+| `crates/mantra-engine/src/occasion_execution.rs` | 452 | 93.40% |
+| `crates/mantra-engine/src/output_trace/compute.rs` | 421 | 82.33% |
+| `crates/mantra-engine/src/mammillary.rs` | 386 | 89.82% |
 | `crates/mantra-engine/src/derived_metrics/extended.rs` | 361 | 71.75% |
 | `crates/mantra-engine/src/processed.rs` | 328 | 84.08% |
+| `crates/mantra-engine/src/derived_metrics/compute.rs` | 303 | 83.65% |
 | `crates/mantra-engine/src/derived_metrics/sensitivity.rs` | 288 | 77.46% |
-| `crates/mantra-engine/src/derived_metrics/compute.rs` | 281 | 82.15% |
-| `crates/mantra-model/src/processed_values.rs` | 245 | 77.95% |
 | `crates/mantra-engine/src/derived_metrics/series.rs` | 243 | 72.16% |
+| `crates/mantra-model/src/processed_values.rs` | 241 | 78.31% |
 | `crates/mantra-fit/src/rtr.rs` | 231 | 89.08% |
-| `crates/mantra-cli/src/tuning_cli.rs` | 219 | 75.28% |
-| `crates/mantra-engine/src/transit_absorption.rs` | 218 | 87.23% |
-| `crates/mantra-cli/src/plot_cli.rs` | 213 | 91.33% |
+| `crates/mantra-cli/src/tuning_cli.rs` | 219 | 76.48% |
+| `crates/mantra-engine/src/transit_absorption.rs` | 218 | 87.20% |
+| `crates/mantra-cli/src/plot_cli.rs` | 216 | 91.30% |
 <!-- files:end -->
 
 ## The slowest test binaries
@@ -169,25 +171,25 @@ about four hours. What is measured is unchanged: the same binaries, the same fil
 and profiles whose counts are sums, so the order and the overlap change no count.
 
 <!-- binaries:start -->
-962 test binaries, 7 at a time: 55 minutes of wall time for 371 minutes of binary time.
+1023 test binaries, 10 at a time: 46 minutes of wall time for 432 minutes of binary time.
 
 | Test binary | Seconds | Status |
 |---|---:|---|
-| `mantra-kernel-cuda::installed` | 2,539 | passed |
-| `mantra-postre::library_search` | 2,373 | passed |
-| `mantra-causal-er::followups` | 1,115 | passed |
-| `mantra-postre::projpred` | 784 | passed |
-| `mantra-engine::kernel_program` | 740 | passed |
-| `mantra-information::network_forward_gradient` | 649 | passed |
-| `mantra-kernel-jit::passes` | 547 | passed |
-| `mantra-fit::global_field` | 503 | passed |
-| `mantra-screening::invariance` | 449 | passed |
-| `mantra-postre::search` | 406 | passed |
-| `mantra-fit::sde_kalman_fit` | 392 | passed |
-| `mantra-fit::variational` | 384 | passed |
-| `mantra-information::contracted_curvature` | 373 | passed |
-| `mantra-cli::inferred_backend_cli` | 369 | passed |
-| `mantra-fit::likelihood_library_recovery` | 350 | passed |
+| `mantra-kernel-cuda::installed` | 2,584 | passed |
+| `mantra-postre::library_search` | 2,408 | passed |
+| `mantra-causal-er::followups` | 1,038 | passed |
+| `mantra-engine::kernel_program` | 758 | passed |
+| `mantra-postre::projpred` | 731 | passed |
+| `mantra-information::network_forward_gradient` | 699 | passed |
+| `mantra-fit::condition_events_fit` | 597 | passed |
+| `mantra-kernel-jit::passes` | 591 | passed |
+| `mantra-fit::global_field` | 484 | passed |
+| `mantra-fit::contracted_adjoint_fit` | 408 | passed |
+| `mantra-postre::search` | 397 | passed |
+| `mantra-authoring::lib` | 387 | passed |
+| `mantra-fit::sde_kalman_fit` | 368 | passed |
+| `mantra-cli::postre_cli` | 359 | passed |
+| `mantra-postre::mixture` | 320 | passed |
 <!-- binaries:end -->
 
 ## Regenerate
