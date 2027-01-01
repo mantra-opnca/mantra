@@ -31,7 +31,7 @@ kind = "synthetic"
 license = "Same terms as the repository (see LICENSE)"
 generator = "script"
 script = "generate.py"
-description = "30 subjects, a single 100 mg oral dose, seven samples to 24 h; weight and age drawn, AGE not recorded in every sixth subject, concentrations from a conventional power/exponential covariate model in closed form by a script independent of MANTRA (mantra simulate refuses a FREM package)."
+description = "30 subjects, a single 100 mg oral dose, seven samples to 24 h; weight and age drawn, AGE not recorded in every sixth subject, concentrations from a conventional power/exponential covariate model in closed form by a script independent of MANTRA (mantra simulate draws from a FREM package only under a named experiment)."
 
 [[workflows]]
 name = "model-check"
@@ -80,12 +80,12 @@ rtol = 1e-6
 atol = 1e-9
 
 [[workflows]]
-name = "simulate-refused"
+name = "simulate-unnamed"
 tier = "quick"
-description = "`mantra simulate` refuses a FREM package by name: it would ignore the covariates' joint density."
+description = "`mantra simulate` asks a FREM package's user to name the experiment: a draw given the recorded covariates and a joint draw of both answer different questions."
 args = ["simulate", "{model}", "{events}", "--seed", "1"]
 expect_exit = 1
-expect_stderr = "does not support a FREM model"
+expect_stderr = "name the experiment"
 
 [[workflows]]
 name = "vpc-simulation"

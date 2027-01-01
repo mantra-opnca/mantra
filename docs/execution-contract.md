@@ -583,7 +583,7 @@ and of a `LaplaceContinuous` fit's mode searches and contracted gradients, on th
   device form, so its 16 closed forms are counted as they stood then): 12 run wholly on the device; 16 are
   closed forms and were refused by name; 11 make no stepper solve; 3 have doses that depend on the
   item and 2 a smoothly varying covariate (all on the threads, counted); 1 has model events and 1
-  is a FREM model `simulate` refuses with or without a device; 1 has occasion effects (refused by
+  is a FREM model, which `simulate` refused then, with or without a device; 1 has occasion effects (refused by
   name since this issue); 1 is solved on the device for 5 of its 120 items, the rest stopping at a
   time that is not the schedule's; and 1 is stiff and runs out of steps on the processor too
   (issue #483).
