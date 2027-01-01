@@ -87,9 +87,12 @@ jobs:
           sudo mkswap /swap-mantra
           sudo swapon /swap-mantra
       - run: rustup target add ${{ matrix.target }}
-      # One command for both programs. Built separately, a few dependency features differ between
-      # them, and every MANTRA crate compiles twice.
-      - name: Build mantra and mantra-ui
+      # Both packages are selected both times, so the dependency features are the same and the
+      # shared crates compile once. The two programs are linked one after the other: together they
+      # ran the Linux runner out of resources (exit 143).
+      - name: Build mantra
+        run: cargo build --release --locked --timings --target ${{ matrix.target }} -p mantra-cli -p mantra-tui --bin mantra
+      - name: Build mantra-ui
         run: cargo build --release --locked --timings --target ${{ matrix.target }} -p mantra-cli -p mantra-tui
       - name: Check the binary that will be distributed
         env:
@@ -114,7 +117,7 @@ jobs:
         if: always()
         with:
           name: timings-${{ matrix.asset }}
-          path: target/cargo-timings/cargo-timing.html
+          path: target/cargo-timings/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
