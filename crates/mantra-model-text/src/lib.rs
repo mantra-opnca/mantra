@@ -7,6 +7,8 @@
 //!
 //! - [`analyze`] is the one entry point over a text that may be unfinished: tree, declarations,
 //!   diagnostics with ranges and, where the text is complete, the compiled result.
+//! - [`analyze_in`] is the same with a [`Host`] that reads files, which a `Composition` needs: its
+//!   models are other files, and what is checked is the one model they make.
 //! - [`Analysis::build`] makes one of the document's builds: the model with the requests and
 //!   recipes a `Build` names, or as written. A [`Host`] runs what this crate does not own.
 //! - [`CheckReport`] is what an analysis says, for a person and as JSON.
@@ -46,6 +48,7 @@ mod analysis;
 mod assemble;
 mod builds;
 mod check;
+mod composition;
 mod diagnostic;
 mod export;
 mod format;
@@ -58,15 +61,16 @@ mod spellings;
 pub mod syntax;
 pub mod vocabulary;
 
-pub use analysis::{analyze, Analysis, Compiled};
+pub use analysis::{analyze, analyze_in, Analysis, Compiled};
 pub use assemble::Declared;
 pub use builds::{
     BuildRefusal, BuildRequest, Built, ChosenBy, Construction, Created, EventsFrom, Expansion,
     Host, Listed, Report, SetChosenBy, Settings, BASE,
 };
 pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
+pub use composition::{Child, Composed, ComposedChild};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
-pub use export::{export, export_in, ExportError};
+pub use export::{export, export_composition, export_in, ExportError};
 pub use format::{format, Formatted};
 pub use reference::reference;
 pub use settings::{

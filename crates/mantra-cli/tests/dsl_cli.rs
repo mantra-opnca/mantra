@@ -924,3 +924,176 @@ fn a_fit_is_refused_before_anything_is_written() {
         manifest
     );
 }
+
+const COMPOSITION: &str = "examples/models/pkpd-composition";
+
+/// The example composition as documents in `dir`: its own, and one for each child.
+fn composed(dir: &Dir) -> String {
+    let study = dir.path("study.mantra");
+    let source = |name: &str| format!("{COMPOSITION}/{name}");
+    good(&[
+        "export",
+        &source("pkpd.composition.json"),
+        "--child",
+        &format!("pk={}", source("pk.model.json")),
+        "--child",
+        &format!("pd={}", source("pd.model.json")),
+        "-o",
+        &study,
+    ]);
+    study
+}
+
+#[test]
+fn a_composition_goes_to_documents_and_builds_what_compose_makes() {
+    let dir = Dir::new("composition");
+    let study = composed(&dir);
+    assert_eq!(dir.names(), ["pd.mantra", "pk.mantra", "study.mantra"]);
+    let compose = |composition: &str, children: [String; 2], to: &str, record: &str| {
+        let [pk, pd] = children;
+        let output = mantra_in(
+            &root(),
+            &[
+                "compose",
+                composition,
+                "--child",
+                &pk,
+                "--child",
+                &pd,
+                "--output",
+                to,
+                "--record",
+                record,
+            ],
+        );
+        assert!(output.status.success(), "{}", err(&output));
+    };
+    let (theirs, their_record) = (dir.path("theirs.json"), dir.path("their-record.json"));
+    compose(
+        &format!("{COMPOSITION}/pkpd.composition.json"),
+        [
+            format!("pk={COMPOSITION}/pk.model.json"),
+            format!("pd={COMPOSITION}/pd.model.json"),
+        ],
+        &theirs,
+        &their_record,
+    );
+    let (ours, our_record) = (dir.path("ours.json"), dir.path("our-record.json"));
+    good(&["build", &study, "-o", &ours, "--record", &our_record]);
+    assert_eq!(json(&ours), json(&theirs));
+    assert_eq!(json(&our_record), json(&their_record));
+    // The directory of a build has what makes the same model again without the documents.
+    let built = dir.path("built");
+    good(&["build", &study, "--out-dir", &built]);
+    let inside = |name: &str| format!("{built}/{name}");
+    let (again, again_record) = (dir.path("again.json"), dir.path("again-record.json"));
+    compose(
+        &inside("composition.json"),
+        [
+            format!("pk={}", inside("child-pk.json")),
+            format!("pd={}", inside("child-pd.json")),
+        ],
+        &again,
+        &again_record,
+    );
+    assert_eq!(json(&again), json(&theirs));
+    let manifest = json(&inside("manifest.json"));
+    let inputs = manifest["build_inputs"].as_array().unwrap();
+    let children: Vec<&Value> = inputs
+        .iter()
+        .filter(|i| i["role"] == "child_model")
+        .collect();
+    assert_eq!(children.len(), 2, "{manifest:#}");
+    assert_eq!(children[0]["path"], "pk.mantra");
+    assert_eq!(children[0]["sha256"], sha256(&dir.path("pk.mantra")));
+}
+
+#[test]
+fn a_record_is_written_with_its_package_or_not_at_all() {
+    let dir = Dir::new("composition-record");
+    let study = composed(&dir);
+    let (model, record) = (dir.write("model.json", "mine"), dir.path("record.json"));
+    let output = run(&["build", &study, "-o", &model, "--record", &record]);
+    assert!(!output.status.success());
+    assert!(!Path::new(&record).exists());
+    let output = run(&["build", &study, "-o", &record, "--record", &record]);
+    assert!(!output.status.success());
+    assert!(!Path::new(&record).exists());
+}
+
+#[test]
+fn a_child_that_changed_stops_the_build_and_writes_nothing() {
+    let dir = Dir::new("composition-stale");
+    let study = composed(&dir);
+    let pk = dir.path("pk.mantra");
+    let text = fs::read_to_string(&pk).unwrap();
+    let row = text.lines().find(|l| l.contains(" positive")).unwrap();
+    let value = row.split('=').nth(1).unwrap().split_whitespace().next();
+    let changed = row.replacen(value.unwrap(), "7.25", 1);
+    fs::write(&pk, text.replacen(row, &changed, 1)).unwrap();
+    let to = dir.path("model.json");
+    let output = run(&["build", &study, "-o", &to]);
+    assert!(!output.status.success());
+    assert!(err(&output).contains("stale_child"), "{}", err(&output));
+    assert!(!Path::new(&to).exists());
+}
+
+#[test]
+fn files_that_name_each_other_are_refused_and_a_child_is_never_an_output() {
+    let dir = Dir::new("composition-cycle");
+    let study = composed(&dir);
+    let refused = run(&["build", &study, "-o", &dir.path("pk.mantra"), "--overwrite"]);
+    assert!(!refused.status.success());
+    assert!(!fs::read_to_string(dir.path("pk.mantra"))
+        .unwrap()
+        .starts_with('{'));
+    for (file, other) in [("a.mantra", "b.mantra"), ("b.mantra", "a.mantra")] {
+        let text = format!("Composition c\n    Model x = \"{other}\"\n    Dose into x\n");
+        fs::write(dir.path(file), text).unwrap();
+    }
+    let output = run(&["check", &dir.path("a.mantra")]);
+    assert!(!output.status.success());
+    let said = format!("{}{}", out(&output), err(&output));
+    assert!(said.contains("a.mantra -> b.mantra -> a.mantra"), "{said}");
+}
+
+#[test]
+fn an_export_of_a_composition_needs_the_models_it_pins() {
+    let dir = Dir::new("composition-children");
+    let composition = format!("{COMPOSITION}/pkpd.composition.json");
+    let pk = format!("pk={COMPOSITION}/pk.model.json");
+    let study = dir.path("study.mantra");
+    let output = run(&["export", &composition, "--child", &pk, "-o", &study]);
+    assert!(!output.status.success());
+    assert!(err(&output).contains("--child pd="), "{}", err(&output));
+    let wrong = format!("pd={COMPOSITION}/pk.model.json");
+    let output = run(&[
+        "export",
+        &composition,
+        "--child",
+        &pk,
+        "--child",
+        &wrong,
+        "-o",
+        &study,
+    ]);
+    assert!(
+        err(&output).contains("is not the model"),
+        "{}",
+        err(&output)
+    );
+    // A document named as one of its children would be written over.
+    let right = format!("pd={COMPOSITION}/pd.model.json");
+    let output = run(&[
+        "export",
+        &composition,
+        "--child",
+        &pk,
+        "--child",
+        &right,
+        "-o",
+        &dir.path("pk.mantra"),
+    ]);
+    assert!(err(&output).contains("written twice"), "{}", err(&output));
+    assert!(dir.names().is_empty());
+}

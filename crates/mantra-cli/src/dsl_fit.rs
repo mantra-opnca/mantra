@@ -14,7 +14,7 @@ use super::{
 use anyhow::{anyhow, bail, Context, Result};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, CommandFactory, Parser};
-use mantra_model_text::{analyze, BuildRequest, Override, Setting};
+use mantra_model_text::{analyze_in, BuildRequest, Override, Setting};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -179,8 +179,8 @@ fn default_directory(runner: &Runner<'_>, build: &str) -> Result<PathBuf> {
 pub(super) fn build(ctx: &Ctx<'_>, fit: &DslFitArgs) -> Result<Exit> {
     let given = Given::of_invocation(&ctx.frontend.environment().cli_args)?;
     let (name, text) = dsl_cli::source(&fit.file)?;
-    let analysis = analyze(&text, 1);
     let runner = Runner::new(ctx, &fit.file, fit.events.as_deref());
+    let analysis = analyze_in(&text, 1, &runner);
     let request = BuildRequest {
         build: fit.build.as_deref(),
         settings: fit.settings.as_deref(),

@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use crate::forms::Form;
-use crate::spellings::{occasion_rule, rows, Lines};
-use crate::vocabulary::Accessory;
+use crate::spellings::{occasion_rule, processed_rows, rows, Lines};
+use crate::vocabulary::{Accessory, Heading};
 
 /// What is held at its declared value.
 const HELD: Lines = &[
@@ -198,6 +198,67 @@ fn covariates() -> Vec<Form> {
     out
 }
 
+/// Which models a composition puts together, and how.
+const COMPOSITION: Lines = &[
+    ("Version = v1alpha1", r#"{"version": "v1alpha1"}"#),
+    ("Version = v1alpha2", r#"{"version": "v1alpha2"}"#),
+    (
+        "Model {child:name} = {path:text}",
+        r#"{"children": [{"namespace": "{child}", "source": "{path}"}]}"#,
+    ),
+    (
+        "Hash {child:name} = {hash:text}",
+        r#"{"hashes": [{"namespace": "{child}", "semantic_hash": "{hash}"}]}"#,
+    ),
+    (
+        "Dose into {child:name}",
+        r#"{"dosing": {"child": "{child}"}}"#,
+    ),
+    (
+        "Shared parameter {id:name} = {members:members} at {value:number}",
+        r#"{"shared_parameters": [{"id": "{id}", "members": "{members}", "value": "{value}"}]}"#,
+    ),
+    (
+        "Joint variability = {children:names}",
+        r#"{"joint_blocks": [{"children": "{children}"}]}"#,
+    ),
+    (
+        "Connect {from:port} -> {to:port} times {scale:number} {unit:unit}",
+        r#"{"links": [{"from": "{from}", "to": "{to}", "scale": {"value": "{scale}", "unit": "{unit}"}}]}"#,
+    ),
+    (
+        "Connect {from:port} -> {to:port} converting {a:unit} to {b:unit}",
+        r#"{"links": [{"from": "{from}", "to": "{to}", "conversion": {"from": "{a}", "to": "{b}"}}]}"#,
+    ),
+    (
+        "Connect {from:port} -> {to:port}",
+        r#"{"links": [{"from": "{from}", "to": "{to}", "scale": null, "conversion": null}]}"#,
+    ),
+];
+
+/// A summary of one child's output. Its metrics, windows and regimens are a processed value's.
+fn exposure() -> Vec<Form> {
+    let mut out = vec![
+        Form::row("Source = {from:port}", r#"{"from": "{from}"}"#),
+        Form::row("Estimand = {e:word/SourceEstimand}", r#"{"source": "{e}"}"#),
+        Form::row(
+            "Metric = cumulative integral",
+            r#"{"metric": {"kind": "cumulative_integral"}}"#,
+        ),
+    ];
+    out.extend(processed_rows());
+    out.extend([
+        Form::row("Metric = {m:any/MetricKind}", r#"{"metric": "{m}"}"#),
+        Form::row("Window = {w:any/ProcessedWindow}", r#"{"window": "{w}"}"#),
+        Form::row(
+            "Available = {a:any/Availability}",
+            r#"{"availability": "{a}"}"#,
+        ),
+        Form::row("Unit = {unit:code}", r#"{"unit": "{unit}"}"#),
+    ]);
+    out
+}
+
 /// The rows of a `Build`: which model, and one row for each request and recipe.
 fn build() -> Vec<Form> {
     let mut out = vec![Form::row("Model = {id:name}", r#"{"model": "{id}"}"#)];
@@ -246,6 +307,8 @@ static TABLES: LazyLock<BTreeMap<&'static str, Vec<Form>>> = LazyLock::new(|| {
         (Accessory::CreateNetwork.words(), rows(NETWORK)),
         (Accessory::ExpandModel.words(), rows(EXPAND)),
         (Accessory::ConstructFrem.words(), frem),
+        (Heading::Composition.words(), rows(COMPOSITION)),
+        (Heading::Exposure.words(), exposure()),
         ("Build", build()),
     ])
 });
@@ -272,11 +335,20 @@ mod tests {
         for (table, forms) in TABLES.iter() {
             for (at, form) in forms.iter().enumerate() {
                 let line = sample(form);
-                let value = line.value.clone().expect("a value");
-                let text = format!("{}\n{value}", line.key);
-                let key = Range::new(0, line.key.len());
-                let whole = Range::new(key.end + 1, text.len());
-                match read_row(forms, &text, None, key, Some(whole), &names) {
+                let mut text = String::new();
+                let mut part = |of: &Option<String>| {
+                    of.as_ref().map(|of| {
+                        let start = text.len();
+                        text.push_str(of);
+                        let range = Range::new(start, text.len());
+                        text.push('\n');
+                        range
+                    })
+                };
+                let header = part(&line.header);
+                let key = part(&Some(line.key)).expect("a key");
+                let whole = part(&line.value);
+                match read_row(forms, &text, header, key, whole, &names) {
                     Read::Row(read, _) => assert!(
                         std::ptr::eq(read, form),
                         "{table}: line {at}, `{text}`, is read by another line"

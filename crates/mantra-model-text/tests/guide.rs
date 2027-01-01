@@ -10,10 +10,11 @@
 use std::path::{Path, PathBuf};
 
 use mantra_authoring::{apply_operations, Gate, TransformOperation};
+use mantra_model::composition::document::ModelComposition;
 use mantra_model::held::HeldParameterRequest;
 use mantra_model::{load_model_package, ModelPackage};
 use mantra_model_text::{
-    analyze, export, format, reference, Construction, Expansion, Host, Severity,
+    analyze, export, export_composition, format, reference, Construction, Expansion, Host, Severity,
 };
 
 fn root() -> PathBuf {
@@ -100,6 +101,29 @@ fn a_quoted_section_is_in_the_model_it_is_quoted_from() {
         }
     }
     assert!(quoted >= 23, "{quoted} sections");
+}
+
+#[test]
+fn a_composition_of_the_guide_says_the_one_it_is_quoted_from() {
+    let mut quoted = 0;
+    for (mark, text) in blocks() {
+        let Some(path) = mark.as_deref().and_then(|m| m.strip_prefix("composes ")) else {
+            continue;
+        };
+        let composition: ModelComposition = serde_json::from_str(&read(path)).unwrap();
+        let children = composition.children.iter();
+        let sources = children
+            .map(|c| (c.namespace.clone(), format!("{}.mantra", c.namespace)))
+            .collect();
+        let theirs = export_composition(&composition, &sources).unwrap();
+        let theirs: Vec<&str> = theirs
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("Hash "))
+            .collect();
+        assert_eq!(text.lines().collect::<Vec<_>>(), theirs);
+        quoted += 1;
+    }
+    assert_eq!(quoted, 1);
 }
 
 #[test]
@@ -218,6 +242,7 @@ fn every_block_of_the_guide_is_checked() {
         let known = [
             "from ",
             "with ",
+            "composes ",
             "replace: ",
             "of the next document: ",
             "after those operations",

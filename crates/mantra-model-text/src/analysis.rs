@@ -12,7 +12,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::assemble::{assemble, class_words, Accessories, Assembly, Declared, Place};
-use crate::builds::{settle, Targets};
+use crate::builds::{settle, Host, Targets};
+use crate::composition::{compose, Composed};
 use crate::diagnostic::{Diagnostic, Position, Range, Severity};
 use crate::syntax::{self, Document};
 use crate::vocabulary::nearest;
@@ -46,6 +47,7 @@ pub struct Analysis {
     pub model_id: Option<String>,
     pub(crate) accessories: Accessories,
     pub(crate) targets: Targets,
+    pub(crate) composed: Option<Composed>,
 }
 
 impl Analysis {
@@ -68,15 +70,57 @@ pub(crate) fn package_of(assembly: &Assembly) -> Result<ModelPackage, String> {
     Ok(package)
 }
 
-/// Reads and checks a document, however unfinished.
+/// Reads and checks a document, however unfinished. A composition, whose models are other files,
+/// needs [`analyze_in`].
 pub fn analyze(text: &str, version: i64) -> Analysis {
+    read(text, version, None)
+}
+
+/// Reads and checks a document, its composition's models read by `host`.
+pub fn analyze_in(text: &str, version: i64, host: &dyn Host) -> Analysis {
+    read(text, version, Some(host))
+}
+
+fn read(text: &str, version: i64, host: Option<&dyn Host>) -> Analysis {
     let document = syntax::read(text);
     let mut assembly = assemble(&document);
     let mut diagnostics = std::mem::take(&mut assembly.diagnostics);
     let mut compiled = None;
     let mut package = None;
+    let mut composed = None;
     if assembly.rootless {
         // The builds have what there is to check.
+    } else if let Some(draft) = &assembly.composition {
+        if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+            let made = match host {
+                Some(host) => compose(draft, host),
+                None => Err(vec![Diagnostic::error(
+                    "child",
+                    draft.heading,
+                    "the models of this composition are other files, and nothing here reads them",
+                )]),
+            };
+            match made {
+                Err(found) => diagnostics.extend(found),
+                // What each model leaves unread is its own file's to say.
+                Ok((made, how)) => {
+                    match compile(&made) {
+                        Ok((result, unverified)) => {
+                            compiled = Some(result);
+                            diagnostics.extend(unverified.into_iter().map(|note| {
+                                let note = (Severity::Note, "unverified_unit", draft.heading, note);
+                                Diagnostic::new(note.0, note.1, note.2, note.3)
+                            }));
+                        }
+                        Err(message) => {
+                            diagnostics.push(Diagnostic::error("compiler", draft.heading, message));
+                        }
+                    }
+                    package = Some(made);
+                    composed = Some(how);
+                }
+            }
+        }
     } else if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
         match package_of(&assembly) {
             Err(message) => diagnostics.push(Diagnostic::error("grammar", assembly.root, message)),
@@ -156,6 +200,7 @@ pub fn analyze(text: &str, version: i64) -> Analysis {
         model_id,
         accessories: assembly.accessories,
         targets,
+        composed,
     }
 }
 

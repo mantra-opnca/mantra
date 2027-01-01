@@ -182,9 +182,9 @@ fn begins_row(text: &str) -> bool {
     })
 }
 
-/// A row with no `=`: `State A, B`, `Dose into A`, and a sub-heading.
+/// A row with no `=`: `State A, B`, `Dose into A`, `Connect A.X -> B.Y`, and a sub-heading.
 pub fn is_keyword_row(text: &str) -> bool {
-    is_state_row(text) || is_dose_row(text) || is_group_row(text)
+    is_state_row(text) || is_dose_row(text) || is_connect_row(text) || is_group_row(text)
 }
 
 /// The sub-headings of a section, each with whether names follow it.
@@ -265,6 +265,10 @@ pub fn is_state_row(text: &str) -> bool {
 
 pub fn is_dose_row(text: &str) -> bool {
     begins_with(text, &["dose", "into"])
+}
+
+pub fn is_connect_row(text: &str) -> bool {
+    begins_with(text, &["connect"])
 }
 
 /// The pieces of `range` between spaces, a quoted string being one piece.

@@ -441,12 +441,6 @@ fn a_misspelled_parameter_of_a_mixture_is_refused_and_never_a_panic() {
     );
 }
 
-#[test]
-fn a_composition_is_refused_by_name() {
-    let analysis = analyze("Composition pkpd\n    Child pk = pk.mantra\n", 1);
-    assert!(errors(&analysis).iter().any(|d| d.code == "unsupported"));
-}
-
 /// What a package carries beside its model, in every shape JSON has.
 #[test]
 fn metadata_reads_back_whole() {

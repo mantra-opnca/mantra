@@ -44,6 +44,14 @@ A section also takes every field of its grammar definition by the field's name i
 repeated here: `mantra model explain` describes them.
 ";
 
+const COMPOSITIONS: &str = "
+## Compositions
+
+A document begins with `Composition NAME` in place of `Model NAME` where its model is put together from
+other files. `CHILD.PORT` is an output or an input one of them declares, and `exposure.NAME` is an
+`Exposure` of the document.
+";
+
 const BESIDE: &str = "
 ## Beside the model
 
@@ -92,6 +100,17 @@ pub fn reference() -> String {
             };
             part(&mut out, &title, table);
         }
+    }
+    for (heading, id) in [(Heading::Composition, "NAME"), (Heading::Exposure, "NAME")] {
+        let words = heading.words();
+        if heading == Heading::Composition {
+            out.push_str(COMPOSITIONS);
+        }
+        section(
+            &mut out,
+            &format!("`{words} {id}`"),
+            spellings::table(words),
+        );
     }
     out.push_str(BESIDE);
     for kind in Accessory::ALL {

@@ -12,8 +12,8 @@ This page explains the language. [`model-text-reference.md`](model-text-referenc
 readable row and every diagnostic code, and is generated from the reader's own table.
 
 The commands are `mantra dsl check`, `build`, `builds`, `fmt`, `export` and `reference`; see "Builds",
-"Checking" and "Formatting" below. A document says no fit settings and no composition: options stay on
-`mantra fit`, and a composition is made by `mantra compose`, whose package `mantra dsl export` then writes as text.
+"Checking" and "Formatting" below. `mantra dsl fit` makes a build and fits it. A document says one model, or a
+`Composition` of models in other files.
 
 ## Which way to write a model
 
@@ -24,14 +24,14 @@ All of these give the same kind of package, and a model can go from one to anoth
 | a `.mantra` document | You want to read a whole model, write one from scratch, discuss it with a colleague, or compare two versions line by line. Comments stay with the rows they explain. |
 | `mantra model` ([`model-authoring.md`](model-authoring.md)) | You change an existing package by single, recorded edits, from a script, from R or in a project. |
 | `mantra model expand` ([`model-macros.md`](model-macros.md)) | The same structure recurs in many models and is worth a Lua module with arguments. |
-| `mantra compose` ([`model-composition.md`](model-composition.md)) | A model is put together from smaller models with declared ports. |
+| `mantra compose` ([`model-composition.md`](model-composition.md)) | A model is put together from smaller models with declared ports. A document can say the same; see "Compositions". |
 
 Some sections are normally written by a command and only read here; see "Sections a command writes". A
 document can ask for the command itself with a recipe; see "Builds".
 
 `mantra document` is for the other JSON contracts (requests, bindings, plots) and does not write models.
-A document says the model, and beside it what to hold and which prior to use. Data bindings and fit settings stay
-in their own files.
+A document says the model, and beside it what to hold, which prior to use, how to fit it and which events to fit.
+Data bindings stay in their own files.
 
 ## A first document
 
@@ -699,6 +699,60 @@ Network EFF
 **Unit definitions** ([`unit-definitions.md`](unit-definitions.md)) declare molar masses and equivalences, one
 row each: `Equivalence = 1 oxycodone is 1.5 morphine by mass`.
 
+## Compositions
+
+A document that begins with `Composition NAME` has no model sections of its own. It names models in other files and
+says how they are connected, and it means what a composition document means to `mantra compose`
+([`model-composition.md`](model-composition.md)): the same code puts the models together.
+
+<!-- composes validation/model_composition/fixtures/auc_window_driven.composition.json -->
+```text
+Composition auc-window-driven
+    Model pk = "pk.mantra"
+    Model tox = "tox.mantra"
+    Dose into pk
+    Connect exposure.AUC24 -> tox.AUC_IN
+
+Exposure AUC24
+    Source = pk.CP
+    Window = after 0 to before 24 from first dose record
+    Available = after window, 0 before
+    Metric = integral
+    Unit = mg.h/L
+```
+
+- `Model NAME = "PATH"` is a `.mantra` document or a package, its path taken from the document that names it.
+  The child is the model its file says as written: no build of it is made, and its requests stay its own. A
+  child may itself be a composition.
+- `Connect CHILD.OUTPUT -> CHILD.INPUT` joins a declared output to a declared input. Units must agree, or the
+  row says how they relate: `times 1000 [ug/mg]`, or `converting [UNIT] to [UNIT]`.
+- An `Exposure` is a metric of one child's output that another child reads as `exposure.NAME`. Its rows are those
+  of a `Processed value`. `Metric = cumulative integral` is the running integral, which only
+  `Version = v1alpha1` has.
+- `Shared parameter NAME = CHILD.P, CHILD.P at VALUE` makes one parameter of several, and
+  `Joint variability = CHILD, CHILD` puts their random effects in one block.
+
+Requests, recipes, settings and `Build` sections stand beside a composition as they stand beside a model, and name
+what the composed model has, such as `pk.CL`.
+
+**Pinned models.** `Hash pk = "..."` holds a child to one version of its model. `mantra dsl export` writes the row
+for every child. If the file then changes, a check reports `stale_child` at the row with the hash the file has now.
+Writing that hash in the row is how a change is accepted; nothing accepts it by itself. A child with no `Hash` row
+is read as it is.
+
+**What goes wrong** is reported in the document that says it. An unknown port is listed beside the ports there are,
+and a disagreement of units names both files and both units.
+
+`mantra dsl build --out-dir` also writes `composition.json`, each child's package and the composition record, and
+`--record FILE` writes the record beside a single package. To go the other way, give the children:
+
+```sh
+mantra dsl export pkpd.composition.json --child pk=pk.json --child pd=pd.json -o study.mantra
+```
+
+This writes `study.mantra`, `pk.mantra` and `pd.mantra`. An export of the package that `mantra compose` made gives
+one document instead, with no other files.
+
 ## Builds: one model, several analyses
 
 A document may say more than its model: what to hold, which prior to use, and which command should add
@@ -942,7 +996,7 @@ built back with `mantra dsl build` gives the same model.
 | `FREM` | `mantra frem construct`; `mantra model add-trajectory` for a covariate followed over time |
 | `Lumped occasion variability` | `mantra model add-iov-lumped` |
 | `Network`, with its weights | `mantra model add-network`, or `apply-network` for stated weights |
-| `Processed value` and its `Regimen` | `mantra compose`, from a composition |
+| `Processed value` and its `Regimen` | `mantra compose`, or an `Exposure` of a `Composition` document |
 
 The other sections are short enough to write by hand, and `mantra model` has a command for most of them too.
 
@@ -1004,6 +1058,7 @@ package has no place in a document, and such a package is refused by path.
 | Every document, quoted section and message on this page is what the reader takes and says. The reference page is what the table gives. | `tests/guide.rs` |
 | Documents written by hand give the committed package. Broken drafts report what is wrong and where. The plausible wrong implementations fail: sorted parameters, a lost factor, a zero covariance taken for a fixed one, a missing name taken for a covariate, a copied unit, redrawn weights. A document damaged anywhere is still read. | `tests/documents.rs` |
 | A build takes what it names and nothing else. The default is declared and never the first or the only build. A recipe gives the package its command gives. A hold or a prior that cannot be used is reported at its row, and stops only the builds that select it. | `tests/builds.rs`, and `crates/mantra-cli/tests/dsl_cli.rs` through the binary |
+| Every committed composition is said whole as a document and makes the package and record `mantra compose` makes. A changed child, a port that is not there, and units that disagree are reported at their row. | `tests/compositions.rs`, and `crates/mantra-cli/tests/dsl_cli.rs` through the binary |
 | Every flag of `mantra fit` is a setting or is listed as none, with the parser's own words and defaults. A fit of a document gives the bytes of the fit its build prints, and its bundle records that command. | `crates/mantra-cli/src/dsl_fit.rs`, `crates/mantra-cli/tests/dsl_cli.rs` |
 
 The files are in `crates/mantra-model-text/`, whose crate documentation follows a row from the file to the

@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 
 use crate::analysis::Analysis;
 use crate::assemble::{Accessories, Beside, Content, Hold, Selection};
+use crate::composition::{Child, Composed};
 use crate::diagnostic::{Diagnostic, Range, Severity};
 use crate::settings::{resolve, Effective, Given, Override, DEFAULT_SET};
 use crate::spellings;
@@ -60,6 +61,12 @@ pub trait Host {
     /// are the document's.
     fn settings(&self, _arguments: &[String]) -> Result<(), String> {
         Ok(())
+    }
+
+    /// The model in the file at `path`, as a composition writes it. A file that is being read for
+    /// the same composition already is refused, since it would be read for ever.
+    fn child(&self, _path: &str) -> Result<Child, String> {
+        Err("no files are read here".into())
     }
 }
 
@@ -196,6 +203,8 @@ pub struct Built {
     pub package: ModelPackage,
     pub held: Option<HeldParameterRequest>,
     pub prior: Option<Value>,
+    /// How the model as written was made, where the document is a composition.
+    pub composition: Option<Composed>,
     /// The sections that made it, recipes first.
     pub sections: Vec<String>,
     /// The model sources read, as the document writes their paths.
@@ -1083,6 +1092,7 @@ impl Analysis {
             package,
             held,
             prior,
+            composition: self.composed.clone(),
             sections: made.sections,
             sources: made.sources,
             read_events,

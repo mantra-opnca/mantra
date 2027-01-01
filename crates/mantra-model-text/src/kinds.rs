@@ -8,7 +8,7 @@ use crate::diagnostic::Range;
 use crate::forms::{eat, read_phrase, top_level, write_phrase, Fault};
 use crate::rows::{self, expression, whole_numbers, Names};
 use crate::spellings::table;
-use crate::syntax::{trim, unit_end};
+use crate::syntax::{string_end, trim, unit_end};
 use crate::vocabulary::{is_plain, normal, phrase, quoted};
 
 /// What a hole holds. The table names a kind in lower case, `{rate:name}`; [`Kind::of`] reads it.
@@ -66,6 +66,10 @@ pub(crate) enum Kind {
     Any(String),
     /// A phrase of another table.
     Phrase(String),
+    /// `pk.CP`, a child's port.
+    Port,
+    /// `pk.KA, pd.KA`, parameters of children.
+    Members,
 }
 
 impl Kind {
@@ -104,6 +108,8 @@ impl Kind {
             "map" => Self::Map,
             "stoichiometry" => Self::Stoichiometry,
             "matrix" => Self::Matrix,
+            "port" => Self::Port,
+            "members" => Self::Members,
             other => panic!("no kind {other}"),
         }
     }
@@ -135,6 +141,8 @@ impl Kind {
             Self::Stoichiometry => "A + B -> C",
             Self::Matrix => "[[N]]",
             Self::Any(_) => "VALUE",
+            Self::Port => "CHILD.PORT",
+            Self::Members => "CHILD.PARAMETER, CHILD.PARAMETER",
             Self::Phrase(of) => match of.as_str() {
                 "TimeAnchor" => "ANCHOR",
                 "ModelEventAction" => "ACTION",
@@ -302,8 +310,21 @@ impl Kind {
                 }
             }
             Self::Phrase(of) => write_phrase(table(of), value, names)?,
+            Self::Port => of_child(value, "port")?,
+            Self::Members => {
+                let members = value.as_array().filter(|m| !m.is_empty())?.iter();
+                let members: Option<Vec<String>> =
+                    members.map(|m| of_child(m, "parameter")).collect();
+                members?.join(", ")
+            }
         })
     }
+}
+
+/// `pk.CP`, the child and its `field`.
+fn of_child(value: &Value, field: &str) -> Option<String> {
+    let id = |v: &Value| v.as_str().map(quoted);
+    Some(format!("{}.{}", id(&value["child"])?, id(&value[field])?))
 }
 
 /// A number or a residual parameter as text.
@@ -404,6 +425,24 @@ impl Kinds<'_> {
     fn looks_numeric(&self, range: Range) -> bool {
         let text = self.of(range).trim_start_matches(['-', '+']);
         text.starts_with(|c: char| c.is_ascii_digit() || c == '.') && self.number(range).is_ok()
+    }
+
+    /// `CHILD.NAME`: a child's name has no dot, and a name inside it may.
+    fn of_child(&self, range: Range, field: &str) -> Reading {
+        let text = self.of(range);
+        let dot = if text.starts_with('"') {
+            let end = string_end(self.text, range.start) - range.start;
+            text[end..].starts_with('.').then_some(end)
+        } else {
+            text.find('.')
+        };
+        let Some(dot) = dot else {
+            let message = format!("write `CHILD.{}` here", field.to_uppercase());
+            return Err(Fault::new("", range, message));
+        };
+        let child = self.name(Range::new(range.start, range.start + dot))?;
+        let inside = self.name(Range::new(range.start + dot + 1, range.end))?;
+        Ok(json!({"child": child, field: inside}))
     }
 
     /// `range` cut at each of `marks` outside brackets, with the mark before each piece.
@@ -808,6 +847,12 @@ impl Kinds<'_> {
                     .ok_or_else(|| self.unread(range, error))
             }),
             Kind::Phrase(of) => read_phrase(table(of), self.text, range, self.names),
+            Kind::Port => self.of_child(range, "port"),
+            Kind::Members => self
+                .pieces(range)
+                .into_iter()
+                .map(|piece| self.of_child(piece, "parameter"))
+                .collect(),
         }
     }
 }
@@ -869,8 +914,15 @@ impl Kind {
                 "StateHistory" => {
                     "series(interpolation = step, offsets = [0], unit = [h], values = [1])".into()
                 }
+                "MetricKind" => "maximum".into(),
+                "ProcessedWindow" => {
+                    "literal(end = 24, end_side = before, start = 0, start_side = after)".into()
+                }
+                "Availability" => "after_window(before = refused)".into(),
                 other => panic!("no example of {other}"),
             },
+            Self::Port => "pk.CP".into(),
+            Self::Members => "pk.KA, pd.KA".into(),
             Self::Phrase(of) => match of.as_str() {
                 "TimeAnchor" => "IV dose record with tag FORM = tablet".into(),
                 "ModelEventAction" => "IV dose of 500 with bioavailability I_i".into(),

@@ -9,6 +9,10 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Heading {
     Model,
+    /// Models of other files put together as one.
+    Composition,
+    /// A summary of one child's output that another reads, in a composition.
+    Exposure,
     /// Population parameters of one role, the grammar's word for it.
     Parameters(&'static str),
     /// A random-effect block drawn per subject.
@@ -203,6 +207,8 @@ impl Heading {
     pub fn all() -> Vec<Heading> {
         let mut out = vec![
             Heading::Model,
+            Heading::Composition,
+            Heading::Exposure,
             Heading::SubjectVariability,
             Heading::Variability,
             Heading::IndividualParameters,
@@ -226,6 +232,8 @@ impl Heading {
     pub fn words(self) -> &'static str {
         match self {
             Self::Model => "Model",
+            Self::Composition => "Composition",
+            Self::Exposure => "Exposure",
             Self::Parameters(role) => ROLES
                 .iter()
                 .find(|(r, _)| *r == role)
@@ -260,6 +268,8 @@ impl Heading {
     pub fn takes_id(self) -> bool {
         match self {
             Self::Model
+            | Self::Composition
+            | Self::Exposure
             | Self::SubjectVariability
             | Self::Variability
             | Self::Component

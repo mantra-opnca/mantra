@@ -69,7 +69,10 @@ crates/
                        `assemble/accessories.rs` (what they say, their findings kept apart from the
                        model's) and `builds.rs` (the targets, the one selection rule, running a build;
                        a prior's check, the macro expander and the FREM construction are asked of a
-                       `Host`). Depends on `mantra-authoring`, `mantra-model` and `mantra-types` alone;
+                       `Host`). `assemble/composition.rs` reads a `Composition` document and
+                       `composition.rs` puts its models together through `mantra-model`'s `flatten`, each
+                       read by the `Host`; `mantra-cli`'s `dsl_compose.rs` exports one with its models.
+                       Depends on `mantra-authoring`, `mantra-model` and `mantra-types` alone;
                        the host is `mantra-cli`'s `dsl_build.rs`, which also writes a build's
                        directory and `manifest.json`. `dsl_fit.rs` is `mantra dsl fit`: the build,
                        then the fit command it prints, run as typed. `validation/model_text/` is the evidence

@@ -3,14 +3,17 @@
 //! An export is checked before it is returned: the text is read back and must give the same
 //! package to the byte of its canonical form. What the language cannot say is refused by path.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use mantra_authoring::grammar_text::{self, Field, FieldShape};
+use mantra_model::composition::document::ModelComposition;
 use mantra_model::ModelPackage;
 use serde_json::{json, Value};
 
 use crate::analysis::package_of;
 use crate::assemble::{assemble, json_text, names_of, pair, symmetric};
+use crate::composition::laid_out;
 use crate::diagnostic::Severity;
 use crate::forms;
 use crate::rows::{expression, number, Names, Owner};
@@ -100,6 +103,67 @@ pub fn export_in(package: &ModelPackage, readable: bool) -> Result<String, Expor
     let text = crate::format::format(&writer.out).text;
     verify(package, &document, &text)?;
     Ok(text)
+}
+
+/// Writes a composition as a document that names each of its models by its path in `sources`, in
+/// the formatter's own layout.
+pub fn export_composition(
+    composition: &ModelComposition,
+    sources: &BTreeMap<String, String>,
+) -> Result<String, ExportError> {
+    composition
+        .validate()
+        .map_err(|e| refuse("composition", e.to_string()))?;
+    for child in &composition.children {
+        if !sources.contains_key(&child.namespace) {
+            let message = "no file is named for this model";
+            return Err(refuse(format!("children.{}", child.namespace), message));
+        }
+    }
+    let mut writer = Writer {
+        names: Names::default(),
+        out: String::new(),
+        groups: String::new(),
+        readable: true,
+    };
+    let (said, exposures) = laid_out(composition, sources);
+    writer.heading(Heading::Composition, &model_id(&composition.id.0));
+    writer.rows_of(Heading::Composition, &said)?;
+    for (node, said) in composition.processing.iter().zip(&exposures) {
+        writer.heading(Heading::Exposure, &quoted(&node.id().0));
+        writer.rows_of(Heading::Exposure, said)?;
+    }
+    let whole = serde_json::to_value(composition).expect("a composition serializes");
+    writer.declarations(&whole, &["unit_definitions"]);
+    let text = crate::format::format(&writer.out).text;
+    let assembly = assemble(&syntax::read(&text));
+    let mut errors = assembly.diagnostics.iter();
+    if let Some(error) = errors.find(|d| d.severity == Severity::Error) {
+        let message = format!("its text does not read back: {}", error.message);
+        return Err(refuse("composition", message));
+    }
+    let draft = assembly.composition.expect("a composition");
+    let mut read = draft.document;
+    let mut whole = whole;
+    for (i, child) in composition.children.iter().enumerate() {
+        whole["children"][i]["source"] = json!(sources[&child.namespace]);
+        let pin = draft.pins.iter().find(|p| p.0 == child.namespace);
+        read["children"][i]["semantic_hash"] = json!(pin.map(|p| &p.1));
+    }
+    let typed = |value: Value| {
+        let read = serde_json::from_value::<ModelComposition>(value);
+        read.map_err(|e| refuse("composition", e.to_string()))
+    };
+    let (read, whole) = (typed(read)?, typed(whole)?);
+    if read == whole {
+        return Ok(text);
+    }
+    let value = |c: &ModelComposition| serde_json::to_value(c).expect("a composition serializes");
+    let path = difference(&value(&whole), &value(&read), "");
+    Err(refuse(
+        path.unwrap_or("composition".into()),
+        "its text reads back as something else",
+    ))
 }
 
 /// Reads the text back and holds it to the package it came from.
@@ -539,6 +603,43 @@ impl Writer {
             .map(|(key, _)| key.clone())
             .filter(|key| !left.contains(key))
             .collect()
+    }
+
+    /// Every row of a section whose table says all there is; what no readable row says is written
+    /// in its systematic form.
+    fn rows_of(&mut self, heading: Heading, value: &Value) -> Result<(), ExportError> {
+        let table = spellings::table(heading.words());
+        let (lines, left) = forms::write_rows(table, value, &self.names);
+        let mut header = None;
+        for line in lines {
+            if line.header != header {
+                let words = line.header.as_deref().unwrap_or_default();
+                self.groups.push_str(&format!("\n    {words}\n"));
+                header.clone_from(&line.header);
+            }
+            let row = match line.value {
+                Some(value) => format!("    {} = {value}\n", line.key),
+                None => format!("    {}\n", line.key),
+            };
+            let out = if line.header.is_some() {
+                &mut self.groups
+            } else {
+                &mut self.out
+            };
+            out.push_str(&row);
+        }
+        for field in left.iter().filter(|field| *field != "id") {
+            let (key, definition) = match field.as_str() {
+                "metric" => ("Metric", "MetricKind"),
+                "window" => ("Window", "ProcessedWindow"),
+                "availability" => ("Available", "Availability"),
+                other => return Err(refuse(other, "the language has no row for this")),
+            };
+            let text = grammar_text::print_compact(definition, &value[field], &self.names);
+            self.row(key, &text);
+        }
+        self.out.push_str(&std::mem::take(&mut self.groups));
+        Ok(())
     }
 
     /// The fields of `value` not in `written`, those its kind needs first.

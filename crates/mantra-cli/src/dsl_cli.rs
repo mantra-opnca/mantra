@@ -3,15 +3,17 @@
 //! exit codes. A command that finds an error writes no file.
 
 use super::dsl_build::{self, json_text, Origin, Runner};
+use super::dsl_compose;
 use super::dsl_fit::{self, DslFitArgs};
 use super::frem_cli::write_new;
 use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Subcommand, ValueEnum};
 use mantra_api::jobs::write_file_atomically;
+use mantra_api::model::composition::document::ModelComposition;
 use mantra_model_text::{
-    analyze, export, format, reference, Analysis, BuildRefusal, BuildRequest, Built, CheckReport,
-    Diagnostic, Host, Position, Severity,
+    analyze_in, export, format, reference, Analysis, BuildRefusal, BuildRequest, Built,
+    CheckReport, Diagnostic, Host, Position, Severity,
 };
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -69,6 +71,10 @@ pub enum DslCommand {
         /// it has, what its recipes report, and `manifest.json`, which says what each file is.
         #[arg(long, value_name = "DIR", group = "destination")]
         out_dir: Option<PathBuf>,
+        /// Where the record of a composition goes, as `mantra compose --record` writes it. The
+        /// directory of `--out-dir` has it already.
+        #[arg(long, value_name = "RECORD.json", requires = "output")]
+        record: Option<PathBuf>,
         /// Replace an existing file, or a directory this command wrote.
         #[arg(long, requires = "destination")]
         overwrite: bool,
@@ -104,10 +110,14 @@ pub enum DslCommand {
     },
     /// Writes a model package as a document. The text is read back and compared before it is
     /// given, and a package the language cannot say whole is refused by the path of what it
-    /// cannot say.
+    /// cannot say. A composition document with its models (`--child`) is written as a document for
+    /// each, which stay apart: the composition's, and one named after each child beside it.
     Export {
-        /// The model package, or `-` for standard input.
+        /// The model package, or `-` for standard input; or a composition document.
         model: PathBuf,
+        /// A model of a composition: its package, which must be the one the composition pins.
+        #[arg(long = "child", value_name = "NAME=MODEL.json", requires = "output")]
+        children: Vec<String>,
         /// Where the document goes; without it, standard output.
         #[arg(short, long, value_name = "MODEL.mantra")]
         output: Option<PathBuf>,
@@ -157,7 +167,7 @@ fn read(path: &Path) -> Result<String> {
 }
 
 /// Refuses an output that is the file the command read.
-fn refuse_input(output: &Path, input: &Path) -> Result<()> {
+pub(super) fn refuse_input(output: &Path, input: &Path) -> Result<()> {
     let same = !is_stream(input)
         && output
             .canonicalize()
@@ -192,7 +202,12 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
         } => {
             let text = read(&file)?;
             let host = Runner::new(ctx, &file, None);
-            let report = CheckReport::of(&source_name(&file), &text, &analyze(&text, 1), &host);
+            let report = CheckReport::of(
+                &source_name(&file),
+                &text,
+                &analyze_in(&text, 1, &host),
+                &host,
+            );
             ctx.frontend.stdout(&match format {
                 CheckFormat::Human => report.text(),
                 CheckFormat::Json => serde_json::to_string_pretty(&report)?,
@@ -234,11 +249,12 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             events,
             output,
             out_dir,
+            record,
             overwrite,
         } => {
             let (name, text) = source(&file)?;
-            let analysis = analyze(&text, 1);
             let runner = Runner::new(ctx, &file, events.as_deref());
+            let analysis = analyze_in(&text, 1, &runner);
             let request = BuildRequest {
                 build: build.as_deref(),
                 settings: settings.as_deref(),
@@ -262,11 +278,32 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             if let Some(warning) = dsl_build::left_behind(&built) {
                 ctx.frontend.note(&warning);
             }
-            for read in built.sources.iter().map(|s| runner.directory.join(s)) {
-                refuse_output(output.as_deref(), &read)?;
+            let children = built.composition.iter().flat_map(|c| &c.children);
+            let children = children.map(|c| &c.source);
+            let outputs = [output.as_deref(), record.as_deref()];
+            for read in built.sources.iter().chain(children) {
+                for output in outputs {
+                    refuse_output(output, &runner.directory.join(read))?;
+                }
             }
             for read in runner.events_read(&built) {
                 refuse_output(output.as_deref(), &read)?;
+            }
+            if let Some(record) = &record {
+                let Some(composed) = &built.composition else {
+                    bail!("{name} is no composition, so there is no record of one to write");
+                };
+                refuse_output(Some(record), &file)?;
+                if output.as_ref() == Some(record) {
+                    bail!("--record and -o name one file, {}", record.display());
+                }
+                for path in output.iter().chain([record]) {
+                    if path.exists() && !overwrite {
+                        bail!("{} exists; pass --overwrite to replace it", path.display());
+                    }
+                }
+                write_new(record, json_text(&composed.record)?.as_bytes(), overwrite)?;
+                ctx.frontend.note(&format!("wrote {}", record.display()));
             }
             let package = json_text(&built.package)?;
             deliver(ctx, &file, &package, output.as_deref(), overwrite)
@@ -274,7 +311,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
         DslCommand::Fit(fit) => dsl_fit::build(ctx, &fit),
         DslCommand::Builds { file, format } => {
             let text = read(&file)?;
-            let analysis = analyze(&text, 1);
+            let analysis = analyze_in(&text, 1, &Runner::new(ctx, &file, None));
             let builds = analysis.builds();
             let name = source_name(&file);
             ctx.frontend.stdout(&match format {
@@ -300,11 +337,25 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
         } => fmt(ctx, &file, check, write, diff),
         DslCommand::Export {
             model,
+            children,
             output,
             overwrite,
         } => {
             let text = read(&model)?;
             let name = source_name(&model);
+            if let Some(composition) = composition(&text).with_context(|| name.clone())? {
+                return dsl_compose::export(
+                    ctx,
+                    &composition,
+                    &model,
+                    &children,
+                    output.as_deref(),
+                    overwrite,
+                );
+            }
+            if !children.is_empty() {
+                bail!("{name} is a model package, which has no children; leave --child out");
+            }
             let loaded = mantra_api::model::load_model_package(text.as_bytes())
                 .map_err(|e| anyhow!("{name}: {e}"))?;
             let document = export(&loaded.package).map_err(|e| anyhow!("{name}: {e}"))?;
@@ -315,6 +366,16 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             Ok(Exit::Success)
         }
     }
+}
+
+/// The composition `text` is, where it says it is one.
+fn composition(text: &str) -> Result<Option<ModelComposition>> {
+    let value: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+    let version = value["schema_version"].as_str().unwrap_or_default();
+    if !version.starts_with("mantra.model-composition/") {
+        return Ok(None);
+    }
+    Ok(Some(serde_json::from_value(value)?))
 }
 
 /// A document by the name findings give it, and its text.
@@ -446,7 +507,7 @@ fn watch(
                     Seen::Report(CheckReport::of(
                         source,
                         text,
-                        &analyze(text, revision),
+                        &analyze_in(text, revision, host),
                         host,
                     ))
                 }
@@ -530,6 +591,8 @@ fn unified(name: &str, before: &str, after: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use mantra_model_text::analyze;
 
     const MODEL: &str = "Model one\n\nStructural parameters\n    CL = 5 [L/h] positive\n";
 

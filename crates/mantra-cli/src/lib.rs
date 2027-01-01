@@ -28,6 +28,8 @@ mod dsl_build;
 #[cfg(feature = "model-text")]
 pub mod dsl_cli;
 #[cfg(feature = "model-text")]
+mod dsl_compose;
+#[cfg(feature = "model-text")]
 mod dsl_fit;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;

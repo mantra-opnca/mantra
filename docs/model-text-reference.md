@@ -474,6 +474,66 @@ Cause recorded as = NAME
 Cause NAME = code N, hazard NAME
 ```
 
+## Compositions
+
+A document begins with `Composition NAME` in place of `Model NAME` where its model is put together from
+other files. `CHILD.PORT` is an output or an input one of them declares, and `exposure.NAME` is an
+`Exposure` of the document.
+
+### `Composition NAME`
+
+```text
+Version = v1alpha1
+Version = v1alpha2
+Model NAME = "TEXT"
+Hash NAME = "TEXT"
+Dose into NAME
+Shared parameter NAME = CHILD.PARAMETER, CHILD.PARAMETER at N
+Joint variability = A, B
+Connect CHILD.PORT -> CHILD.PORT times N [UNIT]
+Connect CHILD.PORT -> CHILD.PORT converting [UNIT] to [UNIT]
+Connect CHILD.PORT -> CHILD.PORT
+```
+
+### `Exposure NAME`
+
+```text
+Source = CHILD.PORT
+Estimand = continuous prediction / sampled prediction / observed outcome
+Metric = cumulative integral
+Metric = duration above N, strict / non strict
+Metric = duration below N, strict / non strict
+Metric = time of maximum, first / last
+Metric = time of minimum, first / last
+Metric = value at time N
+Metric = first crossing of N, rising / falling / either
+Window = before / after N to before / after N from first / last / next ANCHOR
+Window = before / after N to before / after N from ANCHOR index N
+Window = before / after N to before / after N
+Window = before / after cycle N of NAME begins to before / after it ends
+Window = before / after first / last / next ANCHOR to before / after the next
+Window = before / after ANCHOR index N to before / after the next
+Available = after window, refused before
+Available = after window, N before
+Available = reference regimen
+Metric = VALUE
+Window = VALUE
+Available = VALUE
+Unit = UNIT
+
+Regimen
+    Dose = first / last / next ANCHOR at N
+    Dose = IV / extravascular N at N
+    Dose = VALUE
+    Period = N
+    Burn in = N cycles
+    Burn in = until periodic
+    Maximum cycles = N
+    Consecutive cycles = N
+    Absolute tolerance = N
+    Relative tolerance = N
+```
+
 ## Beside the model
 
 These sections are in no package. A request without a name goes with every build; one with a name, and
@@ -841,7 +901,9 @@ that nothing reads a declaration of that class.
 | Code | Meaning |
 | --- | --- |
 | `ambiguous_name` | An expression reads a bare name that two classes share. Say which: `fixed(CL)`, `individual(CL)`. |
+| `child` | A model a composition names cannot be read, or has an error of its own. The message gives the first. |
 | `compiler` | The compiler refuses the model. The message is its own. |
+| `composition` | The models cannot be put together as the rows say. The message is that of what puts them together. |
 | `covariance` | A covariance row is not between two effects, or `Other covariances` is not 0. |
 | `covariance_not_stated` | A covariance that will be estimated has no starting value. |
 | `covariate` | A row under `Covariates` is not `NAME imputation = RULE`. |
@@ -862,6 +924,7 @@ that nothing reads a declaration of that class.
 | `input` | An input is not `covariate(NAME) [unit]`. |
 | `language_version` | The document states a version of the language this MANTRA does not read. |
 | `metadata` | A value under `Package metadata` is not JSON, or gives a name twice. |
+| `misplaced_section` | A section of a model stands in a composition, or one of a composition in a model. |
 | `missing_derivative` | A state has no equation. |
 | `missing_domain` | A parameter does not say which values it may take. |
 | `missing_field` | A section lacks something it needs. The message names the row that gives it. |
@@ -875,12 +938,14 @@ that nothing reads a declaration of that class.
 | `not_run` | Note: a build has a recipe, which a check does not run. |
 | `not_a_number` | A number was expected. |
 | `not_a_row` | A line is neither a heading nor a row, or is a row its section does not read. |
+| `port` | A connection, an exposure or a shared parameter names what its child does not have. The message lists what it has. |
 | `prior` | A prior cannot be used on the built model. The message is the prior's own check. |
 | `recipe` | A recipe could not be carried out. The message is that of what runs it. |
 | `reserved_name` | A section is named `base` or `none`, or a set of settings `default`, which a selection reads as something else. |
 | `resolved_value` | Note: the package stores a value in another form than it was given, such as an SD as a variance. |
 | `setting` | A fit setting has a value it does not take. The message says which it does. |
 | `settings` | Two fit settings that hold cannot stand together, or one needs another. Both are named with where they came from. |
+| `stale_child` | A child is not the model its `Hash` row pins. The message gives the hash it has now. |
 | `structural_zero` | A covariance is given between two groups the structure keeps apart. |
 | `structure` | A `Structure` is neither `dense` nor `blocks (A, B), (C)`. |
 | `structure_not_stated` | A block of two or more effects does not say how they vary together. |

@@ -167,6 +167,12 @@ fn gap(before: &Token, after: &Token) -> bool {
         (Kind::Sign, _) => after.spaced,
         (Kind::Other, _) | (_, Kind::Other) => after.spaced,
         (Kind::Operand, Kind::Open) => before.text == "blocks" || after.text == "[",
+        // A port of a child whose name is in quotes: `"my-pk".CP`.
+        (Kind::Operand, Kind::Operand)
+            if after.text.starts_with('.') || before.text.ends_with('.') =>
+        {
+            after.spaced
+        }
         _ => true,
     }
 }

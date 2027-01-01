@@ -6,14 +6,19 @@ use super::{split_unit, Assembler, Section};
 use crate::diagnostic::{Diagnostic, Range};
 use crate::rows;
 use crate::syntax::{
-    is_dose_row, is_group_row, is_keyword_row, is_state_row, near_group, pieces, trim, Document,
-    HeadingLine, Item, Row,
+    is_connect_row, is_dose_row, is_group_row, is_keyword_row, is_state_row, near_group, pieces,
+    trim, Document, HeadingLine, Item, Row,
 };
 use crate::vocabulary::{normal, Heading};
 
 /// Whether a section's rows may stand under sub-headings.
 fn has_groups(section: Option<&Section>) -> bool {
-    section.is_some_and(|s| matches!(s.line.heading, Heading::Observe | Heading::Declaration(_)))
+    section.is_some_and(|s| {
+        matches!(
+            s.line.heading,
+            Heading::Observe | Heading::Declaration(_) | Heading::Exposure
+        )
+    })
 }
 
 /// Whether a section may declare states and say where a dose goes. A `Component` may turn out to
@@ -39,6 +44,10 @@ impl<'d> Assembler<'d> {
     /// wrong in a section beside the model is kept apart: the model stands without it.
     pub(super) fn sections(&mut self, document: &'d Document) -> Vec<Section<'d>> {
         let mut out: Vec<Section<'d>> = Vec::new();
+        let composed = document
+            .items
+            .iter()
+            .any(|i| matches!(i, Item::Heading(line) if line.heading == Heading::Composition));
         for item in &document.items {
             let before = self.diagnostics.len();
             match item {
@@ -52,7 +61,7 @@ impl<'d> Assembler<'d> {
                         self.preamble.push(row);
                         continue;
                     }
-                    match self.out_of_place(row, out.last()) {
+                    match self.out_of_place(row, out.last(), composed) {
                         Some(diagnostic) => self.report(diagnostic),
                         None if self.is_loose(row, out.last()) => {}
                         None => out.last_mut().expect("a heading above").rows.push(row),
@@ -85,7 +94,7 @@ impl<'d> Assembler<'d> {
         }
         let id = line.id.and_then(|range| match line.heading {
             // A model's id is a label no expression reads.
-            Heading::Model if !range.text(self.clean).starts_with('"') => {
+            Heading::Model | Heading::Composition if !range.text(self.clean).starts_with('"') => {
                 Some(range.text(self.clean).to_string())
             }
             _ => self.name(range),
@@ -105,16 +114,14 @@ impl<'d> Assembler<'d> {
 
     /// Why a row cannot stand where it does; nothing for a loose line already reported as one
     /// that breaks off.
-    fn out_of_place(&self, row: &Row, above: Option<&Section>) -> Option<Diagnostic> {
+    fn out_of_place(
+        &self,
+        row: &Row,
+        above: Option<&Section>,
+        composed: bool,
+    ) -> Option<Diagnostic> {
         let text = row.range.text(self.clean);
         let error = |code, message| Some(Diagnostic::error(code, row.range, message));
-        if normal(text).starts_with("composition ") && row.value.is_none() {
-            return error(
-                "unsupported",
-                "a document says one model; compose models with `mantra compose` and \
-                 `mantra dsl export` the package it writes",
-            );
-        }
         if self.is_loose(row, above) {
             if row.problem.is_some() {
                 return None;
@@ -132,7 +139,13 @@ impl<'d> Assembler<'d> {
         if row.key.start == row.key.end {
             return error("not_a_row", "a name goes before the `=`");
         }
-        if row.value.is_none() && (is_state_row(text) || is_dose_row(text)) && !has_states(above) {
+        let connects = row.value.is_none() && is_connect_row(text);
+        if connects && !composed {
+            let message = "`Connect` rows belong in a document that begins with `Composition NAME`";
+            return error("not_a_row", message);
+        }
+        let states = is_state_row(text) || is_dose_row(text) && !composed;
+        if row.value.is_none() && states && !has_states(above) {
             return error("not_a_row", STATES_ELSEWHERE);
         }
         if above.is_none() {

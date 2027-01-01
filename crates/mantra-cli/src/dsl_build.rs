@@ -16,7 +16,7 @@ use mantra_api::model::{
 };
 use mantra_macros::LoadedSource;
 use mantra_model_text::{
-    Built, ChosenBy, Construction, EventsFrom, Expansion, Host, Listed, SetChosenBy, Takes,
+    Built, Child, ChosenBy, Construction, EventsFrom, Expansion, Host, Listed, SetChosenBy, Takes,
     DEFAULT_SET,
 };
 use serde_json::{json, Value};
@@ -28,6 +28,8 @@ const MANIFEST: &str = "manifest.json";
 const MODEL: &str = "model.json";
 const HELD: &str = "held.json";
 const PRIOR: &str = "prior.json";
+const COMPOSITION: &str = "composition.json";
+const RECORD: &str = "composition-record.json";
 /// How many created names a build prints; the manifest has them all.
 const SHOWN: usize = 40;
 
@@ -38,6 +40,8 @@ pub(super) struct Runner<'a> {
     pub directory: PathBuf,
     /// The events the caller gave, which a fit takes before the document's.
     pub events: Option<&'a Path>,
+    /// The documents being read, each named by the one before it.
+    reading: Vec<PathBuf>,
 }
 
 impl<'a> Runner<'a> {
@@ -47,6 +51,7 @@ impl<'a> Runner<'a> {
             ctx,
             directory,
             events,
+            reading: file.canonicalize().into_iter().collect(),
         }
     }
 
@@ -159,6 +164,42 @@ impl Host for Runner<'_> {
     fn settings(&self, arguments: &[String]) -> Result<(), String> {
         super::dsl_fit::takes(arguments)
     }
+
+    fn child(&self, path: &str) -> Result<Child, String> {
+        let file = self.path(path);
+        let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
+        if !is_document(&file, &bytes) {
+            let loaded = load_model_package(&bytes).map_err(|e| e.to_string())?;
+            return Ok(Child::of_package(loaded.package));
+        }
+        let real = file.canonicalize().map_err(|e| e.to_string())?;
+        if let Some(first) = self.reading.iter().position(|read| *read == real) {
+            let names = self.reading[first..].iter().chain([&real]);
+            let names: Vec<String> = names
+                .map(|p| p.file_name().unwrap_or_default().to_string_lossy().into())
+                .collect();
+            return Err(format!(
+                "these files name each other without end: {}",
+                names.join(" -> ")
+            ));
+        }
+        let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+        let mut reading = self.reading.clone();
+        reading.push(real);
+        let within = Runner {
+            ctx: self.ctx,
+            directory: file.parent().map(Path::to_path_buf).unwrap_or_default(),
+            events: None,
+            reading,
+        };
+        Child::of_document(&text, &within)
+    }
+}
+
+/// Whether a file a composition names is a document and no package.
+fn is_document(path: &Path, bytes: &[u8]) -> bool {
+    let named = path.extension().is_some_and(|e| e == "mantra");
+    named || bytes.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{')
 }
 
 /// `document` as a file has it.
@@ -353,6 +394,32 @@ fn artifacts(built: &Built) -> Result<Vec<Artifact>> {
             argument: Some("--population-prior"),
         });
     }
+    if let Some(composed) = &built.composition {
+        // By these names `mantra compose` gives the model as written again.
+        let mut document = composed.document.clone();
+        for (child, read) in document.children.iter_mut().zip(&composed.children) {
+            let name = format!("child-{}.json", child.namespace);
+            out.push(Artifact {
+                name: name.clone(),
+                role: "child_model",
+                text: json_text(&read.package)?,
+                argument: None,
+            });
+            child.source = Some(name);
+        }
+        out.push(Artifact {
+            name: COMPOSITION.into(),
+            role: "composition",
+            text: json_text(&document)?,
+            argument: None,
+        });
+        out.push(Artifact {
+            name: RECORD.into(),
+            role: "composition_record",
+            text: json_text(&composed.record)?,
+            argument: None,
+        });
+    }
     for (i, report) in built.reports.iter().enumerate() {
         out.push(Artifact {
             name: format!("report-{}.json", i + 1),
@@ -433,6 +500,15 @@ pub(super) fn write_directory(
             "role": "model_source",
             "path": source,
             "sha256": digest(&path)?,
+        }));
+    }
+    for child in built.composition.iter().flat_map(|c| &c.children) {
+        inputs.push(json!({
+            "role": "child_model",
+            "child": child.namespace,
+            "path": child.source,
+            "sha256": digest(&runner.path(&child.source))?,
+            "semantic_hash": child.semantic_hash,
         }));
     }
     if let Some(events) = runner.recipe_events(built) {

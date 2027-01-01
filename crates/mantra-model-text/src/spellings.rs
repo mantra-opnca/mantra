@@ -757,6 +757,14 @@ pub(crate) fn occasion_rule() -> Vec<Form> {
     within("rule", RULE)
 }
 
+/// A processed value's rows but for where it reads its trajectory, which a composition's exposure
+/// says by a child's port.
+pub(crate) fn processed_rows() -> Vec<Form> {
+    let mut forms = rows(PROCESSED);
+    forms.retain(|form| !form.gives("source"));
+    forms
+}
+
 /// Lines read as rows.
 pub(crate) fn rows(lines: Lines) -> Vec<Form> {
     lines

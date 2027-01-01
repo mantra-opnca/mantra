@@ -351,8 +351,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   sections stand beside the model and are in no package: a recipe runs only in `mantra dsl build`, in a build
   that names it, never on `check`, `fmt` or `export`; a build is chosen by `--build`, then the declared
   `Default build`, then `base`, never by order and never by falling back; a recipe's own names are read
-  from what it declared and listed with roles, never guessed from their spelling. Not built: compositions,
-  Lua extensions, fit settings.
+  from what it declared and listed with roles, never guessed from their spelling. `Fit settings` and `Data` are
+  the fit's options and events, resolved in one declared order. A `Composition` document names models in other
+  files and is put together by the one `flatten` `mantra compose` runs (`src/composition.rs`): the host reads the
+  files, a `Hash` row pins a child and a changed child is an error, never taken over silently, and a refusal is
+  placed by putting one row at a time together, never by its wording. Not built: Lua extensions.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a
