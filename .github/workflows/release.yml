@@ -60,7 +60,7 @@ jobs:
           - { asset: mantra-win32-x64.exe, os: windows-2025, target: x86_64-pc-windows-msvc }
           - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 300
     defaults:
       run:
         shell: bash
@@ -69,6 +69,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # The released profile needs more memory than the hosted Linux runners have.
       - name: Add swap
         if: runner.os == 'Linux'
@@ -78,7 +79,7 @@ jobs:
           sudo mkswap /swap-mantra
           sudo swapon /swap-mantra
       - run: cargo build --release --locked --target ${{ matrix.target }} -p mantra-cli
-      - name: Smoke-test the binary that will be distributed
+      - name: Check the binary that will be distributed
         env:
           VERSION: ${{ needs.version.outputs.version }}
           TARGET: ${{ matrix.target }}
@@ -87,7 +88,7 @@ jobs:
           suffix=; case "$ASSET" in *.exe) suffix=.exe ;; esac
           mkdir dist
           cp "target/$TARGET/release/mantra$suffix" "dist/$ASSET"
-          bash .github/scripts/smoke.sh "dist/$ASSET" "$VERSION"
+          bash .github/scripts/release_checks.sh "dist/$ASSET" "$VERSION"
           # The terminal workspace, built after `mantra` so that its dependencies' features cannot
           # change the program above. It is an extra asset outside the signed manifest.
           cargo build --release --locked --target "$TARGET" -p mantra-tui

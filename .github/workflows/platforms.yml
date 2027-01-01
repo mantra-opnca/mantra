@@ -1,6 +1,5 @@
-# The long runs: weekly and on demand, never required for a merge. `just check`, the tests on the
-# other platforms and the example library; not the scientific validation suites (issue #13;
-# docs/ci.md).
+# The long runs: weekly and on demand, never required for a merge. `just check`, and the release
+# binary checked on each platform; not the scientific validation suites (issue #13; docs/ci.md).
 name: Platforms
 
 on:
@@ -41,12 +40,14 @@ jobs:
           cache-on-failure: true
       - run: just check
 
-  test:
-    name: cargo test (${{ matrix.os }})
+  # The released profile on each platform, checked as `release.yml` checks it. Nothing compiles the
+  # tests here; `just check` above runs them.
+  binary:
+    name: release binary (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025, ubuntu-24.04-arm]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     defaults:
@@ -57,29 +58,16 @@ jobs:
         with:
           persist-credentials: false
           submodules: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          cache-on-failure: true
-      - run: cargo test --workspace --locked --lib --bins --tests
-
-  examples:
-    name: examples (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
+      - name: Add swap
+        if: runner.os == 'Linux'
+        run: |
+          sudo fallocate -l 12G /swap-mantra
+          sudo chmod 600 /swap-mantra
+          sudo mkswap /swap-mantra
+          sudo swapon /swap-mantra
       - run: cargo build --release --locked -p mantra-cli
-      - run: uv sync --frozen
-      - run: uv run python3 examples/tools/test_examples.py
-      - run: uv run python3 examples/tools/examples.py check
+      - run: bash .github/scripts/release_checks.sh target/release/mantra

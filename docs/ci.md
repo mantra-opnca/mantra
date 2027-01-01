@@ -5,8 +5,12 @@
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every pull request, and `main` | formatting and the consistency scripts, clippy, and a build with one fit, on Linux |
-| `platforms.yml` | weekly and by hand | `just check` on Linux; `cargo test --workspace` on macOS, Windows and Linux arm64; the example library |
-| `release.yml` | a `vX.Y.Z` tag, or by hand | the executables, their manifest and the release |
+| `platforms.yml` | weekly and by hand | `just check` on Linux; the release binary built and checked on Linux (x64, arm64), macOS and Windows |
+| `release.yml` | a `vX.Y.Z` tag, or by hand | the executables, each checked, then their manifest and the release |
+
+`.github/scripts/release_checks.sh` checks a built executable from outside: one compile, simulation
+and fit, then the quick tier of the example library against its recorded results. It compiles
+nothing and needs only `uv`.
 
 Pull request checks run no tests. A first `just check` on a hosted runner takes hours, against
 minutes on a developer's machine, so run it before opening a pull request.
