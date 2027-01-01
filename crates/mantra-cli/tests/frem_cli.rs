@@ -656,3 +656,45 @@ fn the_louis_metric_reports_a_frem_fits_uncertainty_unqualified() {
         .any(|name| name == "frem_log_cholesky_3_3"));
     std::fs::remove_dir_all(&directory).ok();
 }
+
+/// A diagnostics report of a categorical model has effects by cell, so a subject's metric reads the
+/// evaluation, which has the subject in its recorded cell; the refusal says so (issue #512).
+#[test]
+fn a_subjects_metrics_read_the_evaluation_of_a_categorical_frem_model() {
+    let dir = std::env::temp_dir().join(format!("mantra-frem-ebe-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let metrics = |command: &str| {
+        let report = run(&[command, CATEGORICAL, CATEGORICAL_EVENTS]);
+        assert!(report.status.success(), "{}", stderr(&report));
+        std::fs::write(dir.join(command), &report.stdout).unwrap();
+        let request = dir.join(format!("{command}.request.json"));
+        let source = serde_json::json!({"kind": "ebe", "artifact": command, "subject": "S01"});
+        let document = serde_json::json!({
+            "schema_version": "mantra.derived-metric-request/v1alpha2",
+            "target": {"endpoint": "DV"},
+            "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 24.0},
+                "event_side": "after", "end_event_side": "before"},
+            "metrics": [{"id": "auc", "kind": "integral"}],
+            "population": {"kind": "individual", "source": source},
+            "numerics": {"absolute_tolerance": 1e-8, "relative_tolerance": 1e-7,
+                "maximum_refinements": 30}
+        });
+        std::fs::write(&request, serde_json::to_vec(&document).unwrap()).unwrap();
+        run(&[
+            "metrics",
+            CATEGORICAL,
+            CATEGORICAL_EVENTS,
+            request.to_str().unwrap(),
+        ])
+    };
+    let refused = metrics("diagnostics");
+    assert!(
+        stderr(&refused).contains("each class or covariate cell"),
+        "{}",
+        stderr(&refused)
+    );
+    let read = json(&metrics("evaluate-population"));
+    let area = read["results"][0]["metrics"][0]["value"].as_f64().unwrap();
+    assert!(area.is_finite() && area > 0.0, "{read}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

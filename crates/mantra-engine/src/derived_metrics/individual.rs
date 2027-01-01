@@ -159,6 +159,13 @@ pub fn individual_effects_from_diagnostics(
         .iter()
         .map(|e| e.name.clone())
         .collect();
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(
+            "a diagnostics report holds each subject's effects in each class or covariate cell it \
+             may be in, never one vector: give the `evaluate-population` evaluation"
+                .into(),
+        ));
+    }
     if recorded != labels(model) {
         return Err(MantraError::Validation(format!(
             "the diagnostics report's latent effects {recorded:?} are not the model's {:?} in order",
