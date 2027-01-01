@@ -237,7 +237,7 @@ def study(mantra):
         events = "fixtures/frem/one_compartment_oral_frem.events.json"
         (at / "events.json").write_bytes((mantra.root / events).read_bytes())
         document = at / "study.mantra"
-        document.write_text(mantra("dsl", "export", "examples/models/one-compartment-oral/model.json") + STUDY)
+        document.write_bytes((mantra("dsl", "export", "examples/models/one-compartment-oral/model.json") + STUDY).encode())
         packages = {}
         for build in BUILDS:
             for settings in SETS:
