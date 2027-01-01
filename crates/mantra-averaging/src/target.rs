@@ -126,6 +126,7 @@ impl<'a> Target<'a> {
             .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             request: DerivedMetricRequest {
+                frem_experiment: None,
                 schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
                 target: EndpointTarget {
                     endpoint: SemanticId(spec.endpoint.clone()),

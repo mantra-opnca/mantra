@@ -41,11 +41,12 @@ pub use individual::{
 pub use report::{
     AssessmentCounts, Bounds, ConvergenceCriterion, CountSummary, DerivedMetricFailure,
     DerivedMetricProvenance, DerivedMetricReport, DetectionCertificate, Episode, EventProbability,
-    EventTimeObservation, EventTimeSummary, IndicatorState, IndicatorSummary,
-    IndividualEffectProvenance, MetricCertificate, MetricOutput, MetricProvenance, MetricResult,
-    MetricSensitivity, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
-    RateInterval, RealisationResult, RngProvenance, SensitivityStatus, SeriesPoint,
-    SeriesPointSummary, SeriesProvenance, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
+    EventTimeObservation, EventTimeSummary, FremRealisation, FremRealisationCovariate,
+    IndicatorState, IndicatorSummary, IndividualEffectProvenance, MetricCertificate, MetricOutput,
+    MetricProvenance, MetricResult, MetricSensitivity, MetricStatus,
+    ParameterUncertaintyProvenance, PopulationSummary, RateInterval, RealisationResult,
+    RngProvenance, SensitivityStatus, SeriesPoint, SeriesPointSummary, SeriesProvenance,
+    SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
     BoundaryConvention, BurnInPolicy, CensoringPolicy, ChangeDirection, Comparison,

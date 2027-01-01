@@ -186,6 +186,34 @@ pub struct RealisationResult {
     /// `periodic_convergence`, the evidence for or against convergence of this realisation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steady_state: Option<SteadyStateEvidence>,
+    /// What a FREM model's experiment drew for this subject beside its effects (issue #512).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<Box<FremRealisation>>,
+}
+
+/// The covariates of one drawn subject of a FREM model (issue #512).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremRealisation {
+    /// The covariates the joint experiment drew; absent under the conditional one, which reads the
+    /// recorded ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariates: Vec<FremRealisationCovariate>,
+    /// The level of each categorical covariate in the subject's cell, drawn or recorded.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub cell: std::collections::BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremRealisationCovariate {
+    pub covariate: mantra_types::SemanticId,
+    /// In the model's declared unit for the covariate; an ordinal covariate's latent coordinate.
+    pub value: f64,
+    pub unit: mantra_types::Unit,
+    /// An ordinal covariate's level.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
 }
 
 /// Typed metric outcomes — never `NaN` or a silently missing value.

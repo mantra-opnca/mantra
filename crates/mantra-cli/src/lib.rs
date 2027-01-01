@@ -1884,6 +1884,13 @@ enum Command {
         segmentation_request: Option<PathBuf>,
         #[arg(long)]
         with_variability: bool,
+        /// How a FREM model's covariates are treated, required of one and refused of any other
+        /// model: `joint` draws the response effects and covariates together and does not read
+        /// the recorded ones, `conditional` draws the response effects given each subject's
+        /// recorded covariates. Without draws, `joint` gives the prediction at zero effects and
+        /// `conditional` the one at their mean given the covariates.
+        #[arg(long, value_parser = ["joint", "conditional"])]
+        experiment: Option<String>,
         #[arg(long)]
         no_random_effects: bool,
         #[arg(long)]
@@ -5268,7 +5275,7 @@ const QSP_MODEL_EVENT_COMMANDS: [&str; 11] = [
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
 /// command that compiles a plan against a population refuses one by name rather than run the
 /// response model without the covariate density.
-const FREM_COMMANDS: [&str; 10] = [
+const FREM_COMMANDS: [&str; 13] = [
     "evaluate-population",
     // The cells of a categorical covariate are a mixture's classes (issue #302).
     "classify",
@@ -5281,6 +5288,11 @@ const FREM_COMMANDS: [&str; 10] = [
     "frem",
     // A check reads a FREM simulation, which names its experiment (issue #405).
     "vpc",
+    // Each says by name how the covariates are treated where it draws, and reads the recorded ones
+    // where it does not (issue #512).
+    "simulate",
+    "metrics",
+    "outputs",
 ];
 
 impl Ctx<'_> {
@@ -6559,6 +6571,7 @@ fn run(
             seed,
             segmentation_request,
             with_variability,
+            experiment,
             no_random_effects,
             no_residual_noise,
             sde_step,
@@ -6583,6 +6596,7 @@ fn run(
             overwrite,
         } => {
             let follow_up_ends_at = follow_up_ends_at.map(types::SemanticId);
+            let frem_experiment = experiment.as_deref().map(frem_cli::experiment_named);
             // Issue #22: the process-noise grid is runtime policy, declared by the caller.
             let sde_grid = sde_step
                 .map(|step| model::process_noise::SdeGrid::new(step, sde_refinement.unwrap_or(0)))
@@ -6618,6 +6632,7 @@ fn run(
                 let (population, _) = ctx.under_entry_law(&plan, population, ctx.entry_law)?;
                 let _phase = ctx.progress.phase("simulation");
                 let config = engine::SimulationConfig {
+                    frem_experiment,
                     follow_up_ends_at,
                     grid_rows: Default::default(),
                     seed: seed.unwrap_or(20260901),
@@ -6763,6 +6778,7 @@ fn run(
                     }
                 };
                 let config = engine::SimulationConfig {
+                    frem_experiment,
                     follow_up_ends_at,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
@@ -6909,6 +6925,7 @@ fn run(
             let plan = ctx.compile_checked(&package, &population)?;
             let (population, _) =
                 ctx.under_entry_law(&plan, population, ctx.entry_law.or(fitted_law))?;
+            engine::frem::experiment_for(&plan, frem_experiment).map_err(anyhow::Error::msg)?;
             let _phase = ctx.progress.phase("simulation");
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
@@ -6947,6 +6964,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::OccasionUncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            frem_experiment,
                             follow_up_ends_at,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
@@ -7005,6 +7023,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::UncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            frem_experiment,
                             follow_up_ends_at,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
@@ -7114,6 +7133,7 @@ fn run(
                     None => (population.clone(), None, Default::default()),
                 };
                 let config = engine::SimulationConfig {
+                    frem_experiment,
                     follow_up_ends_at,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
@@ -7273,8 +7293,10 @@ fn run(
                 // stochastic simulation instead (`--replicates 2` or above, `--seed`, or
                 // `--with-variability`, any of which routes to `simulate_population_stochastic`),
                 // which already draws and reports a class per subject/replicate.
+                // The cells of a FREM model's categorical covariates are recorded, and the
+                // experiment says whether they are read.
                 anyhow::ensure!(
-                    plan.population_mixture.is_none(),
+                    plan.population_mixture.is_none() || frem_experiment.is_some(),
                     "simulate's zero-eta template prediction does not support a \
                      population_mixture model; use stochastic simulation (--replicates 2 or \
                      above, --seed, or --with-variability) instead, which draws and reports a \
@@ -7343,6 +7365,16 @@ fn run(
                                 generic_ode_solver,
                             )
                             .map_err(anyhow::Error::msg)?,
+                        );
+                    }
+                } else if let Some(experiment) = frem_experiment {
+                    for subject in &population.subjects {
+                        let (bound, eta) =
+                            engine::frem::effects_without_draws(&plan, subject, experiment)
+                                .map_err(anyhow::Error::msg)?;
+                        rows.extend(
+                            engine::simulate_subject(&bound, subject, &eta, generic_ode_solver)
+                                .map_err(anyhow::Error::msg)?,
                         );
                     }
                 } else {

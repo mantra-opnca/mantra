@@ -81,11 +81,16 @@ pub struct SimulationConfig {
     /// design's records after a drawn event are kept as excluded, with that reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow_up_ends_at: Option<SemanticId>,
+    /// How a FREM model's covariates are treated (issue #512): required of one, refused of any
+    /// other model, and never defaulted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem_experiment: Option<crate::frem::FremSimulationExperiment>,
 }
 
 impl Default for SimulationConfig {
     fn default() -> Self {
         Self {
+            frem_experiment: None,
             grid_rows: Default::default(),
             follow_up_ends_at: None,
             seed: 20260901,
@@ -217,6 +222,10 @@ pub struct SimulationReport {
     /// #293), by replicate and subject: the truth an analysis of the data is scored against.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub segmentations: Vec<crate::segmentation::SimulatedSegmentation>,
+    /// What a simulation of a FREM model drew beside the records, and the experiment it ran
+    /// (issue #512).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<Box<crate::frem::FremSimulation>>,
 }
 
 /// Samples $\eta \sim \mathcal{N}(0, \Omega)$ using the lower Cholesky factor $L$: $\eta = L z$.
@@ -515,32 +524,6 @@ as a value at its template time (issue #387)"
     }
 }
 
-/// One subject's records for one replicate at a random-effect vector a caller drew itself, with
-/// the replicate's residual noise: the FREM simulation's (issue #212), whose `eta` depends on the
-/// experiment it runs.
-pub(crate) fn simulate_subject_at_eta(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    replicate: usize,
-    config: &SimulationConfig,
-    eta: &[f64],
-) -> Result<Vec<SimulatedRecord>> {
-    crate::time_to_event::refuse(model, "a FREM simulation")?;
-    let predictions = predictions_with_grid(model, subject, eta, config)?;
-    add_residual_noise(
-        model,
-        subject,
-        replicate,
-        config,
-        predictions,
-        eta,
-        &[],
-        None,
-        ResidualStreams::PerSubject,
-        None,
-    )
-}
-
 /// Simulates a single subject for a single replicate under the specified simulation config.
 ///
 /// When `model` declares a `population_mixture` (issue #175), draws which class this
@@ -652,6 +635,16 @@ pub fn simulate_subject_stochastic_drawn(
     draws: Option<&crate::simulation_draws::DrawsRequest>,
 ) -> Result<Vec<SimulatedRecord>> {
     simulate_subject_stochastic_shared(model, subject, replicate, config, draws, None)
+        .map(|(records, _)| records)
+}
+
+/// One subject's records in one replicate, and for a FREM plan what was drawn beside them.
+type DrawnRecords = (Vec<SimulatedRecord>, Option<FremDrawn>);
+
+/// The covariates and the cell a FREM experiment drew for one subject in one replicate.
+struct FremDrawn {
+    covariates: Vec<crate::frem::SimulatedFremCovariate>,
+    cell: Option<crate::frem::SimulatedFremCell>,
 }
 
 fn simulate_subject_stochastic_shared(
@@ -661,7 +654,7 @@ fn simulate_subject_stochastic_shared(
     config: &SimulationConfig,
     draws: Option<&crate::simulation_draws::DrawsRequest>,
     shared: Option<SharedSubject<'_>>,
-) -> Result<Vec<SimulatedRecord>> {
+) -> Result<DrawnRecords> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::subject_unit::refuse(model, "simulate_subject_stochastic")?;
@@ -674,8 +667,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
                 .into(),
         ));
     }
-    // A FREM plan's simulation names its experiment (issue #212; `crate::frem::simulate_frem`).
-    crate::reject_frem_covariate_density(model, "simulate_subject_stochastic")?;
+    crate::frem::experiment_for(model, config.frem_experiment)?;
     // No `reject_residual_effect_bindings` call here (issue #81 axis 3 phase 3): the two guards
     // above already rule out an occasion- or group-bearing plan, so any binding a compiled plan
     // reaching this point declares must be `Subject`-level, which `add_residual_noise` (via
@@ -695,10 +687,33 @@ fn simulate_drawn_subject(
     draws: Option<&crate::simulation_draws::DrawsRequest>,
     shared: Option<SharedSubject<'_>>,
     draw: usize,
-) -> Result<Option<Vec<SimulatedRecord>>> {
+) -> Result<Option<DrawnRecords>> {
     let stream = |name| crate::time_to_event::origin_stream(name, draw);
+    // A FREM plan's effects, covariates and cell are one draw under its experiment (issue #212).
+    let frem_draw = config
+        .frem_experiment
+        .map(|experiment| {
+            crate::frem::draw_subject(
+                model,
+                subject,
+                replicate,
+                config.with_random_effects,
+                experiment,
+                &|name| {
+                    KeyedRng::new(
+                        config.seed,
+                        config.run_id.as_deref(),
+                        replicate,
+                        &subject.subject.0,
+                        &crate::time_to_event::origin_stream(name, draw),
+                    )
+                },
+            )
+        })
+        .transpose()?;
     let class_bound;
     let (model, mixture_class) = match &model.population_mixture {
+        _ if frem_draw.is_some() => (&frem_draw.as_ref().expect("checked").model, None),
         Some(mixture) => {
             let mut class_rng = KeyedRng::new(
                 config.seed,
@@ -721,7 +736,17 @@ fn simulate_drawn_subject(
     let measured = draws
         .is_some_and(|draws| draws.guard_reads == crate::simulation_draws::GuardReads::Measured);
     let eta = if let Some(eta) = supplied.and_then(|draws| draws.eta(model)) {
+        if frem_draw.is_some() {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: supplied random effects are the response effects alone, and a FREM \
+                 experiment draws them with the covariates or given them; supply residual draws \
+                 only",
+                subject.subject.0
+            )));
+        }
         eta
+    } else if let Some(drawn) = &frem_draw {
+        drawn.eta.clone()
     } else if config.with_random_effects && model.eta_dimension() > 0 {
         let mut eta_rng = KeyedRng::new(
             config.seed,
@@ -793,7 +818,13 @@ fn simulate_drawn_subject(
         },
         supplied,
     )
-    .map(Some)
+    .map(|records| {
+        let drawn = frem_draw.map(|drawn| FremDrawn {
+            covariates: drawn.covariates,
+            cell: drawn.cell,
+        });
+        Some((records, drawn))
+    })
 }
 
 /// Group-aware sibling of `simulate_subject_stochastic` (issue #81 axis 1, phase 4b-i): `group` is
@@ -1818,7 +1849,7 @@ fn simulate_population_stochastic_replicates_drawn(
     // `simulate_subject_stochastic_with_group` (via `add_residual_noise`) now apply it for real.
     // Only `Occasion`/`Period`-level bindings still reject explicitly.
     for model in replicate_models {
-        crate::reject_frem_covariate_density(model, "simulate_population_stochastic")?;
+        crate::frem::experiment_for(model, config.frem_experiment)?;
         crate::reject_occasion_level_random_effects(model, "simulate_population_stochastic")?;
         crate::reject_occasion_or_period_residual_effect_bindings(
             model,
@@ -1866,9 +1897,22 @@ fn simulate_population_stochastic_replicates_drawn(
         };
     let recorded: std::sync::Mutex<Vec<crate::model_events::SimulatedModelEvents>> =
         std::sync::Mutex::new(Vec::new());
-    // One plan for every replicate is what the replicates can share a subject's program of.
+    let frem_drawn: std::sync::Mutex<Vec<(usize, String, FremDrawn)>> =
+        std::sync::Mutex::new(Vec::new());
+    let keep = |replicate: usize, subject: &SubjectEvents, (records, drawn): DrawnRecords| {
+        if let Some(drawn) = drawn {
+            frem_drawn.lock().expect("a recording lock").push((
+                replicate,
+                subject.subject.0.clone(),
+                drawn,
+            ));
+        }
+        records
+    };
+    // One plan for every replicate is what the replicates can share a subject's program of. A FREM
+    // plan is bound to each subject's covariates or cell, so it has none to share.
     let shared = match replicate_models {
-        [model] if replicates.len() > 1 => {
+        [model] if replicates.len() > 1 && model.frem().is_none() => {
             SharedPredictions::new(model, ordered_subjects.len(), config)
         }
         _ => None,
@@ -1882,7 +1926,8 @@ fn simulate_population_stochastic_replicates_drawn(
          replicate: usize,
          draws: Option<&crate::simulation_draws::DrawsRequest>| {
             let (records, captured) = crate::model_events::capturing(|| {
-                simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
+                simulate_subject_stochastic_shared(model, subject, replicate, config, draws, None)
+                    .map(|drawn| keep(replicate, subject, drawn))
             });
             if let Some((events, guards)) = captured {
                 recorded.lock().expect("a recording lock").push(
@@ -1920,6 +1965,7 @@ fn simulate_population_stochastic_replicates_drawn(
                     subject,
                 });
                 simulate_subject_stochastic_shared(model, subject, replicate, config, draws, shared)
+                    .map(|drawn| keep(replicate, subject, drawn))
             } else if draws.is_some() {
                 Err(MantraError::Unsupported(
                     "measured guard reads and supplied draws are defined for single-level plans \
@@ -2021,8 +2067,11 @@ fn simulate_population_stochastic_replicates_drawn(
     } else {
         let named = |(replicate, _, subject): &(usize, usize, &SubjectEvents), err| {
             MantraError::Numerical(format!(
-                "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
-                replicate, subject.subject.0, err
+                "replicate {} subject {} failed {}simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
+                replicate,
+                subject.subject.0,
+                if config.frem_experiment.is_some() { "FREM " } else { "" },
+                err
             ))
         };
         let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
@@ -2089,6 +2138,21 @@ fn simulate_population_stochastic_replicates_drawn(
             recorded
         },
         segmentations: Vec::new(),
+        frem: config.frem_experiment.map(|experiment| {
+            let mut drawn = frem_drawn.into_inner().expect("a recording lock");
+            drawn.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+            let (mut covariates, mut cells) = (Vec::new(), Vec::new());
+            for (_, _, subject) in drawn {
+                covariates.extend(subject.covariates);
+                cells.extend(subject.cell);
+            }
+            Box::new(crate::frem::FremSimulation {
+                experiment,
+                experiment_description: experiment.description().into(),
+                covariates,
+                cells,
+            })
+        }),
     })
 }
 
@@ -2388,6 +2452,7 @@ fn simulate_occasion_population(
         .unwrap_or_else(mantra_exec::current_threads);
 
     Ok(SimulationReport {
+        frem: None,
         schema_version: SIMULATION_REPORT_SCHEMA.into(),
         model_id: model_for(0).model.id.clone(),
         model_hash: model_hash.into(),
@@ -3016,6 +3081,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 7,
@@ -3048,6 +3114,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 123,
@@ -3109,6 +3176,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 999,
@@ -3155,6 +3223,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 777,
@@ -3188,6 +3257,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 555,
@@ -3231,6 +3301,7 @@ mod tests {
             .unwrap();
 
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 111,
@@ -3296,6 +3367,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 1,
@@ -3327,6 +3399,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 304,
@@ -3496,6 +3569,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
@@ -3589,6 +3663,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
@@ -3661,6 +3736,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,

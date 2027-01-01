@@ -145,13 +145,10 @@ fn construct_fit_report_and_simulate_run_end_to_end() {
 #[test]
 fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
     let refused: Vec<Vec<&str>> = vec![
-        vec!["simulate", FREM, EVENTS],
         vec!["geometry", FREM, EVENTS],
         vec!["laplace-adequacy", FREM, EVENTS],
         vec!["decode", FREM, EVENTS],
         vec!["inspect-occasions", FREM, EVENTS],
-        vec!["metrics", FREM, EVENTS, REPORT_REQUEST],
-        vec!["outputs", FREM, EVENTS, REPORT_REQUEST],
         vec!["design", FREM, EVENTS, REPORT_REQUEST],
         vec!["design-sampling", FREM, EVENTS, REPORT_REQUEST],
         vec!["explore-sensitivity", FREM, EVENTS, REPORT_REQUEST],
@@ -197,6 +194,92 @@ fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
     ]));
     let evaluation = json(&run(&["evaluate-population", FREM, EVENTS]));
     assert_eq!(evaluation["frem"]["objective"], "joint_observed_data");
+}
+
+/// Issue #512: `simulate` draws what `frem simulate` draws under the experiment named, and asks for
+/// the name; its one curve without draws is the prediction at the effects' conditional mean.
+#[test]
+fn simulate_runs_the_experiment_named() {
+    let refused = run(&["simulate", FREM, EVENTS]);
+    assert!(
+        stderr(&refused).contains("name the experiment"),
+        "{}",
+        stderr(&refused)
+    );
+    let ordinary = "fixtures/one_compartment_oral.model.json";
+    let refused = run(&[
+        "simulate",
+        ordinary,
+        "fixtures/one_compartment_oral.events.json",
+        "--experiment",
+        "joint",
+    ]);
+    assert!(
+        stderr(&refused).contains("this model has none"),
+        "{}",
+        stderr(&refused)
+    );
+
+    for (model, events) in [(FREM, EVENTS), (CATEGORICAL, CATEGORICAL_EVENTS)] {
+        for experiment in ["joint", "conditional"] {
+            let named = [
+                "--experiment",
+                experiment,
+                "--replicates",
+                "5",
+                "--seed",
+                "4",
+            ];
+            let whole = json(&run(
+                &[&["frem", "simulate", model, events], &named[..]].concat()
+            ));
+            let simulated = json(&run(&[&["simulate", model, events], &named[..]].concat()));
+            assert_eq!(simulated["records"], whole["simulation"]["records"]);
+            assert_eq!(simulated["frem"]["covariates"], whole["covariates"]);
+            assert_eq!(simulated["frem"]["cells"], whole["cells"]);
+            assert_eq!(simulated["frem"]["experiment"], whole["experiment"]);
+        }
+    }
+
+    let at = |experiment: &str| {
+        json(&run(&[
+            "simulate",
+            FREM,
+            EVENTS,
+            "--experiment",
+            experiment,
+        ]))
+        .as_array()
+        .unwrap()
+        .clone()
+    };
+    let drawn = json(&run(&[
+        "simulate",
+        FREM,
+        EVENTS,
+        "--experiment",
+        "conditional",
+        "--replicates",
+        "2",
+        "--no-random-effects",
+        "--no-residual-noise",
+    ]));
+    let conditional = at("conditional");
+    assert!(!conditional.is_empty());
+    for row in &conditional {
+        let of = drawn["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["subject"] == row["subject"] && r["source_row"] == row["source_row"])
+            .unwrap();
+        let (one, other) = (
+            row["prediction"].as_f64().unwrap(),
+            of["prediction"].as_f64().unwrap(),
+        );
+        assert!((one - other).abs() <= 1e-12 * other.abs(), "{one} {other}");
+    }
+    assert_ne!(conditional, at("joint"));
 }
 
 /// Issue #512: a surface of a FREM model's objective is the joint one, and the metric it does not have
@@ -291,8 +374,8 @@ const CATEGORICAL_EVENTS: &str = "fixtures/frem/one_compartment_oral_frem_catego
 /// through the same refusals.
 #[test]
 fn a_categorical_frem_model_runs_where_a_frem_model_does() {
-    let refused = run(&["simulate", CATEGORICAL, CATEGORICAL_EVENTS]);
-    assert!(!refused.status.success(), "simulate ran on a FREM model");
+    let refused = run(&["geometry", CATEGORICAL, CATEGORICAL_EVENTS]);
+    assert!(!refused.status.success(), "geometry ran on a FREM model");
     assert!(
         stderr(&refused).contains("does not support a FREM model"),
         "{}",

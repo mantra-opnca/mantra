@@ -482,6 +482,7 @@ fn opnca_s_metrics_join_mantra_s_in_one_check() {
         }
     }
     let simulation = SimulationReport {
+        frem: None,
         schema_version: "mantra.simulation-report/v1alpha1".into(),
         model_id: SemanticId("m".into()),
         model_hash: "sha256:m".into(),

@@ -371,6 +371,7 @@ fn a_processed_value_agrees_with_the_metrics_report_over_the_same_window() {
         .map(|(_, metric, _)| serde_json::from_value(metric.clone()).unwrap())
         .collect();
     let request = DerivedMetricRequest {
+        frem_experiment: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
             endpoint: mantra_types::SemanticId("CONC".into()),

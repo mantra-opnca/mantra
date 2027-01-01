@@ -116,6 +116,7 @@ fn metric_groups(request: &MieBeRequest) -> Vec<MetricGroup> {
         .into_iter()
         .map(|(trajectory, metrics)| MetricGroup {
             request: DerivedMetricRequest {
+                frem_experiment: None,
                 schema_version:
                     mantra_engine::derived_metrics::request::DERIVED_METRIC_REQUEST_SCHEMA.into(),
                 target: EndpointTarget {

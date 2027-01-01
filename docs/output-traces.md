@@ -76,7 +76,8 @@ effects in force change, and each piece is read under its own. The model carries
 unit is inferred for the result.
 
 A `population_mixture` model is refused by name (issue #512): a subject has a curve in each class and
-none of its own.
+none of its own. A FREM model's cells are recorded, so each subject is read in its own; a subject with
+a category missing is refused by name.
 
 Units follow the source: a residual SD carries the endpoint's unit and a variance its square, a
 residual parameter its declared unit (squared for `variance`), and a covariance cell none.

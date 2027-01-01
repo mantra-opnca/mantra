@@ -5124,6 +5124,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,
@@ -5284,6 +5285,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,
@@ -5480,6 +5482,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,
@@ -5666,6 +5669,7 @@ mod tests {
         };
         let run_id = "calibration-ladder-tier2".to_string();
         let sim_config = SimulationConfig {
+            frem_experiment: None,
             follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 20260910,

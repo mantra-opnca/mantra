@@ -297,6 +297,17 @@ unchanged. Refused, with the reason:
   times, not records;
 - `integral_to_infinity` where another occasion or dose starts after the window.
 
+## FREM models (#512)
+
+A FREM model's covariates are random variables, so a drawn subject answers one of two questions, and
+the request's `frem_experiment` says which: `joint` draws the effects and the covariates together and
+does not read the recorded ones; `conditional_on_recorded_covariates` draws the effects given them.
+It is required where subjects are drawn (`population`, `parameter_uncertainty`) and refused
+everywhere else. Each result's `frem` holds the covariates drawn and the subject's cell.
+
+`typical` is every effect at zero, and `individual` the effects given. Both read a subject in the cell
+its recorded categories give; a subject with a category missing is refused by name.
+
 ## Metrics at a supplied latent vector (#237)
 
 `derived_metrics::evaluate_subject_metrics(model, subject, latent, request, policy)` is the

@@ -222,7 +222,8 @@ pub fn individual_effects_from_evaluation(
         .ok_or_else(|| {
             MantraError::Validation(format!("the {artifact_kind} has no subject {subject}"))
         })?;
-    if entry.mixture.is_some() {
+    // A FREM model's cells are recorded, and the metric reads the subject in its own (issue #512).
+    if entry.mixture.is_some() && model.frem().is_none() {
         return Err(MantraError::Unsupported(
             "a population-mixture subject's mode is a class's; derived metrics take one latent \
              vector"

@@ -43,8 +43,8 @@ pub fn observed_records(
 ) -> Result<Vec<CheckRecord>, String> {
     if plan.frem().is_some() {
         return Err(
-            "a predictive check of a FREM model reads a FREM simulation (`mantra frem simulate`), \
-             which says whether its replicates drew the covariates with the effects (`joint`) or \
+            "a predictive check of a FREM model reads a FREM simulation (`mantra frem simulate`, or \
+             `mantra simulate --experiment`), which says whether its replicates drew the covariates with the effects (`joint`) or \
              conditioned on the recorded ones (`conditional`); a plain simulation does not \
              (docs/vpc.md, \"FREM models\")"
                 .into(),

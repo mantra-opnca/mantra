@@ -163,6 +163,7 @@ fn simulation(replicates: usize, absent: &[(&str, usize)]) -> SimulationReport {
         }
     }
     SimulationReport {
+        frem: None,
         schema_version: "mantra.simulation-report/v1alpha1".into(),
         model_id: SemanticId("nca".into()),
         model_hash: "sha256:model".into(),

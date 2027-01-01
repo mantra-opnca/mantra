@@ -1,9 +1,10 @@
 //! Request validation and the population-level driver for derived metrics (issue #64).
 
 use crate::derived_metrics::report::{
-    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricProvenance,
-    MetricResult, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
-    RealisationResult, RngProvenance, SeriesProvenance, DERIVED_METRIC_REPORT_SCHEMA,
+    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, FremRealisation,
+    FremRealisationCovariate, MetricProvenance, MetricResult, MetricStatus,
+    ParameterUncertaintyProvenance, PopulationSummary, RealisationResult, RngProvenance,
+    SeriesProvenance, DERIVED_METRIC_REPORT_SCHEMA,
 };
 use crate::derived_metrics::request::{
     DerivedMetricRequest, Detection, IndividualEffectSource, MetricKind, MetricSpec, MetricTarget,
@@ -1377,6 +1378,7 @@ fn evaluate_subject(
         noise_draw: None,
         metrics,
         steady_state,
+        frem: None,
     })
 }
 
@@ -1595,7 +1597,10 @@ fn drawn_latent(
 }
 
 /// The streams [`drawn_latent`] reads beside the subject's own, as the report names them.
-fn level_purposes(model: &ExecutableModelPlan) -> Vec<String> {
+fn level_purposes(
+    model: &ExecutableModelPlan,
+    experiment: Option<crate::frem::FremSimulationExperiment>,
+) -> Vec<String> {
     let mut purposes = Vec::new();
     let mut add = |present: bool, purpose: &str| {
         if present {
@@ -1615,6 +1620,17 @@ fn level_purposes(model: &ExecutableModelPlan) -> Vec<String> {
     add(
         !model.group_chain.is_empty(),
         "group_random_effects[/<tier>], keyed by the group's label",
+    );
+    let frem = experiment.and(model.frem());
+    let joint = experiment == Some(crate::frem::FremSimulationExperiment::Joint);
+    add(frem.is_some() && joint, "frem_covariates");
+    add(
+        frem.is_some_and(|block| block.categories.is_some()),
+        "frem_cell",
+    );
+    add(
+        frem.is_some_and(|block| block.covariates.iter().any(|c| c.ordinal.is_some())) && !joint,
+        "frem_latents",
     );
     purposes
 }
@@ -1891,6 +1907,19 @@ fn run(
         } => (Some(*variability_draws), *seed, Some(quantiles), true),
         _ => (None, None, None, false),
     };
+    // A FREM model's subjects are drawn under a named experiment; where none is drawn there is
+    // nothing for one to name.
+    let experiment = if variability_draws.is_some() {
+        crate::frem::experiment_for(first_model, request.frem_experiment)?
+    } else if request.frem_experiment.is_some() {
+        return Err(MantraError::Validation(
+            "frem_experiment names how `population` and `parameter_uncertainty` draw a FREM \
+             model's subjects; `typical` and `individual` draw none"
+                .into(),
+        ));
+    } else {
+        None
+    };
     let default_quantiles = Vec::new();
     let probabilities = probabilities.or(observed.map(|_| &default_quantiles));
     let probabilities: Option<Vec<f64>> = probabilities.map(|requested| {
@@ -1936,8 +1965,38 @@ fn run(
         })?;
         let subject = &population.subjects[task.subject];
         let scenario = scenario_of(model, subject);
+        let drawn = experiment
+            .zip(task.variability_draw)
+            .map(|(experiment, index)| {
+                crate::frem::draw_subject(model, subject, index, true, experiment, &|name| {
+                    let level = match name {
+                        "random_effects" => String::new(),
+                        other => format!(":{other}"),
+                    };
+                    KeyedRng::new(
+                        seed.expect("validated: a stochastic layer carries a seed"),
+                        None,
+                        task.parameter_draw.unwrap_or(0),
+                        &subject.subject.0,
+                        &format!("{VARIABILITY_PURPOSE}:{index}{level}"),
+                    )
+                })
+            })
+            .transpose()?;
+        let cell;
+        let model = match &drawn {
+            Some(drawn) => &drawn.model,
+            None => {
+                cell = crate::frem::recorded_cell(model, subject)?;
+                &*cell
+            }
+        };
         let latent = match (&fixed, task.variability_draw) {
             (Some(latent), _) => latent.clone(),
+            (None, Some(_)) if drawn.is_some() => SubjectLatent {
+                eta: drawn.as_ref().expect("checked").eta.clone(),
+                ..SubjectLatent::default()
+            },
             (None, Some(index)) => drawn_latent(model, &scenario, &membership, &|key, level| {
                 KeyedRng::new(
                     seed.expect("validated: a stochastic layer carries a seed"),
@@ -1976,6 +2035,21 @@ fn run(
         result.parameter_draw = task.parameter_draw;
         result.variability_draw = task.variability_draw;
         result.noise_draw = task.noise_draw;
+        result.frem = drawn.map(|drawn| {
+            Box::new(FremRealisation {
+                covariates: drawn
+                    .covariates
+                    .into_iter()
+                    .map(|covariate| FremRealisationCovariate {
+                        covariate: covariate.covariate,
+                        value: covariate.value,
+                        unit: covariate.unit,
+                        level: covariate.level,
+                    })
+                    .collect(),
+                cell: drawn.cell.map(|cell| cell.levels).unwrap_or_default(),
+            })
+        });
         Ok(result)
     };
     // Issue #76: an aggregate count of the draw x subject tasks done.
@@ -2050,7 +2124,7 @@ fn run(
                 algorithm: "ChaCha8".into(),
                 variability_purpose: format!("{VARIABILITY_PURPOSE}:<variability_draw>"),
                 level_purposes: if variability_draws.is_some() {
-                    level_purposes(first_model)
+                    level_purposes(first_model, experiment)
                 } else {
                     Vec::new()
                 },
@@ -2154,6 +2228,7 @@ pub(crate) fn endpoint_window_integral_at(
         numerics: NumericsPolicy::default(),
         summary: None,
         regimen: None,
+        frem_experiment: None,
     };
     validate_model_events(model, &request)?;
     let mut results = evaluate_scenario(

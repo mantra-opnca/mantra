@@ -64,6 +64,11 @@ pub struct DerivedMetricRequest {
     /// now; rejected as `MantraError::Unsupported` at compute time until Stage 3 lands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regimen: Option<PeriodicRegimen>,
+    /// How a FREM model's covariates are treated where subjects are drawn (issue #512): required
+    /// of one by `population` and `parameter_uncertainty`, refused everywhere else, and never
+    /// defaulted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem_experiment: Option<crate::frem::FremSimulationExperiment>,
 }
 
 /// A declared compiled endpoint id, generic across PK and PD: a PD response must be declared as

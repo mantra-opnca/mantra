@@ -57,6 +57,7 @@ fn set_scale(target: &mut mantra_engine::derived_metrics::MetricTarget, scale: S
 
 fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
     DerivedMetricRequest {
+        frem_experiment: None,
         series: Vec::new(),
         summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
@@ -927,6 +928,7 @@ fn iv_dose(offset: f64, amount: f64) -> RegimenAction {
 
 fn steady_request(burn_in: BurnInPolicy, tau: f64, endpoint: &str) -> DerivedMetricRequest {
     DerivedMetricRequest {
+        frem_experiment: None,
         series: Vec::new(),
         summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),

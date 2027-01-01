@@ -550,6 +550,9 @@ fn sensitivity_rows(
     if specs.is_empty() {
         return Ok(Vec::new());
     }
+    // The cell of a FREM model's categorical covariates is the recorded one (issue #512).
+    let cell = crate::frem::recorded_cell(plan, subject)?;
+    let plan = cell.as_ref();
     let supplied = supplied_for(plan, request, inputs, &subject.subject.0)?;
     let (stream, probe_ids, positions) = build_stream(subject, specs, endpoint_ids);
     // The structure that owns the model's latents answers every probe, as in `evaluate_subject`;
@@ -1929,6 +1932,9 @@ fn evaluate_subject(
     if specs.is_empty() {
         return Ok(Vec::new());
     }
+    // The cell of a FREM model's categorical covariates is the recorded one (issue #512).
+    let cell = crate::frem::recorded_cell(plan, subject)?;
+    let plan = cell.as_ref();
     let supplied = supplied_for(plan, request, inputs, &subject.subject.0)?;
     let eta = supplied.eta.clone();
     let endpoint_ids: Vec<SemanticId> = resolved

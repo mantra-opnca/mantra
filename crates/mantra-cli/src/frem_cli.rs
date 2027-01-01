@@ -122,6 +122,14 @@ pub enum FremCommand {
     },
 }
 
+/// The experiment an `--experiment` value names; clap has held it to the two.
+pub(crate) fn experiment_named(name: &str) -> engine::frem::FremSimulationExperiment {
+    match name {
+        "joint" => engine::frem::FremSimulationExperiment::Joint,
+        _ => engine::frem::FremSimulationExperiment::ConditionalOnRecordedCovariates,
+    }
+}
+
 impl FremCommand {
     pub fn name(&self) -> &'static str {
         match self {
@@ -326,10 +334,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
                 None => package,
             };
             let plan = ctx.compile_checked(&package, &population)?;
-            let experiment = match experiment.as_str() {
-                "joint" => engine::frem::FremSimulationExperiment::Joint,
-                _ => engine::frem::FremSimulationExperiment::ConditionalOnRecordedCovariates,
-            };
+            let experiment = experiment_named(&experiment);
             let config = engine::SimulationConfig {
                 seed: seed.unwrap_or(20260901),
                 replicates,

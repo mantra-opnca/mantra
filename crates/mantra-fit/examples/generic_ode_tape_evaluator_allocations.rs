@@ -91,6 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // observation values are simulated-observation placeholders, not real data.
     let run_id = "generic-ode-tape-evaluator-allocations".to_string();
     let sim_config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: SEED,

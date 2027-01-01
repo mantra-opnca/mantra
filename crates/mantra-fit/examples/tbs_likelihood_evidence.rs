@@ -385,6 +385,7 @@ fn simulate_tbs_population(
     }
     let template = compile_events(&records).unwrap();
     let config = SimulationConfig {
+        frem_experiment: None,
         follow_up_ends_at: None,
         seed,
         replicates: 1,

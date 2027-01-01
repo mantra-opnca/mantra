@@ -1147,6 +1147,11 @@ only itself out of `mantra.diagnostics-report/v1alpha2`.
 - **Modes of nested group tiers**: `evaluate-population` writes each outermost group's modes with
   `nested_groups`, every group inside it once, and each member's own groups
   (`group_occasion_population.rs`, `GroupModes::group_effects_of` the one reader).
+- **FREM models drawn by name** (`docs/frem.md`): `simulate --experiment` and a metric request's
+  `frem_experiment` are required of a FREM model and refused of any other, never defaulted
+  (`mantra-engine`'s `frem::experiment_for`). One draw serves `simulate`, `frem simulate` and
+  `metrics` (`frem::draw_subject`); a read at given effects is in the subject's recorded cell
+  (`frem::recorded_cell`).
 - **Derived metrics at every level** (`docs/derived-metrics.md`): occasion, period, lumped and group
   effects, `typical` with each at zero, drawn on keyed streams (a group's by its label, so its
   members share it), given, or read from an evaluation or an occasion fit. One scenario keeps the

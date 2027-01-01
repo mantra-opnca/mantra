@@ -766,6 +766,7 @@ pub fn simulate_population(
         .num_threads
         .unwrap_or_else(mantra_exec::current_threads);
     Ok(SimulationReport {
+        frem: None,
         schema_version: SIMULATION_REPORT_SCHEMA.into(),
         model_id: model.model.id.clone(),
         model_hash: model_hash.into(),
