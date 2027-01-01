@@ -101,6 +101,12 @@ impl Module {
         }
         let table = sandbox.global("module")?;
         if !matches!(table, Lua::Table(_)) {
+            if matches!(sandbox.global("extension")?, Lua::Table(_)) {
+                return Err(format!(
+                    "{file} is a language extension and no package macro: list it under \
+                     `extensions`, and name it in a document's `Use DSL extension` row"
+                ));
+            }
             return Err(format!(
                 "{file} declares no `module` table (its id, version and arguments)"
             ));
@@ -190,6 +196,11 @@ impl Module {
         let answer = self.sandbox.call("expand", (context, arguments))?;
         Sandbox::json_of(&answer, "expand")
     }
+}
+
+/// What a module's text says of itself.
+pub fn declaration(text: &str, file: &str) -> Result<ModuleDeclaration, String> {
+    Module::load(text, file).map(|module| module.declaration)
 }
 
 impl ArgumentSpec {

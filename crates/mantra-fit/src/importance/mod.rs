@@ -186,7 +186,7 @@ impl ImportanceSamplingPolicy {
         }
     }
 
-    pub(crate) fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         self.settings().validate()?;
         if self.population_updates != 0 {
             return Err(MantraError::Unsupported(format!(

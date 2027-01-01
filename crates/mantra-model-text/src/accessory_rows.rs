@@ -54,8 +54,83 @@ const PRIOR: Lines = &[
         r#"{"distribution": "inverse_wishart"}"#,
     ),
     ("Distribution = flat", r#"{"distribution": "flat"}"#),
+    (
+        "Distribution = Dirichlet",
+        r#"{"distribution": "dirichlet"}"#,
+    ),
+    (
+        "Distribution = ordered normal",
+        r#"{"distribution": "ordered_normal"}"#,
+    ),
+    (
+        "Distribution = latent loadings",
+        r#"{"distribution": "latent_loadings"}"#,
+    ),
+    (
+        "Distribution = network roughness",
+        r#"{"distribution": "network_roughness"}"#,
+    ),
+    (
+        "Distribution = regularized horseshoe",
+        r#"{"distribution": "regularized_horseshoe"}"#,
+    ),
+    (
+        "Distribution = Bayesian group LASSO",
+        r#"{"distribution": "bayesian_group_lasso"}"#,
+    ),
+    ("Concentration = {c:amounts}", r#"{"concentration": "{c}"}"#),
+    ("Network = {id:name}", r#"{"network": "{id}"}"#),
+    ("Output = {id:name}", r#"{"output": "{id}"}"#),
+    (
+        "Line = {input:name} from {from:number} to {to:number}, {n:integer} points, at {at:amounts}",
+        r#"{"lines": [{"input": "{input}", "from": "{from}", "to": "{to}", "points": "{n}", "at": "{at}"}]}"#,
+    ),
+    (
+        "Line = {input:name} from {from:number} to {to:number}, {n:integer} points",
+        r#"{"lines": [{"input": "{input}", "from": "{from}", "to": "{to}", "points": "{n}"}]}"#,
+    ),
+    ("Tau = {x:number}", r#"{"tau": "{x}"}"#),
+    ("Weight SD = {x:number}", r#"{"weight_sd": "{x}"}"#),
+    (
+        "Group {id:name} weight = {w:number}",
+        r#"{"groups": [{"id*": "{id}", "weight": "{w}"}]}"#,
+    ),
+    (
+        "Group {id:name} = {ids:names}",
+        r#"{"groups": [{"id*": "{id}", "parameters": "{ids}"}]}"#,
+    ),
+    ("Units = {u:amounts}", r#"{"units": "{u}"}"#),
+    (
+        "Global = {law:phrase/ScaleDistribution}",
+        r#"{"global": "{law}"}"#,
+    ),
+    (
+        "Local = {law:phrase/ScaleDistribution}",
+        r#"{"local": "{law}"}"#,
+    ),
+    (
+        "Slab = Student t, degrees of freedom {n:number}, scale {s:number}",
+        r#"{"slab": {"kind": "student_t", "df": "{n}", "scale": "{s}"}}"#,
+    ),
+    (
+        "Slab = fixed {s:number}",
+        r#"{"slab": {"kind": "fixed", "scale": "{s}"}}"#,
+    ),
+    (
+        "Rate squared = gamma, shape {a:number}, rate {r:number}",
+        r#"{"rate": {"kind": "gamma", "shape": "{a}", "rate": "{r}"}}"#,
+    ),
+    (
+        "Rate = fixed {x:number}",
+        r#"{"rate": {"kind": "fixed", "lambda": "{x}"}}"#,
+    ),
+    (
+        "Rate = {law:phrase/ScaleDistribution}",
+        r#"{"rate": {"kind": "prior", "distribution": "{law}"}}"#,
+    ),
     ("Mean = {x:numbers}", r#"{"mean": "{x}"}"#),
     ("SD = {x:number}", r#"{"sd": "{x}"}"#),
+    ("SD = {x:numbers}", r#"{"sd": "{x}"}"#),
     ("Variance = {x:number}", r#"{"variance": "{x}"}"#),
     ("Precision = {x:number}", r#"{"precision": "{x}"}"#),
     ("Precision = {m:matrix}", r#"{"precision": "{m}"}"#),
@@ -135,7 +210,18 @@ const NETWORK: Lines = &[
     ),
 ];
 
-const EXPAND: Lines = &[("Source = {path:text}", r#"{"source": "{path}"}"#)];
+const EXPAND: Lines = &[
+    ("Source = {path:text}", r#"{"source": "{path}"}"#),
+    ("Base = {id:model}", r#"{"base": "{id}"}"#),
+    (
+        "Call {module:name} as {id:name} | Changes = {ids:names}",
+        r#"{"calls": [{"namespace*": "{id}", "changes": "{ids}"}]}"#,
+    ),
+    (
+        "Call {module:name} as {id:name} | {argument:name} = {v:argument}",
+        r#"{"calls": [{"namespace*": "{id}", "arguments": {"{argument}": "{v}"}}]}"#,
+    ),
+];
 
 /// The rows of a FREM construction after those of its continuous covariates ([`covariates`]).
 const FREM: Lines = &[

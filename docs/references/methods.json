@@ -6919,6 +6919,18 @@
       "reason": "translates a package into a model document"
     },
     {
+      "command": "dsl expand",
+      "reason": "translates a package into a model document"
+    },
+    {
+      "command": "dsl lock",
+      "reason": "translates a package into a model document"
+    },
+    {
+      "command": "dsl extensions",
+      "reason": "translates a package into a model document"
+    },
+    {
       "command": "dsl reference",
       "reason": "prints the model language's reference page"
     },

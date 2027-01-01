@@ -72,6 +72,10 @@ crates/
                        `Host`). `assemble/composition.rs` reads a `Composition` document and
                        `composition.rs` puts its models together through `mantra-model`'s `flatten`, each
                        read by the `Host`; `mantra-cli`'s `dsl_compose.rs` exports one with its models.
+                       `extension.rs` (docs/model-text-extensions.md) is a heading a Lua module adds: its
+                       registration, the rows a call stands for, and the map from each generated row back
+                       to the cell it came from; the modules, `mantra.lua` and `mantra.lock` are
+                       `mantra-cli`'s `dsl_extensions.rs`, with the three bundled modules beside it.
                        Depends on `mantra-authoring`, `mantra-model` and `mantra-types` alone;
                        the host is `mantra-cli`'s `dsl_build.rs`, which also writes a build's
                        directory and `manifest.json`. `dsl_fit.rs` is `mantra dsl fit`: the build,
@@ -331,7 +335,7 @@ crates/
                        Docker over ssh on demand, `just on-demand remote-slurm`)
   mantra-lua           the one Lua 5.4 sandbox (#19, #189): `Sandbox` (no io/os/load/require, a memory limit, an
                        instruction budget a call that `pcall` cannot catch), `Determinism::Ordered` (sorted
-                       `pairs`, no chance) and the JSON crossing (`lua_of`, `json_of`). Only `mantra-sites`,
+                       `pairs`, no chance, no address written) and the JSON crossing (`lua_of`, `json_of`). Only `mantra-sites`,
                        `mantra-macros` and the CLI may reach it (a CLI test holds the dependency tree)
   mantra-macros        model macros (#19, docs/model-macros.md, `mantra model expand`, `--model-source`): the source
                        document and its pinned files (`source.rs`), a module's declaration and typed arguments

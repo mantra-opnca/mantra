@@ -184,7 +184,11 @@ fn begins_row(text: &str) -> bool {
 
 /// A row with no `=`: `State A, B`, `Dose into A`, `Connect A.X -> B.Y`, and a sub-heading.
 pub fn is_keyword_row(text: &str) -> bool {
-    is_state_row(text) || is_dose_row(text) || is_connect_row(text) || is_group_row(text)
+    is_state_row(text)
+        || is_dose_row(text)
+        || is_connect_row(text)
+        || is_use_row(text)
+        || is_group_row(text)
 }
 
 /// The sub-headings of a section, each with whether names follow it.
@@ -195,6 +199,7 @@ const GROUPS: &[(&str, bool)] = &[
     ("correlation", true),
     ("emissions", false),
     ("regimen", false),
+    ("call", true),
 ];
 
 /// A sub-heading: the rows under it, up to the next one or the next heading, are read together.
@@ -269,6 +274,59 @@ pub fn is_dose_row(text: &str) -> bool {
 
 pub fn is_connect_row(text: &str) -> bool {
     begins_with(text, &["connect"])
+}
+
+/// `Use DSL extension lab.transit`, which names syntax the document is written with.
+pub fn is_use_row(text: &str) -> bool {
+    begins_with(text, &["use", "dsl", "extension"])
+}
+
+/// `range` cut at its commas outside brackets and strings.
+pub(crate) fn commas(text: &str, range: Range) -> Vec<Range> {
+    let mut out = Vec::new();
+    let mut start = range.start;
+    for (at, _) in crate::forms::top_level(text, range) {
+        if text[at..].starts_with(',') {
+            out.push(trim(text, Range::new(start, at)));
+            start = at + 1;
+        }
+    }
+    out.push(trim(text, Range::new(start, range.end)));
+    out
+}
+
+impl Document {
+    /// Its items as part of a longer text, `by` bytes further on.
+    pub(crate) fn shifted(self, by: usize) -> impl Iterator<Item = Item> {
+        let at = move |r: Range| Range::new(r.start + by, r.end + by);
+        let problem = move |p: Option<Problem>| {
+            p.map(|p| Problem {
+                range: at(p.range),
+                replacement: p.replacement.map(|(r, text)| (at(r), text)),
+                ..p
+            })
+        };
+        self.items.into_iter().map(move |item| match item {
+            Item::Blank => Item::Blank,
+            Item::Comment(range) => Item::Comment(at(range)),
+            Item::Heading(line) => Item::Heading(HeadingLine {
+                heading: line.heading,
+                range: at(line.range),
+                id: line.id.map(at),
+                from: line.from.map(at),
+                comment: line.comment.map(at),
+                problem: problem(line.problem),
+            }),
+            Item::Row(row) => Item::Row(Row {
+                range: at(row.range),
+                key: at(row.key),
+                value: row.value.map(at),
+                comment: row.comment.map(at),
+                inner_comment: row.inner_comment,
+                problem: problem(row.problem),
+            }),
+        })
+    }
 }
 
 /// The pieces of `range` between spaces, a quoted string being one piece.

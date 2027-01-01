@@ -4,6 +4,7 @@
 use mantra_authoring::grammar_text;
 
 use crate::diagnostic::CODES;
+use crate::extension::Extension;
 use crate::forms::{shown, Form, Piece};
 use crate::kinds::Kind;
 use crate::settings::{NOT_SETTINGS, SETTINGS};
@@ -22,6 +23,10 @@ const PHRASES: &[(&str, &str)] = &[
     ("ModelEventAction", "`ACTION`, what a model event does"),
     ("Law", "A likelihood in one phrase, `Likelihood = ...`"),
     ("Emission", "`LAW`, the law of a hidden state"),
+    (
+        "ScaleDistribution",
+        "`SCALE LAW`, the law of a shrinkage prior's scale",
+    ),
 ];
 
 const INTRODUCTION: &str = "\
@@ -36,8 +41,8 @@ mantra dsl reference > docs/model-text-reference.md
 
 Capitals stand for what you write: `NAME` or `A, B` for names, `N` for a number, `EXPRESSION` for any
 expression, `LOGIT` for a number, a residual parameter or an expression, `[UNIT]` for a unit in its
-brackets. Words between slashes are alternatives. `ANCHOR`, `ACTION` and `LAW` are phrases with their
-own lists at the end, and `VALUE` is a value written as `mantra model` writes it, `tag(field = value)`.
+brackets. Words between slashes are alternatives. `ANCHOR`, `ACTION`, `LAW` and `SCALE LAW` are
+phrases with their own lists at the end, and `VALUE` is a value written as `mantra model` writes it, `tag(field = value)`.
 A word listed here is one the grammar has; the compiler may still refuse it, and says why.
 
 A section also takes every field of its grammar definition by the field's name in words. Those are not
@@ -142,6 +147,46 @@ pub fn reference() -> String {
     );
     for (code, meaning) in CODES {
         out.push_str(&format!("| `{code}` | {meaning} |\n"));
+    }
+    out
+}
+
+/// An extension's declarations as the page has them.
+pub fn extension_reference(extension: &Extension) -> String {
+    let mut out = format!(
+        "\n### `{}` {}\n\n{}.\n",
+        extension.id, extension.version, extension.description
+    );
+    for declaration in &extension.declarations {
+        let place = match &declaration.within {
+            Some(within) => format!("under `{within}`"),
+            None => "a section of its own".into(),
+        };
+        out.push_str(&format!(
+            "\n`{}`, {place}. {}\n\n| Part | Holds | Without it | Says |\n| --- | --- | --- | --- |\n",
+            declaration.shown(),
+            declaration.description
+        ));
+        let rows = declaration.rows.iter().map(|f| ("row", f));
+        let columns = declaration.table.iter().flat_map(|t| &t.columns);
+        for (part, field) in rows.chain(columns.map(|f| ("column", f))) {
+            let default = match &field.default {
+                Some(default) => format!("`{default}`"),
+                None => "needed".into(),
+            };
+            out.push_str(&format!(
+                "| {part} `{}` | {} | {default} | {} |\n",
+                field.name,
+                field.holds(),
+                field.description.as_deref().unwrap_or_default()
+            ));
+        }
+        let writes: Vec<String> = declaration
+            .writes
+            .iter()
+            .map(|w| format!("`{w}`"))
+            .collect();
+        out.push_str(&format!("\nIt writes {}.\n", writes.join(", ")));
     }
     out
 }

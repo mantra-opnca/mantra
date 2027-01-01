@@ -64,7 +64,7 @@ struct Given {
 }
 
 /// The flags of this command itself, which are not the fit's.
-const OWN: &[&str] = &["build", "settings", "out-dir", "dry-run"];
+const OWN: &[&str] = &["build", "settings", "out-dir", "dry-run", "trust-project"];
 
 /// The flags a document's sections write the file of.
 const WRITTEN: &[(&str, &str)] = &[
@@ -176,10 +176,10 @@ fn default_directory(runner: &Runner<'_>, build: &str) -> Result<PathBuf> {
 
 /// Makes and writes the build, and gives the words of its fit on standard output, as a JSON array.
 /// A dry run writes nothing and prints them as a command.
-pub(super) fn build(ctx: &Ctx<'_>, fit: &DslFitArgs) -> Result<Exit> {
+pub(super) fn build(ctx: &Ctx<'_>, fit: &DslFitArgs, trusted: bool) -> Result<Exit> {
     let given = Given::of_invocation(&ctx.frontend.environment().cli_args)?;
     let (name, text) = dsl_cli::source(&fit.file)?;
-    let runner = Runner::new(ctx, &fit.file, fit.events.as_deref());
+    let runner = Runner::new(ctx, &fit.file, fit.events.as_deref(), trusted);
     let analysis = analyze_in(&text, 1, &runner);
     let request = BuildRequest {
         build: fit.build.as_deref(),

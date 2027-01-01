@@ -575,6 +575,9 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `dsl builds` |  | lists the builds of a model document |
 | `dsl fmt` |  | lays a model document out |
 | `dsl export` |  | translates a package into a model document |
+| `dsl expand` |  | translates a package into a model document |
+| `dsl lock` |  | translates a package into a model document |
+| `dsl extensions` |  | translates a package into a model document |
 | `dsl reference` |  | prints the model language's reference page |
 | `model expand` |  | typed model-editing operations on a package |
 | `model apply` |  | typed model-editing operations on a package |

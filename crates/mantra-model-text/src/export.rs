@@ -247,7 +247,7 @@ fn numbers(value: &Value) -> Vec<Vec<f64>> {
 }
 
 /// A model's id is a label no expression reads, so a hyphen needs no quotes.
-fn model_id(id: &str) -> String {
+pub(crate) fn model_id(id: &str) -> String {
     let simple = id
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'));
@@ -287,7 +287,7 @@ impl Writer {
             } else {
                 names.join(", ")
             };
-            self.row("Requires", &value);
+            self.row("Capabilities", &value);
         }
         self.parameters(model);
         self.declarations(model, &["unit_definitions", "parameter_relations"]);

@@ -9,8 +9,8 @@ mantra dsl reference > docs/model-text-reference.md
 
 Capitals stand for what you write: `NAME` or `A, B` for names, `N` for a number, `EXPRESSION` for any
 expression, `LOGIT` for a number, a residual parameter or an expression, `[UNIT]` for a unit in its
-brackets. Words between slashes are alternatives. `ANCHOR`, `ACTION` and `LAW` are phrases with their
-own lists at the end, and `VALUE` is a value written as `mantra model` writes it, `tag(field = value)`.
+brackets. Words between slashes are alternatives. `ANCHOR`, `ACTION`, `LAW` and `SCALE LAW` are
+phrases with their own lists at the end, and `VALUE` is a value written as `mantra model` writes it, `tag(field = value)`.
 A word listed here is one the grammar has; the compiler may still refuse it, and says why.
 
 A section also takes every field of its grammar definition by the field's name in words. Those are not
@@ -324,6 +324,7 @@ Extravascular dose lag = N or NAME
 Extravascular dose rate = N or NAME
 Extravascular dose lag spread = N [UNIT]
 Peripheral = clearance NAME, volume NAME
+Peripheral = none
 ```
 
 ### `Type = matrix exponential`
@@ -390,6 +391,7 @@ Extravascular dose lag = N or NAME
 Extravascular dose rate = N or NAME
 Extravascular dose lag spread = N [UNIT]
 Peripheral = clearance NAME, volume NAME
+Peripheral = none
 ```
 
 ## Likelihoods
@@ -570,8 +572,32 @@ Distribution = inverse gamma
 Distribution = multivariate normal
 Distribution = inverse Wishart
 Distribution = flat
+Distribution = Dirichlet
+Distribution = ordered normal
+Distribution = latent loadings
+Distribution = network roughness
+Distribution = regularized horseshoe
+Distribution = Bayesian group LASSO
+Concentration = NAME N, NAME N
+Network = NAME
+Output = NAME
+Line = NAME from N to N, N points, at NAME N, NAME N
+Line = NAME from N to N, N points
+Tau = N
+Weight SD = N
+Group NAME weight = N
+Group NAME = A, B
+Units = NAME N, NAME N
+Global = SCALE LAW
+Local = SCALE LAW
+Slab = Student t, degrees of freedom N, scale N
+Slab = fixed N
+Rate squared = gamma, shape N, rate N
+Rate = fixed N
+Rate = SCALE LAW
 Mean = N, N
 SD = N
+SD = N, N
 Variance = N
 Precision = N
 Precision = [[N]]
@@ -768,6 +794,11 @@ Replace NAME = EXPRESSION
 
 ```text
 Source = "TEXT"
+Base = NAME
+
+Call NAME as NAME
+    Changes = A, B
+    NAME = VALUE
 ```
 
 ### `Construct FREM NAME`
@@ -893,6 +924,19 @@ FAMILY(PARAMETER = prediction)
 VALUE
 ```
 
+### `SCALE LAW`, the law of a shrinkage prior's scale
+
+```text
+half Cauchy, scale N
+half Student t, degrees of freedom N, scale N
+half normal, scale N
+exponential, rate N
+lognormal, mu N, sigma N
+inverse gamma, shape N, scale N
+gamma, shape N, rate N
+fixed N
+```
+
 ## Diagnostic codes
 
 A code is stable and its message is not. `unread_CLASS` is the one family not listed: a warning
@@ -912,6 +956,8 @@ that nothing reads a declaration of that class.
 | `duplicate_field` | Two rows say the same thing. |
 | `duplicate_model` | There are two `Model` headings. |
 | `duplicate_section` | A section a model has once is given twice. |
+| `draft` | The model alone does not compile, and a build of the document expands it before anything else. That build can be made; the model as written cannot. |
+| `extension` | A module that adds to the language cannot be used or read, or what it wrote is not what it registered. The message names the module. |
 | `factor` | A `factor` row has the wrong number of values for its place in the lower triangle. |
 | `generated` | A build whose recipe holds what it adds has holds of its own and does not say that it has both, or says so and no recipe holds anything. |
 | `grammar` | The rows can be read, but the declaration they make is not one the grammar takes. |
@@ -950,6 +996,7 @@ that nothing reads a declaration of that class.
 | `structure` | A `Structure` is neither `dense` nor `blocks (A, B), (C)`. |
 | `structure_not_stated` | A block of two or more effects does not say how they vary together. |
 | `unclosed_bracket` | A bracket is open at the end of a row. |
+| `table` | A table's first line names a column it does not have, or a line has more or fewer cells than that. |
 | `undeclared_name` | Nothing declares the name. It is never taken for a covariate. |
 | `unfinished_row` | A row ends with an operator, a comma or `=`. |
 | `unknown_build` | `Default build` or `Model` names nothing in the document. |
@@ -965,3 +1012,66 @@ that nothing reads a declaration of that class.
 | `unsupported` | The document says something this version of the language has no form for. |
 | `unverified_unit` | Note: the compiler could not check a unit, usually because a covariate declares none. |
 | `wrong_class` | The name is declared, but as something the row cannot read. |
+
+## Extensions that come with MANTRA
+
+A document uses these without naming them. `docs/model-text-extensions.md` says how they work and how to
+write another; `mantra dsl extensions --source ID` prints the module itself.
+
+### `mantra.transit` 1.0.0
+
+A chain of transit compartments between two states.
+
+`Transit PREFIX from SOURCE to DESTINATION`, under `Differential equations`. Compartments PREFIX1, PREFIX2, ... in series from SOURCE to DESTINATION, each left at one rate. It writes the compartments and the whole equation of DESTINATION; what leaves SOURCE stays the author's.
+
+| Part | Holds | Without it | Says |
+| --- | --- | --- | --- |
+| row `Compartments` | a whole number, 1 or more | needed | How many there are between the two states |
+| row `Rate` | an expression | needed | The rate each is left at, in 1/time |
+| row `Initial` | an expression | needed | The amount each begins with: a number or an individual parameter |
+| row `Unit` | a unit | needed | The unit of their amount |
+
+It writes `State`, `Initial`, `derivative`.
+
+### `mantra.hmm` 1.0.0
+
+Normal emissions of a shared hidden Markov chain.
+
+`Gaussian emissions from CHAIN`, under `Observe`. The measurement is normal in each state of the hidden chain CHAIN, with the mean and the SD of its line. The chain itself is a `Hidden Markov chain` section.
+
+| Part | Holds | Without it | Says |
+| --- | --- | --- | --- |
+| column `State` | a name | needed | A state of the chain |
+| column `Mean` | an expression | `prediction` | Its mean, which may read `prediction` |
+| column `SD` | an expression | needed | Its standard deviation |
+
+It writes `Likelihood`, `Chain`, `Emissions`.
+
+### `mantra.irt` 1.0.0
+
+Items of a scale that read one latent trait.
+
+`Three parameter logistic items from COMPONENT`, a section of its own. Items scored 0 or 1. An item's response is 1 with probability expit(A * (Disability - B)), or whatever the disability with a weight whose logit, relative to that response, is LC. For an item ITEM it writes the parameters A_ITEM, B_ITEM and LC_ITEM.
+
+| Part | Holds | Without it | Says |
+| --- | --- | --- | --- |
+| row `Disability` | an expression | needed | The latent trait, which every item of the table reads |
+| column `Item` | a name | needed | Its name, which its measurement takes |
+| column `Discrimination` | a number, above 0 | needed | The starting value of A_ITEM |
+| column `Difficulty` | a number | needed | The starting value of B_ITEM |
+| column `Lower asymptote logit` | a number | needed | The starting value of LC_ITEM |
+
+It writes `Structural parameters`, `Residual parameters`, `Outputs`, `Observe`.
+
+`Ordered logistic items from COMPONENT`, a section of its own. Items scored 1 to 4. The logit of a score above k is A * Disability less the k-th cut; the cuts are C1, C1 + D2 and C1 + D2 + D3. For an item ITEM it writes the parameters A_ITEM, C1_ITEM, D2_ITEM and D3_ITEM.
+
+| Part | Holds | Without it | Says |
+| --- | --- | --- | --- |
+| row `Disability` | an expression | needed | The latent trait, which every item of the table reads |
+| column `Item` | a name | needed | Its name, which its measurement takes |
+| column `Discrimination` | a number, above 0 | needed | The starting value of A_ITEM |
+| column `First cut` | a number | needed | The starting value of C1_ITEM |
+| column `Increment 2` | a number, above 0 | needed | The starting value of D2_ITEM, the second cut less the first |
+| column `Increment 3` | a number, above 0 | needed | The starting value of D3_ITEM, the third cut less the second |
+
+It writes `Structural parameters`, `Residual parameters`, `Outputs`, `Observe`.

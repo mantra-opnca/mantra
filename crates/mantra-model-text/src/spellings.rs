@@ -549,11 +549,15 @@ const TRANSIT: Lines = &[
     ),
 ];
 
-/// The peripheral compartments of `mammillary_linear`, one a row.
-const PERIPHERAL: Lines = &[(
-    "Peripheral = clearance {q:name}, volume {v:name}",
-    r#"{"peripherals": [{"clearance": "{q}", "volume": "{v}"}]}"#,
-)];
+/// The peripheral compartments of `mammillary_linear`, one a row. A model with none compiles only
+/// where a build's package macro adds one.
+const PERIPHERAL: Lines = &[
+    (
+        "Peripheral = clearance {q:name}, volume {v:name}",
+        r#"{"peripherals": [{"clearance": "{q}", "volume": "{v}"}]}"#,
+    ),
+    ("Peripheral = none", r#"{"peripherals": []}"#),
+];
 
 /// The flows of `matrix_exponential`.
 const MATRIX: Lines = &[
@@ -643,6 +647,39 @@ const EQUATIONS: Lines = &[
     ("Noise drivers = {d:names}", r#"{"process_noise": {"drivers": "{d}"}}"#),
     ("Noise interpretation = {i:word/StochasticInterpretation}", r#"{"process_noise": {"interpretation": "{i}"}}"#),
     ("Diffusion {s:name} by {w:name} = {e:expression}", r#"{"process_noise": {"diffusion": {"{s}": {"{w}": "{e}"}}}}"#),
+];
+
+/// The law of a shrinkage prior's scale or rate (`mantra-fit`'s `ScaleDistribution`).
+const SCALE: Lines = &[
+    (
+        "half Cauchy, scale {s:number}",
+        r#"{"kind": "half_cauchy", "scale": "{s}"}"#,
+    ),
+    (
+        "half Student t, degrees of freedom {n:number}, scale {s:number}",
+        r#"{"kind": "half_student_t", "df": "{n}", "scale": "{s}"}"#,
+    ),
+    (
+        "half normal, scale {s:number}",
+        r#"{"kind": "half_normal", "scale": "{s}"}"#,
+    ),
+    (
+        "exponential, rate {r:number}",
+        r#"{"kind": "exponential", "rate": "{r}"}"#,
+    ),
+    (
+        "lognormal, mu {m:number}, sigma {s:number}",
+        r#"{"kind": "lognormal", "mu": "{m}", "sigma": "{s}"}"#,
+    ),
+    (
+        "inverse gamma, shape {a:number}, scale {s:number}",
+        r#"{"kind": "inverse_gamma", "shape": "{a}", "scale": "{s}"}"#,
+    ),
+    (
+        "gamma, shape {a:number}, rate {r:number}",
+        r#"{"kind": "gamma", "shape": "{a}", "rate": "{r}"}"#,
+    ),
+    ("fixed {x:number}", r#"{"kind": "fixed", "value": "{x}"}"#),
 ];
 
 /// A dose's or infusion's anchors: which route, and which declared tag.
@@ -821,6 +858,7 @@ static TABLES: LazyLock<BTreeMap<&'static str, Vec<Form>>> = LazyLock::new(|| {
         ("Law", phrases(LAW)),
         ("Emission", phrases(EMISSION)),
         ("TimeAnchor", anchors()),
+        ("ScaleDistribution", phrases(SCALE)),
         ("ModelEventAction", phrases(ACTION)),
         ("ModelEventRule", all([rows(RULE_EVENT), then_rows()])),
         ("HiddenMarkovChain", all([rows(CHAIN), rows(SHARED_CHAIN)])),
@@ -1149,7 +1187,8 @@ pub(crate) mod tests {
     fn definition(root: &Value, table: &str) -> Option<(Value, Option<String>)> {
         let name = match table {
             "Law" | "Emission" => "HiddenEmission",
-            "Level" | "PopulationMixture" => return None,
+            // The last is `mantra-fit`'s, and the prior's own check reads it.
+            "Level" | "PopulationMixture" | "ScaleDistribution" => return None,
             other => other,
         };
         let (name, variant) = match name.split_once('.') {

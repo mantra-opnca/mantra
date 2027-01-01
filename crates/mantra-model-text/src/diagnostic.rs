@@ -1,9 +1,10 @@
 //! Findings with the place in the source they are about.
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 /// A half-open range of byte offsets into the source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 pub struct Range {
     pub start: usize,
     pub end: usize,
@@ -20,7 +21,7 @@ impl Range {
 }
 
 /// A line and a column, both from 1, the column in characters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Position {
     pub line: usize,
     pub column: usize,
@@ -37,7 +38,7 @@ impl Position {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
     /// The document is no model until this is repaired.
@@ -56,7 +57,7 @@ pub struct Related {
 }
 
 /// A replacement that would repair the finding. The choice is the author's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Suggestion {
     pub range: Range,
     pub replacement: String,
@@ -90,6 +91,8 @@ pub const CODES: &[(&str, &str)] = &[
     ("duplicate_field", "Two rows say the same thing."),
     ("duplicate_model", "There are two `Model` headings."),
     ("duplicate_section", "A section a model has once is given twice."),
+    ("draft", "The model alone does not compile, and a build of the document expands it before anything else. That build can be made; the model as written cannot."),
+    ("extension", "A module that adds to the language cannot be used or read, or what it wrote is not what it registered. The message names the module."),
     ("factor", "A `factor` row has the wrong number of values for its place in the lower triangle."),
     ("generated", "A build whose recipe holds what it adds has holds of its own and does not say that it has both, or says so and no recipe holds anything."),
     ("grammar", "The rows can be read, but the declaration they make is not one the grammar takes."),
@@ -131,6 +134,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("structure", "A `Structure` is neither `dense` nor `blocks (A, B), (C)`."),
     ("structure_not_stated", "A block of two or more effects does not say how they vary together."),
     ("unclosed_bracket", "A bracket is open at the end of a row."),
+    ("table", "A table's first line names a column it does not have, or a line has more or fewer cells than that."),
     ("undeclared_name", "Nothing declares the name. It is never taken for a covariate."),
     ("unfinished_row", "A row ends with an operator, a comma or `=`."),
     ("unknown_build", "`Default build` or `Model` names nothing in the document."),

@@ -5,6 +5,7 @@ use mantra_authoring::grammar_text;
 use serde_json::{json, Map, Value};
 
 use crate::diagnostic::Range;
+use crate::export::model_id;
 use crate::forms::{eat, read_phrase, top_level, write_phrase, Fault};
 use crate::rows::{self, expression, whole_numbers, Names};
 use crate::spellings::table;
@@ -26,6 +27,8 @@ pub(crate) enum Kind {
     Integer,
     /// `0.5, 1, 2`.
     Numbers,
+    /// The id of a model, as the `Model` heading has it: in quotes only where it has to be.
+    Model,
     /// `CL / V`, to the end of the hole.
     Expression,
     /// `[kg]`.
@@ -56,6 +59,8 @@ pub(crate) enum Kind {
     Guard,
     /// `SEX F, RACE B`.
     Pairs,
+    /// `fast 2, slow 3`: a number for each name.
+    Amounts,
     /// `ETA_CL = A, ETA_V = B`.
     Map,
     /// `A + 2 B -> C`.
@@ -66,6 +71,8 @@ pub(crate) enum Kind {
     Any(String),
     /// A phrase of another table.
     Phrase(String),
+    /// What a package macro is given: `0.9 [L/h]`, `3`, `true` or a name.
+    Argument,
     /// `pk.CP`, a child's port.
     Port,
     /// `pk.KA, pd.KA`, parameters of children.
@@ -87,6 +94,7 @@ impl Kind {
         }
         match text {
             "name" => Self::Name,
+            "model" => Self::Model,
             "names" => Self::Names,
             "groups" => Self::Groups,
             "number" => Self::Number,
@@ -105,9 +113,11 @@ impl Kind {
             "weight" => Self::Weight,
             "guard" => Self::Guard,
             "pairs" => Self::Pairs,
+            "amounts" => Self::Amounts,
             "map" => Self::Map,
             "stoichiometry" => Self::Stoichiometry,
             "matrix" => Self::Matrix,
+            "argument" => Self::Argument,
             "port" => Self::Port,
             "members" => Self::Members,
             other => panic!("no kind {other}"),
@@ -117,7 +127,7 @@ impl Kind {
     /// What goes there, as a message shows it. Capitals mark it as no word to type.
     pub fn shown(&self) -> &'static str {
         match self {
-            Self::Name => "NAME",
+            Self::Name | Self::Model => "NAME",
             Self::Names => "A, B",
             Self::Groups => "A, B",
             Self::Number | Self::Integer => "N",
@@ -137,16 +147,19 @@ impl Kind {
             Self::Weight => "NAME",
             Self::Guard => "A > B",
             Self::Pairs => "COVARIATE LEVEL",
+            Self::Amounts => "NAME N, NAME N",
             Self::Map => "NAME = PARAMETER",
             Self::Stoichiometry => "A + B -> C",
             Self::Matrix => "[[N]]",
             Self::Any(_) => "VALUE",
+            Self::Argument => "VALUE",
             Self::Port => "CHILD.PORT",
             Self::Members => "CHILD.PARAMETER, CHILD.PARAMETER",
             Self::Phrase(of) => match of.as_str() {
                 "TimeAnchor" => "ANCHOR",
                 "ModelEventAction" => "ACTION",
                 "Emission" => "LAW",
+                "ScaleDistribution" => "SCALE LAW",
                 _ => "VALUE",
             },
         }
@@ -159,6 +172,7 @@ impl Kind {
         let number = |v: &Value| v.is_number().then(|| whole_numbers(v).to_string());
         Some(match self {
             Self::Name => id(value)?,
+            Self::Model => model_id(value.as_str()?),
             Self::Names => list(value).filter(|l| !l.is_empty())?.join(", "),
             Self::Groups => {
                 let groups: Vec<Vec<String>> =
@@ -272,6 +286,14 @@ impl Kind {
                     .collect::<Option<_>>()?;
                 pairs.join(", ")
             }
+            Self::Amounts => {
+                let pairs: Vec<String> = value
+                    .as_object()?
+                    .iter()
+                    .map(|(k, v)| Some(format!("{} {}", quoted(k), number(v)?)))
+                    .collect::<Option<_>>()?;
+                pairs.join(", ")
+            }
             Self::Map => {
                 let pairs: Vec<String> = value
                     .as_object()?
@@ -310,6 +332,11 @@ impl Kind {
                 }
             }
             Self::Phrase(of) => write_phrase(table(of), value, names)?,
+            Self::Argument => match value {
+                Value::String(text) => quoted(text),
+                Value::Object(_) => format!("{} [{}]", value["value"], value["unit"].as_str()?),
+                other => other.to_string(),
+            },
             Self::Port => of_child(value, "port")?,
             Self::Members => {
                 let members = value.as_array().filter(|m| !m.is_empty())?.iter();
@@ -637,6 +664,8 @@ impl Kinds<'_> {
         let text = self.of(range);
         match kind {
             Kind::Name => self.name(range).map(Value::String),
+            Kind::Model if !text.starts_with('"') => Ok(json!(text)),
+            Kind::Model => self.name(range).map(Value::String),
             Kind::Names => {
                 let names = rows::names(text).map_err(|e| self.unread(range, e))?;
                 Ok(names.into_iter().map(|(n, _)| json!(n)).collect())
@@ -804,6 +833,18 @@ impl Kinds<'_> {
                     })
                     .collect::<Result<_, Fault>>()?,
             ),
+            Kind::Amounts => Self::map(
+                self.pieces(range)
+                    .into_iter()
+                    .map(|pair| {
+                        let words = crate::syntax::pieces(self.text, pair);
+                        let [name, number] = words.as_slice() else {
+                            return Err(Fault::new("", pair, "write `NAME N` here"));
+                        };
+                        Ok((self.name(*name)?, self.number(*number)?, pair))
+                    })
+                    .collect::<Result<_, Fault>>()?,
+            ),
             Kind::Map => Self::map(
                 self.keyed(range)?
                     .into_iter()
@@ -847,6 +888,24 @@ impl Kinds<'_> {
                     .ok_or_else(|| self.unread(range, error))
             }),
             Kind::Phrase(of) => read_phrase(table(of), self.text, range, self.names),
+            Kind::Argument => {
+                let text = self.of(range);
+                let wrong = || {
+                    let message = "an argument is a number with its unit, such as `0.9 [L/h]`, a \
+                                   whole number, `true` or `false`, or a name";
+                    Fault::new("", range, message)
+                };
+                if let Some((number, unit)) = text.split_once('[') {
+                    let value: f64 = number.trim().parse().map_err(|_| wrong())?;
+                    let unit = unit.strip_suffix(']').ok_or_else(wrong)?;
+                    return Ok(json!({"value": value, "unit": unit}));
+                }
+                match text.parse::<Value>() {
+                    Ok(Value::Object(_) | Value::Array(_) | Value::Null) => Err(wrong()),
+                    Ok(value) => Ok(value),
+                    Err(_) => self.name(range).map(|name| json!(name)),
+                }
+            }
             Kind::Port => self.of_child(range, "port"),
             Kind::Members => self
                 .pieces(range)
@@ -867,6 +926,7 @@ impl Kind {
     pub fn sample(&self) -> String {
         match self {
             Self::Name => "N1".into(),
+            Self::Model => "a-model".into(),
             Self::Names => "A, B".into(),
             Self::Groups => "(A, B), (C, D)".into(),
             Self::Number => "-2.5".into(),
@@ -898,6 +958,7 @@ impl Kind {
             Self::Weight => "A + B * log(prediction)".into(),
             Self::Guard => "P > 1 and P = 2 or P >= 3".into(),
             Self::Pairs => "RACE B, SEX F".into(),
+            Self::Amounts => "A 2, B 0.5".into(),
             Self::Map => "ETA_A = X, ETA_B = Y".into(),
             Self::Stoichiometry => "A + 2 B -> C".into(),
             Self::Matrix => "[[1, 0], [0, 1]]".into(),
@@ -921,9 +982,11 @@ impl Kind {
                 "Availability" => "after_window(before = refused)".into(),
                 other => panic!("no example of {other}"),
             },
+            Self::Argument => "0.9 [L/h]".into(),
             Self::Port => "pk.CP".into(),
             Self::Members => "pk.KA, pd.KA".into(),
             Self::Phrase(of) => match of.as_str() {
+                "ScaleDistribution" => "half normal, scale 1".into(),
                 "TimeAnchor" => "IV dose record with tag FORM = tablet".into(),
                 "ModelEventAction" => "IV dose of 500 with bioavailability I_i".into(),
                 _ => "normal(mu = prediction + P * lag, sigma = P)".into(),

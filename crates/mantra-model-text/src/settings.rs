@@ -9,6 +9,7 @@
 //! in force, then what the caller gave by flag. A later value stands instead of an earlier one. It
 //! never makes two settings agree that do not: [`resolve`] checks the values that hold.
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::diagnostic::{Diagnostic, Range};
@@ -472,7 +473,7 @@ pub struct Override {
 }
 
 /// Where a value that holds came from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case", tag = "from", content = "set")]
 pub enum Source {
     /// MANTRA's own.
@@ -497,7 +498,7 @@ impl Source {
 }
 
 /// One setting with the value that holds.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Effective {
     pub setting: &'static str,
     pub flag: &'static str,

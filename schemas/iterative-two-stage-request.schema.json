@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "ConditionalCurvature": {
+      "description": "Which conditional curvature the E-step's covariance is the inverse of.",
+      "oneOf": [
+        {
+          "const": "observed",
+          "description": "The exact observed conditional Hessian, whose factor the Laplace term reads.",
+          "type": "string"
+        }
+      ]
+    },
+    "FailedSubjectPolicy": {
+      "description": "What the M-step does for a subject with no Gaussian at an iterate.",
+      "oneOf": [
+        {
+          "const": "refuse_iteration",
+          "description": "The iteration is refused and the stage stops at its last accepted iterate.",
+          "type": "string"
+        },
+        {
+          "const": "carry_previous",
+          "description": "The subject's last good Gaussian stands in for it, its age traced; a subject that never had\none refuses the iteration.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.iterative-two-stage-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The declared rules of the stage. The iteration budget is `FitConfig::max_iterations`.",
+  "properties": {
+    "conditional_curvature": {
+      "$ref": "#/$defs/ConditionalCurvature",
+      "default": "observed"
+    },
+    "conditional_maximization_steps": {
+      "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failed_subject": {
+      "$ref": "#/$defs/FailedSubjectPolicy",
+      "default": "refuse_iteration"
+    },
+    "fixed_point_tolerance": {
+      "description": "The fixed-point stop: the largest change of a coordinate in chart units.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "conditional_maximization_steps",
+    "fixed_point_tolerance"
+  ],
+  "title": "MANTRA iterative two-stage request",
+  "type": "object"
+}

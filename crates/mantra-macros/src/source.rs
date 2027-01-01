@@ -124,6 +124,29 @@ impl LoadedSource {
         })
     }
 
+    /// A source whose files are at hand: `base` and the modules' text, in the order of
+    /// `source.modules`. The digests are those of the files given.
+    pub fn of(
+        mut source: ModelSource,
+        base: Vec<u8>,
+        modules: Vec<String>,
+    ) -> Result<Self, String> {
+        source.base.sha256 = compute_sha256(&base);
+        for (named, text) in source.modules.iter_mut().zip(&modules) {
+            named.sha256 = compute_sha256(text.as_bytes());
+        }
+        source.validate()?;
+        let mut bytes = serde_json::to_vec_pretty(&source).map_err(|e| e.to_string())?;
+        bytes.push(b'\n');
+        Ok(Self {
+            source,
+            file_name: "model.source.json".into(),
+            bytes,
+            base,
+            modules,
+        })
+    }
+
     /// The source document, the base model and the modules, each at the path the source names it
     /// by: written to one directory, they expand again.
     pub fn files(&self) -> Vec<AuthoredFile> {

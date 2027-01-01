@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "CallReport": {
+      "description": "A call as it was expanded, for a report.",
+      "properties": {
+        "arguments": {
+          "description": "What the module read, defaults included."
+        },
+        "declaration": {
+          "type": "string"
+        },
+        "extension": {
+          "type": "string"
+        },
+        "line": {
+          "description": "The line of its heading.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "The core lines it stands for.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "extension",
+        "version",
+        "declaration",
+        "line",
+        "arguments",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "DocumentRecord": {
+      "description": "A document by its name and its bytes.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ModuleKind": {
+      "enum": [
+        "dsl_extension",
+        "model_macro"
+      ],
+      "type": "string"
+    },
+    "Pin": {
+      "additionalProperties": false,
+      "description": "One module of a lock, or one a document used.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ModuleKind"
+        },
+        "path": {
+          "description": "From the directory of `mantra.lua`; none for a module that comes with MANTRA.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "version",
+        "sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-text-expansion/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the extensions of a document wrote.",
+  "properties": {
+    "calls": {
+      "items": {
+        "$ref": "#/$defs/CallReport"
+      },
+      "type": "array"
+    },
+    "canonical_digest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "document": {
+      "$ref": "#/$defs/DocumentRecord"
+    },
+    "expanded_sha256": {
+      "description": "Of the core rows, which the command writes.",
+      "type": "string"
+    },
+    "lua_version": {
+      "type": "string"
+    },
+    "mantra_version": {
+      "type": "string"
+    },
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/Pin"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-text-expansion/v1alpha1"
+    },
+    "semantic_hash": {
+      "description": "Absent where the document has no model of its own.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "mantra_version",
+    "lua_version",
+    "document",
+    "expanded_sha256",
+    "modules",
+    "calls"
+  ],
+  "title": "MANTRA model text expansion report",
+  "type": "object"
+}

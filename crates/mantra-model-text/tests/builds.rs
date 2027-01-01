@@ -455,6 +455,75 @@ fn each_law_of_a_prior_gives_its_factor() {
             "Effects = ETA_CL\nMeasure = natural\nDistribution = flat".into(),
             json!({"kind": "flat", "effects": ["ETA_CL"], "measure": "natural"}),
         ),
+        (
+            "Concentration = fast 2, slow 3.5\nDistribution = Dirichlet".into(),
+            json!({"kind": "dirichlet", "concentration": {"fast": 2, "slow": 3.5}}),
+        ),
+        (
+            "Parameters = T1, T2\nDistribution = ordered normal\nMean = -1, 1\nSD = 2, 3".into(),
+            json!({"kind": "ordered_normal", "parameters": ["T1", "T2"], "mean": [-1, 1], "sd": [2, 3]}),
+        ),
+        (
+            "Parameters = T1\nDistribution = ordered normal\nMean = 0\nSD = 2".into(),
+            json!({"kind": "ordered_normal", "parameters": ["T1"], "mean": [0], "sd": [2]}),
+        ),
+        (
+            "Effects = L_SEV, L_PAIN\nDistribution = latent loadings\nSD = 1".into(),
+            json!({"kind": "latent_loadings", "effects": ["L_SEV", "L_PAIN"], "sd": 1}),
+        ),
+        (
+            "Network = NET\nOutput = h\nDistribution = network roughness\n\
+             Line = wt from 40 to 120, 21 points, at age 30, crcl 90\n\
+             Line = age from 20 to 80, 5 points\nTau = 0.5\nWeight SD = 2"
+                .into(),
+            json!({
+                "kind": "network_roughness", "network": "NET", "output": "h",
+                "lines": [
+                    {"input": "wt", "from": 40, "to": 120, "points": 21, "at": {"age": 30, "crcl": 90}},
+                    {"input": "age", "from": 20, "to": 80, "points": 5},
+                ],
+                "tau": 0.5, "weight_sd": 2,
+            }),
+        ),
+        (
+            "Group WT = B1, B2\nGroup SEX = B3\nDistribution = regularized horseshoe\n\
+             Units = B1 0.5, B3 2\nGlobal = half Cauchy, scale 0.1\n\
+             Local = half Student t, degrees of freedom 3, scale 1\n\
+             Slab = Student t, degrees of freedom 4, scale 2"
+                .into(),
+            json!({
+                "kind": "regularized_horseshoe",
+                "groups": [{"id": "WT", "parameters": ["B1", "B2"]}, {"id": "SEX", "parameters": ["B3"]}],
+                "units": {"B1": 0.5, "B3": 2},
+                "global": {"kind": "half_cauchy", "scale": 0.1},
+                "local": {"kind": "half_student_t", "df": 3, "scale": 1},
+                "slab": {"kind": "student_t", "df": 4, "scale": 2},
+            }),
+        ),
+        (
+            "Group WT = B1, B2\nGroup WT weight = 1.5\nDistribution = Bayesian group LASSO\n\
+             Rate squared = gamma, shape 1, rate 0.001"
+                .into(),
+            json!({
+                "kind": "bayesian_group_lasso",
+                "groups": [{"id": "WT", "parameters": ["B1", "B2"], "weight": 1.5}],
+                "rate": {"kind": "gamma", "shape": 1, "rate": 0.001},
+            }),
+        ),
+        (
+            "Group WT = B1\nDistribution = Bayesian group LASSO\nRate = fixed 2".into(),
+            json!({
+                "kind": "bayesian_group_lasso", "groups": [{"id": "WT", "parameters": ["B1"]}],
+                "rate": {"kind": "fixed", "lambda": 2},
+            }),
+        ),
+        (
+            "Group WT = B1\nDistribution = Bayesian group LASSO\nRate = gamma, shape 1, rate 2".into(),
+            json!({
+                "kind": "bayesian_group_lasso", "groups": [{"id": "WT", "parameters": ["B1"]}],
+                "rate": {"kind": "prior", "distribution": {"kind": "gamma", "shape": 1, "rate": 2}},
+            }),
+        ),
     ];
     let mut whole = String::from("Population prior\n");
     for (rows, _) in &cases {
@@ -506,16 +575,29 @@ fn a_prior_that_says_too_little_or_too_much_is_reported_where_it_is() {
         ),
         (format!("{on}gamma"), "unknown_word", "gamma", "lognormal"),
         (
-            "Parameter = V\nDistribution = regularized horseshoe".into(),
-            "unsupported",
-            "Distribution = regularized horseshoe",
-            "--population-prior",
+            "Group WT = V\nDistribution = regularized horseshoe\nGlobal = half normal, scale 1".into(),
+            "missing_field",
+            "Group WT = V",
+            "a regularized horseshoe prior needs `Local`",
         ),
         (
-            "Effects = L_SEV\nDistribution = latent loadings".into(),
-            "unsupported",
-            "Distribution = latent loadings",
-            "no rows for a latent loadings prior",
+            "Group WT weight = 2\nDistribution = Bayesian group LASSO\nRate = fixed 1".into(),
+            "missing_field",
+            "Group WT weight = 2",
+            "`Group WT = PARAMETERS`",
+        ),
+        (
+            "Effects = L_SEV\nDistribution = latent loadings\nSD = 1, 2".into(),
+            "unknown_field",
+            "SD = 1, 2",
+            "one SD",
+        ),
+        (format!("{on}normal\nMean = 1\nSD = 1, 2"), "unknown_field", "SD = 1, 2", "one SD"),
+        (
+            "Concentration = fast 2, slow 3\nMeasure = natural\nDistribution = Dirichlet".into(),
+            "unknown_field",
+            "Measure = natural",
+            "a Dirichlet prior",
         ),
         (format!("{on}normal\nMean = 666\nSD = 1"), "prior", "Parameter = V", "no such mean"),
         (format!("{on}normal\nMean = 1\nMean = 2\nSD = 1"), "duplicate_field", "Mean", "again"),
@@ -534,6 +616,15 @@ fn a_prior_that_says_too_little_or_too_much_is_reported_where_it_is() {
         let text = with(&format!("{empty}\n"));
         assert_eq!(errors(&text), [("missing_field".into(), empty)]);
     }
+}
+
+#[test]
+fn a_hold_is_found_inside_a_shrinkage_priors_groups() {
+    let text = with(
+        "Held parameters\n    Parameter = V\n\nPopulation prior\n    Group WT = CL, V\n    \
+         Distribution = Bayesian group LASSO\n    Rate = fixed 1\n",
+    );
+    assert_eq!(errors(&text), [("held_prior".into(), "Group WT = CL, V")]);
 }
 
 const OCCASIONS: &str = "\

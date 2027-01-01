@@ -259,6 +259,51 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "fit-stage-request",
         &[("fit", "stage_request"), ("dsl fit", "stage_request")],
     ),
+    (
+        "fisher-rao-request",
+        &[
+            ("fit", "fisher_rao_request"),
+            ("dsl fit", "fisher_rao_request"),
+        ],
+    ),
+    (
+        "iterative-two-stage-request",
+        &[("fit", "its_request"), ("dsl fit", "its_request")],
+    ),
+    (
+        "saem-request",
+        &[("fit", "saem_request"), ("dsl fit", "saem_request")],
+    ),
+    (
+        "importance-sampling-request",
+        &[
+            ("fit", "importance_request"),
+            ("dsl fit", "importance_request"),
+        ],
+    ),
+    (
+        "importance-em-request",
+        &[
+            ("fit", "importance_em_request"),
+            ("dsl fit", "importance_em_request"),
+        ],
+    ),
+    (
+        "variational-request",
+        &[
+            ("fit", "variational_request"),
+            ("dsl fit", "variational_request"),
+        ],
+    ),
+    (
+        "posterior-sampling-request",
+        &[("fit", "sampling_request"), ("dsl fit", "sampling_request")],
+    ),
+    (
+        "support-distribution-request",
+        &[("fit", "support_request"), ("dsl fit", "support_request")],
+    ),
+    ("louis-request", &[("information", "louis_request")]),
     ("fit-pipeline-request", &[("fit-pipeline", "request")]),
     ("screening-request", &[("screen-models", "request")]),
     (
@@ -564,6 +609,10 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("dsl fit", "file", "model_text"),
     ("dsl builds", "file", "model_text"),
     ("dsl fmt", "file", "model_text"),
+    ("dsl expand", "file", "model_text"),
+    // A directory of the project whose `mantra.lua` is meant.
+    ("dsl lock", "directory", "directory"),
+    ("dsl extensions", "directory", "directory"),
     // The document service's own subjects: any registered contract.
     ("document show", "file", "any_document"),
     ("document check", "file", "any_document"),
@@ -627,23 +676,6 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("project add-theme", "patches", "unregistered"),
     ("model-events", "random_effects", "unregistered"),
     ("design", "point", "unregistered"),
-    ("information", "louis_request", "unregistered"),
-    ("fit", "fisher_rao_request", "unregistered"),
-    ("dsl fit", "fisher_rao_request", "unregistered"),
-    ("fit", "its_request", "unregistered"),
-    ("dsl fit", "its_request", "unregistered"),
-    ("fit", "saem_request", "unregistered"),
-    ("dsl fit", "saem_request", "unregistered"),
-    ("fit", "importance_request", "unregistered"),
-    ("dsl fit", "importance_request", "unregistered"),
-    ("fit", "importance_em_request", "unregistered"),
-    ("dsl fit", "importance_em_request", "unregistered"),
-    ("fit", "variational_request", "unregistered"),
-    ("dsl fit", "variational_request", "unregistered"),
-    ("fit", "sampling_request", "unregistered"),
-    ("dsl fit", "sampling_request", "unregistered"),
-    ("fit", "support_request", "unregistered"),
-    ("dsl fit", "support_request", "unregistered"),
 ];
 
 /// The category [`NOT_A_DOCUMENT`] gives a path argument, where it gives one: the command's own
@@ -729,6 +761,24 @@ pub(crate) fn attach(entry: &mut Entry) {
         "mie-bioequivalence-request" => mie_bioequivalence(entry),
         "model-averaging-request" => model_averaging(entry),
         "geometric-residual-request" => geometric_residuals(entry),
+        "fisher-rao-request" => validated::<fit::FisherRaoTrustRegionPolicy>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
+        "iterative-two-stage-request" => validated::<fit::IterativeTwoStagePolicy>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
+        "saem-request" => {
+            validated::<fit::SaemPolicy>(entry, |r| r.validate().map_err(|e| e.to_string()))
+        }
+        "importance-sampling-request" => validated::<fit::ImportanceSamplingPolicy>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
+        "importance-em-request" => {
+            validated::<fit::ImportanceEmPolicy>(entry, |r| r.validate().map_err(|e| e.to_string()))
+        }
+        "louis-request" => validated::<information::louis::LouisRequest>(entry, |r| {
+            r.validate().map_err(|e| e.to_string())
+        }),
         "mmf-request" => validated(entry, mantra_api::mmf::MmfRequest::validate),
         "mmf-evidence-plan" => validated(entry, mantra_api::mmf::MmfEvidencePlan::validate),
         "mmf-assessment" => validated(entry, mantra_api::mmf::MmfAssessment::validate),

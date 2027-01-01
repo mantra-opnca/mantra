@@ -15,6 +15,11 @@ The commands are `mantra dsl check`, `build`, `builds`, `fmt`, `export` and `ref
 "Checking" and "Formatting" below. `mantra dsl fit` makes a build and fits it. A document says one model, or a
 `Composition` of models in other files.
 
+Headings can be added to the language by an extension. Three come with MANTRA, for a chain of transit
+compartments, the emissions of a hidden Markov chain and the items of a scale.
+[`model-text-extensions.md`](model-text-extensions.md) describes them, `mantra dsl expand`, and how to write
+another.
+
 ## Which way to write a model
 
 All of these give the same kind of package, and a model can go from one to another.
@@ -24,6 +29,7 @@ All of these give the same kind of package, and a model can go from one to anoth
 | a `.mantra` document | You want to read a whole model, write one from scratch, discuss it with a colleague, or compare two versions line by line. Comments stay with the rows they explain. |
 | `mantra model` ([`model-authoring.md`](model-authoring.md)) | You change an existing package by single, recorded edits, from a script, from R or in a project. |
 | `mantra model expand` ([`model-macros.md`](model-macros.md)) | The same structure recurs in many models and is worth a Lua module with arguments. |
+| an extension ([`model-text-extensions.md`](model-text-extensions.md)) | The same rows recur inside your documents and are worth a heading of their own. |
 | `mantra compose` ([`model-composition.md`](model-composition.md)) | A model is put together from smaller models with declared ports. A document can say the same; see "Compositions". |
 
 Some sections are normally written by a command and only read here; see "Sections a command writes". A
@@ -247,7 +253,7 @@ These are the fields a document still writes in the systematic form:
 
 | Heading | Rows |
 | --- | --- |
-| `Model ID` | optional `Language = 1`; optional `Requires = a, b` |
+| `Model ID` | optional `Language = 1`; optional `Capabilities = a, b` |
 | `Structural parameters`, `Residual parameters`, `Covariate mean parameters`, `Covariate level shift parameters`, `Covariate cell logit parameters`, `Covariate threshold parameters` | `CL = 5 [L/h] positive` |
 | `Subject variability ID`, `Variability ID` | see "Variability" and "Occasions" |
 | `Individual parameters` | `CL_i = CL * exp(ETA_CL) [L/h]` |
@@ -262,8 +268,10 @@ These are the fields a document still writes in the systematic form:
 
 A domain is `positive`, `nonnegative`, `real`, `between 0 and 1`, `greater than 0` or `less than 1`.
 
-`Requires` lists the package's capability requirements. Without it they are derived from the model,
-as `mantra model` derives them; an export writes the row only where a package lists others.
+`Capabilities` lists the package's capability requirements. It loads nothing. Without it they are derived
+from the model, as `mantra model` derives them, and `Capabilities = nothing` states an empty list; an export
+writes the row only where a package lists others. `Requires` is its older spelling and is still read. A
+document that has both, saying different things, is refused.
 
 ## Variability
 
@@ -801,6 +809,39 @@ the scale it is on with `Measure`: `natural` is the parameter's own value, and `
 on. Neither is assumed. A normal prior on the value of a positive parameter also needs the `Support` row above,
 since a normal law reaches below zero.
 
+A section holds as many factors as it needs. A new one begins at `Parameter`, `Parameters`, `Effects`,
+`Concentration`, `Network`, or the first of a run of `Group` rows. Six laws have rows of their own, and no
+`Measure`, because their coordinates have only one:
+
+| Law | Rows |
+| --- | --- |
+| `Dirichlet`, on a mixture's class weights | `Concentration = fast 2, slow 3` |
+| `ordered normal`, on the thresholds of an ordinal covariate | `Parameters = T1, T2`, `Mean = -1, 1`, `SD = 1, 1` |
+| `latent loadings`, of ordinal covariates | `Effects = L_PAIN`, `SD = 1` |
+| `network roughness` | `Network = NET`, `Output = h`, a `Line` for each line, `Tau = 0.5`, optional `Weight SD = 2` |
+| `regularized horseshoe` | `Group` rows, `Global`, `Local`, `Slab`, optional `Units` |
+| `Bayesian group LASSO` | `Group` rows, `Rate` or `Rate squared`, optional `Units` |
+
+<!-- with examples/models/voriconazole-autoinhibition/model.json -->
+```text
+Population prior shrinkage
+    Group clearance = B_CL_IM, B_CL_PM
+    Group inhibition = B_RCLF_IM, B_RCLF_PM
+    Distribution = regularized horseshoe
+    Units = B_CL_PM 2
+    Global = half Cauchy, scale 0.1
+    Local = half Student t, degrees of freedom 3, scale 1
+    Slab = Student t, degrees of freedom 4, scale 2
+
+Build shrunk
+    Population prior = shrinkage
+```
+
+`Group clearance weight = 1.5` gives a group of the LASSO its weight. `Rate` is a law of the LASSO's rate and
+`Rate squared = gamma, shape 1, rate 0.001` one of its square, which are two priors. The two shrinkage laws are
+read by a posterior sampler only (`Optimizer = nuts` or `metropolis gibbs`). A line of a roughness prior is
+`Line = WT from 40 to 120, 21 points, at AGE 30`, an input not named staying at its center.
+
 `mantra dsl builds MODEL.mantra` lists what there is and runs nothing:
 
 | BUILD | MODEL | ACCESSORIES | BUILD INPUTS |
@@ -895,6 +936,30 @@ a prior on it, use the listed name.
   the build is refused otherwise. A document may leave the model out and have only the recipe and its builds.
   `Create network` cannot follow it there, because a `Replace` row can only name what the document declares.
 
+`Expand model` has a second form, which calls package macros on the document's own model with no source file:
+
+<!-- with examples/models/two-compartment-iv/model.json -->
+```text
+Expand model distribution
+    Base = two-compartment-iv
+
+    Call peripheral as P2
+        Changes   = PK
+        clearance = 0.9 [L/h]
+        volume    = 20 [L]
+
+Build three_compartments
+    Expand model = distribution
+```
+
+`Base` is the id of the document's model. A `Call` names a module that the project's `mantra.lua` lists under
+`model_macros`, and the namespace every name it adds begins with. `Changes` lists the existing declarations it
+may edit. The other rows are the module's own arguments: a number with its unit, a whole number, `true` or
+`false`, or a name. The build needs `--trust-project`, because the module is the project's code
+([`model-text-extensions.md`](model-text-extensions.md)). The calls run as `mantra model expand` would run them
+and give the same package and report. The model as written may be one that compiles only when it is expanded: a
+check says so in a note, and only the builds that expand it can be made.
+
 ### What a build writes
 
 ```sh
@@ -902,7 +967,7 @@ mantra dsl build MODEL.mantra --build regularized --out-dir run
 ```
 
 writes `model.json`, `held.json` and `prior.json` where the build has them, `report-1.json` and on for what a recipe
-reports, and `manifest.json`. The manifest names the build and why it was the one, the digests of the document and
+reports, `expanded.mantra` for a document written with extensions, and `manifest.json`. The manifest names the build and why it was the one, the digests of the document and
 of every file, what each file is, which argument of `mantra fit` takes it, what the recipes read, and what they
 added. The command then prints the fit to run:
 
@@ -1059,6 +1124,7 @@ package has no place in a document, and such a package is refused by path.
 | Documents written by hand give the committed package. Broken drafts report what is wrong and where. The plausible wrong implementations fail: sorted parameters, a lost factor, a zero covariance taken for a fixed one, a missing name taken for a covariate, a copied unit, redrawn weights. A document damaged anywhere is still read. | `tests/documents.rs` |
 | A build takes what it names and nothing else. The default is declared and never the first or the only build. A recipe gives the package its command gives. A hold or a prior that cannot be used is reported at its row, and stops only the builds that select it. | `tests/builds.rs`, and `crates/mantra-cli/tests/dsl_cli.rs` through the binary |
 | Every committed composition is said whole as a document and makes the package and record `mantra compose` makes. A changed child, a port that is not there, and units that disagree are reported at their row. | `tests/compositions.rs`, and `crates/mantra-cli/tests/dsl_cli.rs` through the binary |
+| A document written with an extension builds to the package written without it, and so do its core rows. A module runs only on trust and only as locked, writes only what it registered, and a finding in a generated row is at the cell it came from. Calls in a document give what `mantra model expand` gives. | `crates/mantra-cli/tests/dsl_extensions.rs` through the binary |
 | Every flag of `mantra fit` is a setting or is listed as none, with the parser's own words and defaults. A fit of a document gives the bytes of the fit its build prints, and its bundle records that command. | `crates/mantra-cli/src/dsl_fit.rs`, `crates/mantra-cli/tests/dsl_cli.rs` |
 
 The files are in `crates/mantra-model-text/`, whose crate documentation follows a row from the file to the

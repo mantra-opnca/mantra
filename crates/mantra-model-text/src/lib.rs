@@ -51,6 +51,7 @@ mod check;
 mod composition;
 mod diagnostic;
 mod export;
+mod extension;
 mod format;
 mod forms;
 mod kinds;
@@ -71,8 +72,11 @@ pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
 pub use composition::{Child, Composed, ComposedChild};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
 pub use export::{export, export_composition, export_in, ExportError};
-pub use format::{format, Formatted};
-pub use reference::reference;
+pub use extension::{
+    CallReport, Extension, Field, FieldKind, Origin, Registration, Table, Written, WrittenKind,
+};
+pub use format::{format, format_in, Formatted};
+pub use reference::{extension_reference, reference};
 pub use settings::{
     Effective, Override, Part, Setting, Source, Takes, DEFAULT_SET, NOT_SETTINGS, SETTINGS,
 };

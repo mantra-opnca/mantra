@@ -1097,3 +1097,74 @@ fn an_export_of_a_composition_needs_the_models_it_pins() {
     assert!(err(&output).contains("written twice"), "{}", err(&output));
     assert!(dir.names().is_empty());
 }
+
+/// The factors of a prior's rows, as a build over the model of `package` checks and writes them.
+fn prior_of(dir: &Dir, package: &str, rows: &str) -> Value {
+    let text = good(&["export", package]);
+    let document = dir.path("prior.mantra");
+    fs::write(&document, format!("{text}\nPopulation prior\n{rows}")).unwrap();
+    let target = dir.path("prior-build");
+    let _ = fs::remove_dir_all(&target);
+    good(&["build", &document, "--out-dir", &target]);
+    json(&format!("{target}/prior.json"))["factors"].clone()
+}
+
+#[test]
+fn a_shrinkage_prior_is_the_one_postre_exports() {
+    let dir = Dir::new("shrinkage");
+    let rows = "    Group \"CL_i~WT\" = SCR1_1\n    Group \"V_i~WT\" = SCR2_1\n    Group \"Ka_i~WT\" = SCR3_1\n    \
+                Distribution = Bayesian group LASSO\n    Rate squared = gamma, shape 1, rate 0.001\n    \
+                Parameters = CL, V, Ka, SIGMA_ADD, SIGMA_PROP\n    Measure = chart\n    \
+                Distribution = flat\n    Effects = ETA_CL, ETA_V, ETA_KA\n    Measure = natural\n    \
+                Distribution = flat\n";
+    let made = prior_of(&dir, "fixtures/postre/export.model.json", rows);
+    let theirs = root().join("fixtures/postre/export.prior.json");
+    assert_eq!(made, json(&theirs.display().to_string())["factors"]);
+}
+
+#[test]
+fn each_law_with_rows_of_its_own_is_read_by_the_fit_it_is_for() {
+    let dir = Dir::new("laws");
+    for (package, rows, factors) in [
+        (
+            "examples/models/population-mixture/model.json",
+            "    Concentration = EM 2, PM 3\n    Distribution = Dirichlet\n",
+            serde_json::json!([{"kind": "dirichlet", "concentration": {"EM": 2.0, "PM": 3.0}}]),
+        ),
+        (
+            "examples/models/neural-covariate-effect/model.json",
+            "    Network = EFF\n    Output = EFFECT\n    Distribution = network roughness\n    \
+             Line = WT from 50 to 100, 11 points, at AGE 30\n    Tau = 0.5\n    Weight SD = 2\n",
+            serde_json::json!([{
+                "kind": "network_roughness", "network": "EFF", "output": "EFFECT",
+                "lines": [{"input": "WT", "from": 50.0, "to": 100.0, "points": 11, "at": {"AGE": 30.0}}],
+                "tau": 0.5, "weight_sd": 2.0,
+            }]),
+        ),
+        (
+            "fixtures/frem/linear_ordinal.model.json",
+            "    Parameters = TAU_SEV1, TAU_SEV2\n    Distribution = ordered normal\n    \
+             Mean = 0, 1\n    SD = 2, 2\n    Effects = L_SEV, L_GRADE\n    \
+             Distribution = latent loadings\n    SD = 1.5\n",
+            serde_json::json!([
+                {"kind": "ordered_normal", "parameters": ["TAU_SEV1", "TAU_SEV2"],
+                 "mean": [0.0, 1.0], "sd": [2.0, 2.0]},
+                {"kind": "latent_loadings", "effects": ["L_SEV", "L_GRADE"], "sd": 1.5},
+            ]),
+        ),
+        (
+            "examples/models/voriconazole-autoinhibition/model.json",
+            "    Group clearance = B_CL_IM, B_CL_PM\n    Distribution = regularized horseshoe\n    \
+             Global = half Cauchy, scale 0.1\n    Local = half normal, scale 1\n    Slab = fixed 2\n",
+            serde_json::json!([{
+                "kind": "regularized_horseshoe",
+                "groups": [{"id": "clearance", "parameters": ["B_CL_IM", "B_CL_PM"]}],
+                "global": {"kind": "half_cauchy", "scale": 0.1},
+                "local": {"kind": "half_normal", "scale": 1.0},
+                "slab": {"kind": "fixed", "scale": 2.0},
+            }]),
+        ),
+    ] {
+        assert_eq!(prior_of(&dir, package, rows), factors, "{package}");
+    }
+}

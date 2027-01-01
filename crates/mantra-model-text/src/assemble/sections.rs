@@ -6,17 +6,20 @@ use super::{split_unit, Assembler, Section};
 use crate::diagnostic::{Diagnostic, Range};
 use crate::rows;
 use crate::syntax::{
-    is_connect_row, is_dose_row, is_group_row, is_keyword_row, is_state_row, near_group, pieces,
-    trim, Document, HeadingLine, Item, Row,
+    is_connect_row, is_dose_row, is_group_row, is_keyword_row, is_state_row, is_use_row,
+    near_group, pieces, trim, Document, HeadingLine, Item, Row,
 };
-use crate::vocabulary::{normal, Heading};
+use crate::vocabulary::{normal, Accessory, Heading};
 
 /// Whether a section's rows may stand under sub-headings.
 fn has_groups(section: Option<&Section>) -> bool {
     section.is_some_and(|s| {
         matches!(
             s.line.heading,
-            Heading::Observe | Heading::Declaration(_) | Heading::Exposure
+            Heading::Observe
+                | Heading::Declaration(_)
+                | Heading::Exposure
+                | Heading::Accessory(Accessory::ExpandModel)
         )
     })
 }
@@ -138,6 +141,9 @@ impl<'d> Assembler<'d> {
         }
         if row.key.start == row.key.end {
             return error("not_a_row", "a name goes before the `=`");
+        }
+        if row.value.is_none() && is_use_row(text) {
+            return error("extension", "extensions are not read here");
         }
         let connects = row.value.is_none() && is_connect_row(text);
         if connects && !composed {

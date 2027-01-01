@@ -15,6 +15,7 @@ use crate::assemble::{assemble, class_words, Accessories, Assembly, Declared, Pl
 use crate::builds::{settle, Host, Targets};
 use crate::composition::{compose, Composed};
 use crate::diagnostic::{Diagnostic, Position, Range, Severity};
+use crate::extension::{self, CallReport, Generated};
 use crate::syntax::{self, Document};
 use crate::vocabulary::nearest;
 
@@ -48,6 +49,9 @@ pub struct Analysis {
     pub(crate) accessories: Accessories,
     pub(crate) targets: Targets,
     pub(crate) composed: Option<Composed>,
+    pub(crate) generated: Option<Generated>,
+    /// What the compiler says of a model that only a build's expansion completes.
+    pub(crate) draft: Option<Diagnostic>,
 }
 
 impl Analysis {
@@ -56,6 +60,22 @@ impl Analysis {
         self.diagnostics
             .iter()
             .any(|d| d.severity == Severity::Error)
+    }
+
+    /// The document in core rows alone, where it is written with extensions: each call replaced
+    /// by the rows it stands for.
+    pub fn core(&self) -> Option<&str> {
+        self.generated.as_ref().map(|g| g.core.as_str())
+    }
+
+    /// What keeps the document from being written in core rows alone.
+    pub fn unexpanded(&self) -> &[Diagnostic] {
+        self.generated.as_ref().map_or(&[], |g| &g.refused)
+    }
+
+    /// Each call of an extension, as it was expanded.
+    pub fn calls(&self) -> &[CallReport] {
+        self.generated.as_ref().map_or(&[], |g| &g.calls)
     }
 }
 
@@ -83,8 +103,23 @@ pub fn analyze_in(text: &str, version: i64, host: &dyn Host) -> Analysis {
 
 fn read(text: &str, version: i64, host: Option<&dyn Host>) -> Analysis {
     let document = syntax::read(text);
+    let (document, generated, refused) = match host {
+        Some(host) => extension::expand(document, host),
+        None => (document, None, Vec::new()),
+    };
+    let text = document.source.as_str();
     let mut assembly = assemble(&document);
     let mut diagnostics = std::mem::take(&mut assembly.diagnostics);
+    // What a call that could not be expanded would have written is not missing.
+    let waiting = [
+        "missing_derivative",
+        "undeclared_name",
+        "no_endpoint",
+        "no_component",
+    ];
+    let stands = |d: &Diagnostic| refused.is_empty() || !waiting.contains(&d.code.as_str());
+    diagnostics.retain(stands);
+    diagnostics.extend(refused.iter().cloned());
     let mut compiled = None;
     let mut package = None;
     let mut composed = None;
@@ -151,7 +186,7 @@ fn read(text: &str, version: i64, host: Option<&dyn Host>) -> Analysis {
                     Err(message) => {
                         let status = draft_status(&value, &says(Some(message)));
                         for finding in status.blocking() {
-                            diagnostics.push(refusal(finding, &assembly, text));
+                            diagnostics.push(refusal(finding, &assembly, text, generated.as_ref()));
                         }
                     }
                 }
@@ -175,21 +210,29 @@ fn read(text: &str, version: i64, host: Option<&dyn Host>) -> Analysis {
                 .declared
                 .iter()
                 .any(|d| d.class == class && d.id == id);
-            let diagnostic = refusal(finding, &assembly, text);
+            let diagnostic = refusal(finding, &assembly, text, generated.as_ref());
             let reported = diagnostics.iter().any(|d| {
                 d.severity == Severity::Error
                     && d.range.start < diagnostic.range.end
                     && diagnostic.range.start < d.range.end
             });
-            if !known && !reported {
+            if !known && !reported && stands(&diagnostic) {
                 diagnostics.push(diagnostic);
             }
+        }
+    }
+    if let Some(generated) = &generated {
+        let found = diagnostics.into_iter();
+        diagnostics = found.map(|d| generated.place(d)).collect();
+        for declared in &mut assembly.declared {
+            declared.range = generated.range(declared.range);
         }
     }
     diagnostics.sort_by_key(|d| (d.range.start, d.severity));
     let id = assembly.document["scientific_model"]["id"].as_str();
     let model_id = id.filter(|_| !assembly.rootless).map(String::from);
     let targets = settle(&mut assembly.accessories, model_id.as_deref());
+    let draft = draft(&mut diagnostics, &assembly.accessories, &targets);
     Analysis {
         version,
         document,
@@ -201,7 +244,34 @@ fn read(text: &str, version: i64, host: Option<&dyn Host>) -> Analysis {
         accessories: assembly.accessories,
         targets,
         composed,
+        generated,
+        draft,
     }
+}
+
+/// What the compiler refuses in a model that a build expands before anything else, which is then no
+/// error of the document: a package macro may begin from a model that is not whole.
+fn draft(
+    diagnostics: &mut [Diagnostic],
+    accessories: &Accessories,
+    targets: &Targets,
+) -> Option<Diagnostic> {
+    let errors = diagnostics.iter().filter(|d| d.severity == Severity::Error);
+    if !errors.into_iter().all(|d| d.code == "compiler")
+        || !targets.targets.iter().any(|t| accessories.expands(t))
+    {
+        return None;
+    }
+    let refusal = diagnostics
+        .iter_mut()
+        .find(|d| d.severity == Severity::Error)?;
+    let whole = refusal.clone();
+    refusal.severity = Severity::Note;
+    refusal.code = "draft".into();
+    refusal
+        .message
+        .push_str("; only a build that expands the model can be made");
+    Some(whole)
 }
 
 /// A draft-status input that says only whether the compiler refused.
@@ -261,7 +331,12 @@ fn word_in(text: &str, range: Range, id: &str) -> Range {
 }
 
 /// A finding of the draft status as a diagnostic at the place it names.
-fn refusal(finding: &Finding, assembly: &Assembly, text: &str) -> Diagnostic {
+fn refusal(
+    finding: &Finding,
+    assembly: &Assembly,
+    text: &str,
+    generated: Option<&Generated>,
+) -> Diagnostic {
     let found = finding.found.as_ref().and_then(Value::as_str);
     let at = nearest_place(&assembly.places, &finding.path);
     let whole = at.map_or(assembly.root, |p| p.range);
@@ -278,7 +353,8 @@ fn refusal(finding: &Finding, assembly: &Assembly, text: &str) -> Diagnostic {
         .iter()
         .find(|d| d.id == id && d.class != class)
     {
-        let line = Position::of(text, other.range.start).line;
+        let written = generated.map_or(other.range, |g| g.range(other.range));
+        let line = Position::of(text, written.start).line;
         let mut diagnostic = Diagnostic::error(
             "wrong_class",
             range,

@@ -1,0 +1,593 @@
+{
+  "$defs": {
+    "BuildArtifact": {
+      "description": "A file the build wrote.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "used_by": {
+          "description": "The arguments that take it, none for a report.",
+          "items": {
+            "$ref": "#/$defs/Use"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "path",
+        "sha256",
+        "used_by"
+      ],
+      "type": "object"
+    },
+    "BuildInput": {
+      "description": "A file the build read.",
+      "oneOf": [
+        {
+          "description": "What an `Expand model` recipe ran.",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "role": {
+              "const": "model_source",
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "role",
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A model of a composition.",
+          "properties": {
+            "child": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "role": {
+              "const": "child_model",
+              "type": "string"
+            },
+            "semantic_hash": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "role",
+            "child",
+            "path",
+            "sha256",
+            "semantic_hash"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The events a recipe read.",
+          "properties": {
+            "from": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventsFrom"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "role": {
+              "const": "events",
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "role",
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BuildRecord": {
+      "properties": {
+        "chosen_by": {
+          "$ref": "#/$defs/ChosenBy"
+        },
+        "name": {
+          "description": "`base` for the model as written.",
+          "type": "string"
+        },
+        "sections": {
+          "description": "The sections it is made of, recipes first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "chosen_by",
+        "sections"
+      ],
+      "type": "object"
+    },
+    "ChosenBy": {
+      "description": "How a build came to be the one built.",
+      "oneOf": [
+        {
+          "const": "name",
+          "description": "The caller named it.",
+          "type": "string"
+        },
+        {
+          "const": "default",
+          "description": "`Default build` names it.",
+          "type": "string"
+        },
+        {
+          "const": "base",
+          "description": "Nothing names another: the model as written.",
+          "type": "string"
+        },
+        {
+          "const": "only",
+          "description": "The document says no model of its own and has one build.",
+          "type": "string"
+        }
+      ]
+    },
+    "Created": {
+      "description": "Something a recipe added to the model, with what it is for.",
+      "properties": {
+        "by": {
+          "description": "The recipe's section.",
+          "type": "string"
+        },
+        "class": {
+          "description": "`random effect`, `population parameter` and the like.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "class",
+        "role",
+        "by"
+      ],
+      "type": "object"
+    },
+    "DocumentRecord": {
+      "description": "A document by its name and its bytes.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Effective": {
+      "description": "One setting with the value that holds.",
+      "oneOf": [
+        {
+          "description": "MANTRA's own.",
+          "properties": {
+            "from": {
+              "const": "default",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The unnamed `Fit settings`.",
+          "properties": {
+            "from": {
+              "const": "common",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The named set in force.",
+          "properties": {
+            "from": {
+              "const": "set",
+              "type": "string"
+            },
+            "set": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "set"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The command line.",
+          "properties": {
+            "from": {
+              "const": "command_line",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "flag": {
+          "type": "string"
+        },
+        "instead_of": {
+          "description": "What the level below gave where this one stands over it, with who gave it.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "setting": {
+          "type": "string"
+        },
+        "value": {
+          "description": "As a document writes it. A setting given more than once has each.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "setting",
+        "flag",
+        "value"
+      ],
+      "type": "object"
+    },
+    "EventsFrom": {
+      "description": "Which events something reads.",
+      "oneOf": [
+        {
+          "description": "Those the document names, by their path from it.",
+          "properties": {
+            "from": {
+              "const": "document",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Those the caller gave.",
+          "properties": {
+            "from": {
+              "const": "caller",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FitInput": {
+      "description": "A file a fit of the build reads.",
+      "properties": {
+        "argument": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EventsFrom"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who names the events; absent for a setting's file, and where nobody does yet."
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/Multiplicity"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Absent where the file is not there: a build needs none of them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "command",
+        "argument",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "ModuleKind": {
+      "enum": [
+        "dsl_extension",
+        "model_macro"
+      ],
+      "type": "string"
+    },
+    "Multiplicity": {
+      "enum": [
+        "one",
+        "many"
+      ],
+      "type": "string"
+    },
+    "Pin": {
+      "additionalProperties": false,
+      "description": "One module of a lock, or one a document used.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ModuleKind"
+        },
+        "path": {
+          "description": "From the directory of `mantra.lua`; none for a module that comes with MANTRA.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "version",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "SetChosenBy": {
+      "description": "How a set of fit settings came to be the one in force.",
+      "oneOf": [
+        {
+          "const": "name",
+          "description": "The caller named it.",
+          "type": "string"
+        },
+        {
+          "const": "build",
+          "description": "The build's `Fit settings` row names it.",
+          "type": "string"
+        },
+        {
+          "const": "default",
+          "description": "`Default settings` names it.",
+          "type": "string"
+        },
+        {
+          "const": "common",
+          "description": "Nothing names one: the common settings alone.",
+          "type": "string"
+        }
+      ]
+    },
+    "Settings": {
+      "description": "How a build is fitted.",
+      "properties": {
+        "chosen_by": {
+          "$ref": "#/$defs/SetChosenBy"
+        },
+        "set": {
+          "description": "[`DEFAULT_SET`] for the common settings alone.",
+          "type": "string"
+        },
+        "values": {
+          "description": "Every setting the document or the caller gives; MANTRA's defaults hold for the rest.",
+          "items": {
+            "$ref": "#/$defs/Effective"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "set",
+        "chosen_by",
+        "values"
+      ],
+      "type": "object"
+    },
+    "Use": {
+      "description": "An argument of a command, and whether it takes one file or several.",
+      "properties": {
+        "argument": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/Multiplicity"
+        }
+      },
+      "required": [
+        "command",
+        "argument",
+        "multiplicity"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-text-build/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifest.json`: what a build is made of, what it made and the fit it is for.",
+  "properties": {
+    "artifacts": {
+      "description": "The files beside this one.",
+      "items": {
+        "$ref": "#/$defs/BuildArtifact"
+      },
+      "type": "array"
+    },
+    "build": {
+      "$ref": "#/$defs/BuildRecord"
+    },
+    "build_inputs": {
+      "description": "What the document and its recipes read, which is spent: a fit is given none of it for their\nsake.",
+      "items": {
+        "$ref": "#/$defs/BuildInput"
+      },
+      "type": "array"
+    },
+    "created": {
+      "description": "What the recipes added to the model.",
+      "items": {
+        "$ref": "#/$defs/Created"
+      },
+      "type": "array"
+    },
+    "document": {
+      "$ref": "#/$defs/DocumentRecord"
+    },
+    "extensions": {
+      "description": "The Lua modules the document is written with.",
+      "items": {
+        "$ref": "#/$defs/Pin"
+      },
+      "type": "array"
+    },
+    "fit_command": {
+      "description": "The fit of this build, word by word.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "fit_inputs": {
+      "description": "What a fit reads that no file here is.",
+      "items": {
+        "$ref": "#/$defs/FitInput"
+      },
+      "type": "array"
+    },
+    "mantra_version": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.model-text-build/v1alpha1"
+    },
+    "semantic_hash": {
+      "description": "Of `model.json`.",
+      "type": "string"
+    },
+    "settings": {
+      "$ref": "#/$defs/Settings"
+    }
+  },
+  "required": [
+    "schema_version",
+    "mantra_version",
+    "document",
+    "build",
+    "semantic_hash",
+    "build_inputs",
+    "artifacts",
+    "fit_inputs",
+    "settings",
+    "created",
+    "fit_command",
+    "extensions"
+  ],
+  "title": "MANTRA model text build manifest",
+  "type": "object"
+}

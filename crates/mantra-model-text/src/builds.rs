@@ -15,6 +15,7 @@ use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
 use mantra_model::{ModelPackage, ScientificModel};
 use mantra_types::SemanticId;
+use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -22,6 +23,7 @@ use crate::analysis::Analysis;
 use crate::assemble::{Accessories, Beside, Content, Hold, Selection};
 use crate::composition::{Child, Composed};
 use crate::diagnostic::{Diagnostic, Range, Severity};
+use crate::extension::{Extension, Generated, Written};
 use crate::settings::{resolve, Effective, Given, Override, DEFAULT_SET};
 use crate::spellings;
 use crate::vocabulary::{nearest, quoted, Accessory};
@@ -67,6 +69,31 @@ pub trait Host {
     /// the same composition already is refused, since it would be read for ever.
     fn child(&self, _path: &str) -> Result<Child, String> {
         Err("no files are read here".into())
+    }
+
+    /// The package macros `calls` names, called on `base` in their order.
+    fn expand_calls(&self, _base: &ModelPackage, _calls: &Value) -> Result<Expansion, String> {
+        Err("no package macro is run here".into())
+    }
+
+    /// The extensions of the language every document may use.
+    fn bundled(&self) -> Vec<Extension> {
+        Vec::new()
+    }
+
+    /// The extension a `Use DSL extension` row names.
+    fn extension(&self, _id: &str) -> Result<Extension, String> {
+        Err("no extension is read here".into())
+    }
+
+    /// The core rows a call of an extension's declaration stands for.
+    fn expand_call(
+        &self,
+        _extension: &str,
+        _declaration: &str,
+        _arguments: &Value,
+    ) -> Result<Vec<Written>, String> {
+        Err("no extension is run here".into())
     }
 }
 
@@ -128,7 +155,7 @@ pub struct BuildRequest<'a> {
 }
 
 /// How a set of fit settings came to be the one in force.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SetChosenBy {
     /// The caller named it.
@@ -142,7 +169,7 @@ pub enum SetChosenBy {
 }
 
 /// How a build is fitted.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Settings {
     /// [`DEFAULT_SET`] for the common settings alone.
     pub set: String,
@@ -152,7 +179,7 @@ pub struct Settings {
 }
 
 /// Which events something reads.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case", tag = "from", content = "path")]
 pub enum EventsFrom {
     /// Those the document names, by their path from it.
@@ -162,7 +189,7 @@ pub enum EventsFrom {
 }
 
 /// How a build came to be the one built.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ChosenBy {
     /// The caller named it.
@@ -176,7 +203,7 @@ pub enum ChosenBy {
 }
 
 /// Something a recipe added to the model, with what it is for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Created {
     pub id: String,
     /// `random effect`, `population parameter` and the like.
@@ -205,6 +232,10 @@ pub struct Built {
     pub prior: Option<Value>,
     /// How the model as written was made, where the document is a composition.
     pub composition: Option<Composed>,
+    /// The document in core rows, where it is written with extensions.
+    pub core: Option<String>,
+    /// The extensions it is written with, by id.
+    pub extensions: Vec<String>,
     /// The sections that made it, recipes first.
     pub sections: Vec<String>,
     /// The model sources read, as the document writes their paths.
@@ -228,7 +259,7 @@ pub enum BuildRefusal {
 }
 
 /// One line of `mantra dsl builds`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Listed {
     pub build: String,
     /// Whether it is built where no build is named.
@@ -668,6 +699,14 @@ impl Accessories {
         }
     }
 
+    /// Whether a target begins by calling package macros on the model as written.
+    pub(crate) fn expands(&self, target: &Target) -> bool {
+        let first = target.recipes.first().map(|(i, _)| &self.sections[*i]);
+        first.is_some_and(|section| {
+            matches!(&section.content, Content::Recipe(said) if said.get("base").is_some())
+        })
+    }
+
     /// What is wrong in the sections a target is made of, its own included.
     fn findings_of(&self, target: &Target) -> Vec<Diagnostic> {
         let own = self.builds.iter().filter(|b| b.id == target.name);
@@ -904,6 +943,9 @@ impl Analysis {
                         parts.push(format!("expansion {id}"));
                         if let Content::Recipe(said) = &section.content {
                             inputs.extend(said["source"].as_str().map(String::from));
+                            let calls = said["calls"].as_array().into_iter().flatten();
+                            let modules = calls.filter_map(|c| c["module"].as_str());
+                            inputs.extend(modules.map(|m| format!("package macro {m}")));
                         }
                     }
                 }
@@ -981,8 +1023,18 @@ impl Analysis {
                 }
             }
         }
+        let mut out = self.placed(out);
         out.sort_by_key(|d| (d.range.start, d.severity));
         out
+    }
+
+    /// Findings at the places the author wrote, those of generated rows too.
+    fn placed(&self, found: Vec<Diagnostic>) -> Vec<Diagnostic> {
+        let place = |d| match &self.generated {
+            Some(generated) => Generated::place(generated, d),
+            None => d,
+        };
+        found.into_iter().map(place).collect()
     }
 
     /// Builds the target `selection` names, or the default, under its own fit settings.
@@ -1000,6 +1052,13 @@ impl Analysis {
         request: &BuildRequest<'_>,
         host: &dyn Host,
     ) -> Result<Built, BuildRefusal> {
+        self.make(request, host).map_err(|refusal| match refusal {
+            BuildRefusal::Findings(found) => BuildRefusal::Findings(self.placed(found)),
+            other => other,
+        })
+    }
+
+    fn make(&self, request: &BuildRequest<'_>, host: &dyn Host) -> Result<Built, BuildRefusal> {
         let selection = request.build;
         let (target, chosen_by) = self.target(selection).map_err(|message| {
             // A default that names nothing is an error with a place.
@@ -1013,10 +1072,18 @@ impl Analysis {
             }
         })?;
         if self.has_errors() {
-            return Err(BuildRefusal::Findings(self.diagnostics.clone()));
+            // A recipe that is not read may be what would have completed the model.
+            let mut found = self.diagnostics.clone();
+            found.extend(self.accessories.findings_of(target));
+            return Err(BuildRefusal::Findings(found));
         }
         if target.broken {
             return Err(BuildRefusal::Findings(self.accessories.findings_of(target)));
+        }
+        if let Some(refusal) = &self.draft {
+            if !self.accessories.expands(target) {
+                return Err(BuildRefusal::Findings(vec![refusal.clone()]));
+            }
         }
         let sections = &self.accessories.sections;
         let mut events = target.recipes.iter().map(|(i, _)| &sections[*i]);
@@ -1093,6 +1160,8 @@ impl Analysis {
             held,
             prior,
             composition: self.composed.clone(),
+            core: self.core().map(String::from),
+            extensions: self.calls().iter().map(|c| c.extension.clone()).collect(),
             sections: made.sections,
             sources: made.sources,
             read_events,
@@ -1303,7 +1372,9 @@ impl Analysis {
         };
         for (factor, range) in factors {
             let ids = factor["parameters"].as_array().into_iter().flatten();
-            for id in ids.chain(factor.get("parameter")) {
+            let groups = factor["groups"].as_array().into_iter().flatten();
+            let grouped = groups.flat_map(|g| g["parameters"].as_array().into_iter().flatten());
+            for id in ids.chain(factor.get("parameter")).chain(grouped) {
                 let on = |hold: &Hold| matches!(hold, Hold::Parameter(name) if id == name);
                 if let Some((_, held_at)) = rows.iter().find(|(hold, _)| on(hold)) {
                     let id = id.as_str().unwrap_or_default();
@@ -1369,6 +1440,16 @@ fn run_recipe(
     };
     let id = section.id.clone().unwrap_or_default();
     if section.kind == Accessory::ExpandModel {
+        if said.get("base").is_some() {
+            let before = before.ok_or("there is no model for this recipe to change")?;
+            let expansion = host.expand_calls(before, &said["calls"])?;
+            made.reports.push(Report {
+                role: "model_expansion",
+                by: section_name(section),
+                document: expansion.report,
+            });
+            return Ok(expansion.package);
+        }
         let source = said["source"].as_str().unwrap_or_default();
         let expansion = host.expand(source)?;
         let digest = |p: &ModelPackage| p.canonical_digest().map_err(|e| e.to_string());

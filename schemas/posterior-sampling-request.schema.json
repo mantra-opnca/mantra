@@ -1,0 +1,307 @@
+{
+  "$defs": {
+    "GibbsSettings": {
+      "additionalProperties": false,
+      "description": "How a Metropolis-within-Gibbs run sweeps.",
+      "properties": {
+        "initial_walk_scale": {
+          "default": 0.1,
+          "description": "A population random walk's starting scale, in chart units.",
+          "format": "double",
+          "type": "number"
+        },
+        "subject_sweep": {
+          "$ref": "#/$defs/SweepSettings",
+          "default": {
+            "acceptance_target": 0.4,
+            "adapt": false,
+            "coordinate_walk": 2,
+            "prior_independence": 2,
+            "random_walk": 2
+          },
+          "description": "Each subject's sweep of its conditional chain. It adapts during the warm-up only, whatever\nits own `adapt` says."
+        },
+        "walk_acceptance_target": {
+          "default": 0.44,
+          "description": "The acceptance rate a population random walk's scale adapts toward (0.44, the\none-dimensional Gaussian optimum).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "NutsSettings": {
+      "additionalProperties": false,
+      "description": "NUTS's declared settings (Stan's defaults).",
+      "properties": {
+        "base_window": {
+          "default": 25,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gamma": {
+          "default": 0.05,
+          "description": "Dual averaging's `gamma`, `t0` and `kappa`.",
+          "format": "double",
+          "type": "number"
+        },
+        "init_buffer": {
+          "default": 75,
+          "description": "Windowed adaptation: the warm-up's fast initial buffer, first slow window and fast\nterminal buffer.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "initial_step_size": {
+          "default": 1.0,
+          "description": "The step size the heuristic starts from.",
+          "format": "double",
+          "type": "number"
+        },
+        "kappa": {
+          "default": 0.75,
+          "format": "double",
+          "type": "number"
+        },
+        "max_depth": {
+          "default": 10,
+          "description": "The largest tree depth: at most `2^max_depth - 1` leapfrog steps per transition.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_energy_error": {
+          "default": 1000.0,
+          "description": "An energy error above this ends the trajectory as a divergence.",
+          "format": "double",
+          "type": "number"
+        },
+        "t0": {
+          "default": 10.0,
+          "format": "double",
+          "type": "number"
+        },
+        "target_acceptance": {
+          "default": 0.8,
+          "description": "The dual-averaging target of the mean acceptance statistic.",
+          "format": "double",
+          "type": "number"
+        },
+        "term_buffer": {
+          "default": 50,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "OutputModel": {
+      "description": "What the stage reports as its model, the point a following pipeline stage starts from. A\nposterior sample has no point estimate: a summary enters a later stage only where it is\ndeclared here, and the result names it as one.",
+      "oneOf": [
+        {
+          "const": "start",
+          "description": "The stage's own starting point.",
+          "type": "string"
+        },
+        {
+          "const": "posterior_mean",
+          "description": "Each chart coordinate's posterior mean over the retained draws of every chain.",
+          "type": "string"
+        },
+        {
+          "const": "posterior_median",
+          "description": "Each chart coordinate's posterior median over the retained draws of every chain.",
+          "type": "string"
+        }
+      ]
+    },
+    "QualificationRule": {
+      "additionalProperties": false,
+      "description": "When a run is qualified (Vehtari et al. 2021; `docs/extended-inference.md` section 5,\n\"Diagnostics and qualification\"). A failed gradient or proposal always unqualifies it.",
+      "properties": {
+        "maximum_divergences": {
+          "default": 0,
+          "description": "The most divergent transitions after warm-up (NUTS).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_r_hat": {
+          "default": 1.01,
+          "description": "The largest rank-normalized R-hat of a population coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "minimum_ess_per_chain": {
+          "default": 100.0,
+          "description": "The smallest bulk and tail effective sample size of a population coordinate, per chain.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "StartPolicy": {
+      "description": "Where each chain starts.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The package's point, every subject's random effects at its conditional mode there (one\nproduction Laplace evaluation), each chain's population coordinates moved by a uniform\ndraw in `[-jitter, jitter]` chart units on a stream keyed by the chain. A subject with no\nmode starts at its prior mean and is named.",
+          "properties": {
+            "jitter": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "package",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "jitter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A draw of the population prior per chain (the prior-predictive draws, keyed by the chain),\nevery subject's random effects at the prior mean. The prior must be proper.",
+          "properties": {
+            "kind": {
+              "const": "prior",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SweepSettings": {
+      "additionalProperties": false,
+      "description": "How one sweep runs.",
+      "properties": {
+        "acceptance_target": {
+          "description": "The acceptance rate a random-walk scale is adapted toward.",
+          "format": "double",
+          "type": "number"
+        },
+        "adapt": {
+          "description": "Whether this sweep adapts the random-walk scales.",
+          "type": "boolean"
+        },
+        "coordinate_walk": {
+          "description": "Passes of the coordinate-wise random walk per sweep (one proposal per coordinate each).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prior_independence": {
+          "description": "Proposals of the prior-independence kernel per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "random_walk": {
+          "description": "Proposals of the full-vector random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prior_independence",
+        "random_walk",
+        "coordinate_walk",
+        "acceptance_target",
+        "adapt"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.posterior-sampling-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The declared rules of a posterior-sampling stage. Every field has a default, so a request may\nname only what it changes.",
+  "properties": {
+    "chains": {
+      "default": 4,
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "draws": {
+      "default": 1000,
+      "description": "Retained transitions per chain.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "metropolis_gibbs": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GibbsSettings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`metropolis-gibbs`'s settings; refused for `nuts`."
+    },
+    "nuts": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NutsSettings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`nuts`'s settings; refused for `metropolis-gibbs`. Absent, Stan's defaults."
+    },
+    "output_model": {
+      "$ref": "#/$defs/OutputModel",
+      "default": "start"
+    },
+    "qualification": {
+      "$ref": "#/$defs/QualificationRule",
+      "default": {
+        "maximum_divergences": 0,
+        "maximum_r_hat": 1.01,
+        "minimum_ess_per_chain": 100.0
+      }
+    },
+    "retain_latent": {
+      "default": false,
+      "description": "Whether every retained draw keeps each subject's random effects (in the draws artifact).",
+      "type": "boolean"
+    },
+    "seed": {
+      "default": 20261304,
+      "description": "The master seed of every chain's streams.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "start": {
+      "$ref": "#/$defs/StartPolicy",
+      "default": {
+        "jitter": 0.2,
+        "kind": "package"
+      }
+    },
+    "warmup": {
+      "default": 1000,
+      "description": "Warm-up transitions per chain: adapted, identified, and kept out of every summary.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "title": "MANTRA posterior-sampling request",
+  "type": "object"
+}

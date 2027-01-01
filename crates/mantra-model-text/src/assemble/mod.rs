@@ -71,7 +71,7 @@ pub(crate) struct Place {
 pub(crate) struct Assembly {
     /// The package as JSON, placeholders included.
     pub document: Value,
-    /// Whether `Requires` was given.
+    /// Whether `Capabilities` was given.
     pub requires: bool,
     pub places: Vec<Place>,
     pub declared: Vec<Declared>,
@@ -482,7 +482,7 @@ impl<'d> Assembler<'d> {
         (root, self.model_rows(first))
     }
 
-    /// `Language` and `Requires`; the capabilities where the latter is given.
+    /// `Language` and `Capabilities`; the capabilities where the latter is given.
     pub(super) fn model_rows(&mut self, section: &Section<'d>) -> Option<Vec<String>> {
         let mut requires = None;
         for row in &section.rows {
@@ -500,12 +500,22 @@ impl<'d> Assembler<'d> {
                         );
                     }
                 }
-                "requires" if value.text(self.clean) == "nothing" => requires = Some(Vec::new()),
-                "requires" => {
-                    let names = self.names(value);
-                    requires = Some(names.into_iter().map(|(name, _)| name).collect());
+                // `Requires` is the older spelling.
+                "capabilities" | "requires" => {
+                    let names: Vec<String> = if value.text(self.clean) == "nothing" {
+                        Vec::new()
+                    } else {
+                        let names = self.names(value);
+                        names.into_iter().map(|(name, _)| name).collect()
+                    };
+                    if requires.as_ref().is_some_and(|before| *before != names) {
+                        let message = "`Capabilities` and its older spelling `Requires` say \
+                                       different things; keep one";
+                        self.error("duplicate_field", row.range, message);
+                    }
+                    requires = Some(names);
                 }
-                _ => self.unknown_row(row.key, &["Language", "Requires"]),
+                _ => self.unknown_row(row.key, &["Language", "Capabilities"]),
             }
         }
         requires

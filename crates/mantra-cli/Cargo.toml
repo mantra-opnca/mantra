@@ -24,7 +24,7 @@ kernel-jit = ["dep:mantra-kernel-jit", "dep:mantra-engine"]
 # when the binary is built or started.
 device-cuda = ["dep:mantra-kernel-cuda"]
 # `mantra dsl` (issue #503): `.mantra` documents, which the R package does without.
-model-text = ["dep:mantra-model-text"]
+model-text = ["dep:mantra-model-text", "dep:mantra-lua"]
 
 [dependencies]
 anyhow.workspace = true
@@ -33,6 +33,7 @@ mantra-api = { path = "../mantra-api" }
 mantra-engine = { path = "../mantra-engine", optional = true }
 mantra-kernel-jit = { path = "../mantra-kernel-jit", optional = true }
 mantra-kernel-cuda = { path = "../mantra-kernel-cuda", optional = true }
+mantra-lua = { path = "../mantra-lua", optional = true }
 mantra-model-text = { path = "../mantra-model-text", optional = true }
 mantra-document = { path = "../mantra-document" }
 mantra-macros = { path = "../mantra-macros" }

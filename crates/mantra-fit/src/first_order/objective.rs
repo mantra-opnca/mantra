@@ -480,7 +480,7 @@ impl Default for FisherRaoTrustRegionPolicy {
 }
 
 impl FisherRaoTrustRegionPolicy {
-    pub(crate) fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         let positive = [
             ("initial_radius", self.initial_radius),
             ("shrink_factor", self.shrink_factor),

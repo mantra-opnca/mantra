@@ -2,19 +2,25 @@
 //! `.mantra` documents. The language is `mantra-model-text`; what is here is files, streams and
 //! exit codes. A command that finds an error writes no file.
 
-use super::dsl_build::{self, json_text, Origin, Runner};
+use super::document_catalog::{reg, reg_unread};
+use super::dsl_build::{self, json_text, BuildManifest, Origin, Runner, BUILD_MANIFEST_SCHEMA};
 use super::dsl_compose;
+use super::dsl_extensions::{self, Lock, Modules, LOCK_SCHEMA};
 use super::dsl_fit::{self, DslFitArgs};
 use super::frem_cli::write_new;
 use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Subcommand, ValueEnum};
+use mantra_api::bundle::compute_sha256;
 use mantra_api::jobs::write_file_atomically;
 use mantra_api::model::composition::document::ModelComposition;
+use mantra_document::catalog::{Entry, Role};
 use mantra_model_text::{
-    analyze_in, export, format, reference, Analysis, BuildRefusal, BuildRequest, Built,
-    CheckReport, Diagnostic, Host, Position, Severity,
+    analyze_in, export, extension_reference, format_in, Analysis, BuildRefusal, BuildRequest,
+    Built, CallReport, CheckReport, Diagnostic, Host, Position, Severity, CHECK_REPORT_SCHEMA,
 };
+use schemars::JsonSchema;
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -125,6 +131,44 @@ pub enum DslCommand {
         #[arg(long, requires = "output")]
         overwrite: bool,
     },
+    /// Writes a document in the language's own rows: each call of an extension is replaced by the
+    /// rows it stands for, which a colleague without the modules can read and edit. It runs no
+    /// recipe. An `Expand model` stays as it is written: what that makes is a package, which
+    /// `mantra dsl build` gives.
+    Expand {
+        /// The `.mantra` document, or `-` for standard input.
+        file: PathBuf,
+        /// Where the document goes; without it, standard output.
+        #[arg(short, long, value_name = "MODEL.mantra")]
+        output: Option<PathBuf>,
+        /// Where a record goes of each call, what it was given, the rows it wrote and the modules
+        /// by digest (`mantra.model-text-expansion/v1alpha1`).
+        #[arg(long, value_name = "REPORT.json")]
+        report: Option<PathBuf>,
+        /// Replace an existing file.
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Runs a project's `mantra.lua` and writes `mantra.lock` beside it, which pins that file and
+    /// every module by digest. Nothing else updates a pin. It needs `--trust-project`.
+    Lock {
+        /// A directory of the project; its `mantra.lua` is there or above.
+        #[arg(default_value = ".")]
+        directory: PathBuf,
+    },
+    /// Lists the extensions a document may use: what each adds to the language, its rows and its
+    /// table. Those of a project are listed under `--trust-project`.
+    Extensions {
+        /// The directory of the document.
+        #[arg(default_value = ".")]
+        directory: PathBuf,
+        /// `human`, or `json`.
+        #[arg(long, value_enum, default_value = "human")]
+        format: CheckFormat,
+        /// Prints the Lua of an extension that comes with MANTRA, to read or to start from.
+        #[arg(long, value_name = "ID", conflicts_with = "directory")]
+        source: Option<String>,
+    },
     /// Prints the reference page: every heading, every readable row and every diagnostic code.
     Reference,
 }
@@ -138,6 +182,9 @@ impl DslCommand {
             Self::Builds { .. } => "dsl-builds",
             Self::Fmt { .. } => "dsl-fmt",
             Self::Export { .. } => "dsl-export",
+            Self::Expand { .. } => "dsl-expand",
+            Self::Lock { .. } => "dsl-lock",
+            Self::Extensions { .. } => "dsl-extensions",
             Self::Reference => "dsl-reference",
         }
     }
@@ -193,7 +240,7 @@ fn exit(good: bool) -> Exit {
     }
 }
 
-pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
+pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand, trusted: bool) -> Result<Exit> {
     match command {
         DslCommand::Check {
             file,
@@ -201,7 +248,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             watch: false,
         } => {
             let text = read(&file)?;
-            let host = Runner::new(ctx, &file, None);
+            let host = Runner::new(ctx, &file, None, trusted);
             let report = CheckReport::of(
                 &source_name(&file),
                 &text,
@@ -224,7 +271,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             }
             watch(
                 &source_name(&file),
-                &Runner::new(ctx, &file, None),
+                &Runner::new(ctx, &file, None, trusted),
                 || read(&file).map_err(|e| format!("{e:#}")),
                 |seen| match (seen, format) {
                     (Seen::Report(report), CheckFormat::Human) => {
@@ -253,7 +300,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             overwrite,
         } => {
             let (name, text) = source(&file)?;
-            let runner = Runner::new(ctx, &file, events.as_deref());
+            let runner = Runner::new(ctx, &file, events.as_deref(), trusted);
             let analysis = analyze_in(&text, 1, &runner);
             let request = BuildRequest {
                 build: build.as_deref(),
@@ -308,10 +355,10 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             let package = json_text(&built.package)?;
             deliver(ctx, &file, &package, output.as_deref(), overwrite)
         }
-        DslCommand::Fit(fit) => dsl_fit::build(ctx, &fit),
+        DslCommand::Fit(fit) => dsl_fit::build(ctx, &fit, trusted),
         DslCommand::Builds { file, format } => {
             let text = read(&file)?;
-            let analysis = analyze_in(&text, 1, &Runner::new(ctx, &file, None));
+            let analysis = analyze_in(&text, 1, &Runner::new(ctx, &file, None, trusted));
             let builds = analysis.builds();
             let name = source_name(&file);
             ctx.frontend.stdout(&match format {
@@ -334,7 +381,57 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             check,
             write,
             diff,
-        } => fmt(ctx, &file, check, write, diff),
+        } => {
+            let runner = Runner::new(ctx, &file, None, trusted);
+            fmt(ctx, &file, &runner, [check, write, diff])
+        }
+        DslCommand::Expand {
+            file,
+            output,
+            report,
+            overwrite,
+        } => {
+            let runner = Runner::new(ctx, &file, None, trusted);
+            expand(ctx, &file, &runner, [output, report], overwrite)
+        }
+        DslCommand::Lock { directory } => {
+            let (file, modules, changed) = dsl_extensions::write_lock(&directory, trusted)?;
+            let done = if changed {
+                "wrote"
+            } else {
+                "nothing changed in"
+            };
+            ctx.frontend.note(&format!("{done} {}", file.display()));
+            ctx.frontend
+                .stdout(&serde_json::to_string_pretty(&modules)?);
+            Ok(Exit::Success)
+        }
+        DslCommand::Extensions {
+            source: Some(id), ..
+        } => {
+            let text = dsl_extensions::source_of(&id)?;
+            ctx.frontend.stdout(text.trim_end_matches('\n'));
+            Ok(Exit::Success)
+        }
+        DslCommand::Extensions {
+            directory, format, ..
+        } => {
+            let all = Modules::of(&directory, trusted).all();
+            let all = all.map_err(|e| anyhow!("{e}"))?;
+            ctx.frontend.stdout(&match format {
+                CheckFormat::Human => {
+                    let pages = all.iter().map(|(_, e)| extension_reference(e));
+                    pages.collect::<String>().trim().to_string()
+                }
+                CheckFormat::Json => {
+                    let all = all.iter().map(|(pin, extension)| {
+                        serde_json::json!({"module": pin, "extension": extension})
+                    });
+                    serde_json::to_string_pretty(&all.collect::<Vec<_>>())?
+                }
+            });
+            Ok(Exit::Success)
+        }
         DslCommand::Export {
             model,
             children,
@@ -362,7 +459,8 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             deliver(ctx, &model, &document, output.as_deref(), overwrite)
         }
         DslCommand::Reference => {
-            ctx.frontend.stdout(reference().trim_end_matches('\n'));
+            ctx.frontend
+                .stdout(dsl_extensions::reference().trim_end_matches('\n'));
             Ok(Exit::Success)
         }
     }
@@ -420,12 +518,17 @@ pub(super) fn make(
     Ok(Some(built))
 }
 
-fn fmt(ctx: &Ctx<'_>, file: &Path, check: bool, write: bool, diff: bool) -> Result<Exit> {
+fn fmt(
+    ctx: &Ctx<'_>,
+    file: &Path,
+    host: &dyn Host,
+    [check, write, diff]: [bool; 3],
+) -> Result<Exit> {
     if write && is_stream(file) {
         bail!("`--write` rewrites a file; without it the new text goes to standard output");
     }
     let text = read(file)?;
-    let formatted = format(&text);
+    let formatted = format_in(&text, host);
     let name = source_name(file);
     if !formatted.kept.is_empty() {
         let lines: Vec<String> = formatted
@@ -461,6 +564,115 @@ fn fmt(ctx: &Ctx<'_>, file: &Path, check: bool, write: bool, diff: bool) -> Resu
     Ok(Exit::Success)
 }
 
+/// The form of what `mantra dsl expand --report` writes.
+pub(crate) const EXPANSION_SCHEMA: &str = "mantra.model-text-expansion/v1alpha1";
+
+/// What the extensions of a document wrote.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ExpansionRecord<'a> {
+    schema_version: &'static str,
+    mantra_version: &'static str,
+    lua_version: String,
+    document: super::dsl_build::DocumentRecord,
+    /// Of the core rows, which the command writes.
+    expanded_sha256: String,
+    modules: Vec<super::dsl_extensions::Pin>,
+    calls: &'a [CallReport],
+    /// Absent where the document has no model of its own.
+    semantic_hash: Option<&'a str>,
+    canonical_digest: Option<String>,
+}
+
+/// The reports `mantra dsl` writes, and the lock.
+pub(crate) fn contracts() -> Result<Vec<Entry>> {
+    Ok(vec![
+        reg_unread::<CheckReport>(
+            Role::Output,
+            "model-text-check",
+            CHECK_REPORT_SCHEMA,
+            "MANTRA model text check report",
+        )?,
+        reg_unread::<BuildManifest>(
+            Role::Output,
+            "model-text-build",
+            BUILD_MANIFEST_SCHEMA,
+            "MANTRA model text build manifest",
+        )?,
+        reg_unread::<ExpansionRecord<'static>>(
+            Role::Output,
+            "model-text-expansion",
+            EXPANSION_SCHEMA,
+            "MANTRA model text expansion report",
+        )?,
+        reg::<Lock>(
+            Role::Output,
+            "extension-lock",
+            LOCK_SCHEMA,
+            "MANTRA extension lock",
+        )?,
+    ])
+}
+
+/// The document in core rows, and the record of its calls.
+fn expand(
+    ctx: &Ctx<'_>,
+    file: &Path,
+    runner: &Runner<'_>,
+    [output, report]: [Option<PathBuf>; 2],
+    overwrite: bool,
+) -> Result<Exit> {
+    let (name, text) = source(file)?;
+    let analysis = analyze_in(&text, 1, runner);
+    if !analysis.unexpanded().is_empty() {
+        for diagnostic in analysis.unexpanded() {
+            ctx.frontend.note(&diagnostic.render(&name, &text));
+        }
+        ctx.frontend.note(&format!("{name}: nothing was expanded"));
+        return Ok(Exit::Failure);
+    }
+    let core = match analysis.core() {
+        Some(core) => core.to_string(),
+        None => format_in(&text, runner).text,
+    };
+    // What is given out is the same model, read on its own.
+    let again = analyze_in(&core, 1, runner);
+    let digest = |a: &Analysis| a.compiled.as_ref().map(|c| c.canonical_digest.clone());
+    if !again.calls().is_empty() || digest(&again) != digest(&analysis) {
+        bail!("{name}: its core rows do not read as the same model, so they are not given");
+    }
+    for path in output.iter().chain(&report) {
+        refuse_input(path, file)?;
+        if path.exists() && !overwrite {
+            bail!("{} exists; pass --overwrite to replace it", path.display());
+        }
+    }
+    if let Some(report) = &report {
+        if output.as_ref() == Some(report) {
+            bail!("--report and -o name one file, {}", report.display());
+        }
+        let used = analysis.calls().iter().map(|c| c.extension.as_str());
+        let modules = runner.modules.pins(used).map_err(|e| anyhow!("{e}"))?;
+        let record = ExpansionRecord {
+            schema_version: EXPANSION_SCHEMA,
+            mantra_version: env!("CARGO_PKG_VERSION"),
+            lua_version: mantra_lua::lua_version().to_string(),
+            document: super::dsl_build::DocumentRecord {
+                path: name.clone(),
+                sha256: compute_sha256(text.as_bytes()),
+            },
+            expanded_sha256: compute_sha256(core.as_bytes()),
+            modules,
+            calls: analysis.calls(),
+            semantic_hash: analysis.compiled.as_ref().map(|c| c.semantic_hash.as_str()),
+            canonical_digest: digest(&analysis),
+        };
+        write_new(report, json_text(&record)?.as_bytes(), overwrite)?;
+        ctx.frontend.note(&format!("wrote {}", report.display()));
+    }
+    deliver(ctx, file, &core, output.as_deref(), overwrite)
+}
+
 /// `text` at `output`, or on standard output.
 fn deliver(
     ctx: &Ctx<'_>,
@@ -482,7 +694,7 @@ fn deliver(
 
 /// What one reading of a watched file gave.
 enum Seen {
-    Report(CheckReport),
+    Report(Box<CheckReport>),
     Unreadable(String),
 }
 
@@ -504,12 +716,8 @@ fn watch(
             emit(match &now {
                 Ok(text) => {
                     revision += 1;
-                    Seen::Report(CheckReport::of(
-                        source,
-                        text,
-                        &analyze_in(text, revision, host),
-                        host,
-                    ))
+                    let analysis = analyze_in(text, revision, host);
+                    Seen::Report(Box::new(CheckReport::of(source, text, &analysis, host)))
                 }
                 Err(why) => Seen::Unreadable(why.clone()),
             });

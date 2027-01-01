@@ -30,6 +30,8 @@ pub mod dsl_cli;
 #[cfg(feature = "model-text")]
 mod dsl_compose;
 #[cfg(feature = "model-text")]
+mod dsl_extensions;
+#[cfg(feature = "model-text")]
 mod dsl_fit;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;
@@ -639,7 +641,7 @@ impl Command {
             Command::Reduce { action } => (action.name(), true),
             Command::Mmf { action } => (action.name(), true),
             #[cfg(feature = "model-text")]
-            Command::Dsl { action } => (action.name(), true),
+            Command::Dsl { action, .. } => (action.name(), true),
             Command::Exchange { action } => (action.name(), true),
             Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
@@ -3066,6 +3068,10 @@ enum Command {
     /// package, laid out, and written from a package.
     #[cfg(feature = "model-text")]
     Dsl {
+        /// Lets the document's project run its own Lua modules, those its `mantra.lock` pins.
+        /// Without it no file of a project runs, and a document that needs one says so.
+        #[arg(long, global = true)]
+        trust_project: bool,
         #[command(subcommand)]
         action: dsl_cli::DslCommand,
     },
@@ -5896,6 +5902,7 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     #[cfg(feature = "model-text")]
     if let Command::Dsl {
         action: dsl_cli::DslCommand::Fit(fit),
+        ..
     } = &cli.command
     {
         let dry_run = fit.dry_run;
@@ -9153,7 +9160,10 @@ fn run(
         }
         Command::Mmf { action } => return mmf_cli::run(ctx, action),
         #[cfg(feature = "model-text")]
-        Command::Dsl { action } => return dsl_cli::run(ctx, action),
+        Command::Dsl {
+            action,
+            trust_project,
+        } => return dsl_cli::run(ctx, action, trust_project),
         Command::Exchange { action } => {
             exchange_cli::run(ctx, action, generic_ode_solver)?;
             return Ok(Exit::Success);

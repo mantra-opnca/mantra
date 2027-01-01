@@ -355,7 +355,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   the fit's options and events, resolved in one declared order. A `Composition` document names models in other
   files and is put together by the one `flatten` `mantra compose` runs (`src/composition.rs`): the host reads the
   files, a `Hash` row pins a child and a changed child is an error, never taken over silently, and a refusal is
-  placed by putting one row at a time together, never by its wording. Not built: Lua extensions.
+  placed by putting one row at a time together, never by its wording.
+  `Use DSL extension X` adds a heading (`docs/model-text-extensions.md`, `extension.rs`): a module returns core
+  rows, which the ordinary reader then reads, so it can say nothing the language cannot, and a finding in a
+  generated row is shown at the author's cell. Three modules are bundled. A project's own are listed in
+  `mantra.lua`, pinned in `mantra.lock`, and run only under `--trust-project`; opening a document runs none.
+  A package macro (`Expand model`) and a language extension are two registries, and neither is taken for the other.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a

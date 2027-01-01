@@ -4,9 +4,14 @@
 //! is left as written and reported in [`Formatted::kept`]. Formatting a formatted document
 //! changes nothing.
 
+use std::collections::BTreeMap;
+
+use crate::builds::Host;
 use crate::diagnostic::Range;
+use crate::extension::{self, Part};
 use crate::syntax::{
-    group_text, is_group_row, is_keyword_row, read, unit_end, Document, HeadingLine, Item, Row,
+    commas, group_text, is_group_row, is_keyword_row, read, unit_end, Document, HeadingLine, Item,
+    Row,
 };
 use crate::vocabulary::{normal, Heading};
 
@@ -378,17 +383,28 @@ fn heading_text(document: &Document, line: &HeadingLine) -> String {
 
 /// The items with their blank lines settled: one above a heading and its comments, none after a
 /// heading, never two together, none at either end.
-fn spaced<'i>(document: &'i Document, items: &'i [Item]) -> Vec<&'i Item> {
+fn spaced<'i>(document: &'i Document, calls: &Calls) -> Vec<&'i Item> {
+    let begins = |item: &Item| match called(calls, item) {
+        Some((Part::Heading, nested)) => Some(nested),
+        _ => None,
+    };
     let mut out: Vec<&Item> = Vec::new();
-    for item in items {
+    for item in &document.items {
+        let sets_in = begins(item) == Some(true);
         match item {
             Item::Blank => {
-                if !matches!(out.last(), None | Some(Item::Blank | Item::Heading(_))) {
+                let call = out.last().is_some_and(|last| begins(last).is_some());
+                if !call && !matches!(out.last(), None | Some(Item::Blank | Item::Heading(_))) {
                     out.push(item);
                 }
             }
-            Item::Row(row) if !is_group(document, row) => out.push(item),
-            Item::Row(_) if matches!(out.last(), Some(Item::Heading(_))) => out.push(item),
+            Item::Row(row) if begins(item).is_none() && !is_group(document, row) => out.push(item),
+            _ if (sets_in || matches!(item, Item::Row(_)) && begins(item).is_none())
+                && matches!(out.last(), Some(Item::Heading(_)))
+                && begins(out[out.len() - 1]).is_none() =>
+            {
+                out.push(item)
+            }
             Item::Heading(_) | Item::Row(_) => {
                 let above = out
                     .iter()
@@ -409,12 +425,15 @@ fn spaced<'i>(document: &'i Document, items: &'i [Item]) -> Vec<&'i Item> {
 }
 
 /// Whether the comment at `at` stands with the rows of a section rather than above a heading.
-fn among_rows(items: &[&Item], at: usize) -> bool {
+fn among_rows(calls: &Calls, items: &[&Item], at: usize) -> bool {
     let next = items[at..].iter().find(|i| !matches!(i, Item::Comment(_)));
     let before = items[..at]
         .iter()
         .rev()
         .find(|i| !matches!(i, Item::Comment(_)));
+    if let Some((Part::Heading, nested)) = next.and_then(|next| called(calls, next)) {
+        return nested;
+    }
     match next {
         Some(Item::Row(_)) => true,
         Some(Item::Heading(_)) => false,
@@ -441,11 +460,113 @@ fn parameter(value: &str) -> Option<(&str, &str, &str)> {
         .then(|| (number, &value[open..end], value[end..].trim()))
 }
 
-/// Lays a document out again.
+/// Lays a document out again. What an extension adds is left as written; [`format_in`] knows it.
 pub fn format(source: &str) -> Formatted {
-    let document = read(source);
+    laid(source, &|_| BTreeMap::new())
+}
+
+/// Lays a document out again, the calls of the extensions `host` gives too.
+pub fn format_in(source: &str, host: &dyn Host) -> Formatted {
+    laid(source, &|document| {
+        let (extensions, _) = extension::in_force(document, host);
+        extension::parts(document, &extensions)
+    })
+}
+
+/// The lines of calls, by where each begins, with whether its call stands in a section.
+type Calls = BTreeMap<usize, (Part, bool)>;
+
+/// Where a line of a call begins, and what it is.
+fn called(calls: &Calls, item: &Item) -> Option<(Part, bool)> {
+    let start = match item {
+        Item::Heading(line) => line.range.start,
+        Item::Row(row) if row.problem.is_none() && !row.inner_comment => row.range.start,
+        _ => return None,
+    };
+    calls.get(&start).copied()
+}
+
+/// The lines of a call from `items[0]` on that are laid out together, each with its comment.
+fn call_lines(document: &Document, calls: &Calls, items: &[&Item]) -> Vec<(String, Option<Range>)> {
     let clean = &document.clean;
-    let items = spaced(&document, &document.items);
+    let (first, nested) = called(calls, items[0]).expect("a line of a call");
+    let alike = |part: Part| match (first, part) {
+        (Part::Row(_), Part::Row(_)) => true,
+        (first, part) => first == part,
+    };
+    let rows = items
+        .iter()
+        .map_while(|item| match (item, called(calls, item)) {
+            (Item::Row(row), Some((part, _))) if alike(part) => Some(row),
+            _ => None,
+        });
+    let rows: Vec<&Row> = rows.collect();
+    let indent = if nested { GROUPED } else { INDENT };
+    let cells: Vec<Vec<String>> = match first {
+        Part::Heading => {
+            let (range, comment) = match items[0] {
+                Item::Heading(line) => (line.range, line.comment),
+                Item::Row(row) => (row.range, row.comment),
+                _ => unreachable!("a call begins with a line"),
+            };
+            let text = collapsed(range.text(clean).trim_end_matches(':'));
+            let indent = if nested { INDENT } else { "" };
+            return vec![(format!("{indent}{text}"), comment)];
+        }
+        Part::Row(_) => {
+            let pad = rows
+                .iter()
+                .map(|r| width(&collapsed(r.key.text(clean))))
+                .max();
+            let lines = rows.iter().map(|row| {
+                let value = row.value.expect("a value").text(clean);
+                let key = collapsed(row.key.text(clean));
+                let pad = pad.unwrap_or(0);
+                let unit = matches!(calls.get(&row.range.start), Some((Part::Row(true), _)));
+                let line = if unit {
+                    format!("{indent}{key:pad$} = {}", collapsed(value))
+                } else {
+                    laid_out(indent, &key, value, pad)
+                };
+                (line, row.comment)
+            });
+            return lines.collect();
+        }
+        Part::Cells(_) => rows
+            .iter()
+            .map(|row| {
+                let cells = commas(clean, row.range).into_iter();
+                cells.map(|cell| tidy(cell.text(clean))).collect()
+            })
+            .collect(),
+    };
+    let widest = |i: usize| {
+        cells
+            .iter()
+            .filter_map(|c| c.get(i))
+            .map(|c| width(c))
+            .max()
+    };
+    let lines = rows.iter().zip(&cells).map(|(row, cells)| {
+        let mut line = indent.to_string();
+        for (i, cell) in cells.iter().enumerate() {
+            line.push_str(cell);
+            if i + 1 < cells.len() {
+                line.push(',');
+                let gap = widest(i).unwrap_or(0) - width(cell) + 1;
+                line.push_str(&" ".repeat(gap));
+            }
+        }
+        (line, row.comment)
+    });
+    lines.collect()
+}
+
+fn laid(source: &str, calls: &dyn Fn(&Document) -> Calls) -> Formatted {
+    let document = read(source);
+    let calls = calls(&document);
+    let clean = &document.clean;
+    let items = spaced(&document, &calls);
     let mut kept = Vec::new();
     let mut out = String::new();
     let mut section = None;
@@ -466,12 +587,29 @@ pub fn format(source: &str) -> Formatted {
             Some(_) if group => GROUPED,
             Some(_) => INDENT,
         };
+        if let Some((part, nested)) = called(&calls, items[i]) {
+            if part == Part::Heading {
+                group = false;
+                if !nested {
+                    section = None;
+                }
+            }
+            let lines = call_lines(&document, &calls, &items[i..]);
+            i += lines.len();
+            for (line, comment) in lines {
+                out.push_str(&line);
+                end(&mut out, comment);
+            }
+            continue;
+        }
         match items[i] {
             Item::Blank => out.push('\n'),
             Item::Comment(range) => {
-                if among_rows(&items, i) {
+                if among_rows(&calls, &items, i) {
                     let next = items[i..].iter().find(|i| !matches!(i, Item::Comment(_)));
-                    let opens = matches!(next, Some(Item::Row(row)) if is_group(&document, row));
+                    let call = next.and_then(|next| called(&calls, next));
+                    let opens = matches!(call, Some((Part::Heading, _)))
+                        || matches!(next, Some(Item::Row(row)) if is_group(&document, row));
                     out.push_str(if opens { INDENT } else { indent });
                 }
                 out.push_str(range.text(source));

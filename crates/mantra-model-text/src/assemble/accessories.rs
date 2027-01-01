@@ -12,8 +12,8 @@ use super::{Assembler, Section};
 use crate::diagnostic::{Diagnostic, Range, Severity};
 use crate::settings::{self, Given, Takes};
 use crate::spellings;
-use crate::syntax::Row;
-use crate::vocabulary::{normal, Accessory, Heading};
+use crate::syntax::{is_group_row, pieces, Row};
+use crate::vocabulary::{normal, quoted, Accessory, Heading};
 
 /// One thing to hold at the value the model declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,9 +293,24 @@ impl<'d> Assembler<'d> {
         let mut groups: Vec<Vec<&'d Row>> = Vec::new();
         for row in &section.rows {
             let key = normal(row.key.text(self.clean));
-            let begins = matches!(key.as_str(), "parameter" | "parameters" | "effects");
+            let first = |key: &str| {
+                let alone = [
+                    "parameter",
+                    "parameters",
+                    "effects",
+                    "concentration",
+                    "network",
+                ];
+                alone.contains(&key) || key.starts_with("group ")
+            };
+            // The groups of one shrinkage prior stand together above its other rows.
+            let more = key.starts_with("group ")
+                && groups
+                    .last()
+                    .and_then(|rows| rows.last())
+                    .is_some_and(|row| normal(row.key.text(self.clean)).starts_with("group "));
             match groups.last_mut() {
-                Some(rows) if !begins => rows.push(*row),
+                Some(rows) if !first(&key) || more => rows.push(*row),
                 _ => groups.push(vec![*row]),
             }
         }
@@ -309,9 +324,6 @@ impl<'d> Assembler<'d> {
             let before = self.diagnostics.len();
             let mut flat = json!({});
             for row in &rows {
-                if self.is_unwritten_prior(row) {
-                    continue;
-                }
                 self.accessory_row(Accessory::PopulationPrior.words(), row, &mut flat);
             }
             if self.failed_since(before) {
@@ -335,39 +347,17 @@ impl<'d> Assembler<'d> {
         out
     }
 
-    /// Whether a row gives a law a document has no rows for, which is then reported.
-    fn is_unwritten_prior(&mut self, row: &Row) -> bool {
-        let of = |r: Range| normal(r.text(self.clean));
-        let (key, value) = (of(row.key), row.value.map(of).unwrap_or_default());
-        let laws = [
-            "network roughness",
-            "regularized horseshoe",
-            "bayesian group lasso",
-            "dirichlet",
-            "ordered normal",
-            "latent loadings",
-        ];
-        let unwritten = key == "distribution" && laws.contains(&value.as_str());
-        if unwritten {
-            self.error(
-                "unsupported",
-                row.range,
-                format!(
-                    "a document has no rows for a {value} prior; write the prior as its own file \
-                     and give it to `mantra fit --population-prior`"
-                ),
-            );
-        }
-        unwritten
-    }
-
     /// A recipe's rows, held to what it needs.
     fn recipe(&mut self, kind: Accessory, section: &Section<'d>) -> Value {
         let words = kind.words();
         let before = self.diagnostics.len();
         let mut said = json!({});
-        for row in &section.rows {
-            self.accessory_row(words, row, &mut said);
+        if kind == Accessory::ExpandModel {
+            self.expansion(section, &mut said);
+        } else {
+            for row in &section.rows {
+                self.accessory_row(words, row, &mut said);
+            }
         }
         if self.failed_since(before) {
             return said;
@@ -383,7 +373,7 @@ impl<'d> Assembler<'d> {
                 "sharing",
             ],
             Accessory::CreateNetwork => &["inputs", "outputs", "bias", "method", "replace"],
-            Accessory::ExpandModel => &["source"],
+            Accessory::ExpandModel if said.get("base").is_none() => &["source"],
             _ => &[],
         };
         let missing: Vec<String> = needed
@@ -412,6 +402,78 @@ impl<'d> Assembler<'d> {
             }
         }
         said
+    }
+
+    /// The rows of an `Expand model`: a source that says everything, or a base and its calls.
+    fn expansion(&mut self, section: &Section<'d>, said: &mut Value) {
+        let words = Accessory::ExpandModel.words();
+        let mut header = None;
+        for row in section.rows.iter().filter(|r| r.problem.is_none()) {
+            let text = row.range.text(self.clean);
+            if row.value.is_none() && is_group_row(text) {
+                let end = row.range.start + text.trim_end_matches(':').trim_end().len();
+                let range = Range::new(row.range.start, end);
+                header = Some(range);
+                let typed = pieces(self.clean, range);
+                let call = match typed.as_slice() {
+                    [_, module, by, id] if by.text(self.clean).eq_ignore_ascii_case("as") => {
+                        self.name(*module).zip(self.name(*id))
+                    }
+                    _ => {
+                        let message =
+                            "a call is `Call MODULE as NAME`: the package macro, and what \
+                                       begins every name it adds";
+                        self.error("unreadable", range, message);
+                        None
+                    }
+                };
+                let Some((module, namespace)) = call else {
+                    continue;
+                };
+
+                let given = said["calls"].as_array().into_iter().flatten();
+                let given = given.clone().any(|c| c["namespace"] == *namespace);
+                if given {
+                    let message = format!("two calls are named `{namespace}`");
+                    self.error("duplicate_field", range, message);
+                    continue;
+                }
+                let call = json!({"namespace": namespace, "module": module});
+                match said.get_mut("calls").and_then(Value::as_array_mut) {
+                    Some(calls) => calls.push(call),
+                    None => said["calls"] = json!([call]),
+                }
+                continue;
+            }
+            if !self.spelled_row(words, None, header, row, "", said) {
+                let keys = self.spelled_keys(words, header);
+                let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+                self.unknown_row(row.key, &keys);
+            }
+        }
+        let at = section.line.range;
+        let (source, base) = (said.get("source").is_some(), said.get("base").is_some());
+        let calls = said.get("calls").is_some_and(Value::is_array);
+        if source && (base || calls) {
+            let message =
+                "`Source` names a file that has the base and its calls; leave `Base` and \
+                           `Call` out, or leave `Source` out";
+            self.error("recipe", at, message);
+        } else if base != calls && !source {
+            self.nothing(section, "`Base` and a `Call MODULE as NAME`, or a `Source`");
+        }
+        let model = self.declared.iter().find(|d| d.class == "model");
+        if let Some(named) = said["base"]
+            .as_str()
+            .filter(|b| model.is_none_or(|m| m.id != *b))
+        {
+            let message = format!("`Base` names the document's own model, and `{named}` is not it");
+            let wrong = Diagnostic::error("undeclared_name", at, message);
+            self.report(match model.map(|m| quoted(&m.id)) {
+                Some(id) => wrong.suggest(at, id),
+                None => wrong,
+            });
+        }
     }
 
     /// A network nothing reads would add weights that no record informs.
@@ -521,6 +583,11 @@ fn factor(flat: Map<String, Value>) -> Result<Value, Unfit> {
         return Err((None, "a prior needs `Distribution`".into()));
     };
     let phrase = law.replace('_', " ").replace("wishart", "Wishart");
+    let phrase = match law.as_str() {
+        "dirichlet" => "Dirichlet".to_string(),
+        "bayesian_group_lasso" => "Bayesian group LASSO".to_string(),
+        _ => phrase,
+    };
     let article = if law.starts_with('i') { "an" } else { "a" };
     let mut f = Fields {
         left: flat,
@@ -568,6 +635,43 @@ fn factor(flat: Map<String, Value>) -> Result<Value, Unfit> {
                 }
             };
         }
+        // Laws whose rows are their fields: what each needs, then what it may have.
+        "dirichlet"
+        | "ordered_normal"
+        | "latent_loadings"
+        | "network_roughness"
+        | "regularized_horseshoe"
+        | "bayesian_group_lasso" => {
+            let (needed, optional): (&[&str], &[&str]) = match law.as_str() {
+                "dirichlet" => (&["concentration"], &[]),
+                "ordered_normal" => (&["parameters", "mean", "sd"], &[]),
+                "latent_loadings" => (&["effects", "sd"], &[]),
+                "network_roughness" => (&["network", "output", "lines", "tau"], &["weight_sd"]),
+                "regularized_horseshoe" => (&["groups", "global", "local", "slab"], &["units"]),
+                _ => (&["groups", "rate"], &["units"]),
+            };
+            out["kind"] = json!(law);
+            for field in needed {
+                out[field] = f.need(field)?;
+            }
+            for field in optional {
+                if let Some(value) = f.may(field) {
+                    out[field] = value;
+                }
+            }
+            if law == "ordered_normal" && out["sd"].is_number() {
+                out["sd"] = json!([out["sd"]]);
+            }
+            if law == "latent_loadings" && !out["sd"].is_number() {
+                return Err((Some("sd"), format!("{} has one SD", f.what)));
+            }
+            let mut groups = out["groups"].as_array().into_iter().flatten();
+            if let Some(group) = groups.find(|g| g.get("parameters").is_none()) {
+                let id = group["id"].as_str().unwrap_or_default();
+                let message = format!("the group `{id}` needs `Group {id} = PARAMETERS`");
+                return Err((None, message));
+            }
+        }
         scalar => {
             out["kind"] = json!("scalar");
             out["parameter"] = f.need("parameter")?;
@@ -577,7 +681,7 @@ fn factor(flat: Map<String, Value>) -> Result<Value, Unfit> {
             }
         }
     }
-    if law != "inverse_wishart" {
+    if MEASURED.contains(&law.as_str()) {
         // The two measures give different estimates, so neither is assumed.
         out["measure"] = f.may("measure").ok_or_else(|| {
             let message = "say what the density is on: `Measure = natural`, the parameter's own \
@@ -585,7 +689,7 @@ fn factor(flat: Map<String, Value>) -> Result<Value, Unfit> {
             (None, message.to_string())
         })?;
     }
-    if !matches!(law.as_str(), "inverse_wishart" | "flat") {
+    if MEASURED.contains(&law.as_str()) && law != "flat" {
         if let Some(support) = f.may("support") {
             out["support"] = support;
         }
@@ -601,6 +705,17 @@ fn factor(flat: Map<String, Value>) -> Result<Value, Unfit> {
     }
     Ok(out)
 }
+
+/// The laws whose density is on one of two scales, which the document then says.
+const MEASURED: &[&str] = &[
+    "normal",
+    "lognormal",
+    "student_t",
+    "beta",
+    "inverse_gamma",
+    "multivariate_normal",
+    "flat",
+];
 
 /// The fields of [`Unfit`], which are static words.
 const PRIOR_FIELDS: &[&str] = &[
@@ -633,6 +748,16 @@ const PRIOR_FIELDS: &[&str] = &[
     "mode",
     "omega_prior",
     "support",
+    "concentration",
+    "network",
+    "output",
+    "tau",
+    "weight_sd",
+    "units",
+    "global",
+    "local",
+    "slab",
+    "rate",
 ];
 
 /// The law of one parameter.
@@ -644,6 +769,9 @@ fn family(law: &str, f: &mut Fields) -> Result<Value, Unfit> {
             out["dispersion"] = match f.one_of(&["sd", "variance", "precision", "historical_se"]) {
                 Some(("historical_se", x)) => {
                     json!({"historical_se": {"value": x, "as": "prior_sd"}})
+                }
+                Some((_, Value::Array(_))) => {
+                    return Err((Some("sd"), format!("{} has one SD", f.what)));
                 }
                 Some((which, x)) => json!({ which: x }),
                 None => {
@@ -681,6 +809,9 @@ fn family(law: &str, f: &mut Fields) -> Result<Value, Unfit> {
                 let message = format!("{} needs `Scale` or `SD`", f.what);
                 (None, message)
             })?;
+            if x.is_array() {
+                return Err((Some("sd"), format!("{} has one SD", f.what)));
+            }
             out["dispersion"] = json!({ which: x });
         }
         _ => {

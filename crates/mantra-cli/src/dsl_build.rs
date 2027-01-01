@@ -2,6 +2,7 @@
 //! asks of the rest of MANTRA, and where its files go. Which sections a build has, and what is
 //! wrong with them, is `mantra-model-text`'s.
 
+use super::dsl_extensions::{Modules, Pin};
 use super::Ctx;
 use anyhow::{anyhow, bail, Context, Result};
 use mantra_api::bundle::compute_sha256;
@@ -14,11 +15,13 @@ use mantra_api::model::{
     held::{resolve_held_parameters, HeldParameterRequest},
     load_model_package, ModelPackage,
 };
-use mantra_macros::LoadedSource;
+use mantra_macros::{LoadedSource, ModelSource, ModuleRef, PinnedFile, MODEL_SOURCE_SCHEMA};
 use mantra_model_text::{
-    Built, Child, ChosenBy, Construction, EventsFrom, Expansion, Host, Listed, SetChosenBy, Takes,
-    DEFAULT_SET,
+    Built, Child, ChosenBy, Construction, Created, EventsFrom, Expansion, Extension, Host, Listed,
+    SetChosenBy, Settings, Takes, Written, DEFAULT_SET,
 };
+use schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -28,10 +31,116 @@ const MANIFEST: &str = "manifest.json";
 const MODEL: &str = "model.json";
 const HELD: &str = "held.json";
 const PRIOR: &str = "prior.json";
+const EXPANDED: &str = "expanded.mantra";
 const COMPOSITION: &str = "composition.json";
 const RECORD: &str = "composition-record.json";
 /// How many created names a build prints; the manifest has them all.
 const SHOWN: usize = 40;
+
+/// `manifest.json`: what a build is made of, what it made and the fit it is for.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BuildManifest {
+    schema_version: &'static str,
+    mantra_version: &'static str,
+    document: DocumentRecord,
+    build: BuildRecord,
+    /// Of `model.json`.
+    semantic_hash: String,
+    /// What the document and its recipes read, which is spent: a fit is given none of it for their
+    /// sake.
+    build_inputs: Vec<BuildInput>,
+    /// The files beside this one.
+    artifacts: Vec<BuildArtifact>,
+    /// What a fit reads that no file here is.
+    fit_inputs: Vec<FitInput>,
+    settings: Settings,
+    /// What the recipes added to the model.
+    created: Vec<Created>,
+    /// The fit of this build, word by word.
+    fit_command: Vec<String>,
+    /// The Lua modules the document is written with.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    extensions: Vec<Pin>,
+}
+
+/// A document by its name and its bytes.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub(crate) struct DocumentRecord {
+    pub path: String,
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+struct BuildRecord {
+    /// `base` for the model as written.
+    name: String,
+    chosen_by: ChosenBy,
+    /// The sections it is made of, recipes first.
+    sections: Vec<String>,
+}
+
+/// A file the build read.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "role")]
+enum BuildInput {
+    /// What an `Expand model` recipe ran.
+    ModelSource { path: String, sha256: String },
+    /// A model of a composition.
+    ChildModel {
+        child: String,
+        path: String,
+        sha256: String,
+        semantic_hash: String,
+    },
+    /// The events a recipe read.
+    Events {
+        from: Option<EventsFrom>,
+        path: String,
+        sha256: String,
+    },
+}
+
+/// A file the build wrote.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+struct BuildArtifact {
+    role: &'static str,
+    path: String,
+    sha256: String,
+    /// The arguments that take it, none for a report.
+    used_by: Vec<Use>,
+}
+
+/// An argument of a command, and whether it takes one file or several.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+struct Use {
+    command: &'static str,
+    argument: String,
+    multiplicity: Multiplicity,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Multiplicity {
+    One,
+    Many,
+}
+
+/// A file a fit of the build reads.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+struct FitInput {
+    role: String,
+    #[serde(flatten)]
+    used: Use,
+    /// Who names the events; absent for a setting's file, and where nobody does yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from: Option<EventsFrom>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+    /// Absent where the file is not there: a build needs none of them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sha256: Option<String>,
+}
 
 /// What a build asks of this program.
 pub(super) struct Runner<'a> {
@@ -40,15 +149,18 @@ pub(super) struct Runner<'a> {
     pub directory: PathBuf,
     /// The events the caller gave, which a fit takes before the document's.
     pub events: Option<&'a Path>,
+    /// The Lua modules a document here may use.
+    pub modules: Modules,
     /// The documents being read, each named by the one before it.
     reading: Vec<PathBuf>,
 }
 
 impl<'a> Runner<'a> {
-    pub fn new(ctx: &'a Ctx<'a>, file: &Path, events: Option<&'a Path>) -> Self {
+    pub fn new(ctx: &'a Ctx<'a>, file: &Path, events: Option<&'a Path>, trusted: bool) -> Self {
         let directory = file.parent().map(Path::to_path_buf).unwrap_or_default();
         Self {
             ctx,
+            modules: Modules::of(&directory, trusted),
             directory,
             events,
             reading: file.canonicalize().into_iter().collect(),
@@ -186,13 +298,68 @@ impl Host for Runner<'_> {
         let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
         let mut reading = self.reading.clone();
         reading.push(real);
+        let directory = file.parent().map(Path::to_path_buf).unwrap_or_default();
         let within = Runner {
             ctx: self.ctx,
-            directory: file.parent().map(Path::to_path_buf).unwrap_or_default(),
+            modules: Modules::of(&directory, self.modules.trusted),
+            directory,
             events: None,
             reading,
         };
         Child::of_document(&text, &within)
+    }
+
+    fn expand_calls(&self, base: &ModelPackage, calls: &Value) -> Result<Expansion, String> {
+        let mut modules: Vec<ModuleRef> = Vec::new();
+        let mut texts = Vec::new();
+        for call in calls.as_array().into_iter().flatten() {
+            let id = call["module"].as_str().unwrap_or_default();
+            if modules.iter().any(|m| m.id == id) {
+                continue;
+            }
+            let found = self.modules.model_macro(id);
+            let (version, path, text) = found.map_err(|why| {
+                let name = call["namespace"].as_str().unwrap_or_default();
+                format!("`Call {id} as {name}`: {why}")
+            })?;
+            modules.push(ModuleRef {
+                id: id.into(),
+                version,
+                path,
+                sha256: String::new(),
+            });
+            texts.push(text);
+        }
+        let source = ModelSource {
+            schema_version: MODEL_SOURCE_SCHEMA.into(),
+            description: None,
+            base: PinnedFile {
+                path: "base.model.json".into(),
+                sha256: String::new(),
+            },
+            modules,
+            calls: serde_json::from_value(calls.clone()).map_err(|e| e.to_string())?,
+        };
+        let bytes = json_text(base).map_err(|e| e.to_string())?.into_bytes();
+        let expansion = mantra_macros::expand(&LoadedSource::of(source, bytes, texts)?)?;
+        let loaded = load_model_package(&expansion.model).map_err(|e| e.to_string())?;
+        Ok(Expansion {
+            base: base.clone(),
+            package: loaded.package,
+            report: serde_json::to_value(&expansion.report).map_err(|e| e.to_string())?,
+        })
+    }
+
+    fn bundled(&self) -> Vec<Extension> {
+        self.modules.bundled()
+    }
+
+    fn extension(&self, id: &str) -> Result<Extension, String> {
+        self.modules.extension(id)
+    }
+
+    fn expand_call(&self, id: &str, of: &str, arguments: &Value) -> Result<Vec<Written>, String> {
+        self.modules.expand(id, of, arguments)
     }
 }
 
@@ -420,6 +587,14 @@ fn artifacts(built: &Built) -> Result<Vec<Artifact>> {
             argument: None,
         });
     }
+    if let Some(core) = &built.core {
+        out.push(Artifact {
+            name: EXPANDED.into(),
+            role: "expanded_document",
+            text: core.clone(),
+            argument: None,
+        });
+    }
     for (i, report) in built.reports.iter().enumerate() {
         out.push(Artifact {
             name: format!("report-{}.json", i + 1),
@@ -496,63 +671,62 @@ pub(super) fn write_directory(
     let mut inputs = Vec::new();
     for source in &built.sources {
         let path = runner.path(source);
-        inputs.push(json!({
-            "role": "model_source",
-            "path": source,
-            "sha256": digest(&path)?,
-        }));
+        inputs.push(BuildInput::ModelSource {
+            path: source.clone(),
+            sha256: digest(&path)?,
+        });
     }
     for child in built.composition.iter().flat_map(|c| &c.children) {
-        inputs.push(json!({
-            "role": "child_model",
-            "child": child.namespace,
-            "path": child.source,
-            "sha256": digest(&runner.path(&child.source))?,
-            "semantic_hash": child.semantic_hash,
-        }));
+        inputs.push(BuildInput::ChildModel {
+            child: child.namespace.clone(),
+            path: child.source.clone(),
+            sha256: digest(&runner.path(&child.source))?,
+            semantic_hash: child.semantic_hash.clone(),
+        });
     }
     if let Some(events) = runner.recipe_events(built) {
-        inputs.push(json!({
-            "role": "events",
-            "from": built.read_events,
-            "path": events.display().to_string(),
-            "sha256": digest(&events)?,
-        }));
+        inputs.push(BuildInput::Events {
+            from: built.read_events.clone(),
+            path: events.display().to_string(),
+            sha256: digest(&events)?,
+        });
     }
     let command = fit_command(&artifacts, built, runner, directory);
-    let files: Vec<Value> = artifacts
-        .iter()
-        .map(|a| {
-            let used = a.argument.map(|argument| {
-                json!({"command": "mantra fit", "argument": argument, "multiplicity": "one"})
-            });
-            json!({
-                "role": a.role,
-                "path": a.name,
-                "sha256": compute_sha256(a.text.as_bytes()),
-                "used_by": used.into_iter().collect::<Vec<_>>(),
-            })
-        })
-        .collect();
-    let manifest = json!({
-        "schema_version": BUILD_MANIFEST_SCHEMA,
-        "mantra_version": env!("CARGO_PKG_VERSION"),
-        "document": {"path": origin.name, "sha256": compute_sha256(origin.text.as_bytes())},
-        "build": {
-            "name": built.target,
-            "chosen_by": built.chosen_by,
-            "sections": built.sections,
-        },
-        "semantic_hash": built.package.semantic_hash().map_err(|e| anyhow!("{e}"))?,
-        // What the recipes read, which is spent: a fit is given none of it for their sake.
-        "build_inputs": inputs,
-        "artifacts": files,
-        // What a fit reads that no file here is.
-        "fit_inputs": fit_inputs(built, runner),
-        "settings": built.settings,
-        "created": built.created,
-        "fit_command": command,
+    let files = artifacts.iter().map(|a| BuildArtifact {
+        role: a.role,
+        path: a.name.clone(),
+        sha256: compute_sha256(a.text.as_bytes()),
+        used_by: a
+            .argument
+            .map(|a| of_fit(a.into(), false))
+            .into_iter()
+            .collect(),
     });
+    let extensions = runner
+        .modules
+        .pins(built.extensions.iter().map(String::as_str));
+    let extensions = extensions.map_err(|e| anyhow!("{e}"))?;
+    let manifest = BuildManifest {
+        schema_version: BUILD_MANIFEST_SCHEMA,
+        mantra_version: env!("CARGO_PKG_VERSION"),
+        document: DocumentRecord {
+            path: origin.name.into(),
+            sha256: compute_sha256(origin.text.as_bytes()),
+        },
+        build: BuildRecord {
+            name: built.target.clone(),
+            chosen_by: built.chosen_by,
+            sections: built.sections.clone(),
+        },
+        semantic_hash: built.package.semantic_hash().map_err(|e| anyhow!("{e}"))?,
+        build_inputs: inputs,
+        artifacts: files.collect(),
+        fit_inputs: fit_inputs(built, runner),
+        settings: built.settings.clone(),
+        created: built.created.clone(),
+        fit_command: command.clone(),
+        extensions,
+    };
     let name = target
         .file_name()
         .ok_or_else(|| anyhow!("{} names no directory", directory.display()))?;
@@ -588,29 +762,45 @@ pub(super) fn write_directory(
     Ok(command)
 }
 
+/// An argument of `mantra fit`.
+fn of_fit(argument: String, many: bool) -> Use {
+    Use {
+        command: "mantra fit",
+        argument,
+        multiplicity: if many {
+            Multiplicity::Many
+        } else {
+            Multiplicity::One
+        },
+    }
+}
+
 /// The files a fit of the build reads beside its own: the events, and each that a setting names. A
 /// file that is not there has no digest; a build needs none of them.
-fn fit_inputs(built: &Built, runner: &Runner<'_>) -> Vec<Value> {
-    let file = |path: &Path| {
-        let bytes = std::fs::read(path).ok();
-        json!({
-            "path": path.display().to_string(),
-            "sha256": bytes.map(|bytes| compute_sha256(&bytes)),
-        })
+fn fit_inputs(built: &Built, runner: &Runner<'_>) -> Vec<FitInput> {
+    let input = |role: String, used: Use, from: Option<EventsFrom>, path: Option<PathBuf>| {
+        let bytes = path.as_ref().and_then(|path| std::fs::read(path).ok());
+        FitInput {
+            role,
+            used,
+            from,
+            path: path.map(|path| path.display().to_string()),
+            sha256: bytes.map(|bytes| compute_sha256(&bytes)),
+        }
     };
-    let mut events = json!({
-        "role": "events", "command": "mantra fit", "argument": "EVENTS", "multiplicity": "one",
-    });
-    if let Some(path) = runner.fit_events(built) {
-        let found = file(&path);
-        events["path"] = found["path"].clone();
-        events["sha256"] = found["sha256"].clone();
-        events["from"] = match (runner.events, &built.data) {
-            (None, Some(path)) => json!(EventsFrom::Document(path.clone())),
-            _ => json!(EventsFrom::Caller),
-        };
-    }
-    let mut out = vec![events];
+    let events = runner.fit_events(built);
+    let from = events
+        .is_some()
+        .then(|| match (runner.events, &built.data) {
+            (None, Some(path)) => EventsFrom::Document(path.clone()),
+            _ => EventsFrom::Caller,
+        });
+    let mut out = vec![input(
+        "events".into(),
+        of_fit("EVENTS".into(), false),
+        from,
+        events,
+    )];
     for value in &built.settings.values {
         let setting = value.definition();
         if !matches!(setting.takes, Takes::File | Takes::Files) {
@@ -622,13 +812,13 @@ fn fit_inputs(built: &Built, runner: &Runner<'_>) -> Vec<Value> {
             } else {
                 PathBuf::from(path)
             };
-            let mut input = file(&path);
-            input["role"] = json!(setting.flag.replace('-', "_"));
-            input["command"] = json!("mantra fit");
-            input["argument"] = json!(format!("--{}", setting.flag));
-            let many = setting.repeats();
-            input["multiplicity"] = json!(if many { "many" } else { "one" });
-            out.push(input);
+            let used = of_fit(format!("--{}", setting.flag), setting.repeats());
+            out.push(input(
+                setting.flag.replace('-', "_"),
+                used,
+                None,
+                Some(path),
+            ));
         }
     }
     out
