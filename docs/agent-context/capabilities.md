@@ -1141,7 +1141,9 @@ only itself out of `mantra.diagnostics-report/v1alpha2`.
   refused before any solve, with the kinds that have one. The default is never changed for the
   caller. An average over simulated subjects, and Louis' identity where a free parameter has no
   random effect of its own, are refused where a model-triggered event's time moves: the density
-  jumps where the event crosses a record.
+  jumps where the event crosses a record. The observed Hessian and the score outer product of the
+  fixed effects read a held parameter and a relation between residual parameters: the block is the
+  leading one of the Laplace closure's free coordinates.
 - **The matrix**: `validation/diagnostics_capabilities/` runs nine commands on every kind of model
   and holds the reasons (`crates/mantra-cli/tests/diagnostics_capabilities.rs`,
   `just check-heavy`). Add a row with a new structure or likelihood.

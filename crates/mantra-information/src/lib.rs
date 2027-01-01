@@ -1402,12 +1402,9 @@ pub fn population_observed_hessian_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
-    // Issue #199: unlike `weighted_jacobian_decomposition` above (already free-coordinate-aware),
-    // this finite-difference observed-Hessian operator has not been extended to the free
-    // coordinate space — see this module's own doc comment ("deliberately not wired into
-    // PopulationObservedHessian/SubjectScoreOuterProduct"). Reject explicitly rather than silently
-    // sizing/indexing by the full fixed-effect count.
-    model.reject_any_held("population_observed_hessian_decomposition")?;
+    // The fixed block leads the closure's free coordinates. A held parameter is none of a held plan's
+    // fixed effects (issue #320) and a residual relation's dependent is none of its residual ones
+    // (issue #98), so neither moves that block (issue #512).
     mantra_engine::reject_population_mixture_for_information(
         model,
         "population_observed_hessian_decomposition",
@@ -1501,9 +1498,6 @@ pub fn subject_score_outer_product_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
-    // Issue #199: see `population_observed_hessian_decomposition`'s identical note — this operator
-    // is also deliberately not yet extended to the free coordinate space.
-    model.reject_any_held("subject_score_outer_product_decomposition")?;
     let _ = step;
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
