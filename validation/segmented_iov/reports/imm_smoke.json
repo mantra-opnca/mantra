@@ -145,8 +145,8 @@
       "kind": "laplace",
       "summary": {
         "records_scored": 45,
-        "log_score": -101.83639494156017,
-        "mean_log_score": -2.2630309987013373
+        "log_score": -101.8363949415602,
+        "mean_log_score": -2.2630309987013377
       }
     }
   },

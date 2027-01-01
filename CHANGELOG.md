@@ -18,9 +18,10 @@ The release workflow publishes the section of the released version as the releas
   `outputs` read FREM models. `simulate` takes a FREM model's covariate experiment by name
   (`--experiment`).
 - Corrected results: a value read just before or after a model-triggered event or a covariate change
-  could come from the wrong side of it; an ordinal FREM covariate was ignored with the random effects
-  off; a lumped occasion effect on a `matrix_exponential` model could act outside its occasion where
-  its transform is not zero at the origin.
+  could come from the wrong side of it; `outputs` started an occasion at the first time it was asked
+  to read instead of at the occasion's first dose or observation; an ordinal FREM covariate was
+  ignored with the random effects off; a lumped occasion effect on a `matrix_exponential` model
+  could act outside its occasion where its transform is not zero at the origin.
 - Runs imported into a project keep their population prior, and runs of the same events share one
   data record. An analysis imported before keeps the id it has.
 - A run bundle that names a file outside its own directory no longer verifies.

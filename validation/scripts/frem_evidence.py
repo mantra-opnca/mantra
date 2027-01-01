@@ -36,6 +36,7 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -420,16 +421,39 @@ def summarize(scenario, outcomes):
     return summary
 
 
+METRIC_REQUEST = {
+    "schema_version": "mantra.derived-metric-request/v1alpha2", "target": {"endpoint": "DV"},
+    "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 24.0},
+                   "event_side": "after", "end_event_side": "before"},
+    "metrics": [{"id": "auc", "kind": "integral"}], "population": {"kind": "typical"},
+    "numerics": {"absolute_tolerance": 1e-8, "relative_tolerance": 1e-7, "maximum_refinements": 30},
+}
+TRACE_REQUEST = {
+    "schema_version": "mantra.output-trace-request/v1alpha1", "context": {"kind": "typical_for_subject"},
+    "schedule": {"kind": "grid", "start": 0.0, "end": 24.0, "step": 6.0, "event_side": "after"},
+    "row_quantities": [{"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}],
+}
+
+
 def support_matrix():
     """Every CLI command once on a FREM model: refused by name, or run."""
+    with tempfile.TemporaryDirectory(prefix="mantra-frem-support-") as scratch:
+        return support_rows(Path(scratch))
+
+
+def support_rows(scratch):
+    requests = {"metrics": METRIC_REQUEST, "outputs": TRACE_REQUEST}
+    for name, request in requests.items():
+        (scratch / f"{name}.json").write_bytes(json.dumps(request).encode())
     m = str(ROOT / "fixtures/frem/one_compartment_oral_frem.model.json")
     e = str(ROOT / "fixtures/frem/one_compartment_oral_frem.events.json")
     q = str(ROOT / "fixtures/frem/one_compartment_oral_frem.report-request.json")
     commands = [
         ["evaluate-population", m, e], ["fit", m, e], ["information", m, e, "--kind", "population_observed_hessian"],
-        ["information", m, e], ["simulate", m, e], ["diagnostics", m, e], ["geometry", m, e],
+        ["information", m, e], ["simulate", m, e], ["simulate", m, e, "--experiment", "joint"], ["diagnostics", m, e], ["geometry", m, e],
         ["laplace-adequacy", m, e], ["decode", m, e], ["classify", m, e], ["inspect-occasions", m, e],
-        ["metrics", m, e, q], ["outputs", m, e, q], ["design", m, e, q], ["design-sampling", m, e, q],
+        ["metrics", m, e, str(scratch / "metrics.json")], ["outputs", m, e, str(scratch / "outputs.json")],
+        ["design", m, e, q], ["design-sampling", m, e, q],
         ["explore-sensitivity", m, e, q], ["identifiability", "--request", q, m, e],
         ["screen-models", "--request", q, m, e], ["inspect-model", m],
         ["frem", "simulate", m, e, "--experiment", "joint"],
@@ -437,9 +461,10 @@ def support_matrix():
     rows = []
     for command in commands:
         result, _, _ = run([str(MANTRA)] + command)
-        label = " ".join(c for c in command if not c.startswith(str(ROOT)))
+        label = " ".join(c for c in command if not c.startswith((str(ROOT), str(scratch))))
         refused = "does not support a FREM model" in result.stderr or "does not support FREM" in result.stderr \
-            or "requires a model declaring population_mixture" in result.stderr
+            or "requires a model declaring population_mixture" in result.stderr \
+            or "(FREM), so a draw of a subject has to say which question it answers" in result.stderr
         rows.append({"command": label, "outcome": "runs" if result.returncode == 0 else ("refused by name" if refused else "failed"),
                      "message": None if result.returncode == 0 else result.stderr.strip().splitlines()[0][:200]})
     return rows

@@ -61,7 +61,7 @@
   "issue": 17,
   "kernels": [
     {
-      "checked_in_models": 282,
+      "checked_in_models": 283,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -175,7 +175,7 @@
     }
   ],
   "models_found": 657,
-  "models_not_compiled": 28,
+  "models_not_compiled": 27,
   "passes": [
     {
       "how": "in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have a lane form and no wider one is instantiated",

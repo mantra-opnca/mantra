@@ -1283,6 +1283,10 @@
           "argument": "trust_region_bounds"
         },
         {
+          "command": "dsl fit",
+          "argument": "trust_region_bounds"
+        },
+        {
           "command": "model coordinates",
           "argument": "trust_region_bounds"
         }
@@ -1334,6 +1338,10 @@
       "consumers": [
         {
           "command": "fit",
+          "argument": "group_lasso_request"
+        },
+        {
+          "command": "dsl fit",
           "argument": "group_lasso_request"
         }
       ],
@@ -1611,8 +1619,8 @@
           "argument": "metrics"
         }
       ],
-      "fields": 333,
-      "described_fields": 298
+      "fields": 337,
+      "described_fields": 302
     },
     {
       "key": "simulation-draws",
@@ -1663,6 +1671,10 @@
         {
           "command": "fit",
           "argument": "output_trace_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "output_trace_request"
         }
       ],
       "fields": 116,
@@ -1690,8 +1702,8 @@
           "argument": "request"
         }
       ],
-      "fields": 541,
-      "described_fields": 449
+      "fields": 544,
+      "described_fields": 452
     },
     {
       "key": "surface-exploration-request",
@@ -1726,8 +1738,8 @@
           "argument": "exploration"
         }
       ],
-      "fields": 462,
-      "described_fields": 363
+      "fields": 466,
+      "described_fields": 367
     },
     {
       "key": "unit-definitions",
@@ -1804,6 +1816,10 @@
           "argument": "search_request"
         },
         {
+          "command": "dsl fit",
+          "argument": "search_request"
+        },
+        {
           "command": "model coordinates",
           "argument": "search_request"
         }
@@ -1833,8 +1849,8 @@
           "argument": "request"
         }
       ],
-      "fields": 466,
-      "described_fields": 363
+      "fields": 470,
+      "described_fields": 367
     },
     {
       "key": "experimental-design-request",
@@ -1861,8 +1877,8 @@
           "argument": "request"
         }
       ],
-      "fields": 827,
-      "described_fields": 599
+      "fields": 832,
+      "described_fields": 604
     },
     {
       "key": "parameter-uncertainty-request",
@@ -1887,6 +1903,10 @@
         },
         {
           "command": "fit",
+          "argument": "uncertainty_request"
+        },
+        {
+          "command": "dsl fit",
           "argument": "uncertainty_request"
         }
       ],
@@ -2042,6 +2062,10 @@
         {
           "command": "fit",
           "argument": "uncertainty_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "uncertainty_request"
         }
       ],
       "fields": 25,
@@ -2071,6 +2095,10 @@
         {
           "command": "fit",
           "argument": "uncertainty_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "uncertainty_request"
         }
       ],
       "fields": 26,
@@ -2099,6 +2127,10 @@
         },
         {
           "command": "fit",
+          "argument": "uncertainty_request"
+        },
+        {
+          "command": "dsl fit",
           "argument": "uncertainty_request"
         }
       ],
@@ -2742,6 +2774,10 @@
         {
           "command": "fit",
           "argument": "stage_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "stage_request"
         }
       ],
       "fields": 11,
@@ -2809,80 +2845,337 @@
       },
       "fields": 6,
       "described_fields": 5
+    },
+    {
+      "key": "louis-request",
+      "schema_id": "mantra.louis-request/v1alpha1",
+      "title": "MANTRA Louis information request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_information::louis::LouisRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "information",
+          "argument": "louis_request"
+        }
+      ],
+      "fields": 10,
+      "described_fields": 9
+    },
+    {
+      "key": "fisher-rao-request",
+      "schema_id": "mantra.fisher-rao-request/v1alpha1",
+      "title": "MANTRA Fisher-Rao trust-region request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::first_order::objective::FisherRaoTrustRegionPolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "fisher_rao_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "fisher_rao_request"
+        }
+      ],
+      "fields": 12,
+      "described_fields": 8
+    },
+    {
+      "key": "iterative-two-stage-request",
+      "schema_id": "mantra.iterative-two-stage-request/v1alpha1",
+      "title": "MANTRA iterative two-stage request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::iterative_two_stage::IterativeTwoStagePolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "its_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "its_request"
+        }
+      ],
+      "fields": 4,
+      "described_fields": 4
+    },
+    {
+      "key": "saem-request",
+      "schema_id": "mantra.saem-request/v1alpha1",
+      "title": "MANTRA SAEM request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::saem::SaemPolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "saem_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "saem_request"
+        }
+      ],
+      "fields": 20,
+      "described_fields": 20
+    },
+    {
+      "key": "importance-sampling-request",
+      "schema_id": "mantra.importance-sampling-request/v1alpha1",
+      "title": "MANTRA importance-sampling evaluation request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::importance::ImportanceSamplingPolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "importance_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "importance_request"
+        }
+      ],
+      "fields": 14,
+      "described_fields": 11
+    },
+    {
+      "key": "importance-em-request",
+      "schema_id": "mantra.importance-em-request/v1alpha1",
+      "title": "MANTRA importance-sampling EM request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::importance_em::ImportanceEmPolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "importance_em_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "importance_em_request"
+        }
+      ],
+      "fields": 37,
+      "described_fields": 31
+    },
+    {
+      "key": "variational-request",
+      "schema_id": "mantra.variational-request/v1alpha1",
+      "title": "MANTRA variational stage request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::variational::VariationalPolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "variational_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "variational_request"
+        }
+      ],
+      "fields": 82,
+      "described_fields": 64
+    },
+    {
+      "key": "posterior-sampling-request",
+      "schema_id": "mantra.posterior-sampling-request/v1alpha1",
+      "title": "MANTRA posterior-sampling request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::posterior_sampling::policy::PosteriorSamplingPolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "sampling_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "sampling_request"
+        }
+      ],
+      "fields": 34,
+      "described_fields": 28
+    },
+    {
+      "key": "support-distribution-request",
+      "schema_id": "mantra.support-distribution-request/v1alpha1",
+      "title": "MANTRA support-distribution (NPAG) request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::nonparametric::policy::SupportDistributionPolicy",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "support_request"
+        },
+        {
+          "command": "dsl fit",
+          "argument": "support_request"
+        }
+      ],
+      "fields": 29,
+      "described_fields": 24
     }
   ],
   "vocabulary": [
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 92,
-      "entries": 92
+      "nodes": 101,
+      "entries": 101
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 94,
-      "entries": 94
+      "nodes": 103,
+      "entries": 103
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 5010,
-      "entries": 92
+      "nodes": 5064,
+      "entries": 101
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 94,
-      "entries": 94
+      "nodes": 103,
+      "entries": 103
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 4551,
-      "entries": 94
+      "nodes": 4600,
+      "entries": 103
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 1021,
-      "entries": 68
+      "nodes": 1035,
+      "entries": 74
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 4664,
-      "entries": 93
+      "nodes": 4715,
+      "entries": 100
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 734,
-      "entries": 54
+      "nodes": 796,
+      "entries": 62
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 10272,
-      "entries": 94
+      "nodes": 10557,
+      "entries": 103
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 427,
-      "entries": 72
+      "nodes": 430,
+      "entries": 74
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 3122,
-      "entries": 87
+      "nodes": 3285,
+      "entries": 96
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 2281,
-      "entries": 85
+      "nodes": 2366,
+      "entries": 94
     },
     {
       "keyword": "format:int32",
@@ -2899,8 +3192,8 @@
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 614,
-      "entries": 67
+      "nodes": 683,
+      "entries": 76
     },
     {
       "keyword": "format:uint32",
@@ -2911,8 +3204,8 @@
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 144,
-      "entries": 46
+      "nodes": 153,
+      "entries": 53
     },
     {
       "keyword": "format:uint8",
@@ -2923,14 +3216,14 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 1360,
-      "entries": 89
+      "nodes": 1395,
+      "entries": 91
     },
     {
       "keyword": "maxItems",
       "supported": true,
-      "nodes": 69,
-      "entries": 18
+      "nodes": 70,
+      "entries": 19
     },
     {
       "keyword": "maximum",
@@ -2941,44 +3234,50 @@
     {
       "keyword": "minItems",
       "supported": true,
-      "nodes": 69,
-      "entries": 18
+      "nodes": 70,
+      "entries": 19
     },
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 814,
-      "entries": 72
+      "nodes": 892,
+      "entries": 81
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 1130,
-      "entries": 86
+      "nodes": 1152,
+      "entries": 93
+    },
+    {
+      "keyword": "prefixItems",
+      "supported": true,
+      "nodes": 1,
+      "entries": 1
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 4840,
-      "entries": 94
+      "nodes": 4889,
+      "entries": 103
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 4697,
-      "entries": 94
+      "nodes": 4736,
+      "entries": 103
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 101,
-      "entries": 94
+      "nodes": 110,
+      "entries": 103
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 18394,
-      "entries": 94
+      "nodes": 18734,
+      "entries": 103
     },
     {
       "keyword": "uniqueItems",

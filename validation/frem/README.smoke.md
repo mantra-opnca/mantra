@@ -10,14 +10,15 @@
 | `information --kind population_observed_hessian` | runs |
 | `information` | refused by name |
 | `simulate` | refused by name |
+| `simulate --experiment joint` | runs |
 | `diagnostics` | runs |
 | `geometry` | refused by name |
 | `laplace-adequacy` | refused by name |
 | `decode` | refused by name |
 | `classify` | refused by name |
 | `inspect-occasions` | refused by name |
-| `metrics` | refused by name |
-| `outputs` | refused by name |
+| `metrics` | runs |
+| `outputs` | runs |
 | `design` | refused by name |
 | `design-sampling` | refused by name |
 | `explore-sensitivity` | refused by name |
@@ -80,8 +81,8 @@
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 0.533 | 0.321 | 67 | 62 |
-| rich_complete | 0.537 | 0.323 | 68 | 63 |
+| rich_mcar | 0.568 | 0.325 | 78 | 67 |
+| rich_complete | 0.509 | 0.343 | 77 | 66 |
 <!-- runtime:end -->
 
 <!-- figures:start -->
