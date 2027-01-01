@@ -14,8 +14,9 @@ nothing and needs only `uv`.
 
 The two macOS executables are built on paid Blacksmith M4 runners. The Intel one is then checked
 on GitHub's Intel Mac. Everything else, the signing and publishing included, runs on GitHub's
-runners. A manual run with `intel_mac_only` builds and checks that one program and publishes
-nothing.
+runners. A manual run takes a `scope`: `all` rehearses the release and leaves a draft,
+`linux-windows` builds and checks those four programs on free runners, and `intel-mac` does the
+same for the Intel macOS program alone. The last two publish nothing.
 
 Pull request checks run no tests. A first `just check` on a hosted runner takes hours, against
 minutes on a developer's machine, so run it before opening a pull request.
