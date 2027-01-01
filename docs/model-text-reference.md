@@ -477,7 +477,8 @@ Cause NAME = code N, hazard NAME
 ## Beside the model
 
 These sections are in no package. A request without a name goes with every build; one with a name, and
-every recipe, goes with the builds that select it. `Default build = NAME` stands above the first heading.
+every recipe, goes with the builds that select it. `Default build = NAME` and `Default settings = NAME`
+stand above the first heading.
 
 ### `Held parameters [NAME]`
 
@@ -533,6 +534,139 @@ Mode = [[N]]
 Omega prior = [[N]]
 Support = truncate to parameter domain
 ```
+
+### `Data [NAME]`
+
+```text
+Events = "TEXT"
+```
+
+### `Fit settings [NAME]`
+
+The section without a name holds for every fit; one named set may stand over it. `default` is the
+common section alone. An empty place in the third column means that what holds depends on the
+optimizer or the model, or that nothing does.
+
+| Row | Value | Without it | Flag of `mantra fit` |
+| --- | --- | --- | --- |
+| `Optimizer` | natural-gradient / fisher / euclidean / bfgs / lbfgs / rbfgs / rtr / riemannian-trust-region / joint-simultaneous / gage / cma-es / multistart / full-fisher-rao-trust-region / iterative-two-stage / saem / importance-sampling / importance-em / variational / nuts / metropolis-gibbs / npag / group-lasso / ess | `rtr` | `--optimizer` |
+| `Max iterations` | a whole number, 0 or more | `30` | `--max-iterations` |
+| `Population objective` | marginal-integral / first-order-gaussian-continuous / first-order-conditional-gaussian-continuous / prior-moment-gaussian-continuous / iterative-two-stage-gaussian / stochastic-approximation-em / importance-sampling-continuous / importance-sampling-em / gaussian-variational-bound / bayesian-joint-continuous / discrete-mixing-continuous | `marginal-integral` | `--population-objective` |
+| `First order information` | full / block-diagonal |  | `--first-order-information` |
+| `Prior moment nodes` | 3 / 5 |  | `--prior-moment-nodes` |
+| `Quadrature nodes` | a whole number, 1 or more |  | `--agq-nodes` |
+| `Quadrature grid factor` | lower-cholesky-of-inverse / inverse-transpose-cholesky |  | `--agq-grid-factor` |
+| `Quadrature anchor` | conditional-hessian / prior-floored |  | `--agq-anchor` |
+| `Expected curvature` | yes / no | `no` | `--expected-curvature` |
+| `Entry law` | entrant_population / origin_population |  | `--entry-law` |
+| `Fixed effect metric` | auto / eta-zero / conditional-gauss-newton | `auto` | `--fixed-effect-metric` |
+| `Latent coordinates` | centered / non-centered | `centered` | `--latent-coordinates` |
+| `Inner treatment` | cold-start / warm-start / warm-start-with-predictor / inexact-inner |  | `--inner-treatment` |
+| `Inexact inner max iterations` | a whole number, 0 or more |  | `--inexact-inner-max-iterations` |
+| `Occasion metric` | block-diagonal / dense |  | `--occasion-metric` |
+| `Occasion log determinant` | linearized-finite-difference / exact |  | `--occasion-logdet` |
+| `Log determinant step` | a number above 0 |  | `--logdet-finite-difference-step` |
+| `Trust region step` | riemannian / conventional | `riemannian` | `--trust-region-step` |
+| `Block schedule` | two whole numbers, `A, B` |  | `--block-schedule` |
+| `Plateau objective` | historical / absolute / relative | `historical` | `--plateau-objective` |
+| `Plateau step gate` | historical / none / a positive number | `historical` | `--plateau-step-gate` |
+| `Acceptance ratio` | a number above 0 |  | `--acceptance-ratio` |
+| `Smallest radius` | a number above 0 |  | `--radius-min` |
+| `Largest radius` | a number above 0 |  | `--radius-max` |
+| `Armijo c1` | a number above 0 |  | `--armijo-c1` |
+| `Armijo backtrack` | a number above 0 |  | `--armijo-backtrack` |
+| `Armijo max trials` | a whole number, 1 or more |  | `--armijo-max-trials` |
+| `Conditional Hessian stop below` | a number |  | `--conditional-hessian-stop-below` |
+| `Conditional Hessian flag below` | a number |  | `--conditional-hessian-flag-below` |
+| `Covariance pivot floor` | a number above 0 |  | `--covariance-pivot-floor` |
+| `Allow fewer subjects than Omega coordinates` | yes / no | `no` | `--allow-fewer-subjects-than-omega-coordinates` |
+| `Saddle policy` | off / audit / escape |  | `--saddle-policy` |
+| `Saddle metric` | unit-reference / information |  | `--saddle-metric` |
+| `Saddle scale NAME` | a positive number |  | `--saddle-scale` |
+| `Saddle max resets` | a whole number, 0 or more |  | `--saddle-max-resets` |
+| `Saddle gradient tolerance` | a number above 0 |  | `--saddle-gradient-tolerance` |
+| `Saddle curvature tolerance` | a number above 0 |  | `--saddle-curvature-tolerance` |
+| `Saddle radius` | a number above 0 |  | `--saddle-radius` |
+| `Saddle smallest radius` | a number above 0 |  | `--saddle-min-radius` |
+| `Saddle max trials` | a whole number, 0 or more |  | `--saddle-max-trials` |
+| `Variational step check` | same-draws / next-draws |  | `--variational-step-check` |
+| `Search request` | "PATH", from the document |  | `--search-request` |
+| `Trust region bounds` | "PATH", from the document |  | `--trust-region-bounds` |
+| `Group LASSO request` | "PATH", from the document |  | `--group-lasso-request` |
+| `Fisher Rao request` | "PATH", from the document |  | `--fisher-rao-request` |
+| `Iterative two stage request` | "PATH", from the document |  | `--its-request` |
+| `SAEM request` | "PATH", from the document |  | `--saem-request` |
+| `Importance sampling request` | "PATH", from the document |  | `--importance-request` |
+| `Importance EM request` | "PATH", from the document |  | `--importance-em-request` |
+| `Variational request` | "PATH", from the document |  | `--variational-request` |
+| `Sampling request` | "PATH", from the document |  | `--sampling-request` |
+| `Support request` | "PATH", from the document |  | `--support-request` |
+| `Segmentation request` | "PATH", from the document |  | `--segmentation-request` |
+| `Stage request` | "PATH", from the document |  | `--stage-request` |
+| `Uncertainty` | none / default | `default` | `--no-uncertainty` |
+| `Uncertainty request` | "PATH", from the document |  | `--uncertainty-request` |
+| `Uncertainty draws` | a whole number, 1 or more |  | `--uncertainty-draws` |
+| `Uncertainty objective changes` | yes / no | `no` | `--uncertainty-d-ofv` |
+| `Output trace request` | "PATH", from the document |  | `--output-trace-request` |
+| `Exclude zero variance records` | yes / no | `no` | `--exclude-zero-variance-records` |
+| `ODE solver` | declared / per_fit | `declared` | `--ode-solver` |
+| `ODE value solver` | bdf / auto / tsit45 / esdirk34 / rodas4 / rodas4_jet / tsit45_jet / vern7_jet | `bdf` | `--generic-ode-solver-value-only` |
+| `ODE first order solver` | bdf / auto / tsit45 / esdirk34 / rodas4 / rodas4_jet / tsit45_jet / vern7_jet | `bdf` | `--generic-ode-solver-first-order` |
+| `ODE second order solver` | bdf / auto / tsit45 / esdirk34 / rodas4 / rodas4_jet / tsit45_jet / vern7_jet | `auto` | `--generic-ode-solver-second-order` |
+| `ODE higher order solver` | bdf / auto / tsit45 / esdirk34 / rodas4 / rodas4_jet / tsit45_jet / vern7_jet | `bdf` | `--generic-ode-solver-higher-order` |
+| `ODE backend` | auto / integrator / affine_split | `auto` | `--generic-ode-backend` |
+| `ODE linear solver` | dense / sparse / auto | `dense` | `--generic-ode-linear-solver` |
+| `ODE relative tolerance` | a number above 0 and at most 0.01 | `1e-8` | `--generic-ode-rtol` |
+| `ODE absolute tolerance` | a number above 0 | `1e-10` | `--generic-ode-atol` |
+| `ODE derivative tolerance factor` | a number above 0 | `1e2` | `--generic-ode-deriv-atol-factor` |
+| `ODE state tolerance NAME` | a positive number |  | `--generic-ode-state-atol` |
+| `ODE step budget` | a whole number, 1 or more | `5000` | `--generic-ode-step-budget` |
+| `ODE sensitivity error control` | included / excluded | `included` | `--generic-ode-sensitivity-error-control` |
+| `ODE gradient` | forward / checkpointed_adjoint / contracted_adjoint | `forward` | `--ode-gradient` |
+| `Guard margin` | a number above 0 and at most 0.01 | `1e-6` | `--guard-margin` |
+| `Algebraic pivot floor` | a number above 0 and at most 1 | `1e-6` | `--algebraic-pivot-floor` |
+| `Eta optimizer` | damped-newton / fisher-scoring / trust-region | `damped-newton` | `--eta-optimizer` |
+| `Eta predictor` | off / accepted-step / accepted-step-and-line-search | `off` | `--eta-predictor` |
+| `Unidentifiable eta policy` | ignore / shrink-to-prior-mean / strict-error | `ignore` | `--unidentifiable-eta-policy` |
+| `Identifiability threshold` | a number above 0 | `0.01` | `--identifiability-threshold` |
+| `Laplace gradient backend` | auto / full-implicit-closure / implicit-adjoint | `auto` | `--laplace-gradient-backend` |
+| `Trust region curvature` | exact / adaptive | `exact` | `--rtr-curvature` |
+| `Joint pass` | auto / direct / factored | `auto` | `--joint-pass` |
+| `Numerical mode` | strict / relaxed | `strict` | `--numerical-mode` |
+| `Process noise information` | sensitivity-filter / joint-covariance | `sensitivity-filter` | `--sde-information-route` |
+| `Max quadrature points` | a whole number, 1 or more |  | `--max-quadrature-points` |
+| `Capture failures` | yes / no | `no` | `--capture-failures` |
+| `Retry captured subjects` | yes / no | `yes` | `--retry-captured-subjects` |
+| `Threads` | a whole number, 1 or more |  | `--threads` |
+| `Lanes` | a whole number, 1 or more |  | `--lanes` |
+| `Device` | off / cuda | `off` | `--device` |
+
+The other flags of `mantra fit` are no setting:
+
+| Flag | Why |
+| --- | --- |
+| `--held-request` | the `Held parameters` section writes it |
+| `--population-prior` | the `Population prior` section writes it |
+| `--model-source` | the `Expand model` section reads it |
+| `--no-retry-captured-subjects` | `Retry captured subjects = no` says it |
+| `--latent-seed` | it reads another run's result |
+| `--resume` | it goes on from another run's checkpoint |
+| `--checkpoint-every` | it is about one run's own files |
+| `--search-project` | it is where one run keeps its records |
+| `--output` | it is where one run writes |
+| `--bundle` | it is where one run writes |
+| `--overwrite` | leave to replace files is given on the command line alone |
+| `--solver-telemetry` | it is where one run writes |
+| `--progress` | it is how one run is shown |
+| `--verbosity` | it is how one run is shown |
+| `--quiet` | it is how one run is shown |
+| `--verbose` | it is how one run is shown |
+| `--progress-interval` | it is how one run is shown |
+| `--progress-format` | it is how one run is shown |
+| `--progress-destination` | it is how one run is shown |
+| `--progress-file` | it is how one run is shown |
+| `--color` | it is how one run is shown |
+| `--status-snapshot` | it is how one run is shown |
 
 ### `Add lumped occasion variability NAME`
 
@@ -597,6 +731,7 @@ Categorical NAME = threshold, reference NAME
 Categorical NAME shifts = A, B
 Interaction = A, B
 Minimum cell subjects = N
+Events = "TEXT"
 ```
 
 ### `Build NAME`
@@ -611,6 +746,10 @@ Held parameters = NAME
 Population prior = NAME instead of base
 Population prior = none
 Population prior = NAME
+Data = NAME instead of base
+Data = none
+Data = NAME
+Fit settings = NAME
 Add lumped occasion variability = NAME
 Create network = NAME
 Expand model = NAME
@@ -738,8 +877,10 @@ that nothing reads a declaration of that class.
 | `not_a_row` | A line is neither a heading nor a row, or is a row its section does not read. |
 | `prior` | A prior cannot be used on the built model. The message is the prior's own check. |
 | `recipe` | A recipe could not be carried out. The message is that of what runs it. |
-| `reserved_name` | A section is named `base` or `none`, which a `Build` row reads as something else. |
+| `reserved_name` | A section is named `base` or `none`, or a set of settings `default`, which a selection reads as something else. |
 | `resolved_value` | Note: the package stores a value in another form than it was given, such as an SD as a variance. |
+| `setting` | A fit setting has a value it does not take. The message says which it does. |
+| `settings` | Two fit settings that hold cannot stand together, or one needs another. Both are named with where they came from. |
 | `structural_zero` | A covariance is given between two groups the structure keeps apart. |
 | `structure` | A `Structure` is neither `dense` nor `blocks (A, B), (C)`. |
 | `structure_not_stated` | A block of two or more effects does not say how they vary together. |
@@ -751,6 +892,8 @@ that nothing reads a declaration of that class.
 | `unknown_field` | The section has no such row. The message lists those it has. |
 | `unknown_heading` | A line looks like a heading and is none. |
 | `unknown_section` | A `Build` row names a section the document does not have. |
+| `unknown_setting` | A row under `Fit settings` is no setting. The message says where it belongs instead, where it has a place. |
+| `unknown_settings` | `Default settings`, a `Build` or the caller names a set of settings the document does not have. |
 | `unknown_word` | A value is not one of the words the row takes. |
 | `unreadable` | A value or an expression cannot be read. The message says where it stopped. |
 | `unselected` | Warning: no build selects a named request or recipe. |

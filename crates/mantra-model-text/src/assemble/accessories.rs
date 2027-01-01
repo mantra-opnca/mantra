@@ -7,8 +7,10 @@
 
 use serde_json::{json, Map, Value};
 
+use super::sections::DEFAULT_SETTINGS;
 use super::{Assembler, Section};
 use crate::diagnostic::{Diagnostic, Range, Severity};
+use crate::settings::{self, Given, Takes};
 use crate::spellings;
 use crate::syntax::Row;
 use crate::vocabulary::{normal, Accessory, Heading};
@@ -34,6 +36,10 @@ pub(crate) enum Content {
     Held(Vec<(Hold, Range)>),
     /// The factors of a `mantra.population-prior` document, each with its place.
     Prior(Vec<(Value, Range)>),
+    /// The events file, by its path from the document.
+    Data(Option<(String, Range)>),
+    /// The settings in the order of their rows.
+    Settings(Vec<Given>),
     /// A recipe's rows, by the fields of its table.
     Recipe(Value),
 }
@@ -82,6 +88,8 @@ pub(crate) struct Accessories {
     pub builds: Vec<BuildSection>,
     /// Each `Default build` row: the name and its place.
     pub defaults: Vec<(String, Range)>,
+    /// Each `Default settings` row.
+    pub default_settings: Vec<(String, Range)>,
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -97,7 +105,12 @@ impl<'d> Assembler<'d> {
         let mut out = Accessories::default();
         for row in std::mem::take(&mut self.preamble) {
             if let Some((name, range)) = row.value.and_then(|v| Some((self.name(v)?, v))) {
-                out.defaults.push((name, range));
+                let of_settings = normal(row.key.text(self.clean)) == DEFAULT_SETTINGS;
+                if of_settings {
+                    out.default_settings.push((name, range));
+                } else {
+                    out.defaults.push((name, range));
+                }
             }
         }
         for section in sections {
@@ -110,6 +123,8 @@ impl<'d> Assembler<'d> {
                     let content = match kind {
                         Accessory::HeldParameters => Content::Held(self.holds(section)),
                         Accessory::PopulationPrior => Content::Prior(self.factors(section)),
+                        Accessory::Data => Content::Data(self.data(section)),
+                        Accessory::FitSettings => Content::Settings(self.settings(section)),
                         _ => Content::Recipe(self.recipe(kind, section)),
                     };
                     out.sections.push(Beside {
@@ -165,6 +180,66 @@ impl<'d> Assembler<'d> {
             section.line.range,
             format!("`{words}` needs {needed}"),
         );
+    }
+
+    /// The files a `Data` section gives.
+    fn data(&mut self, section: &Section<'d>) -> Option<(String, Range)> {
+        let mut said = json!({});
+        for row in &section.rows {
+            self.accessory_row(Accessory::Data.words(), row, &mut said);
+        }
+        let events = said["events"].as_str().map(String::from);
+        if section.rows.is_empty() {
+            self.nothing(section, "a row `Events = \"PATH\"`");
+        }
+        let range = section.rows.first().and_then(|r| r.value)?;
+        events.map(|path| (path, range))
+    }
+
+    /// The settings of a section, each once but for those that are lists.
+    fn settings(&mut self, section: &Section<'d>) -> Vec<Given> {
+        let mut out: Vec<Given> = Vec::new();
+        for row in section.rows.iter().filter(|r| r.problem.is_none()) {
+            let value = row.value.map(|v| v.text(self.clean));
+            let given = match settings::read_row(row.key.text(self.clean), value, row.range) {
+                Ok(given) => given,
+                Err((message, in_key, near)) => {
+                    let (code, range) = match row.value {
+                        Some(value) if !in_key => ("setting", value),
+                        _ => ("unknown_setting", row.key),
+                    };
+                    let diagnostic = Diagnostic::error(code, range, message);
+                    let suggested = |d: Diagnostic, near: String| d.suggest(range, near);
+                    self.report(near.into_iter().fold(diagnostic, suggested));
+                    continue;
+                }
+            };
+            // What may not be said again: a setting, or the one name or file of a list.
+            let item = |g: &Given| {
+                let value = g.value.clone().unwrap_or_default();
+                match g.setting.takes {
+                    Takes::ByName => value.split('=').next().map(String::from),
+                    Takes::Files => Some(value),
+                    _ => None,
+                }
+            };
+            let again = out
+                .iter()
+                .find(|g| g.setting == given.setting && item(g) == item(&given));
+            if let Some(first) = again {
+                let message = format!("`{}` is given twice", row.key.text(self.clean));
+                self.diagnostics.push(
+                    Diagnostic::error("duplicate_field", row.key, message)
+                        .related(first.range, "first given here"),
+                );
+                continue;
+            }
+            out.push(given);
+        }
+        if section.rows.is_empty() {
+            self.nothing(section, "a row such as `Max iterations = 100`");
+        }
+        out
     }
 
     fn holds(&mut self, section: &Section<'d>) -> Vec<(Hold, Range)> {

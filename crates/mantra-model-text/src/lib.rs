@@ -53,6 +53,7 @@ mod forms;
 mod kinds;
 mod reference;
 mod rows;
+mod settings;
 mod spellings;
 pub mod syntax;
 pub mod vocabulary;
@@ -60,13 +61,17 @@ pub mod vocabulary;
 pub use analysis::{analyze, Analysis, Compiled};
 pub use assemble::Declared;
 pub use builds::{
-    BuildRefusal, Built, ChosenBy, Construction, Created, Expansion, Host, Listed, Report, BASE,
+    BuildRefusal, BuildRequest, Built, ChosenBy, Construction, Created, EventsFrom, Expansion,
+    Host, Listed, Report, SetChosenBy, Settings, BASE,
 };
 pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
 pub use export::{export, export_in, ExportError};
 pub use format::{format, Formatted};
 pub use reference::reference;
+pub use settings::{
+    Effective, Override, Part, Setting, Source, Takes, DEFAULT_SET, NOT_SETTINGS, SETTINGS,
+};
 
 /// The version of the language this crate reads and writes. A document may state it
 /// (`Language = 1`, under its `Model` heading); one that does not is read as this version.

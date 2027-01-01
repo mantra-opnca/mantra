@@ -88,6 +88,9 @@ const PRIOR: Lines = &[
     ),
 ];
 
+/// The files a fit and a recipe read, by their paths from the document.
+const DATA: Lines = &[("Events = {path:text}", r#"{"events": "{path}"}"#)];
+
 const LUMPED: Lines = &[
     (
         "Parameter = {id:name}",
@@ -167,6 +170,7 @@ const FREM: Lines = &[
         "Minimum cell subjects = {n:integer}",
         r#"{"minimum_cell_subjects": "{n}"}"#,
     ),
+    ("Events = {path:text}", r#"{"events": "{path}"}"#),
 ];
 
 /// `Covariate WT = log, reference 70 [kg], effect NAME, mean NAME`, the unit and the names each
@@ -216,7 +220,8 @@ fn build() -> Vec<Form> {
                 &format!(r#"{name}, "generated": true"#),
             );
         }
-        if !a.is_recipe() {
+        // A set of settings lies over the common ones, so nothing is inherited to replace.
+        if !a.is_recipe() && a != Accessory::FitSettings {
             row(
                 "{id:name} instead of base",
                 &format!(r#"{name}, "instead": true"#),
@@ -236,6 +241,7 @@ static TABLES: LazyLock<BTreeMap<&'static str, Vec<Form>>> = LazyLock::new(|| {
     BTreeMap::from([
         (Accessory::HeldParameters.words(), rows(HELD)),
         (Accessory::PopulationPrior.words(), rows(PRIOR)),
+        (Accessory::Data.words(), rows(DATA)),
         (Accessory::AddLumped.words(), lumped),
         (Accessory::CreateNetwork.words(), rows(NETWORK)),
         (Accessory::ExpandModel.words(), rows(EXPAND)),

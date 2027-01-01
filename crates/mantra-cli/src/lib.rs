@@ -27,6 +27,8 @@ pub mod document_cli;
 mod dsl_build;
 #[cfg(feature = "model-text")]
 pub mod dsl_cli;
+#[cfg(feature = "model-text")]
+mod dsl_fit;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;
 pub mod exchange_cli;
@@ -1493,7 +1495,7 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
 /// `--exclude-zero-variance-records` (issue #312), on every command that scores the likelihood
 /// of a population at the package's starting point.
 #[derive(Debug, Clone, Copy, Default, clap::Args)]
-struct ZeroVarianceArgs {
+pub struct ZeroVarianceArgs {
     /// Exclude, as a declared part of the analysis, every observed record whose residual variance
     /// is zero at the analysis's starting point (issue #312): a proportional or power error at a
     /// zero prediction, such as a sample before the first dose or inside an absorption lag. The
@@ -1509,7 +1511,7 @@ struct ZeroVarianceArgs {
 /// `--entry-law` (issue #401), on every command that scores or simulates the subjects of a
 /// delayed entry.
 #[derive(Debug, Clone, Copy, Default, clap::Args)]
-struct EntryLawArgs {
+pub struct EntryLawArgs {
     /// Whose random effects the subjects of a model with a delayed entry have (issue #401):
     /// `entrant_population`, the subjects who entered, or `origin_population`, the population
     /// they survived from, whose likelihood is divided by each subject's marginal probability of
@@ -1534,7 +1536,7 @@ fn parse_entry_law(text: &str) -> std::result::Result<engine::time_to_event::Ent
 /// `--resume DIR` (issue #304) on `fit` and `fit-pipeline`: checkpoints of the stages that write
 /// them, so an interrupted run of the same analysis resumes and gives the same result bytes.
 #[derive(Debug, Clone, Default, clap::Args)]
-struct CheckpointArgs {
+pub struct CheckpointArgs {
     /// A directory for the checkpoints of a stage that writes them (`importance-em`; issue #304),
     /// kept under the hash of the analysis's inputs: the model package, the bound data, the
     /// configuration or pipeline request, the held parameters and the runtime policy but its
@@ -5887,6 +5889,15 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     // and no input is read here.
     if let Command::Ui { args } = &cli.command {
         return frontend.launch_interactive("ui", args);
+    }
+    // `mantra dsl fit` is a build and then the fit it prints, which shows its own status.
+    #[cfg(feature = "model-text")]
+    if let Command::Dsl {
+        action: dsl_cli::DslCommand::Fit(fit),
+    } = &cli.command
+    {
+        let dry_run = fit.dry_run;
+        return dsl_fit::run(cli, frontend, dry_run);
     }
     // `mantra status` reads other runs' snapshots (issue #417): it shows no status of its own
     // and keeps no snapshot.

@@ -15,7 +15,10 @@ use mantra_api::model::{
     load_model_package, ModelPackage,
 };
 use mantra_macros::LoadedSource;
-use mantra_model_text::{Built, ChosenBy, Construction, Expansion, Host, Listed};
+use mantra_model_text::{
+    Built, ChosenBy, Construction, EventsFrom, Expansion, Host, Listed, SetChosenBy, Takes,
+    DEFAULT_SET,
+};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -33,6 +36,7 @@ pub(super) struct Runner<'a> {
     pub ctx: &'a Ctx<'a>,
     /// Where the document's own paths begin: its directory.
     pub directory: PathBuf,
+    /// The events the caller gave, which a fit takes before the document's.
     pub events: Option<&'a Path>,
 }
 
@@ -49,6 +53,26 @@ impl<'a> Runner<'a> {
     /// A path of the document, from where the program runs.
     fn path(&self, written: &str) -> PathBuf {
         self.directory.join(written)
+    }
+
+    /// The events a fit of the build takes.
+    pub fn fit_events(&self, built: &Built) -> Option<PathBuf> {
+        let given = self.events.map(Path::to_path_buf);
+        given.or_else(|| built.data.as_deref().map(|path| self.path(path)))
+    }
+
+    /// The events a recipe of the build read.
+    fn recipe_events(&self, built: &Built) -> Option<PathBuf> {
+        match built.read_events.as_ref()? {
+            EventsFrom::Document(path) => Some(self.path(path)),
+            EventsFrom::Caller => self.events.map(Path::to_path_buf),
+        }
+    }
+
+    /// Every events file the build read or names.
+    pub fn events_read(&self, built: &Built) -> Vec<PathBuf> {
+        let both = [self.recipe_events(built), self.fit_events(built)];
+        both.into_iter().flatten().collect()
     }
 }
 
@@ -100,8 +124,11 @@ impl Host for Runner<'_> {
         &self,
         package: &ModelPackage,
         request: &Value,
+        events: Option<&str>,
     ) -> Result<Construction, String> {
-        let events = self.events.ok_or("a FREM construction reads the events")?;
+        let written = events.map(|path| self.path(path));
+        let events = written.as_deref().or(self.events);
+        let events = events.ok_or("a FREM construction reads the events")?;
         let mut request = request.clone();
         request["schema_version"] = json!(frem::FREM_CONSTRUCTION_REQUEST_SCHEMA);
         let request: FremConstructionRequest =
@@ -127,6 +154,10 @@ impl Host for Runner<'_> {
             held,
             report: serde_json::to_value(&report).map_err(|e| e.to_string())?,
         })
+    }
+
+    fn settings(&self, arguments: &[String]) -> Result<(), String> {
+        super::dsl_fit::takes(arguments)
     }
 }
 
@@ -172,6 +203,76 @@ pub(super) fn created(built: &Built) -> Vec<String> {
     lines
 }
 
+/// What the build and its fit read, where either reads events.
+pub(super) fn read(built: &Built, runner: &Runner<'_>) -> Vec<String> {
+    let whose = |document: bool| {
+        if document {
+            "named by the document"
+        } else {
+            "given on the command line"
+        }
+    };
+    let mut lines = Vec::new();
+    let fit = runner.fit_events(built);
+    if let Some(events) = runner.recipe_events(built) {
+        let named = matches!(built.read_events, Some(EventsFrom::Document(_)));
+        let shown = events.display();
+        let same = if fit.as_ref() == Some(&events) {
+            "the fit reads the same file"
+        } else {
+            "the fit reads other events"
+        };
+        let same = if fit.is_some() {
+            same
+        } else {
+            "no events are named for a fit"
+        };
+        lines.push(format!(
+            "  constructed from {shown}, {}; {same}",
+            whose(named)
+        ));
+    }
+    if let Some(events) = fit {
+        let mut line = format!(
+            "  fit events {}, {}",
+            events.display(),
+            whose(runner.events.is_none())
+        );
+        if let Some(own) = built.data.as_deref().filter(|_| runner.events.is_some()) {
+            line.push_str(&format!(" in place of the document's {own}"));
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+/// The settings that hold, each with who said it; none where nothing gives any.
+pub(super) fn settings(built: &Built) -> Option<String> {
+    let settings = &built.settings;
+    if settings.values.is_empty() && settings.set == DEFAULT_SET {
+        return None;
+    }
+    let why = match settings.chosen_by {
+        SetChosenBy::Name => "named by --settings",
+        SetChosenBy::Build => "the build's own",
+        SetChosenBy::Default => "the document's default settings",
+        SetChosenBy::Common => "the common settings; nothing names a set",
+    };
+    let mut rows = vec![["SETTING".into(), "VALUE".into(), "FROM".to_string()]];
+    for value in &settings.values {
+        let mut from = value.source.words();
+        if let Some((was, whose)) = &value.instead_of {
+            from.push_str(&format!(" over {whose} ({})", was.join("; ")));
+        }
+        rows.push([value.setting.into(), value.value.join("; "), from]);
+    }
+    let table = aligned(&rows);
+    Some(format!(
+        "fit settings `{}`, {why}\n{table}MANTRA's defaults hold for every other setting",
+        settings.set
+    ))
+}
+
 /// What a build has that a model file alone does not carry.
 pub(super) fn left_behind(built: &Built) -> Option<String> {
     let mut parts = Vec::new();
@@ -181,11 +282,14 @@ pub(super) fn left_behind(built: &Built) -> Option<String> {
     if built.prior.is_some() {
         parts.push("a population prior");
     }
+    if !built.settings.values.is_empty() {
+        parts.push("the fit settings");
+    }
     (!parts.is_empty()).then(|| {
         format!(
             "warning: the model alone leaves out {} of `{}`, and a fit of it would not have them; \
              `--out-dir DIR` writes the whole build",
-            parts.join(" and "),
+            listed(&parts),
             built.target
         )
     })
@@ -199,6 +303,21 @@ fn shell_word(text: &str) -> String {
     } else {
         format!("'{}'", text.replace('\'', r"'\''"))
     }
+}
+
+/// `a, b and c`.
+fn listed(parts: &[&str]) -> String {
+    match parts {
+        [] => String::new(),
+        [one] => (*one).into(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    }
+}
+
+/// `words` as one line a shell reads.
+pub(super) fn shell_line(words: &[String]) -> String {
+    let words: Vec<String> = words.iter().map(|w| shell_word(w)).collect();
+    words.join(" ")
 }
 
 /// One file of a build.
@@ -246,7 +365,21 @@ fn artifacts(built: &Built) -> Result<Vec<Artifact>> {
 }
 
 /// The fit of a build in `directory`, as words.
-fn fit_command(artifacts: &[Artifact], directory: &Path, events: Option<&Path>) -> Vec<String> {
+pub(super) fn fit_words(
+    built: &Built,
+    runner: &Runner<'_>,
+    directory: &Path,
+) -> Result<Vec<String>> {
+    Ok(fit_command(&artifacts(built)?, built, runner, directory))
+}
+
+fn fit_command(
+    artifacts: &[Artifact],
+    built: &Built,
+    runner: &Runner<'_>,
+    directory: &Path,
+) -> Vec<String> {
+    let events = runner.fit_events(built);
     let mut words = vec!["mantra".into(), "fit".into()];
     for artifact in artifacts {
         let Some(argument) = artifact.argument else {
@@ -257,9 +390,12 @@ fn fit_command(artifacts: &[Artifact], directory: &Path, events: Option<&Path>) 
         }
         words.push(directory.join(&artifact.name).display().to_string());
         if artifact.role == "model" {
-            words.push(events.map_or("EVENTS.json".into(), |e| e.display().to_string()));
+            let events = events.as_ref().map(|e| e.display().to_string());
+            words.push(events.unwrap_or_else(|| "EVENTS.json".into()));
         }
     }
+    let place = |path: &str| runner.path(path).display().to_string();
+    words.extend(built.settings.values.iter().flat_map(|v| v.words(place)));
     words
 }
 
@@ -271,14 +407,14 @@ pub(super) struct Origin<'a> {
     pub text: &'a str,
 }
 
-/// Writes a build into `directory`, whole or not at all, and gives the fit command.
+/// Writes a build into `directory`, whole or not at all, and gives the words of its fit.
 pub(super) fn write_directory(
     built: &Built,
     origin: &Origin<'_>,
     runner: &Runner<'_>,
     directory: &Path,
     overwrite: bool,
-) -> Result<String> {
+) -> Result<Vec<String>> {
     // A link is followed, so what is replaced is the directory and not its name.
     let there = directory.canonicalize().ok();
     let target = there.clone().unwrap_or_else(|| directory.to_path_buf());
@@ -299,15 +435,15 @@ pub(super) fn write_directory(
             "sha256": digest(&path)?,
         }));
     }
-    let read = runner.events.filter(|_| built.read_events);
-    if let Some(events) = read {
+    if let Some(events) = runner.recipe_events(built) {
         inputs.push(json!({
             "role": "events",
+            "from": built.read_events,
             "path": events.display().to_string(),
-            "sha256": digest(events)?,
+            "sha256": digest(&events)?,
         }));
     }
-    let mut command = fit_command(&artifacts, directory, runner.events);
+    let command = fit_command(&artifacts, built, runner, directory);
     let files: Vec<Value> = artifacts
         .iter()
         .map(|a| {
@@ -335,10 +471,9 @@ pub(super) fn write_directory(
         // What the recipes read, which is spent: a fit is given none of it for their sake.
         "build_inputs": inputs,
         "artifacts": files,
-        // What a fit needs that no file here is.
-        "fit_inputs": [{
-            "role": "events", "command": "mantra fit", "argument": "EVENTS", "multiplicity": "one",
-        }],
+        // What a fit reads that no file here is.
+        "fit_inputs": fit_inputs(built, runner),
+        "settings": built.settings,
         "created": built.created,
         "fit_command": command,
     });
@@ -374,10 +509,81 @@ pub(super) fn write_directory(
     } else {
         moved(&staged.0, &target)?;
     }
-    for word in &mut command {
-        *word = shell_word(word);
+    Ok(command)
+}
+
+/// The files a fit of the build reads beside its own: the events, and each that a setting names. A
+/// file that is not there has no digest; a build needs none of them.
+fn fit_inputs(built: &Built, runner: &Runner<'_>) -> Vec<Value> {
+    let file = |path: &Path| {
+        let bytes = std::fs::read(path).ok();
+        json!({
+            "path": path.display().to_string(),
+            "sha256": bytes.map(|bytes| compute_sha256(&bytes)),
+        })
+    };
+    let mut events = json!({
+        "role": "events", "command": "mantra fit", "argument": "EVENTS", "multiplicity": "one",
+    });
+    if let Some(path) = runner.fit_events(built) {
+        let found = file(&path);
+        events["path"] = found["path"].clone();
+        events["sha256"] = found["sha256"].clone();
+        events["from"] = match (runner.events, &built.data) {
+            (None, Some(path)) => json!(EventsFrom::Document(path.clone())),
+            _ => json!(EventsFrom::Caller),
+        };
     }
-    Ok(command.join(" "))
+    let mut out = vec![events];
+    for value in &built.settings.values {
+        let setting = value.definition();
+        if !matches!(setting.takes, Takes::File | Takes::Files) {
+            continue;
+        }
+        for path in &value.arguments {
+            let path = if value.from_document {
+                runner.path(path)
+            } else {
+                PathBuf::from(path)
+            };
+            let mut input = file(&path);
+            input["role"] = json!(setting.flag.replace('-', "_"));
+            input["command"] = json!("mantra fit");
+            input["argument"] = json!(format!("--{}", setting.flag));
+            let many = setting.repeats();
+            input["multiplicity"] = json!(if many { "many" } else { "one" });
+            out.push(input);
+        }
+    }
+    out
+}
+
+/// Refuses a directory that holds another build than `built` of the document: a fit replaces the
+/// last build of its own name and no other.
+pub(super) fn is_this_builds(directory: &Path, origin: &Origin<'_>, built: &Built) -> Result<()> {
+    let Some(manifest) = std::fs::read(directory.join(MANIFEST))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    else {
+        // What is there is not a build, which the writer itself refuses to replace.
+        return Ok(());
+    };
+    let (name, document) = (&manifest["build"]["name"], &manifest["document"]["path"]);
+    let same = |path: &str| {
+        let real = |path: &Path| path.canonicalize().ok();
+        path == origin.name
+            || real(Path::new(path)).is_some_and(|there| real(origin.file) == Some(there))
+    };
+    if *name == built.target.as_str() && document.as_str().is_some_and(same) {
+        return Ok(());
+    }
+    let word = |value: &Value| value.as_str().unwrap_or("?").to_string();
+    bail!(
+        "{} holds the build `{}` of {}; name another directory with --out-dir",
+        directory.display(),
+        word(name),
+        word(document)
+    )
 }
 
 /// A directory being filled, removed if it is never moved into place.
@@ -428,8 +634,28 @@ fn may_be_replaced(directory: &Path, document: &Path, overwrite: bool) -> Result
     Ok(())
 }
 
+/// Rows with their columns lined up, each on a line of its own.
+fn aligned<R: AsRef<[String]>>(rows: &[R]) -> String {
+    let columns = rows.iter().map(|r| r.as_ref().len()).max().unwrap_or(0);
+    let width = |column: usize| {
+        let cells = rows.iter().filter_map(|r| r.as_ref().get(column));
+        cells.map(|cell| cell.chars().count()).max().unwrap_or(0)
+    };
+    let widths: Vec<usize> = (0..columns).map(width).collect();
+    let mut out = String::new();
+    for row in rows {
+        let cells = row.as_ref().iter().zip(&widths);
+        let cells: Vec<String> = cells
+            .map(|(cell, width)| format!("{cell:<width$}"))
+            .collect();
+        out.push_str(cells.join("  ").trim_end());
+        out.push('\n');
+    }
+    out
+}
+
 /// The builds of a document as a table.
-pub(super) fn listing(builds: &[Listed]) -> String {
+pub(super) fn listing(builds: &[Listed], sets: &[String]) -> String {
     let dash = |text: String| {
         if text.is_empty() {
             "\u{2014}".into()
@@ -437,33 +663,39 @@ pub(super) fn listing(builds: &[Listed]) -> String {
             text
         }
     };
-    let mut rows = vec![["BUILD", "MODEL", "ACCESSORIES", "BUILD INPUTS"].map(String::from)];
+    let titles = [
+        "BUILD",
+        "MODEL",
+        "ACCESSORIES",
+        "BUILD INPUTS",
+        "FIT SETTINGS",
+    ];
+    // Without settings there is nothing to say of them.
+    let columns = if sets.is_empty() { 4 } else { 5 };
+    let mut rows = vec![titles.map(String::from)[..columns].to_vec()];
     for b in builds {
         let mark = if b.default { " *" } else { "" };
         let broken = if b.broken { " (has an error)" } else { "" };
-        rows.push([
+        let cells = [
             format!("{}{mark}{broken}", b.build),
             dash(b.model.clone()),
             dash(b.accessories.join(", ")),
             dash(b.inputs.join(", ")),
-        ]);
+            dash(b.settings.clone().unwrap_or_default()),
+        ];
+        rows.push(cells[..columns].to_vec());
     }
-    let width = |column: usize| rows.iter().map(|r| r[column].chars().count()).max();
-    let widths: Vec<usize> = (0..4).map(|c| width(c).unwrap_or(0)).collect();
-    let mut out = String::new();
-    for row in &rows {
-        let cells: Vec<String> = row
-            .iter()
-            .zip(&widths)
-            .map(|(cell, width)| format!("{cell:<width$}"))
-            .collect();
-        out.push_str(cells.join("  ").trim_end());
-        out.push('\n');
-    }
+    let mut out = aligned(&rows);
     if builds.iter().any(|b| b.default) {
         out.push_str("* built where --build names none");
     } else {
         out.push_str("--build must name one");
+    }
+    if !sets.is_empty() {
+        out.push_str(&format!(
+            "\nfit settings to choose with --settings: {}",
+            sets.join(", ")
+        ));
     }
     out
 }
@@ -488,6 +720,7 @@ mod tests {
             model: "oral".into(),
             accessories: accessories.iter().map(|a| a.to_string()).collect(),
             inputs: Vec::new(),
+            settings: None,
             broken,
         };
         let builds = [
@@ -495,12 +728,12 @@ mod tests {
             row("fixed_ka", false, &["held (Ka)"], true),
         ];
         assert_eq!(
-            listing(&builds),
+            listing(&builds, &[]),
             "BUILD                    MODEL  ACCESSORIES  BUILD INPUTS\n\
              base *                   oral   \u{2014}            \u{2014}\n\
              fixed_ka (has an error)  oral   held (Ka)    \u{2014}\n\
              * built where --build names none"
         );
-        assert!(listing(&builds[1..]).ends_with("--build must name one"));
+        assert!(listing(&builds[1..], &[]).ends_with("--build must name one"));
     }
 }

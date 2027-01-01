@@ -103,7 +103,11 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("score-definition", &[("score", "definition")]),
     (
         "output-trace-request",
-        &[("outputs", "request"), ("fit", "output_trace_request")],
+        &[
+            ("outputs", "request"),
+            ("fit", "output_trace_request"),
+            ("dsl fit", "output_trace_request"),
+        ],
     ),
     ("decision-request", &[("design", "request")]),
     (
@@ -197,37 +201,64 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("fit-benchmark-request", &[("benchmark-fit", "request")]),
     (
         "parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     (
         "occasion-parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     (
         "group-parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     (
         "group-occasion-parameter-uncertainty-request",
-        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+        &[
+            ("uncertainty", "request"),
+            ("fit", "uncertainty_request"),
+            ("dsl fit", "uncertainty_request"),
+        ],
     ),
     ("sir-request", &[("sir", "request")]),
     (
         "global-search-request",
         &[
             ("fit", "search_request"),
+            ("dsl fit", "search_request"),
             ("model coordinates", "search_request"),
         ],
     ),
-    ("group-lasso-request", &[("fit", "group_lasso_request")]),
+    (
+        "group-lasso-request",
+        &[
+            ("fit", "group_lasso_request"),
+            ("dsl fit", "group_lasso_request"),
+        ],
+    ),
     (
         "conventional-trust-region",
         &[
             ("fit", "trust_region_bounds"),
+            ("dsl fit", "trust_region_bounds"),
             ("model coordinates", "trust_region_bounds"),
         ],
     ),
-    ("fit-stage-request", &[("fit", "stage_request")]),
+    (
+        "fit-stage-request",
+        &[("fit", "stage_request"), ("dsl fit", "stage_request")],
+    ),
     ("fit-pipeline-request", &[("fit-pipeline", "request")]),
     ("screening-request", &[("screen-models", "request")]),
     (
@@ -509,6 +540,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("*", "project", "store"),
     ("*", "jobs_root", "store"),
     ("fit", "search_project", "store"),
+    ("dsl fit", "search_project", "store"),
     ("*", "dir", "directory"),
     ("project import", "into", "directory"),
     ("project import", "archive", "archive"),
@@ -529,6 +561,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     // A `.mantra` document (issue #503), the text a package is built from.
     ("dsl check", "file", "model_text"),
     ("dsl build", "file", "model_text"),
+    ("dsl fit", "file", "model_text"),
     ("dsl builds", "file", "model_text"),
     ("dsl fmt", "file", "model_text"),
     // The document service's own subjects: any registered contract.
@@ -585,7 +618,10 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("project submit", "step", "result"),
     ("project record-attempt", "job", "result"),
     ("fit", "latent_seed", "result"),
+    ("dsl fit", "latent_seed", "result"),
     ("outputs", "evaluation", "result"),
+    // A flag of `mantra fit` whose document a section of the `.mantra` file writes: refused.
+    ("dsl fit", "population_prior", "refused"),
     // JSON a command reads that no registered schema describes yet.
     ("*", "theme_patch", "unregistered"),
     ("project add-theme", "patches", "unregistered"),
@@ -593,13 +629,21 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("design", "point", "unregistered"),
     ("information", "louis_request", "unregistered"),
     ("fit", "fisher_rao_request", "unregistered"),
+    ("dsl fit", "fisher_rao_request", "unregistered"),
     ("fit", "its_request", "unregistered"),
+    ("dsl fit", "its_request", "unregistered"),
     ("fit", "saem_request", "unregistered"),
+    ("dsl fit", "saem_request", "unregistered"),
     ("fit", "importance_request", "unregistered"),
+    ("dsl fit", "importance_request", "unregistered"),
     ("fit", "importance_em_request", "unregistered"),
+    ("dsl fit", "importance_em_request", "unregistered"),
     ("fit", "variational_request", "unregistered"),
+    ("dsl fit", "variational_request", "unregistered"),
     ("fit", "sampling_request", "unregistered"),
+    ("dsl fit", "sampling_request", "unregistered"),
     ("fit", "support_request", "unregistered"),
+    ("dsl fit", "support_request", "unregistered"),
 ];
 
 /// The category [`NOT_A_DOCUMENT`] gives a path argument, where it gives one: the command's own

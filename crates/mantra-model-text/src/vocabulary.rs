@@ -39,6 +39,10 @@ pub enum Heading {
 pub enum Accessory {
     HeldParameters,
     PopulationPrior,
+    /// The files the document is about.
+    Data,
+    /// How a build is fitted.
+    FitSettings,
     AddLumped,
     CreateNetwork,
     ExpandModel,
@@ -46,9 +50,11 @@ pub enum Accessory {
 }
 
 impl Accessory {
-    pub const ALL: [Accessory; 6] = [
+    pub const ALL: [Accessory; 8] = [
         Self::HeldParameters,
         Self::PopulationPrior,
+        Self::Data,
+        Self::FitSettings,
         Self::AddLumped,
         Self::CreateNetwork,
         Self::ExpandModel,
@@ -60,6 +66,8 @@ impl Accessory {
         match self {
             Self::HeldParameters => "Held parameters",
             Self::PopulationPrior => "Population prior",
+            Self::Data => "Data",
+            Self::FitSettings => "Fit settings",
             Self::AddLumped => "Add lumped occasion variability",
             Self::CreateNetwork => "Create network",
             Self::ExpandModel => "Expand model",
@@ -67,10 +75,13 @@ impl Accessory {
         }
     }
 
-    /// Whether it is a recipe, which changes the model and runs only when it is built. A request
-    /// leaves the model as it is.
+    /// Whether it is a recipe, which changes the model and runs only when it is built. A request,
+    /// the data and the settings leave the model as it is.
     pub fn is_recipe(self) -> bool {
-        !matches!(self, Self::HeldParameters | Self::PopulationPrior)
+        !matches!(
+            self,
+            Self::HeldParameters | Self::PopulationPrior | Self::Data | Self::FitSettings
+        )
     }
 }
 

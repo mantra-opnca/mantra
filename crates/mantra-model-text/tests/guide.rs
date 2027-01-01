@@ -145,6 +145,7 @@ impl Host for Checks {
         &self,
         _: &ModelPackage,
         _: &serde_json::Value,
+        _: Option<&str>,
     ) -> Result<Construction, String> {
         unreachable!("there are no events")
     }
@@ -171,7 +172,7 @@ fn the_builds_of_the_guide_are_made_with_the_model_above_them() {
             }
         }
     }
-    assert_eq!((made, waiting), (6, 1));
+    assert_eq!((made, waiting), (10, 1));
 }
 
 #[test]

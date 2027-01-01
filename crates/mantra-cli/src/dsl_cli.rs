@@ -3,14 +3,15 @@
 //! exit codes. A command that finds an error writes no file.
 
 use super::dsl_build::{self, json_text, Origin, Runner};
+use super::dsl_fit::{self, DslFitArgs};
 use super::frem_cli::write_new;
 use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Subcommand, ValueEnum};
 use mantra_api::jobs::write_file_atomically;
 use mantra_model_text::{
-    analyze, export, format, reference, BuildRefusal, CheckReport, Diagnostic, Host, Position,
-    Severity,
+    analyze, export, format, reference, Analysis, BuildRefusal, BuildRequest, Built, CheckReport,
+    Diagnostic, Host, Position, Severity,
 };
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -53,7 +54,12 @@ pub enum DslCommand {
         /// Without it, the one `Default build` names, and `base` where the document names none.
         #[arg(long, value_name = "NAME")]
         build: Option<String>,
-        /// The events a `Construct FREM` recipe reads. No other build needs them.
+        /// The `Fit settings` in force over the common ones, or `default` for the common ones
+        /// alone. Without it, the set the build names, then the one `Default settings` names.
+        #[arg(long, value_name = "NAME")]
+        settings: Option<String>,
+        /// The events of the printed fit, in place of those `Data` names, and what a `Construct
+        /// FREM` recipe reads where the document names none for it.
         #[arg(long, value_name = "EVENTS.json")]
         events: Option<PathBuf>,
         /// Where the package goes, alone.
@@ -67,6 +73,11 @@ pub enum DslCommand {
         #[arg(long, requires = "destination")]
         overwrite: bool,
     },
+    /// Makes one of a document's builds and fits it: `mantra dsl build --out-dir` and then the
+    /// `mantra fit` command that prints, which the run records as its own. Any flag of `mantra
+    /// fit` given here stands over the document's `Fit settings`. Nothing is fitted where the
+    /// build has an error.
+    Fit(Box<DslFitArgs>),
     /// Lists the builds of a document: what each is made of, what its recipes read, and which is
     /// made where none is named. It runs nothing.
     Builds {
@@ -113,6 +124,7 @@ impl DslCommand {
         match self {
             Self::Check { .. } => "dsl-check",
             Self::Build { .. } => "dsl-build",
+            Self::Fit(_) => "dsl-fit",
             Self::Builds { .. } => "dsl-builds",
             Self::Fmt { .. } => "dsl-fmt",
             Self::Export { .. } => "dsl-export",
@@ -218,36 +230,23 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
         DslCommand::Build {
             file,
             build,
+            settings,
             events,
             output,
             out_dir,
             overwrite,
         } => {
-            let text = read(&file)?;
-            let name = source_name(&file);
+            let (name, text) = source(&file)?;
             let analysis = analyze(&text, 1);
             let runner = Runner::new(ctx, &file, events.as_deref());
-            let say = |found: &[Diagnostic]| {
-                for diagnostic in found {
-                    ctx.frontend.note(&diagnostic.render(&name, &text));
-                }
+            let request = BuildRequest {
+                build: build.as_deref(),
+                settings: settings.as_deref(),
+                flags: &[],
             };
-            let built = match analysis.build(build.as_deref(), &runner) {
-                Ok(built) => built,
-                Err(BuildRefusal::Selection(message)) => bail!("{name}: {message}"),
-                Err(BuildRefusal::Findings(found)) => {
-                    say(&found);
-                    ctx.frontend.note(&format!("{name}: nothing was built"));
-                    return Ok(Exit::Failure);
-                }
+            let Some(built) = make(ctx, &name, &text, &analysis, &request, &runner)? else {
+                return Ok(Exit::Failure);
             };
-            let warnings = analysis.diagnostics.iter();
-            let warnings = warnings.filter(|d| d.severity == Severity::Warning);
-            say(&warnings.cloned().collect::<Vec<_>>());
-            ctx.frontend.note(&dsl_build::headline(&built));
-            for line in dsl_build::created(&built) {
-                ctx.frontend.note(&line);
-            }
             if let Some(directory) = &out_dir {
                 let origin = Origin {
                     name: &name,
@@ -257,7 +256,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
                 let command =
                     dsl_build::write_directory(&built, &origin, &runner, directory, overwrite)?;
                 ctx.frontend.note(&format!("wrote {}", directory.display()));
-                ctx.frontend.stdout(&command);
+                ctx.frontend.stdout(&dsl_build::shell_line(&command));
                 return Ok(Exit::Success);
             }
             if let Some(warning) = dsl_build::left_behind(&built) {
@@ -266,22 +265,25 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             for read in built.sources.iter().map(|s| runner.directory.join(s)) {
                 refuse_output(output.as_deref(), &read)?;
             }
-            if let Some(read) = &events {
-                refuse_output(output.as_deref(), read)?;
+            for read in runner.events_read(&built) {
+                refuse_output(output.as_deref(), &read)?;
             }
             let package = json_text(&built.package)?;
             deliver(ctx, &file, &package, output.as_deref(), overwrite)
         }
+        DslCommand::Fit(fit) => dsl_fit::build(ctx, &fit),
         DslCommand::Builds { file, format } => {
             let text = read(&file)?;
             let analysis = analyze(&text, 1);
             let builds = analysis.builds();
             let name = source_name(&file);
             ctx.frontend.stdout(&match format {
-                CheckFormat::Human => dsl_build::listing(&builds),
-                CheckFormat::Json => serde_json::to_string_pretty(
-                    &serde_json::json!({"source": name, "builds": builds}),
-                )?,
+                CheckFormat::Human => dsl_build::listing(&builds, &analysis.sets()),
+                CheckFormat::Json => serde_json::to_string_pretty(&serde_json::json!({
+                    "source": name,
+                    "builds": builds,
+                    "settings": analysis.sets(),
+                }))?,
             });
             let broken = analysis.has_errors() || builds.iter().any(|b| b.broken);
             if broken {
@@ -313,6 +315,48 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand) -> Result<Exit> {
             Ok(Exit::Success)
         }
     }
+}
+
+/// A document by the name findings give it, and its text.
+pub(super) fn source(file: &Path) -> Result<(String, String)> {
+    Ok((source_name(file), read(file)?))
+}
+
+/// Makes a build and says what it is made of, or shows what is wrong and gives none.
+pub(super) fn make(
+    ctx: &Ctx<'_>,
+    name: &str,
+    text: &str,
+    analysis: &Analysis,
+    request: &BuildRequest<'_>,
+    runner: &Runner<'_>,
+) -> Result<Option<Built>> {
+    let say = |found: &[Diagnostic]| {
+        for diagnostic in found {
+            ctx.frontend.note(&diagnostic.render(name, text));
+        }
+    };
+    let built = match analysis.build_with(request, runner) {
+        Ok(built) => built,
+        Err(BuildRefusal::Selection(message)) => bail!("{name}: {message}"),
+        Err(BuildRefusal::Findings(found)) => {
+            say(&found);
+            ctx.frontend.note(&format!("{name}: nothing was built"));
+            return Ok(None);
+        }
+    };
+    let warnings = analysis.diagnostics.iter();
+    let warnings = warnings.filter(|d| d.severity == Severity::Warning);
+    say(&warnings.cloned().collect::<Vec<_>>());
+    ctx.frontend.note(&dsl_build::headline(&built));
+    let lines = dsl_build::created(&built).into_iter();
+    for line in lines.chain(dsl_build::read(&built, runner)) {
+        ctx.frontend.note(&line);
+    }
+    if let Some(table) = dsl_build::settings(&built) {
+        ctx.frontend.note(&table);
+    }
+    Ok(Some(built))
 }
 
 fn fmt(ctx: &Ctx<'_>, file: &Path, check: bool, write: bool, diff: bool) -> Result<Exit> {
@@ -511,6 +555,7 @@ mod tests {
                 &self,
                 _: &mantra_api::model::ModelPackage,
                 _: &serde_json::Value,
+                _: Option<&str>,
             ) -> Result<mantra_model_text::Construction, String> {
                 unreachable!("a check runs no recipe")
             }

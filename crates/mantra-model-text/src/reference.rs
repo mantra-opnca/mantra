@@ -6,6 +6,7 @@ use mantra_authoring::grammar_text;
 use crate::diagnostic::CODES;
 use crate::forms::{shown, Form, Piece};
 use crate::kinds::Kind;
+use crate::settings::{NOT_SETTINGS, SETTINGS};
 use crate::spellings;
 use crate::vocabulary::{phrase, Accessory, Heading, DECLARATIONS};
 
@@ -47,7 +48,14 @@ const BESIDE: &str = "
 ## Beside the model
 
 These sections are in no package. A request without a name goes with every build; one with a name, and
-every recipe, goes with the builds that select it. `Default build = NAME` stands above the first heading.
+every recipe, goes with the builds that select it. `Default build = NAME` and `Default settings = NAME`
+stand above the first heading.
+";
+
+const SETTINGS_INTRODUCTION: &str = "\
+The section without a name holds for every fit; one named set may stand over it. `default` is the
+common section alone. An empty place in the third column means that what holds depends on the
+optimizer or the model, or that nothing does.
 ";
 
 /// The whole page.
@@ -88,6 +96,10 @@ pub fn reference() -> String {
     out.push_str(BESIDE);
     for kind in Accessory::ALL {
         let words = kind.words();
+        if kind == Accessory::FitSettings {
+            settings(&mut out);
+            continue;
+        }
         let id = if kind.is_recipe() { "NAME" } else { "[NAME]" };
         section(
             &mut out,
@@ -113,6 +125,36 @@ pub fn reference() -> String {
         out.push_str(&format!("| `{code}` | {meaning} |\n"));
     }
     out
+}
+
+/// The rows of `Fit settings`, and the flags of a fit that are not among them.
+fn settings(out: &mut String) {
+    let words = Accessory::FitSettings.words();
+    out.push_str(&format!(
+        "\n### `{words} [NAME]`\n\n{SETTINGS_INTRODUCTION}\n"
+    ));
+    out.push_str(
+        "| Row | Value | Without it | Flag of `mantra fit` |\n| --- | --- | --- | --- |\n",
+    );
+    for s in SETTINGS {
+        let name = if s.takes == crate::settings::Takes::ByName {
+            format!("{} NAME", s.name)
+        } else {
+            s.name.to_string()
+        };
+        let default = s.default.map(|d| format!("`{d}`")).unwrap_or_default();
+        let choices = s.choices();
+        out.push_str(&format!(
+            "| `{name}` | {choices} | {default} | `--{}` |\n",
+            s.flag
+        ));
+    }
+    out.push_str(
+        "\nThe other flags of `mantra fit` are no setting:\n\n| Flag | Why |\n| --- | --- |\n",
+    );
+    for (flag, why) in NOT_SETTINGS {
+        out.push_str(&format!("| `--{flag}` | {why} |\n"));
+    }
 }
 
 /// A title over a table's rows, those under a sub-heading set below it.

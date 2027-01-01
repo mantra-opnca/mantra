@@ -64,12 +64,15 @@ crates/
                        docs/model-text-reference.md from the table and `diagnostic.rs`'s `CODES`;
                        `tests/guide.rs` holds both pages to the reader. Beside the model:
                        `accessory_rows.rs` (the rows of requests, recipes and `Build`),
+                       `settings.rs` (every `Fit settings` row beside its flag, held to the parser by a
+                       test of `mantra-cli`, and the one order the values are resolved in),
                        `assemble/accessories.rs` (what they say, their findings kept apart from the
                        model's) and `builds.rs` (the targets, the one selection rule, running a build;
                        a prior's check, the macro expander and the FREM construction are asked of a
                        `Host`). Depends on `mantra-authoring`, `mantra-model` and `mantra-types` alone;
                        the host is `mantra-cli`'s `dsl_build.rs`, which also writes a build's
-                       directory and `manifest.json`. `validation/model_text/` is the evidence
+                       directory and `manifest.json`. `dsl_fit.rs` is `mantra dsl fit`: the build,
+                       then the fit command it prints, run as typed. `validation/model_text/` is the evidence
   mantra-data          canonical event/data types built on mantra-types
                        and the CSV binding (docs/data-binding.md); `dataset_codes.rs` (#495): what a source's
                        steady-state, rate and missing codes mean, and the named convention set; `adppk/` (#428, docs/adppk-import.md): a

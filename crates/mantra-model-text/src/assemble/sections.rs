@@ -27,6 +27,9 @@ fn has_states(section: Option<&Section>) -> bool {
     })
 }
 
+/// The key of the row that names the settings in force where nothing else does.
+pub(super) const DEFAULT_SETTINGS: &str = "default settings";
+
 /// What a `State` or `Dose into` row is told where it cannot be read.
 pub(super) const STATES_ELSEWHERE: &str =
     "`State` and `Dose into` rows belong under `Differential equations NAME`";
@@ -45,7 +48,7 @@ impl<'d> Assembler<'d> {
                     if let Some(problem) = &row.problem {
                         self.error(problem.code, problem.range, &problem.message);
                     }
-                    if out.is_empty() && self.is_default_build(row) {
+                    if out.is_empty() && self.is_default(row) {
                         self.preamble.push(row);
                         continue;
                     }
@@ -65,9 +68,10 @@ impl<'d> Assembler<'d> {
         out
     }
 
-    /// `Default build = NAME`, the one row that stands above the first heading.
-    fn is_default_build(&self, row: &Row) -> bool {
-        row.value.is_some() && normal(row.key.text(self.clean)) == "default build"
+    /// `Default build = NAME` or `Default settings = NAME`, which stand above the first heading.
+    fn is_default(&self, row: &Row) -> bool {
+        let key = normal(row.key.text(self.clean));
+        row.value.is_some() && ["default build", DEFAULT_SETTINGS].contains(&key.as_str())
     }
 
     /// A heading as a section with no rows yet.

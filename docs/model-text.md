@@ -171,12 +171,19 @@ mantra dsl build draft.mantra > model.json
 mantra fit model.json events.json --held-request held.json
 ```
 
-The document cannot say that a fit holds `WT_REF`, because that is a decision about a fit and not about the
-model. It matters here: `CL` and `WT_REF` enter only as `CL / WT_REF ^ BETA_WT`, so the data cannot tell
-them apart, and a fit left to estimate both has no single answer. The request
-`{"schema_version": "mantra.held-parameter-request/v1alpha1", "held": [{"kind": "parameter", "id": "WT_REF"}]}`
-holds it ([`model-ir.md`](model-ir.md), "Held parameters"). A comment in the document, as above, tells the
-next reader.
+The fit must hold `WT_REF`. `CL` and `WT_REF` enter only as `CL / WT_REF ^ BETA_WT`, so the data cannot tell
+them apart, and a fit left to estimate both has no single answer. To hold it is a decision about the fit, so it is
+no part of the model. It can still stand in the document, in a section of its own:
+
+<!-- with examples/models/allometry-maturation/model.json -->
+```text
+Held parameters
+    Parameter = WT_REF
+```
+
+[Builds](#builds-one-model-several-analyses) describes such sections. `mantra dsl fit draft.mantra events.json`
+then builds the model and fits it with `WT_REF` held, in one command
+([Fitting a document](#fitting-a-document)).
 
 ## How a document is read
 
@@ -703,7 +710,9 @@ something to the model. None of that is part of a package, so each stands in a s
 | `Held parameters` | What a fit holds at the value the model declares. |
 | `Population prior` | The factors of a prior ([`population-priors.md`](population-priors.md)). |
 | `Add lumped occasion variability`, `Create network`, `Expand model`, `Construct FREM` | Recipes: each is run by the command that would do it on a file, on the model this document says. |
-| `Build` | One analysis: the model with the requests and recipes it names. |
+| `Data` | The events a fit reads. |
+| `Fit settings` | How a fit is run ([Fitting a document](#fitting-a-document)). |
+| `Build` | One analysis: the model with the requests, recipes and settings it names. |
 
 These follow the allometry example:
 
@@ -824,7 +833,8 @@ a prior on it, use the listed name.
 - `Add lumped occasion variability` and `Create network` are the operations of `mantra model add-iov-lumped` and
   `add-network`. `Replace` gives the individual parameter that calls the network its new expression, and a network
   nothing calls is an error.
-- `Construct FREM` is `mantra frem construct` ([`frem.md`](frem.md)). It reads the data, so the build needs
+- `Construct FREM` is `mantra frem construct` ([`frem.md`](frem.md)). It reads the data: the file of its own
+  `Events = "PATH"` row, or else the one `Data` names. Where the document names neither, the build needs
   `--events EVENTS.json`.
 - `Expand model` runs a model source ([`model-macros.md`](model-macros.md)), with `Source = "FILE"` relative to the
   document. A source pins the package it expands. If the document also says a model, it must be that package, and
@@ -850,6 +860,76 @@ The directory appears whole or not at all. `--overwrite` replaces one only if th
 
 `-o MODEL.json`, or no destination, gives the package alone. If the build also has held parameters or a prior, a
 warning says that a fit of that file would not have them.
+
+## Fitting a document
+
+`mantra dsl fit MODEL.mantra` makes a build and fits it. It writes the build's directory, as `dsl build --out-dir`
+does, and then runs the `mantra fit` command the build prints. A run's bundle therefore records an ordinary
+`mantra fit`, which repeats the fit without the document.
+
+<!-- with examples/models/allometry-maturation/model.json -->
+```text
+Data
+    Events = "data/study.json"
+
+Fit settings
+    Optimizer = rtr
+    Max iterations = 100
+
+Fit settings quick
+    Max iterations = 5
+    Uncertainty = none
+
+Fit settings careful
+    Max iterations = 400
+    ODE relative tolerance = 1e-10
+
+Held parameters theory
+    Parameter = HILL
+
+Build final
+    Held parameters = theory
+    Fit settings = careful
+
+Build draft
+```
+
+```sh
+mantra dsl fit MODEL.mantra --build final --bundle final-run
+mantra dsl fit MODEL.mantra --build final --settings quick --max-iterations 8
+mantra dsl fit MODEL.mantra --dry-run
+```
+
+`Data` names a file relative to the document. Events written after the document on the command line are fitted
+instead. They never change what a recipe is constructed from where the document says it, and the command says
+which file each step read.
+
+### Which settings hold
+
+One named set holds over the common section, which has no name:
+
+1. The set `--settings NAME` names.
+2. Otherwise the one the build's `Fit settings` row names.
+3. Otherwise the one `Default settings = NAME` names, above the first heading.
+4. Otherwise the common section alone. `default` names that wherever a set can be named.
+
+A flag of `mantra fit` typed on the command line holds over all of them. Two named sets are never combined, and a
+setting nothing gives has MANTRA's default. The command prints every value with where it came from and what it
+replaced, and `manifest.json` keeps the same table.
+
+The values that hold are checked together before anything is built. `Uncertainty = none` beside an
+`Uncertainty request` is an error, as is a `Stage request` beside another optimizer setting, whichever sections they
+stand in. `mantra dsl check` checks each named set over the common one.
+
+Settings are no part of the model. The same build under two sets has the same package and hash. What is about one
+run alone is no setting: where it writes, whether it may replace files, how it is shown, and which checkpoint it
+goes on from. `mantra dsl reference` lists every setting with its flag, and each flag that is none with the reason.
+`--held-request`, `--population-prior` and `--model-source` are refused, since a section of the document says them.
+
+### Where the build goes
+
+`--out-dir DIR`, or `builds/NAME` beside the document. A later fit of the same build of the same document replaces
+that directory. Any other content there is left alone and the command is refused.
 
 ## Sections a command writes
 
@@ -923,10 +1003,11 @@ package has no place in a document, and such a package is refused by path.
 | Every readable row reads and writes as itself, and means something the schema has. | `src/spellings.rs` |
 | Every document, quoted section and message on this page is what the reader takes and says. The reference page is what the table gives. | `tests/guide.rs` |
 | Documents written by hand give the committed package. Broken drafts report what is wrong and where. The plausible wrong implementations fail: sorted parameters, a lost factor, a zero covariance taken for a fixed one, a missing name taken for a covariate, a copied unit, redrawn weights. A document damaged anywhere is still read. | `tests/documents.rs` |
+| A build takes what it names and nothing else. The default is declared and never the first or the only build. A recipe gives the package its command gives. A hold or a prior that cannot be used is reported at its row, and stops only the builds that select it. | `tests/builds.rs`, and `crates/mantra-cli/tests/dsl_cli.rs` through the binary |
+| Every flag of `mantra fit` is a setting or is listed as none, with the parser's own words and defaults. A fit of a document gives the bytes of the fit its build prints, and its bundle records that command. | `crates/mantra-cli/src/dsl_fit.rs`, `crates/mantra-cli/tests/dsl_cli.rs` |
 
 The files are in `crates/mantra-model-text/`, whose crate documentation follows a row from the file to the
 package. [`validation/model_text`](../validation/model_text/README.md) does the round trip over the example
 library through the `mantra` binary on every validation run, with four faulty translators it must catch.
-| A build takes what it names and nothing else. The default is declared and never the first or the only build. A recipe gives the package its command gives. A hold or a prior that cannot be used is reported at its row, and stops only the builds that select it. | `tests/builds.rs`, and `crates/mantra-cli/tests/dsl_cli.rs` through the binary |
 
 These hold the translation. Whether the notation is easy to use is not established by any of them.

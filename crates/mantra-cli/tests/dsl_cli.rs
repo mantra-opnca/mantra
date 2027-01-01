@@ -745,3 +745,182 @@ fn an_expansion_build_is_what_model_expand_makes() {
         err(&over)
     );
 }
+
+/// How the tests' study is fitted, and the events it names beside the document.
+const STUDY: &str = "
+Data
+    Events = \"data/events.json\"
+
+Fit settings
+    Max iterations = 2
+    Uncertainty = none
+
+Fit settings longer
+    Max iterations = 3
+";
+
+/// A study of its own directory: the document and the events it names.
+fn study(dir: &Dir) -> String {
+    fs::create_dir_all(dir.path("data")).unwrap();
+    fs::copy(root().join(SIMPLE_EVENTS), dir.path("data/events.json")).unwrap();
+    simple(dir, &format!("{REQUESTS}{STUDY}"))
+}
+
+fn mantra_in(directory: &Path, args: &[&str]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mantra"));
+    command.current_dir(directory).args(args).output().unwrap()
+}
+
+#[test]
+fn a_fit_of_a_document_is_the_fit_its_build_prints() {
+    let dir = Dir::new("fit");
+    study(&dir);
+    // From the document's own directory, with no path to anything but the document.
+    let bundle = dir.path("bundle");
+    let fitted = mantra_in(
+        &dir.0,
+        &[
+            "dsl",
+            "fit",
+            "simple.mantra",
+            "--build",
+            "steady",
+            "--settings",
+            "longer",
+            "--threads",
+            "2",
+            "--bundle",
+            &bundle,
+        ],
+    );
+    assert!(fitted.status.success(), "{}", err(&fitted));
+    let said = err(&fitted);
+    assert!(
+        said.contains("fit settings `longer`, named by --settings"),
+        "{said}"
+    );
+    let row = said
+        .lines()
+        .find(|l| l.starts_with("Max iterations"))
+        .unwrap();
+    assert!(row.contains('3') && row.contains("over"), "{row}");
+
+    // The two steps by hand, from another directory.
+    let target = dir.path("by-hand");
+    let made = run(&[
+        "build",
+        &dir.path("simple.mantra"),
+        "--build",
+        "steady",
+        "--settings",
+        "longer",
+        "--out-dir",
+        &target,
+    ]);
+    assert!(made.status.success(), "{}", err(&made));
+    let words = json(&format!("{target}/manifest.json"))["fit_command"].clone();
+    let words: Vec<String> = serde_json::from_value(words).unwrap();
+    let mut words: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+    let by_hand = dir.path("by-hand-bundle");
+    words.extend(["--threads", "2", "--bundle", by_hand.as_str()]);
+    let second = mantra_in(&root(), &words);
+    assert!(second.status.success(), "{}", err(&second));
+
+    for name in ["model.json", "held.json", "prior.json"] {
+        let of = |at: &str| fs::read(format!("{at}/{name}")).unwrap();
+        assert_eq!(of(&dir.path("builds/steady")), of(&target), "{name}");
+    }
+    // The record of a run names its own command and time; what it found is the same bytes.
+    for name in [
+        "configuration.json",
+        "estimates.json",
+        "subject-results.json",
+        "held-request.json",
+        "population-prior.json",
+        "runtime-policy.json",
+        "events.json",
+    ] {
+        let of = |bundle: &str| fs::read(format!("{bundle}/{name}")).unwrap();
+        assert!(of(&bundle) == of(&by_hand), "{name} differs");
+    }
+    // The run is recorded as the ordinary fit it was.
+    let manifest = json(&format!("{bundle}/manifest.json")).to_string();
+    assert!(
+        manifest.contains("\"cli_args\":[\"mantra\",\"fit\","),
+        "{manifest}"
+    );
+    assert!(!manifest.contains("\"dsl\""), "{manifest}");
+}
+
+#[test]
+fn a_dry_run_prints_the_fit_and_writes_nothing() {
+    let dir = Dir::new("dry-run");
+    let document = study(&dir);
+    let before = dir.names();
+    let fit = ["fit", document.as_str(), "--dry-run"];
+    let printed = good(&[&fit[..], &["--build", "steady"]].concat());
+    assert!(printed.starts_with("mantra fit "), "{printed}");
+    assert!(
+        printed.contains("--max-iterations 2 --no-uncertainty"),
+        "{printed}"
+    );
+    assert!(printed.contains("data/events.json"), "{printed}");
+    // What is typed stands over the document, the events included.
+    let typed = [
+        &fit[..1],
+        &[
+            document.as_str(),
+            SIMPLE_EVENTS,
+            "--dry-run",
+            "--max-iterations",
+            "9",
+        ],
+    ];
+    let typed = good(&typed.concat());
+    assert!(
+        typed.contains(SIMPLE_EVENTS) && typed.contains("--max-iterations 9"),
+        "{typed}"
+    );
+    assert!(!typed.contains("data/events.json"), "{typed}");
+    assert_eq!(dir.names(), before);
+}
+
+#[test]
+fn a_fit_is_refused_before_anything_is_written() {
+    let dir = Dir::new("refused");
+    let document = study(&dir);
+    let refused = |args: &[&str], said: &str| {
+        let output = run(args);
+        assert!(!output.status.success(), "{args:?}");
+        assert!(err(&output).contains(said), "{args:?}: {}", err(&output));
+        assert!(!dir.names().contains(&"builds".to_string()), "{args:?}");
+    };
+    refused(&["fit", &document, "--settings", "nowhere"], "nowhere");
+    refused(
+        &["fit", &document, "--held-request", "held.json"],
+        "`Held parameters`",
+    );
+    let bare = simple(&dir, REQUESTS);
+    refused(&["fit", &bare], "nothing says which events to fit");
+
+    // A build's directory is replaced by the same build and by no other.
+    let document = study(&dir);
+    let target = dir.path("runs");
+    good(&[
+        "build",
+        &document,
+        "--build",
+        "steady",
+        "--out-dir",
+        &target,
+    ]);
+    let manifest = fs::read(format!("{target}/manifest.json")).unwrap();
+    refused(
+        &["fit", &document, "--build", "plain", "--out-dir", &target],
+        "holds the build `steady`",
+    );
+    assert_eq!(
+        fs::read(format!("{target}/manifest.json")).unwrap(),
+        manifest
+    );
+}
