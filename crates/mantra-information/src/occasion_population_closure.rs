@@ -261,7 +261,6 @@ pub fn occasion_model_at_theta(
             p + s + m + m_pi + m_rho
         )));
     }
-    model.reject_structured_omega("occasion_population_closure")?;
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_free_residual_log_coordinates(&theta[p..p + s])?

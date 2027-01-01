@@ -1136,7 +1136,14 @@ only itself out of `mantra.diagnostics-report/v1alpha2`.
   A `time_to_event` record has no residual (a time less a hazard); the report points to `mantra vpc`.
   An ordinary endpoint beside either keeps its residuals, at the joint mode.
 - **Units**: residuals are whitened over what is independent, a subject or a whole group, in member
-  order (`units.rs`); nested group tiers have a shrinkage report per tier.
+  order (`units.rs`); nested group tiers have a shrinkage report per tier, beside an occasion block too.
+- **Nested groups beside occasions** (#512, `validation/nested_random_effects/README.md`): a top-level
+  group is one Laplace block whose hub holds the effects of every group inside it, laid out by
+  `mantra-engine`'s `UnitHub` (`group_membership.rs`). Every reader of `group_occasion_*` places a
+  member's group effects through it and never by `0..group_dimension`, which is right for one tier only.
+  The structure keeps the name `group_occasion` at any depth, so test for an occasion block before
+  counting tiers. A forest is refused. The modes document of `evaluate-population` has one writer for every depth
+  (`split_unit_mode`), which `outputs` and `metrics` read.
 - **Information kinds** (`mantra-information`'s `kind_support.rs`): a kind a model has no value of is
   refused before any solve, with the kinds that have one. The default is never changed for the
   caller. An average over simulated subjects, and Louis' identity where a free parameter has no

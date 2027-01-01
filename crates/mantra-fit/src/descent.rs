@@ -448,7 +448,7 @@ pub fn fit_natural_gradient(
             debug_assert!(
                 gradient.pi().is_empty()
                     && gradient.rho().is_empty()
-                    && gradient.sigma_group().is_empty(),
+                    && !gradient.has_sigma_group(),
                 "descent optimizers reject occasion/period/group blocks"
             );
             // Issue #175: `mixture_weight_bhhh_metric`'s own doc comment explains why this is the
@@ -619,7 +619,7 @@ pub fn fit_fisher(
             debug_assert!(
                 gradient.pi().is_empty()
                     && gradient.rho().is_empty()
-                    && gradient.sigma_group().is_empty(),
+                    && !gradient.has_sigma_group(),
                 "descent optimizers reject occasion/period/group blocks"
             );
             let weight_direction = if gradient.weights().is_empty() {

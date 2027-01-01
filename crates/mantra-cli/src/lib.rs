@@ -8235,20 +8235,20 @@ fn run(
                     generic_ode_solver: policy.generic_ode_solver,
                     capture_failures: false,
                 };
-                let mut result = if plan.group_chain.len() > 1 {
-                    engine::group_occasion_population::evaluate_population_group_chain_aware(
-                        &plan,
-                        &population,
-                        &settings,
-                    )
-                    .and_then(|evaluation| evaluation.modes(&plan))
-                } else if plan.occasion_block.is_some() {
+                let mut result = if plan.occasion_block.is_some() {
                     engine::group_occasion_population::evaluate_population_group_occasion_aware(
                         &plan,
                         &population,
                         &settings,
                         None,
                         None,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                } else if plan.group_chain.len() > 1 {
+                    engine::group_occasion_population::evaluate_population_group_chain_aware(
+                        &plan,
+                        &population,
+                        &settings,
                     )
                     .and_then(|evaluation| evaluation.modes(&plan))
                 } else {

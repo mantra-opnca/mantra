@@ -7,7 +7,7 @@
 //! axis-1/Stage-4 module follows (see `geometric_uncertainty_group.rs`'s own doc comment for why).
 //!
 //! **Chart.** `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?;
-//! sigma_group_log_cholesky; residual_log]` — already exactly what the general
+//! sigma_group_log_cholesky per tier; residual_log]` — already exactly what the general
 //! `crate::JointCoordinates`/`crate::read_coordinates` flattening produces for a group+occasion(
 //! +period) plan, so no new coordinate plumbing is needed here at all (the same "reuse the general
 //! flattening" precedent `GroupMetricField`/`OccasionMetricField` each already rely on).
@@ -43,7 +43,7 @@ use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::chart_units::{chart_units_in, ChartBlock};
+use crate::chart_units::{chart_units_in, group_occasion_chart_blocks};
 use crate::geometric_uncertainty::{
     apply_relative_ridge, determinant, OmegaCellClassifier, ParameterDerivation, ParameterPoint,
 };
@@ -147,13 +147,10 @@ impl<'a> GroupOccasionMetricField<'a> {
                     .into(),
             ));
         }
-        if model.group_chain.len() != 1 || model.group_chain[0].parent.is_some() {
-            return Err(MantraError::Unsupported(
-                "GroupOccasionMetricField supports only a single, unparented group-level \
-                 random-effect block (issue #81 axis 1 scope)"
-                    .into(),
-            ));
-        }
+        mantra_engine::group_membership::require_connected_group_tree(
+            model,
+            "GroupOccasionMetricField::new",
+        )?;
         if model.occasion_block.is_none() {
             return Err(MantraError::Validation(
                 "GroupOccasionMetricField needs an occasion-level random-effect block; use \
@@ -221,7 +218,9 @@ impl<'a> GroupOccasionMetricField<'a> {
         for tier in crate::geometric_uncertainty::covariance_tiers(self.model) {
             names.extend(tier.coordinate_names());
         }
-        names.extend(self.sigma_group_tier().coordinate_names());
+        for tier in crate::geometric_uncertainty::group_covariance_tiers(self.model) {
+            names.extend(tier.coordinate_names());
+        }
         names.extend(crate::geometric_uncertainty::free_residual_names(
             self.model,
         ));
@@ -319,17 +318,7 @@ impl<'a> GroupOccasionMetricField<'a> {
         coordinates: &[f64],
     ) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let units = chart_units_in(
-            &candidate,
-            &[
-                ChartBlock::Fixed,
-                ChartBlock::Omega,
-                ChartBlock::Pi,
-                ChartBlock::Rho,
-                ChartBlock::GroupSigma { tier: 0 },
-                ChartBlock::Residual,
-            ],
-        )?;
+        let units = chart_units_in(&candidate, &group_occasion_chart_blocks(&candidate))?;
         if self.limits.is_some() || candidate.uses_monte_carlo_information() {
             return Ok((
                 self.monte_carlo_group_occasion_metric_values(&candidate)?,
@@ -419,17 +408,6 @@ impl<'a> GroupOccasionMetricField<'a> {
     /// What one of this field's Laplace blocks is.
     pub fn block_kind(&self) -> mantra_information::BlockKind {
         mantra_information::BlockKind::GroupWithOccasions
-    }
-
-    /// `Sigma_group` as a report tier (issue #325): its coordinate and natural entries, held ones
-    /// tagged.
-    fn sigma_group_tier(&self) -> crate::geometric_uncertainty::CovarianceTier<'_> {
-        crate::geometric_uncertainty::group_covariance_tier(
-            self.model,
-            0,
-            "sigma_group",
-            "sigma_group".into(),
-        )
     }
 
     pub fn natural_parameter_descriptors(
@@ -564,7 +542,9 @@ impl<'a> GroupOccasionMetricField<'a> {
                 });
             }
         }
-        for row in self.sigma_group_tier().rows() {
+        for row in crate::geometric_uncertainty::group_covariance_tiers(self.model)
+            .flat_map(|tier| tier.rows())
+        {
             descriptors.push(GroupOccasionNaturalParameterDescriptor {
                 parameter: row.parameter,
                 coordinate_parameter: row.coordinate_parameter,
@@ -667,11 +647,13 @@ impl<'a> GroupOccasionMetricField<'a> {
         let q = candidate.eta_dimension();
         let omega_natural = q * (q + 1) / 2;
         let omega_coordinates = candidate.omega_coordinate_dimension();
-        let tiers = crate::geometric_uncertainty::covariance_tiers(&candidate);
+        // Pi, Rho and every group tier, in the chart's order.
+        let mut tiers = crate::geometric_uncertainty::covariance_tiers(&candidate);
+        tiers.extend(crate::geometric_uncertainty::group_covariance_tiers(
+            &candidate,
+        ));
         let tier_natural: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
-        let t_dim = candidate.group_dimension();
-        let t = t_dim * (t_dim + 1) / 2;
-        let natural_count = p_full + omega_natural + tier_natural + t + r_full;
+        let natural_count = p_full + omega_natural + tier_natural + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
         let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
         let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
@@ -703,21 +685,6 @@ impl<'a> GroupOccasionMetricField<'a> {
             coordinate_offset += tier.coordinate_count();
             natural_offset += tier.natural_count();
         }
-        let sigma_tier = crate::geometric_uncertainty::group_covariance_tier(
-            &candidate,
-            0,
-            "sigma_group",
-            "sigma_group".into(),
-        );
-        sigma_tier.place(
-            coordinate_offset,
-            natural_offset,
-            &mut natural_values,
-            &mut jacobian,
-            &mut square_jacobian,
-        )?;
-        coordinate_offset += sigma_tier.coordinate_count();
-        natural_offset += sigma_tier.natural_count();
         crate::geometric_uncertainty::place_residual(
             &candidate,
             coordinate_offset,
@@ -791,27 +758,16 @@ pub(crate) fn group_occasion_fit_metric_values(
             model, population, policy, cache,
         )?;
     }
-    let (p, o, k, u, t) = (
+    let (p, o, k, u) = (
         blocks.fixed.len(),
         blocks.omega.len(),
         blocks.pi.len(),
         blocks.rho.len(),
-        blocks.sigma_group.len(),
     );
     let mut values = assemble_group_occasion_metric_dense(&blocks);
     // A variance the expected information does not inform takes the information its effects
     // would carry if observed (issue #278), as in the occasion fitter's metric.
-    let units = chart_units_in(
-        model,
-        &[
-            ChartBlock::Fixed,
-            ChartBlock::Omega,
-            ChartBlock::Pi,
-            ChartBlock::Rho,
-            ChartBlock::GroupSigma { tier: 0 },
-            ChartBlock::Residual,
-        ],
-    )?;
+    let units = chart_units_in(model, &group_occasion_chart_blocks(model))?;
     use crate::metric_blocks::{lift_uninformed_in_block, occasion_and_period_counts};
     lift_uninformed_in_block(&mut values, p..p + o, &units, || {
         crate::random_effect_information_diagonal(model, population.subjects.len())
@@ -828,14 +784,18 @@ pub(crate) fn group_occasion_fit_metric_values(
             occasion_and_period_counts(model, population)?.1,
         )
     })?;
-    let sigma = p + o + k + u;
-    lift_uninformed_in_block(&mut values, sigma..sigma + t, &units, || {
-        crate::metric_blocks::group_random_effect_information(
-            model,
-            0,
-            crate::metric_blocks::group_tier_counts(model, population)?[0],
-        )
-    })?;
+    let mut start = p + o + k + u;
+    for tier in 0..model.group_chain.len() {
+        let end = start + model.group_coordinate_dimension(tier);
+        lift_uninformed_in_block(&mut values, start..end, &units, || {
+            crate::metric_blocks::group_random_effect_information(
+                model,
+                tier,
+                crate::metric_blocks::group_tier_counts(model, population)?[tier],
+            )
+        })?;
+        start = end;
+    }
     Ok(values)
 }
 

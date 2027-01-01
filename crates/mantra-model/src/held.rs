@@ -1632,16 +1632,18 @@ impl ExecutableModelPlan {
     }
 
     /// An explicit error naming `context` where Omega declares a block-diagonal structure (issue
-    /// #34): for the consumers that build Omega's chart themselves and have not learnt its
-    /// structural zeros (the occasion-, group-, group-occasion- and group-chain-aware paths). A
-    /// dense chart there would estimate the covariances the structure declares zero.
+    /// #34): for the consumers whose fit under one has not been verified (the group-, group-
+    /// occasion- and group-chain-aware paths, and the segmented fitter). A dense chart there would
+    /// estimate the covariances the structure declares zero. The occasion-aware path reads the
+    /// plan's own chart, which keeps the zeros, and takes one (issue #512): lumped occasion effects
+    /// beside an occasion block always declare a structure.
     pub fn reject_structured_omega(&self, context: &str) -> Result<()> {
         if self.free_omega_structure().is_none() {
             return Ok(());
         }
         Err(MantraError::Unsupported(format!(
-            "{context} does not support a block-diagonal Omega structure; the single-level \
-             fitters, information and uncertainty do (issue #34)"
+            "{context} does not support a block-diagonal Omega structure; the single-level and \
+             occasion-level fitters, information and uncertainty do (issue #34)"
         )))
     }
 
@@ -2905,14 +2907,14 @@ mod tests {
         });
         let plan = model.compile().unwrap();
         assert_names(
-            plan.reject_structured_omega("the occasion fitter")
+            plan.reject_structured_omega("the group fitter")
                 .unwrap_err(),
-            "the occasion fitter does not support a block-diagonal Omega structure",
+            "the group fitter does not support a block-diagonal Omega structure",
         );
         assert!(base_model()
             .compile()
             .unwrap()
-            .reject_structured_omega("the occasion fitter")
+            .reject_structured_omega("the group fitter")
             .is_ok());
     }
 

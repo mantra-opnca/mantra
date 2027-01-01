@@ -596,7 +596,10 @@ fn every_closed_form_fixture_with_a_rule_is_native_lowered_or_refused_by_name() 
                     error.contains("cannot be written as one")
                         || error.contains("native support is issue #332")
                         // An inferred occasion process refuses model events by name (#293).
-                        || error.contains("not supported beside model-triggered events"),
+                        || error.contains("not supported beside model-triggered events")
+                        // The lowering makes a generic_ode, which lumped effects beside an
+                        // occasion block have no loop for (#512).
+                        || error.contains("the model runs as a generic_ode"),
                     "{name}: {error}"
                 );
                 refused_by_name += 1;

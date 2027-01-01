@@ -82,16 +82,13 @@ pub(crate) fn rho_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdP
     Ok(Some(model.free_rho_chart_point()?))
 }
 
-/// The group-level (Sigma_group) analogue of [`pi_chart_point`] (issue #81 axis 1 phase 4b-ii-E):
-/// the log-Cholesky chart on a single, unparented group tier's own `Sigma_group` covariance, on
-/// the tier's free sub-block (issue #325): a held group or cell is no coordinate. Returns `None`
-/// for a model with no group-level block, or one whose every effect is held, matching
-/// `pi_chart_point`'s own convention.
-pub(crate) fn sigma_group_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
-    if model.group_chain.is_empty() || model.group_free_dimension(0) == 0 {
-        return Ok(None);
+/// The coordinates of group tier `tier`'s covariance: the log-Cholesky chart on the tier's free
+/// sub-block (issue #325: a held group or cell is no coordinate), none where every effect is held.
+fn sigma_group_coordinates(model: &ExecutableModelPlan, tier: usize) -> Result<Vec<f64>> {
+    if model.group_free_dimension(tier) == 0 {
+        return Ok(Vec::new());
     }
-    Ok(Some(model.free_group_chart_point(0)?))
+    model.free_group_chart_point(tier)?.coordinates()
 }
 
 /// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):
@@ -121,27 +118,29 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
         Some(point) => point.coordinates()?,
         None => Vec::new(),
     };
-    let sigma_group = match sigma_group_chart_point(model)? {
-        Some(point) => point.coordinates()?,
-        None => Vec::new(),
-    };
     let weights = match mixture_weight_chart_point(model)? {
         Some(point) => point.coordinates()?,
         None => Vec::new(),
     };
-    JointCoordinates::from_blocks(vec![
+    let mut blocks = vec![
         (ParameterBlockKind::Fixed, model.free_fixed_coordinates()),
         (ParameterBlockKind::Omega, omega_coordinates(model)?),
         (ParameterBlockKind::Frem, model.frem_coordinates()),
         (ParameterBlockKind::Pi, pi),
         (ParameterBlockKind::Rho, rho),
-        (ParameterBlockKind::GroupSigma { tier: 0 }, sigma_group),
         (
             ParameterBlockKind::Residual,
             model.free_residual_log_coordinates(),
         ),
         (ParameterBlockKind::MixtureWeights, weights),
-    ])
+    ];
+    for tier in 0..model.group_chain.len() {
+        blocks.push((
+            ParameterBlockKind::GroupSigma { tier },
+            sigma_group_coordinates(model, tier)?,
+        ));
+    }
+    JointCoordinates::from_blocks(blocks)
 }
 
 /// Replaces every fixed-effect coordinate in `fixed` (a `[fixed; ...]`-ordered vector — both
@@ -380,7 +379,7 @@ pub(crate) fn apply_coordinates(
     if coordinates.frem().is_empty()
         && coordinates.pi().is_empty()
         && coordinates.rho().is_empty()
-        && coordinates.sigma_group().is_empty()
+        && !coordinates.has_sigma_group()
         && coordinates.weights().is_empty()
     {
         if let Ok(lower) = model.free_omega_lower_at(coordinates.omega()) {
@@ -427,13 +426,14 @@ pub(crate) fn apply_coordinates(
             .with_free_rho_coordinates(coordinates.rho())
             .map_err(|error| retraction_failed("Rho", coordinates.rho(), error))?
     };
-    let with_sigma_group = if coordinates.sigma_group().is_empty() {
-        with_rho
-    } else {
-        with_rho
-            .with_free_group_coordinates(0, coordinates.sigma_group())
-            .map_err(|error| retraction_failed("Sigma_group", coordinates.sigma_group(), error))?
-    };
+    let mut with_sigma_group = with_rho;
+    for (tier, values) in coordinates.sigma_group_tiers() {
+        if !values.is_empty() {
+            with_sigma_group = with_sigma_group
+                .with_free_group_coordinates(tier, values)
+                .map_err(|error| retraction_failed("Sigma_group", values, error))?;
+        }
+    }
     let with_residual =
         with_sigma_group.with_free_residual_log_coordinates(coordinates.residual())?;
     if coordinates.weights().is_empty() {

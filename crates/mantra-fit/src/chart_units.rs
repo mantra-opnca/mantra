@@ -236,6 +236,20 @@ pub fn laplace_closure_chart_units(plan: &ExecutableModelPlan) -> Result<Vec<Cha
     chart_units_in(plan, &blocks)
 }
 
+/// The blocks of the group- and occasion-level fitter's chart: `[fixed; omega; pi; rho; sigma_group
+/// per tier; residual]`.
+pub(crate) fn group_occasion_chart_blocks(plan: &ExecutableModelPlan) -> Vec<ChartBlock> {
+    let mut blocks = vec![
+        ChartBlock::Fixed,
+        ChartBlock::Omega,
+        ChartBlock::Pi,
+        ChartBlock::Rho,
+    ];
+    blocks.extend((0..plan.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+    blocks.push(ChartBlock::Residual);
+    blocks
+}
+
 /// The units of a whole chart whose blocks are `blocks`, in that order, at `plan`.
 pub(crate) fn chart_units_in(
     plan: &ExecutableModelPlan,

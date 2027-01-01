@@ -324,19 +324,11 @@ pub fn chart_coordinates_of(model: &ExecutableModelPlan) -> Vec<ChartCoordinate>
     model.chart_coordinates(&blocks)
 }
 
-/// The layout whose theta order [`coordinates_of`] is: the single-tier one, with a block for every
-/// tier of a group chain.
+/// The layout whose theta order [`coordinates_of`] is, a block for every tier of a group chain.
 pub(crate) fn layout_of(
     model: &ExecutableModelPlan,
 ) -> Result<crate::coordinates::CoordinateLayout> {
-    let layout = crate::read_coordinates(model)?.layout().clone();
-    if model.group_chain.len() < 2 {
-        return Ok(layout);
-    }
-    let deeper: Vec<usize> = (1..model.group_chain.len())
-        .map(|tier| model.group_coordinate_dimension(tier))
-        .collect();
-    layout.with_deeper_tiers(&deeper)
+    Ok(crate::read_coordinates(model)?.layout().clone())
 }
 
 /// [`PopulationMetricField::parameter_names`] of a plan alone: [`chart_coordinates_of`]'s labels.
@@ -2889,15 +2881,23 @@ pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTie
 /// gives it: the tiers of [`coordinates_of`], in its order.
 fn every_covariance_tier(model: &ExecutableModelPlan) -> Vec<CovarianceTier<'_>> {
     let mut tiers = covariance_tiers(model);
+    tiers.extend(group_covariance_tiers(model));
+    tiers
+}
+
+/// Every group tier of the plan, outermost first, named `sigma_group` where there is one and by its
+/// place in the chain where there are several.
+pub(crate) fn group_covariance_tiers(
+    model: &ExecutableModelPlan,
+) -> impl Iterator<Item = CovarianceTier<'_>> {
     let single = model.group_chain.len() == 1;
-    tiers.extend((0..model.group_chain.len()).map(|tier| {
+    (0..model.group_chain.len()).map(move |tier| {
         if single {
             group_covariance_tier(model, tier, "sigma_group", "sigma_group".into())
         } else {
             group_covariance_tier(model, tier, "sigma_tier", format!("sigma_tier{tier}"))
         }
-    }));
-    tiers
+    })
 }
 
 /// Group tier `tier`'s `Sigma_group` as a report tier (issue #325): `name` is the natural label's

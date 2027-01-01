@@ -9,7 +9,7 @@
 //! feeds it (`Sigma_group` once per group, `Omega`/`Pi`/`Rho` once per member).
 //!
 //! **theta** = `[fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?;
-//! sigma_group_log_cholesky]` — `population_conditional_nll_closure::theta_parameter_names`
+//! sigma_group_log_cholesky per tier]` — `population_conditional_nll_closure::theta_parameter_names`
 //! already produces exactly this order for a plan carrying all of occasion/period/group, checking
 //! each block's own dimension independently; no new naming function is needed.
 //!
@@ -25,16 +25,20 @@
 //! nests occasion/period *inside* that hub, compounding the same reasoning rather than
 //! introducing a new one.
 //!
-//! **Scope.** A single, unparented group tier only
-//! (`mantra_engine::group_membership::require_single_group_tier`). Any group's failure aborts the
-//! whole call, mirroring `group_population_closure.rs`'s own "no partial-failure capture this
-//! phase" choice.
+//! **Scope.** One tree of group tiers of any depth (issue #512,
+//! `mantra_engine::group_membership::require_connected_group_tree`): the unit is the top-level
+//! group, its hub holds every group of every tier below it, and each tier has one covariance block
+//! in theta whatever number of its groups the hub holds. Any unit's failure aborts the whole call,
+//! mirroring `group_population_closure.rs`'s own "no partial-failure capture this phase" choice.
 
 use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::group_membership::{require_single_group_tier, resolve_group_membership};
+use mantra_engine::group_membership::{
+    group_chain_units, require_connected_group_tree, resolve_group_membership, GroupChainUnit,
+    GroupMembership, UnitHub,
+};
 use mantra_engine::group_occasion_execution::{
     group_occasion_full_joint_observation_term, group_occasion_joint_mode_search,
     group_occasion_prior_blocks, GroupOccasionModeCache, MemberSchedule,
@@ -54,11 +58,11 @@ use crate::population_conditional_nll_closure::{
 use crate::zero_matrix;
 
 /// `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?;
-/// sigma_group_log_cholesky]`, the group+occasion/period analogue of both
+/// sigma_group_log_cholesky per tier]`, the group+occasion/period analogue of both
 /// `group_population_closure::group_theta_coordinates` and
 /// `occasion_population_closure::occasion_theta_coordinates`.
 pub fn group_occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
-    require_single_group_tier(model, "group_occasion_theta_coordinates")?;
+    require_connected_group_tree(model, "group_occasion_theta_coordinates")?;
     let mut theta = model.fixed_log_coordinates();
     // The free coordinates throughout (issue #325): a held parameter, or a block with every effect
     // held, adds none.
@@ -72,8 +76,10 @@ pub fn group_occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<V
     if model.period_block.is_some() && model.rho_free_dimension() > 0 {
         theta.extend(model.free_rho_chart_point()?.coordinates()?);
     }
-    if model.group_free_dimension(0) > 0 {
-        theta.extend(model.free_group_chart_point(0)?.coordinates()?);
+    for tier in 0..model.group_chain.len() {
+        if model.group_free_dimension(tier) > 0 {
+            theta.extend(model.free_group_chart_point(tier)?.coordinates()?);
+        }
     }
     Ok(theta)
 }
@@ -84,13 +90,15 @@ pub fn group_occasion_model_at_theta(
     model: &ExecutableModelPlan,
     theta: &[f64],
 ) -> Result<ExecutableModelPlan> {
-    require_single_group_tier(model, "group_occasion_model_at_theta")?;
+    require_connected_group_tree(model, "group_occasion_model_at_theta")?;
     let p = model.fixed_parameter_ids.len();
     let s = model.free_residual_parameter_ids().len();
     let m = model.omega_coordinate_dimension();
     let m_pi = model.pi_coordinate_dimension();
     let m_rho = model.rho_coordinate_dimension();
-    let m_group = model.group_coordinate_dimension(0);
+    let m_group: usize = (0..model.group_chain.len())
+        .map(|tier| model.group_coordinate_dimension(tier))
+        .sum();
     if theta.len() != p + s + m + m_pi + m_rho + m_group {
         return Err(MantraError::Validation(format!(
             "theta has {} coordinates; the plan needs {}",
@@ -110,11 +118,16 @@ pub fn group_occasion_model_at_theta(
         candidate = candidate
             .with_free_rho_coordinates(&theta[p + s + m + m_pi..p + s + m + m_pi + m_rho])?;
     }
-    candidate = candidate.with_free_group_coordinates(0, &theta[p + s + m + m_pi + m_rho..])?;
+    let mut start = p + s + m + m_pi + m_rho;
+    for tier in 0..model.group_chain.len() {
+        let end = start + model.group_coordinate_dimension(tier);
+        candidate = candidate.with_free_group_coordinates(tier, &theta[start..end])?;
+        start = end;
+    }
     Ok(candidate)
 }
 
-/// One group's own closure: its joint conditional mode (over `[kappa_g; latent_1; ...;
+/// One top-level unit's own closure: its joint conditional mode (over `[hub; latent_1; ...;
 /// latent_m]`, each member's own latent block at its own width), Laplace NLL, and the exact
 /// gradient/Hessian of its own contribution to the population `theta` objective.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -166,6 +179,7 @@ fn theta_perturbations(model: &ExecutableModelPlan, logdet_step: f64) -> Perturb
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
 fn group_occasion_laplace_closure(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     group_label: &str,
@@ -174,26 +188,35 @@ fn group_occasion_laplace_closure(
     omega_precomputed: &OmegaPrecomputedDerivatives,
     pi_precomputed: Option<&OmegaPrecomputedDerivatives>,
     rho_precomputed: Option<&OmegaPrecomputedDerivatives>,
-    sigma_group_precomputed: &OmegaPrecomputedDerivatives,
+    sigma_group_precomputed: &[OmegaPrecomputedDerivatives],
     seed: Option<&[f64]>,
     theta_plans: &PerturbedPlans<'_>,
 ) -> Result<GroupOccasionLaplaceClosure> {
     let p = model.fixed_parameter_ids.len();
     let s = model.free_residual_parameter_ids().len();
-    let group_r = model.group_dimension();
     let q = model.eta_dimension();
 
     let widths: Vec<usize> = schedules
         .iter()
         .map(|schedule| member_latent_width(model, schedule))
         .collect();
-    let n_x = group_r + widths.iter().sum::<usize>();
+    let n_x = hub.dimension + widths.iter().sum::<usize>();
     let pi_m = pi_precomputed.map_or(0, |precomputed| precomputed.m);
     let rho_m = rho_precomputed.map_or(0, |precomputed| precomputed.m);
-    let theta_dim = p + s + omega_precomputed.m + pi_m + rho_m + sigma_group_precomputed.m;
+    // Where each tier's covariance coordinates start in theta.
+    let mut theta_dim = p + s + omega_precomputed.m + pi_m + rho_m;
+    let tier_offsets: Vec<usize> = sigma_group_precomputed
+        .iter()
+        .map(|precomputed| {
+            let start = theta_dim;
+            theta_dim += precomputed.m;
+            start
+        })
+        .collect();
 
     let mode_result = group_occasion_joint_mode_search(
         model,
+        hub,
         members,
         schedules,
         policy.eta_tolerance,
@@ -205,11 +228,12 @@ fn group_occasion_laplace_closure(
 
     // The latent vector is eliminated in the basis where its priors are the identity (issue
     // #280, `latent_elimination`), block by block in the order the search whitened it by:
-    // `Sigma_group`, then each member's `Omega`, its `Pi` once per occasion group and its `Rho`
+    // the covariance of each group of the hub, then each member's `Omega`, its `Pi` once per occasion group and its `Rho`
     // once per period group.
     let (_, observation_gradient, observation_hessian) =
         group_occasion_full_joint_observation_term(
             model,
+            hub,
             members,
             schedules,
             &mode,
@@ -223,14 +247,15 @@ fn group_occasion_laplace_closure(
             observation_gradient,
             observation_hessian,
         );
-    let whitening = PriorWhitening::new(group_occasion_prior_blocks(model, schedules)?, n_x)?;
-    let mut charts = Vec::new();
-    if group_r > 0 {
-        charts.push(LatentPriorChart {
-            precomputed: sigma_group_precomputed,
-            theta_offset: p + s + omega_precomputed.m + pi_m + rho_m,
-        });
-    }
+    let whitening = PriorWhitening::new(group_occasion_prior_blocks(model, hub, schedules)?, n_x)?;
+    let mut charts: Vec<LatentPriorChart<'_>> = hub
+        .groups
+        .iter()
+        .map(|&(_, tier)| LatentPriorChart {
+            precomputed: &sigma_group_precomputed[tier],
+            theta_offset: tier_offsets[tier],
+        })
+        .collect();
     for (occasion_schedule, period_schedule) in schedules {
         if q > 0 {
             charts.push(LatentPriorChart {
@@ -286,6 +311,7 @@ fn group_occasion_laplace_closure(
         |perturbed, _, _| {
             let result = group_occasion_joint_mode_search(
                 perturbed,
+                hub,
                 members,
                 schedules,
                 policy.eta_tolerance,
@@ -324,6 +350,17 @@ fn group_occasion_laplace_closure(
     })
 }
 
+/// The population's groups by subject, and its top-level units in label order.
+fn top_level_units(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Result<(GroupMembership, Vec<GroupChainUnit>)> {
+    let membership = resolve_group_membership(model, population)?;
+    let mut units = group_chain_units(model, &membership);
+    units.sort_by(|a, b| a.root_label.cmp(&b.root_label));
+    Ok((membership, units))
+}
+
 /// The population closure (see the module doc): groups evaluated in parallel, summed serially in
 /// group-label order for bitwise thread-count invariance. Any group's failure aborts the whole
 /// call, mirroring `group_population_closure::population_group_laplace_nll_closure`'s own choice.
@@ -335,7 +372,7 @@ pub fn population_group_occasion_laplace_nll_closure(
     logdet_step: f64,
     warm_start: Option<&GroupOccasionModeCache>,
 ) -> Result<GroupOccasionPopulationClosure> {
-    require_single_group_tier(model, "population_group_occasion_laplace_nll_closure")?;
+    require_connected_group_tree(model, "population_group_occasion_laplace_nll_closure")?;
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "population_group_occasion_laplace_nll_closure needs a group-level block".into(),
@@ -346,14 +383,7 @@ pub fn population_group_occasion_laplace_nll_closure(
             "population_group_occasion_laplace_nll_closure needs an occasion-level block".into(),
         ));
     }
-    let membership = resolve_group_membership(model, population)?;
-    let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
-    for (subject, path) in &membership.subject_group_path {
-        groups
-            .entry(path[0].clone())
-            .or_default()
-            .push(subject.clone());
-    }
+    let (membership, ordered) = top_level_units(model, population)?;
     let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
         .subjects
         .iter()
@@ -373,46 +403,47 @@ pub fn population_group_occasion_laplace_nll_closure(
         .as_ref()
         .map(|_| OmegaPrecomputedDerivatives::for_rho(model))
         .transpose()?;
-    let sigma_group_precomputed = OmegaPrecomputedDerivatives::for_group(model, 0)?;
+    let sigma_group_precomputed = (0..model.group_chain.len())
+        .map(|tier| OmegaPrecomputedDerivatives::for_group(model, tier))
+        .collect::<Result<Vec<_>>>()?;
 
-    let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
     // One set of perturbed plans for the whole evaluation: they do not depend on the group.
     let theta_plans = theta_perturbations(model, logdet_step);
     let evaluate_all = || {
-        mantra_exec::map(
-            mantra_exec::Axis::Group,
-            &ordered,
-            |(label, subject_ids)| {
-                let members: Vec<&SubjectEvents> = subject_ids
-                    .iter()
-                    .map(|id| {
-                        *subjects_by_id.get(id).expect(
-                            "resolve_group_membership only names subjects present in the population",
-                        )
-                    })
-                    .collect();
-                let schedules: Vec<MemberSchedule> = members
-                    .iter()
-                    .map(|subject| build_subject_schedules_with_period(model, subject))
-                    .collect::<Result<Vec<_>>>()?;
-                group_occasion_laplace_closure(
-                    model,
-                    &members,
-                    &schedules,
-                    label,
-                    policy,
-                    logdet_step,
-                    &omega_precomputed,
-                    pi_precomputed.as_ref(),
-                    rho_precomputed.as_ref(),
-                    &sigma_group_precomputed,
-                    warm_start.and_then(|cache| cache.seed_for(label)),
-                    &theta_plans,
-                )
-                // The call stops at its first failing group: say which one it was.
-                .map_err(|error| mantra_engine::occasion_execution::in_block("group", label, error))
-            },
-        )
+        mantra_exec::map(mantra_exec::Axis::Group, &ordered, |unit| {
+            let label = &unit.root_label;
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            let schedules: Vec<MemberSchedule> = members
+                .iter()
+                .map(|subject| build_subject_schedules_with_period(model, subject))
+                .collect::<Result<Vec<_>>>()?;
+            let hub = UnitHub::of_unit(model, unit, &membership, &members)?;
+            group_occasion_laplace_closure(
+                model,
+                &hub,
+                &members,
+                &schedules,
+                label,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                pi_precomputed.as_ref(),
+                rho_precomputed.as_ref(),
+                &sigma_group_precomputed,
+                warm_start.and_then(|cache| cache.seed_for(label)),
+                &theta_plans,
+            )
+            // The call stops at its first failing group: say which one it was.
+            .map_err(|error| mantra_engine::occasion_execution::in_block("group", label, error))
+        })
     };
     let group_closures =
         mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
@@ -474,7 +505,7 @@ pub fn population_group_occasion_laplace_nll_closure_batched(
     logdet_step: f64,
     warm_start: Option<&GroupOccasionModeCache>,
 ) -> Result<Vec<Result<GroupOccasionPopulationClosure>>> {
-    require_single_group_tier(
+    require_connected_group_tree(
         model,
         "population_group_occasion_laplace_nll_closure_batched",
     )?;
@@ -503,37 +534,35 @@ pub fn population_group_occasion_laplace_nll_closure_batched(
         .as_ref()
         .map(|_| OmegaPrecomputedDerivatives::for_rho(model))
         .transpose()?;
-    let sigma_group_precomputed = OmegaPrecomputedDerivatives::for_group(model, 0)?;
+    let sigma_group_precomputed = (0..model.group_chain.len())
+        .map(|tier| OmegaPrecomputedDerivatives::for_group(model, tier))
+        .collect::<Result<Vec<_>>>()?;
 
     struct GroupWorkItem<'a> {
         p_idx: usize,
-        label: &'a String,
+        unit: &'a GroupChainUnit,
+        membership: &'a GroupMembership,
         members: Vec<&'a SubjectEvents>,
     }
     let mut per_population_membership = Vec::with_capacity(populations.len());
     for population in populations {
-        let membership = resolve_group_membership(model, population)?;
-        let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
-        for (subject, path) in &membership.subject_group_path {
-            groups
-                .entry(path[0].clone())
-                .or_default()
-                .push(subject.clone());
-        }
+        let (membership, units) = top_level_units(model, population)?;
         let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
             .subjects
             .iter()
             .map(|subject| (&subject.subject, subject))
             .collect();
-        per_population_membership.push((groups, subjects_by_id));
+        per_population_membership.push((membership, units, subjects_by_id));
     }
     // Population-major, group-order-minor (sorted label order, same as the single-population
     // path's `BTreeMap` iteration): the exact order a sequential loop calling the
     // single-population function once per population, in population order, would consume.
     let mut work: Vec<GroupWorkItem> = Vec::new();
-    for (p_idx, (groups, subjects_by_id)) in per_population_membership.iter().enumerate() {
-        for (label, subject_ids) in groups {
-            let members: Vec<&SubjectEvents> = subject_ids
+    for (p_idx, (membership, units, subjects_by_id)) in per_population_membership.iter().enumerate()
+    {
+        for unit in units {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
                 .iter()
                 .map(|id| {
                     *subjects_by_id.get(id).expect(
@@ -543,7 +572,8 @@ pub fn population_group_occasion_laplace_nll_closure_batched(
                 .collect();
             work.push(GroupWorkItem {
                 p_idx,
-                label,
+                unit,
+                membership,
                 members,
             });
         }
@@ -552,29 +582,30 @@ pub fn population_group_occasion_laplace_nll_closure_batched(
     let theta_plans = theta_perturbations(model, logdet_step);
     let evaluate_all = || {
         mantra_exec::map(mantra_exec::Axis::Group, &work, |item| {
+            let label = &item.unit.root_label;
             let result = (|| {
                 let schedules: Vec<MemberSchedule> = item
                     .members
                     .iter()
                     .map(|subject| build_subject_schedules_with_period(model, subject))
                     .collect::<Result<Vec<_>>>()?;
+                let hub = UnitHub::of_unit(model, item.unit, item.membership, &item.members)?;
                 group_occasion_laplace_closure(
                     model,
+                    &hub,
                     &item.members,
                     &schedules,
-                    item.label,
+                    label,
                     policy,
                     logdet_step,
                     &omega_precomputed,
                     pi_precomputed.as_ref(),
                     rho_precomputed.as_ref(),
                     &sigma_group_precomputed,
-                    warm_start.and_then(|cache| cache.seed_for(item.label)),
+                    warm_start.and_then(|cache| cache.seed_for(label)),
                     &theta_plans,
                 )
-                .map_err(|error| {
-                    mantra_engine::occasion_execution::in_block("group", item.label, error)
-                })
+                .map_err(|error| mantra_engine::occasion_execution::in_block("group", label, error))
             })();
             (item.p_idx, result)
         })
@@ -1185,7 +1216,7 @@ mod tests {
             .map(|block| OmegaPrecomputedDerivatives::new(&block.pi))
             .transpose()
             .unwrap();
-        let sigma_group_precomputed = OmegaPrecomputedDerivatives::for_group(&model, 0).unwrap();
+        let sigma_group_precomputed = [OmegaPrecomputedDerivatives::for_group(&model, 0).unwrap()];
         let (label, subject_ids) = groups.iter().next().unwrap();
         let members: Vec<&SubjectEvents> = subject_ids
             .iter()
@@ -1195,6 +1226,7 @@ mod tests {
             .iter()
             .map(|subject| build_subject_schedules_with_period(&model, subject).unwrap())
             .collect();
+        let hub = UnitHub::single_tier(&model, members.len());
 
         let conditional_gradient_at = |point: &[f64]| -> Vec<f64> {
             let perturbed = group_occasion_model_at_theta(&model, point).unwrap();
@@ -1206,10 +1238,11 @@ mod tests {
                 .transpose()
                 .unwrap();
             let sigma_group_precomputed =
-                OmegaPrecomputedDerivatives::for_group(&perturbed, 0).unwrap();
+                [OmegaPrecomputedDerivatives::for_group(&perturbed, 0).unwrap()];
             let theta_plans = theta_perturbations(&perturbed, 1e-4);
             group_occasion_laplace_closure(
                 &perturbed,
+                &hub,
                 &members,
                 &schedules,
                 label,
@@ -1228,6 +1261,7 @@ mod tests {
         let theta = group_occasion_theta_coordinates(&model).unwrap();
         let closure = group_occasion_laplace_closure(
             &model,
+            &hub,
             &members,
             &schedules,
             label,

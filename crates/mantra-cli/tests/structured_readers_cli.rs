@@ -153,6 +153,96 @@ fn an_evaluation_of_two_group_tiers_is_the_fits_objective_and_its_readers_read_i
     assert!(refused.contains("evaluate-population"), "{refused}");
 }
 
+/// Nested tiers beside occasion effects. With one site a study, the two tiers enter as one sum, so
+/// the model with one tier of the summed variance has the same objective and the same clearances.
+#[test]
+fn nested_groups_beside_occasions_are_read_as_one_tier_of_their_sum_is() {
+    let dir = Dir::new("nested-occasions");
+    let mut model = read(GROUP_IOV_MODEL);
+    let science = &mut model["scientific_model"];
+    let effects = science["random_effects"].as_array_mut().unwrap();
+    assert_eq!(effects[2]["covariance"], json!([[0.09]]));
+    effects[2]["covariance"] = json!([[0.03]]);
+    effects[2]["level"]["group"]["parent"] = json!("STUDY");
+    effects.push(
+        json!({"id": "IOG_STUDY", "effects": ["KAPPA_STUDY"], "covariance": [[0.06]],
+        "level": {"group": {"covariate": "STUDY"}}}),
+    );
+    science["individual_parameters"][0]["expression"]["args"][1]["arg"]["args"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"op": "random_effect", "id": "KAPPA_STUDY"}));
+    let mut events = read(GROUP_IOV_EVENTS);
+    let mut study = events["covariates"][0].clone();
+    study["id"] = json!("STUDY");
+    study["value"]["levels"] = json!(["T0", "T1"]);
+    events["covariates"].as_array_mut().unwrap().push(study);
+    let records = events["records"].as_array_mut().unwrap();
+    let mut studies: Vec<Value> = records
+        .iter()
+        .filter(|record| record["covariate"] == "SITE")
+        .cloned()
+        .collect();
+    for record in &mut studies {
+        record["covariate"] = json!("STUDY");
+        record["value"] = json!(record["value"].as_str().unwrap().replace('S', "T"));
+    }
+    records.extend(studies);
+    let model = dir.write("nested.model.json", &model);
+    let events = dir.write("nested.events.json", &events);
+
+    let trace = dir.write(
+        "trace.json",
+        &json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": {"kind": "conditional_modes", "source": "population_evaluation"},
+            "schedule": {"kind": "times", "values": [1.0, 30.0], "event_side": "after"},
+            "row_quantities": [
+                {"id": "CL", "source": {"kind": "individual_parameter", "parameter": "CL_i"}}]
+        }),
+    );
+    let read_back = |model: &str, events: &str, name: &str| {
+        let evaluation = run(&["evaluate-population", model, events]).unwrap();
+        let modes = dir.write(name, &evaluation);
+        let args = ["outputs", model, events, &trace, "--evaluation", &modes];
+        (evaluation, run(&args).unwrap())
+    };
+    let (nested, traces) = read_back(&model, &events, "nested.json");
+    let (single, expected) = read_back(GROUP_IOV_MODEL, GROUP_IOV_EVENTS, "single.json");
+    let number = |value: &Value| value.as_f64().unwrap();
+    let (a, b) = (number(&nested["objective"]), number(&single["objective"]));
+    assert!((a - b).abs() < 1e-8 * b.abs(), "{a} against {b}");
+    for (two, one) in nested["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(single["groups"].as_array().unwrap())
+    {
+        // The prior alone divides the sum, in proportion to the variances.
+        let sum = number(&one["group"][0]);
+        let site = number(&two["nested_groups"][0]["group"][0]);
+        assert!((site - sum / 3.0).abs() < 1e-6, "{two} against {one}");
+        assert!((number(&two["group"][0]) - 2.0 * sum / 3.0).abs() < 1e-6);
+    }
+    let rows = traces["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 8);
+    for (row, one) in rows.iter().zip(expected["rows"].as_array().unwrap()) {
+        let (a, b) = (
+            number(&row["values"][0]["value"]),
+            number(&one["values"][0]["value"]),
+        );
+        assert!((a - b).abs() < 1e-6 * b, "{row} against {one}");
+    }
+    let subject = rows[0]["subject"].as_str().unwrap();
+    let area = |model: &str, events: &str, name: &str| {
+        let report = run(&["metrics", model, events, &ebe(&dir, subject, name)]).unwrap();
+        number(&report["results"][0]["metrics"][0]["value"])
+    };
+    let a = area(&model, &events, "nested.json");
+    let b = area(GROUP_IOV_MODEL, GROUP_IOV_EVENTS, "single.json");
+    assert!((a - b).abs() < 1e-6 * b, "{a} against {b}");
+}
+
 fn ebe(dir: &Dir, subject: &str, artifact: &str) -> String {
     dir.write(
         &format!("ebe-{artifact}"),

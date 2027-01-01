@@ -1,7 +1,11 @@
 //! Group+occasion/period trust-region Newton fitter (issue #81 axis 1 item C, phase C-vi).
 //!
-//! **Reached through [`crate::any_fit::fit_any`]** (issue #185): `rtr` on a plan with one group
-//! tier and an occasion-level block (`mantra fit`).
+//! **Reached through [`crate::any_fit::fit_any`]** (issue #185): `rtr` on a plan with one tree of
+//! group tiers and an occasion-level block (`mantra fit`).
+//!
+//! **Nested group tiers (issue #512).** `Sigma_group` is one block per tier. The Laplace block is a
+//! top-level unit, whose hub holds the effects of every group of every tier below it; with one tier
+//! that is the group itself, with the bits it had.
 //!
 //! **Other optimizers (issue #314).** `fit_group_occasion` runs the same problem under any optimizer the
 //! catalog lists for this structure: a line-search optimizer through
@@ -251,18 +255,8 @@ impl LatentClosure for GroupStructure<'_> {
         &self,
         model: &ExecutableModelPlan,
     ) -> Result<Vec<crate::chart_units::ChartUnit>> {
-        use crate::chart_units::{chart_units_in, ChartBlock};
-        chart_units_in(
-            model,
-            &[
-                ChartBlock::Fixed,
-                ChartBlock::Omega,
-                ChartBlock::Pi,
-                ChartBlock::Rho,
-                ChartBlock::GroupSigma { tier: 0 },
-                ChartBlock::Residual,
-            ],
-        )
+        use crate::chart_units::{chart_units_in, group_occasion_chart_blocks};
+        chart_units_in(model, &group_occasion_chart_blocks(model))
     }
     fn expected_metric(
         &self,
@@ -294,8 +288,8 @@ impl LatentClosure for GroupStructure<'_> {
     }
 }
 
-/// Fits a model with a single, unparented group-level random-effect block combined with an
-/// occasion (and optionally period) block (see the module doc).
+/// Fits a model with one tree of group-level random-effect blocks combined with an occasion (and
+/// optionally period) block (see the module doc).
 pub fn fit_trust_region_group_occasion(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -357,13 +351,10 @@ fn fit_group_occasion_in_region(
         "fit_trust_region_group_occasion",
     )?;
     crate::saddle_audit::reject_for_entry_point(&config.fit, "fit_trust_region_group_occasion")?;
-    if initial.group_chain.len() != 1 || initial.group_chain[0].parent.is_some() {
-        return Err(MantraError::Validation(
-            "fit_trust_region_group_occasion needs a compiled plan with exactly \
-one, unparented group-level random-effect block (issue #81 axis 1 item C scope)"
-                .into(),
-        ));
-    }
+    mantra_engine::group_membership::require_connected_group_tree(
+        initial,
+        "fit_trust_region_group_occasion",
+    )?;
     if initial.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "fit_trust_region_group_occasion needs an occasion-level random-effect \
@@ -460,11 +451,19 @@ block; a group-only plan is fitted by fit_trust_region_group"
                     if model.period_block.is_some() {
                         read.push(("Rho", ChartBlock::Rho, blocks.rho));
                     }
-                    read.push((
-                        "Sigma_group",
-                        ChartBlock::GroupSigma { tier: 0 },
-                        blocks.sigma_group,
-                    ));
+                    let mut start = 0;
+                    for tier in 0..model.group_chain.len() {
+                        let end = start + model.group_coordinate_dimension(tier);
+                        read.push((
+                            "Sigma_group",
+                            ChartBlock::GroupSigma { tier },
+                            blocks.sigma_group[start..end]
+                                .iter()
+                                .map(|row| row[start..end].to_vec())
+                                .collect(),
+                        ));
+                        start = end;
+                    }
                     read.push(("residual-error", ChartBlock::Residual, blocks.residual));
                     read
                 }),

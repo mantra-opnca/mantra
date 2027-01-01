@@ -213,20 +213,21 @@ fn diagnostics_populates_iov_lumped_groups() {
     );
 }
 
-/// Fails under: `compile()`'s issue #183 round 3 mutual-exclusivity check (a model declaring both
-/// `iov_lumped` and an occasion-level random-effect block) regressing to a silent accept at the
-/// CLI layer — the occasion-aware execution path has no `iov_lumped` awareness and would
-/// reproduce this feature's own "sum every occasion group's eta" unsoundness through a different
-/// door if this were ever allowed through.
+/// Issue #512: a model with lumped effects beside an occasion block is diagnosed as an occasion
+/// model, its report naming the lumped group and the block's own effect.
 #[test]
-fn compile_rejects_iov_lumped_and_occasion_block_together() {
+fn diagnostics_reads_lumped_effects_beside_an_occasion_block() {
     let output = run_mantra(&["diagnostics", BOTH_DECLARED_MODEL, EVENTS]);
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("iov_lumped declarations and an occasion-level random-effect block are mutually exclusive"),
-        "{stderr}"
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let groups = result["iov_lumped_groups"].as_array().unwrap();
+    assert_eq!(groups.len(), 1, "{result}");
+    assert_eq!(groups[0]["declaration"], "CL_IOV");
+    assert!(result.to_string().contains("KAPPA_V"), "{result}");
 }
 
 /// Issue #506, with IIV and IOV on one clearance: the lumped model `add-iov-lumped` writes and the
