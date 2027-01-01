@@ -1152,6 +1152,9 @@ only itself out of `mantra.diagnostics-report/v1alpha2`.
   (`mantra-engine`'s `frem::experiment_for`). One draw serves `simulate`, `frem simulate` and
   `metrics` (`frem::draw_subject`); a read at given effects is in the subject's recorded cell
   (`frem::recorded_cell`).
+- **Model events under a mixture** (`docs/model-events.md`): each class has its own schedule.
+  `model_events::trace_population_by_class` takes a subject's effects class by class; never trace a
+  mixture's plan before a class is bound.
 - **Derived metrics at every level** (`docs/derived-metrics.md`): occasion, period, lumped and group
   effects, `typical` with each at zero, drawn on keyed streams (a group's by its label, so its
   members share it), given, or read from an evaluation or an occasion fit. One scenario keeps the

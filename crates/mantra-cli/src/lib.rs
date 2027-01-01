@@ -3269,17 +3269,13 @@ fn information_events(
     }
     let at = kind.evaluated_at();
     let single_level = plan.occasion_block.is_none() && plan.group_chain.is_empty();
-    let modes: std::collections::BTreeMap<String, Vec<f64>> =
-        if at == At::ConditionalMode && single_level {
-            engine::evaluate_population(plan, population, policy)
-                .map_err(anyhow::Error::msg)?
-                .subjects
-                .into_iter()
-                .map(|subject| (subject.subject.0, subject.eta))
-                .collect()
-        } else {
-            Default::default()
-        };
+    let modes = if at == At::ConditionalMode && single_level {
+        let evaluation =
+            engine::evaluate_population(plan, population, policy).map_err(anyhow::Error::msg)?;
+        modes_by_class(&serde_json::to_value(&evaluation.subjects)?)
+    } else {
+        Default::default()
+    };
     let random_effects = match at {
         At::ConditionalMode if modes.is_empty() => {
             "zero; the information is taken at each block's joint conditional mode"
@@ -3290,13 +3286,53 @@ fn information_events(
             "zero; each draw the information averages over has effects, and so events, of its own"
         }
     };
-    let trace = engine::model_events::trace_population(plan, population, &modes)
-        .map_err(anyhow::Error::msg)?;
+    let trace = engine::model_events::trace_population_by_class(plan, population, &|id, class| {
+        mode_in(&modes, id, class)
+    })
+    .map_err(anyhow::Error::msg)?;
     Ok(Some(trace.summary(
         "the package's values",
         random_effects,
         None,
     )))
+}
+
+/// The conditional modes a list of evaluated subjects holds: a subject's own, and where it is of a
+/// population mixture its one in each class (issue #512).
+type ModesByClass = std::collections::BTreeMap<(String, Option<String>), Vec<f64>>;
+
+fn modes_by_class(subjects: &Value) -> ModesByClass {
+    let eta = |entry: &Value| -> Option<Vec<f64>> {
+        let eta = entry.get("eta")?.as_array()?;
+        Some(eta.iter().filter_map(Value::as_f64).collect())
+    };
+    let mut modes = ModesByClass::new();
+    for subject in subjects.as_array().into_iter().flatten() {
+        let Some(id) = subject.get("subject").and_then(Value::as_str) else {
+            continue;
+        };
+        if let Some(eta) = eta(subject) {
+            modes.insert((id.into(), None), eta);
+        }
+        let classes = subject
+            .pointer("/mixture/classes")
+            .and_then(Value::as_array);
+        for class in classes.into_iter().flatten() {
+            if let (Some(name), Some(eta)) = (
+                class.get("class").and_then(Value::as_str),
+                class.get("evaluation").and_then(&eta),
+            ) {
+                modes.insert((id.into(), Some(name.into())), eta);
+            }
+        }
+    }
+    modes
+}
+
+fn mode_in(modes: &ModesByClass, subject: &str, class: Option<&str>) -> Option<Vec<f64>> {
+    modes
+        .get(&(subject.to_string(), class.map(str::to_string)))
+        .cloned()
 }
 
 fn parameter_uncertainty_request(
@@ -5698,38 +5734,21 @@ impl Ctx<'_> {
         let plan =
             engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
                 .ok()?;
-        let mut modes: std::collections::BTreeMap<String, Vec<f64>> = Default::default();
         let evaluation = document.get("population_evaluation").unwrap_or(document);
-        if let Some(subjects) = evaluation.get("subjects").and_then(Value::as_array) {
-            for subject in subjects {
-                if let (Some(id), Some(eta)) = (
-                    subject.get("subject").and_then(Value::as_str),
-                    subject.get("eta").and_then(Value::as_array),
-                ) {
-                    modes.insert(
-                        id.to_string(),
-                        eta.iter().filter_map(Value::as_f64).collect(),
-                    );
-                }
-            }
-        }
+        let mut modes = evaluation
+            .get("subjects")
+            .map(modes_by_class)
+            .unwrap_or_default();
         // The conditional first-order law's modes (issue #326, decision gate 6).
         let conditional = result
             .and_then(|result| result.get("conditional_modes"))
-            .and_then(Value::as_array)
-            .filter(|modes| !modes.is_empty());
-        for subject in conditional.into_iter().flatten() {
-            if let (Some(id), Some(eta)) = (
-                subject.get("subject").and_then(Value::as_str),
-                subject.get("eta").and_then(Value::as_array),
-            ) {
-                modes.insert(
-                    id.to_string(),
-                    eta.iter().filter_map(Value::as_f64).collect(),
-                );
-            }
-        }
-        let trace = engine::model_events::trace_population(&plan, population, &modes).ok()?;
+            .filter(|modes| modes.as_array().is_some_and(|modes| !modes.is_empty()));
+        modes.extend(conditional.map(modes_by_class).unwrap_or_default());
+        let trace =
+            engine::model_events::trace_population_by_class(&plan, population, &|id, class| {
+                mode_in(&modes, id, class)
+            })
+            .ok()?;
         // Decision gate 6 (issue #326): the conditional first-order law linearizes at each
         // subject's mode and reads its residual variance at eta = 0, so a subject whose decisions
         // differ between the two is named; the first-order law decides at eta = 0 by definition.

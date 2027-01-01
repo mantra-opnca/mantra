@@ -1773,6 +1773,9 @@ pub const MODEL_EVENT_TRACE_SCHEMA: &str = "mantra.model-event-trace/v1alpha1";
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SubjectModelEvents {
     pub subject: String,
+    /// The class of a population mixture this schedule is the subject's in (issue #512).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture_class: Option<String>,
     /// `resolved`, or `refused` with the reason in `refusal`: a refused subject stays in every
     /// denominator.
     pub status: String,
@@ -1828,7 +1831,8 @@ pub struct TracedRule {
     pub events: usize,
 }
 
-/// Counts over the population, failed subjects included.
+/// Counts over the population, failed subjects included; a subject of a population mixture counts
+/// once for each class it can be in.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ModelEventCounts {
     pub subjects: usize,
@@ -1866,6 +1870,9 @@ pub struct ModelEventTrace {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct DecisionDifference {
     pub subject: String,
+    /// The class of a population mixture the decisions were made in (issue #512).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture_class: Option<String>,
     /// The rules whose decisions differ, by id.
     pub rules: Vec<String>,
     pub crossings: [usize; 2],
@@ -1990,7 +1997,11 @@ pub fn decision_differences(
     };
     let mut out = Vec::new();
     for (a, b) in first.subjects.iter().zip(&second.subjects) {
-        if a.subject != b.subject || a.refusal.is_some() || b.refusal.is_some() {
+        if a.subject != b.subject
+            || a.mixture_class != b.mixture_class
+            || a.refusal.is_some()
+            || b.refusal.is_some()
+        {
             continue;
         }
         let (ca, cb) = (crossings(a), crossings(b));
@@ -2015,6 +2026,7 @@ pub fn decision_differences(
         if !rules.is_empty() {
             out.push(DecisionDifference {
                 subject: a.subject.clone(),
+                mixture_class: a.mixture_class.clone(),
                 rules: rules.into_iter().collect(),
                 crossings: [a.crossings.len(), b.crossings.len()],
                 applied: [a.applied, b.applied],
@@ -2027,10 +2039,31 @@ pub fn decision_differences(
 /// Resolves every subject's generated schedule at the plan's parameter values and the random
 /// effects `random_effects` names by subject (zero where absent). A subject whose schedule is
 /// refused is kept, with the refusal.
+///
+/// A subject of a population mixture has a schedule in each class it can be in, and is listed once
+/// for each (a FREM model's recorded cell alone); [`trace_population_by_class`] takes its effects
+/// class by class.
 pub fn trace_population(
     plan: &ExecutableModelPlan,
     population: &mantra_data::SegmentedPopulation,
     random_effects: &BTreeMap<String, Vec<f64>>,
+) -> Result<ModelEventTrace> {
+    trace_population_by_class(plan, population, &|subject, _| {
+        random_effects.get(subject).cloned()
+    })
+}
+
+/// A subject's random effects in a class of a population mixture, by their ids; `None` where there
+/// are none to give, which is every effect at zero.
+pub type EffectsByClass<'a> = dyn Fn(&str, Option<&str>) -> Option<Vec<f64>> + 'a;
+
+/// [`trace_population`] at the effects `random_effects` gives a subject in a class of a population
+/// mixture, by the class's id (`None` for a model without one): a subject's conditional mode is a
+/// different one in each class.
+pub fn trace_population_by_class(
+    plan: &ExecutableModelPlan,
+    population: &mantra_data::SegmentedPopulation,
+    random_effects: &EffectsByClass<'_>,
 ) -> Result<ModelEventTrace> {
     let mut coordinates: Vec<(usize, String)> = plan
         .coordinate_index()
@@ -2064,12 +2097,30 @@ pub fn trace_population(
         .collect();
     let mut counts = ModelEventCounts::default();
     let mut subjects = Vec::new();
+    // One plan for each class, each subject with every class it can be in.
+    let classes: Vec<(&str, ExecutableModelPlan)> = match &plan.population_mixture {
+        Some(mixture) => mixture
+            .classes
+            .iter()
+            .map(|class| Ok((class.id.0.as_str(), crate::bind_mixture_class(plan, class)?)))
+            .collect::<Result<_>>()?,
+        None => Vec::new(),
+    };
+    let mut entries: Vec<(&SubjectEvents, Option<&str>, &ExecutableModelPlan)> = Vec::new();
     for subject in &population.subjects {
-        let eta = random_effects
-            .get(&subject.subject.0)
-            .cloned()
+        if classes.is_empty() {
+            entries.push((subject, None, plan));
+        }
+        for class in crate::frem::admissible_classes(plan, subject)? {
+            let (id, bound) = &classes[class];
+            entries.push((subject, Some(id), bound));
+        }
+    }
+    for (subject, class, plan) in entries {
+        let eta = random_effects(&subject.subject.0, class)
             .unwrap_or_else(|| vec![0.0; plan.eta_dimension()]);
         counts.subjects += 1;
+        let class = class.map(str::to_string);
         let resolved =
             crate::covariates::bind_subject_covariates(plan, subject).and_then(|bound| {
                 let bound_plan = bound.as_ref().unwrap_or(plan);
@@ -2121,6 +2172,7 @@ pub fn trace_population(
                 counts.cancelled += cancelled;
                 subjects.push(SubjectModelEvents {
                     subject: subject.subject.0.clone(),
+                    mixture_class: class,
                     status: "resolved".into(),
                     refusal: None,
                     random_effects: eta,
@@ -2156,6 +2208,7 @@ pub fn trace_population(
                 counts.refused += 1;
                 subjects.push(SubjectModelEvents {
                     subject: subject.subject.0.clone(),
+                    mixture_class: class,
                     status: "refused".into(),
                     refusal: Some(error.to_string()),
                     random_effects: eta,

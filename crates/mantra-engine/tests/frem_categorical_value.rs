@@ -1187,3 +1187,70 @@ fn metrics_and_outputs_read_a_subject_in_its_recorded_cell() {
         );
     }
 }
+
+/// Issue #512: the cells of a categorical covariate are a mixture's classes, each with its own
+/// schedule. The same dose written as a supplied record gives the same objective, subject by
+/// subject, whether a category is recorded or missing.
+#[test]
+fn a_models_own_doses_are_given_in_every_cell() {
+    let design = race();
+    let subjects = vec![
+        Subject {
+            name: "observed",
+            observations: observations(0),
+            continuous: [Some(82.0), Some(35.0)],
+            categories: vec![Some("B")],
+        },
+        Subject {
+            name: "missing",
+            observations: observations(1),
+            continuous: [Some(61.0), None],
+            categories: vec![None],
+        },
+    ];
+    let document = events(&design, &subjects);
+    let mut supplied = document.clone();
+    for (row, subject) in ["observed", "missing"].into_iter().enumerate() {
+        supplied["records"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"subject": subject,
+            "time": 2.5, "order": null, "source_row": 100 + row, "kind": "dose",
+            "administration": "iv", "amount": 3.0}));
+    }
+    let mut ruled = model(&design);
+    ruled["scientific_model"]["model_events"] = json!([{"id": "again",
+        "trigger": {"kind": "state_start"},
+        "events": [{"delay": {"source": "literal", "value": 2.5}, "unit": {"symbol": "h"},
+            "action": {"kind": "dose", "administration": "iv",
+                "amount": {"source": "literal", "value": 3.0}}}]}]);
+    let evaluate = |model: &Value, document: &Value| {
+        let population = population(document);
+        let plan = bind_series_backed_covariates(compile(model).unwrap(), &population.declarations)
+            .unwrap();
+        let evaluation = evaluate_population(&plan, &population, &policy()).unwrap();
+        (plan, population, evaluation)
+    };
+    let (plan, population, with_rule) = evaluate(&ruled, &document);
+    let (_, _, with_record) = evaluate(&model(&design), &supplied);
+    let (_, _, without) = evaluate(&model(&design), &document);
+    for ((rule, record), none) in with_rule
+        .subjects
+        .iter()
+        .zip(&with_record.subjects)
+        .zip(&without.subjects)
+    {
+        let (rule, record) = (rule.laplace_nll, record.laplace_nll);
+        assert!(
+            (rule - record).abs() < 1e-7 * record.abs(),
+            "{rule} against {record}"
+        );
+        assert!((rule - none.laplace_nll).abs() > 0.1);
+    }
+    // The schedule of the recorded cell alone, and of each cell a missing category allows.
+    let trace =
+        mantra_engine::model_events::trace_population(&plan, &population, &Default::default())
+            .unwrap();
+    let listed = |name: &str| trace.subjects.iter().filter(|s| s.subject == name).count();
+    assert_eq!((listed("observed"), listed("missing")), (1, 4));
+}

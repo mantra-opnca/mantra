@@ -156,6 +156,66 @@ fn diagnostics_and_information_carry_the_generated_events() {
     assert!(error.contains("population_observed_hessian"), "{error}");
 }
 
+/// Issue #512: a subject of a population mixture has a schedule in each class, and every report of
+/// the events counts both.
+#[test]
+fn a_mixture_lists_a_schedule_for_each_class() {
+    let mut model: Value = serde_json::from_slice(&fs::read(root().join(MODEL)).unwrap()).unwrap();
+    let science = &mut model["scientific_model"];
+    for (id, value) in [("TRES_LATE", 9.0), ("TRES_EARLY", 4.5)] {
+        science["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+            "id": id, "value": value, "unit": {"symbol": "h"}, "domain": "positive",
+            "role": "structural"}));
+    }
+    science["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|parameter| parameter["id"] != "TRES");
+    science["individual_parameters"][1]["expression"]["args"][0] = serde_json::json!({
+        "op": "mixture_condition", "mixture": "GROUP", "equal_to": "LATE",
+        "then": {"op": "fixed", "id": "TRES_LATE"},
+        "otherwise": {"op": "fixed", "id": "TRES_EARLY"}});
+    science["population_mixture"] = serde_json::json!({"id": "GROUP",
+        "classes": [{"id": "LATE"}, {"id": "EARLY"}],
+        "weights": {"kind": "fixed", "values": [0.5, 0.5]}});
+    let path = temporary_path("mixture-model");
+    fs::write(&path, serde_json::to_vec(&model).unwrap()).unwrap();
+    let path_text = path.to_str().unwrap();
+    let trace = json_of("mixture-trace", "model-events", path_text, &[]);
+    let times: Vec<(&str, f64)> = trace["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|subject| {
+            (
+                subject["mixture_class"].as_str().unwrap(),
+                subject["events"][0]["time"].as_f64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(times, [("LATE", 9.0), ("EARLY", 4.5)]);
+    for command in ["evaluate-population", "diagnostics", "classify"] {
+        let report = json_of(command, command, path_text, &[]);
+        assert_eq!(report["model_events"]["counts"]["subjects"], 2, "{command}");
+    }
+    let fit = json_of(
+        "mixture-fit",
+        "fit",
+        path_text,
+        &[
+            "--max-iterations",
+            "1",
+            "--no-uncertainty",
+            "--allow-fewer-subjects-than-omega-coordinates",
+        ],
+    );
+    assert_eq!(fit["model_events"]["counts"]["subjects"], 2);
+    fs::remove_file(path).unwrap();
+}
+
 /// A reader of the trajectory runs the events the rules generate (issue #512). The dose the rule
 /// gives is at 6 h, so the area to 24 h and the amount on either side of it are written out.
 #[test]

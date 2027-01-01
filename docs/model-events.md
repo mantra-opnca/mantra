@@ -453,7 +453,15 @@ with two) emits nothing for that subject.
   beside rules. `crates/mantra-engine/tests/model_events_dose_values.rs` holds each case against
   closed forms, finite differences and the explicit table.
 
-Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped` on a
+A population mixture runs beside rules (issue #512): a subject has a schedule in each class, resolved
+at that class's values, and its marginal is the sum over the classes as it is without rules. The trace
+and a result's `model_events` list a subject once for each class it can be in, with its
+`mixture_class`, at its conditional mode in that class; a simulation draws the class first. The cells
+of a FREM model's categorical covariates are such classes, and a recorded cell is the only one listed.
+`crates/mantra-fit/tests/mixture_model_events.rs` holds the marginal, the trace, the simulation and a
+fit to two ordinary models that declare no mixture.
+
+Refused by name, each with its own test: transit dosing, `iov_lumped` on a
 `generic_ode` kernel, an individual parameter that reads the event time, a value that reads the state without `state_read`,
 and every command except
 `simulate`, `evaluate-population`, `classify`, `diagnostics`, `information`, `fit`, `fit-pipeline`,

@@ -456,7 +456,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   kernel the lowering cannot write (issue #332: `one_compartment_linear`, Michaelis-Menten, zero-order elimination,
   `matrix_exponential`, a mammillary dosed into central, into depots or into an absorption submodel, split fractions and release windows
   included (a generated dose joins the submodel's history and only a full reset, which empties it, is taken), and a transit kernel with a fixed integer stage count (on `staged_absorption`'s stage chain, a
-  partial reset refused at compile) run `state_start`, `record` and `event` rules themselves through
+  partial reset refused at compile; a population mixture included, a schedule per class, #512) run `state_start`, `record` and `event` rules themselves through
   `EventScheduler`; `model_events::lowering_reason`, exhaustive over the model's fields, says structurally what
   compiles the model as the `generic_ode` it solves instead, notice `lowered_for_model_events`: a threshold, a guard, a
   state read, any level but the subject, `dose_values` and the rest of that list; a new fast path must refuse

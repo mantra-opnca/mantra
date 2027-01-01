@@ -548,7 +548,8 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
         iov_lumped: _,
         random_effect_transforms: _,
         dose_values: _,
-        population_mixture,
+        // Each class runs as the single-level model it is, on its own schedule (issue #512).
+        population_mixture: _,
         gauss_hermite_cohort,
         residual_effects: _,
         bounded_variability: _,
@@ -642,8 +643,8 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
     if !covariates.is_empty() {
         return because("the model declares how a covariate series is imputed");
     }
-    if population_mixture.is_some() || gauss_hermite_cohort.is_some() {
-        return because("the model declares a population mixture");
+    if gauss_hermite_cohort.is_some() {
+        return because("the model declares a Gauss-Hermite cohort");
     }
     if frem.is_some() {
         return because("the model declares a `frem` section");
@@ -848,9 +849,6 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     if !plan.model.iov_lumped.is_empty() && matches!(plan.kernel, CompiledComponent::GenericOde(_))
     {
         return unsupported("lumped interoccasion variability (`iov_lumped`)");
-    }
-    if plan.model.population_mixture.is_some() {
-        return unsupported("a population mixture");
     }
     if let CompiledComponent::GenericOde(ode) = &plan.kernel {
         if matches!(ode.dosing, crate::CompiledGenericOdeDosing::Transit { .. }) {
