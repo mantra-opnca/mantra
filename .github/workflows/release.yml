@@ -63,7 +63,7 @@ jobs:
           - { asset: mantra-win32-x64.exe, os: windows-2025, target: x86_64-pc-windows-msvc }
           - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 300
+    timeout-minutes: 350
     defaults:
       run:
         shell: bash
