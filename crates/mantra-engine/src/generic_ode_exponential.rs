@@ -303,7 +303,7 @@ pub(crate) fn simulate_subject_with_occasion<T: DualNumber + 'static>(
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
-    drive: &mut crate::occasions::OccasionDrive<'_, T, crate::matrix_exponential::SeedMaps<T>>,
+    drive: &mut crate::occasions::OccasionDrive<'_, T, crate::matrix_exponential::DrivenSeeds<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let ode = ode::generic_ode_kernel(model)?;
     ode::check_endpoint_readouts(model)?;

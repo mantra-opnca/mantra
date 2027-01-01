@@ -211,8 +211,14 @@ With the default optimizer (`rtr`, no `--optimizer` flag; `reports/fit_iov_lumpe
 
 **Answer: a fixed `max_groups` works across a heterogeneous population.** Each subject's realized
 occasion count resolves (or overflows, as a hard error) independently, with no cross-subject
-interference (`heterogeneous_occasion_counts_across_a_population_each_resolve_independently`), and
-the lumped and occasion-level representations are mutually exclusive at compile time.
+interference (`heterogeneous_occasion_counts_across_a_population_each_resolve_independently`).
+
+Since issue #512 lumped effects may also stand beside an occasion-level block with the same rule.
+Such a model and the one that holds both effects in the block are the same model with the latent
+coordinates in another order, so `crates/mantra-fit/tests/lumped_beside_occasions.rs` compares them:
+Laplace value, its gradient and the profiled Hessian on five closed-form kernels, with and without a
+transform that is not zero at the origin, and against tied effects switched by indicator covariates;
+and the fit and its standard errors on the zero-order kernel.
 
 ### RQ-c: usability through the ordinary entry points
 

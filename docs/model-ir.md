@@ -88,6 +88,8 @@ unchanged):
   cell. Estimation keeps it at zero, and an uncertainty report lists it as `fixed_zero` with no
   coordinate and no standard error.
 - Within a group every covariance is estimated.
+- The single-level and occasion-level fitters, information and uncertainty take one. The group-level
+  and segmented ones refuse it by name.
 - **Without `structure` every covariance of the block is estimated, including one declared `0`.** A
   zero off-diagonal in `covariance` is an initial value, not a constraint. That has always been the
   meaning; `structure` is how a model says otherwise.
@@ -1571,11 +1573,8 @@ between population parameters, are declared under "Parameter relations (issue #9
 occasion-boundary detection only, a declared **maximum** occasion-group count `max_groups`, and
 exactly `max_groups` `group_etas` — ordinary subject-level etas, one per occasion group,
 ordinal-ordered. This is a lighter-weight alternative to an occasion-level block for small, known
-occasion counts: the model compiles with `occasion_block: None` (and `compile()` rejects a model
-declaring both `iov_lumped` and an occasion-level block — the two representations are mutually
-exclusive, since `occasion_execution.rs` has no `iov_lumped` awareness and would otherwise
-reproduce this feature's own "sum every occasion group's eta" unsoundness through a different
-door), so it is an ordinary Omega/eta plan everywhere except execution, which masks every occasion
+occasion counts: with no occasion-level block beside it, it is an ordinary Omega/eta plan
+everywhere except execution, which masks every occasion
 group's eta except the one active for a given record to zero (seeded as a dual *constant*, so it
 contributes zero derivative, not merely a zero value) and re-evaluates the individual-parameter
 expression per occasion segment, carrying ODE state continuously across segment boundaries. A
@@ -1583,6 +1582,20 @@ subject whose realized occasion count exceeds a declaration's `max_groups` is a 
 truncated or pooled. Pair with `same` to tie `group_etas[1..]` back to `group_etas[0]` so every
 group shares one fitted variance (`compile()` cross-checks that the tie, when declared, covers
 every group).
+
+Lumped effects may stand beside an occasion-level block, and a period-level one (issue #512). The
+model is then an occasion model: it is evaluated, simulated, diagnosed and fitted by the occasion
+paths, and each occasion reads its own lumped effect and the block's. Its lumped variance is a tied
+Omega coordinate and the block's variance a Pi coordinate. Compilation refuses by name:
+
+- a lumped rule that is not the block's own, because each subject is run over one occasion schedule;
+- inferred occasion boundaries, because a lumped effect belongs to an occasion that is known;
+- a model that runs as a `generic_ode`, whose integrators seed a subject effect once for all
+  occasions (this includes a closed form that compiles to one, as model-triggered events beside an
+  occasion block make it);
+- a group-level block, because no group-level evaluation reads a lumped effect.
+
+A subject with more occasions than `max_groups` fails by name, as it does without the block.
 
 An occasion eta may covary only with the etas of its own occasion on other parameters (issue #506).
 A block with no `structure` estimates every covariance, and `same` fixes only the later occasions'

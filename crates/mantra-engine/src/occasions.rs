@@ -1480,7 +1480,10 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
                 dose_context,
             )?)),
             Some(drive) => {
-                let mut feed = if model.iov_lumped.is_empty() {
+                // Lumped effects beside an occasion block (issue #512) run over the block's own
+                // contexts, one per (occasion, period) pair.
+                let lumped_alone = !model.iov_lumped.is_empty() && model.occasion_block.is_none();
+                let mut feed = if !lumped_alone {
                     OccasionFeed::new(model, events, subject, drive.schedule)?
                 } else {
                     OccasionFeed::for_lumped(

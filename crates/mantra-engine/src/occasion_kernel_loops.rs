@@ -39,6 +39,7 @@ use crate::carrier::{
     SecondOrderCarrier, SecondOrderPass,
 };
 use crate::dose_events::{self, DoseContext};
+use crate::iov_lumped::OccasionPlans;
 use crate::occasions::{
     period_slot_map_with_group, DoseContexts, OccasionDrive, SubjectOccasionSchedule,
     SubjectPeriodSchedule,
@@ -66,7 +67,8 @@ pub(crate) trait LatentSeeder<T: DualNumber> {
     /// drive seeds the first pair.
     fn zero(&self) -> T;
     /// The plan the pair's individual parameters are evaluated against, when it is not the model
-    /// itself (`iov_lumped` evaluates an inactive group against transform-masked definitions).
+    /// itself (`iov_lumped` evaluates an inactive group against transform-masked definitions, with
+    /// or without an occasion block beside it).
     fn plan(&self, _group: usize, _period: usize) -> Option<&ExecutableModelPlan> {
         None
     }
@@ -166,15 +168,19 @@ impl Latents<'_> {
 
 /// Value-only seeding (`ForwardValue` at width 0).
 pub(crate) struct ValueSeeder<'a> {
-    pub model: &'a ExecutableModelPlan,
+    pub plans: OccasionPlans<'a>,
     pub latents: Latents<'a>,
 }
 
 impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
     fn maps(&self, group: usize, period: usize) -> Result<Maps<ForwardValue>> {
         let l = &self.latents;
-        self.model
-            .seeds_with_latents_value(l.eta, l.kappa(group), l.period(period), l.group)
+        self.plans.of(group).seeds_with_latents_value(
+            l.eta,
+            l.kappa(group),
+            l.period(period),
+            l.group,
+        )
     }
 
     fn baseline(
@@ -185,12 +191,13 @@ impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
     ) -> Result<Vec<Option<ForwardValue>>> {
         let l = &self.latents;
         crate::steady_state::with_seeds(
-            self.model,
+            self.plans.of(group),
             time,
             0,
             || self.maps(group, period),
             |time| {
-                self.model
+                self.plans
+                    .of(group)
                     .initial_state_with_kappa_and_period_and_group_value(
                         l.eta,
                         l.kappa(group),
@@ -203,16 +210,23 @@ impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
     }
 
     fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<ForwardValue>>> {
-        if !self.model.resolves_doses_at_execution() {
+        if !self.plans.model().resolves_doses_at_execution() {
             return Ok(None);
         }
         // The pair's own seeds, exactly the kernel's (issue #197: a period's effects included).
         let (fixed, random) = self.maps(group, period)?;
-        Ok(Some(DoseContext::new(fixed, random, 0)))
+        Ok(Some(
+            self.plans
+                .dose_context(group, DoseContext::new(fixed, random, 0)),
+        ))
     }
 
     fn zero(&self) -> ForwardValue {
         ForwardValue::constant(0.0, 0)
+    }
+
+    fn plan(&self, group: usize, _period: usize) -> Option<&ExecutableModelPlan> {
+        self.plans.masked(group)
     }
 }
 
@@ -220,7 +234,7 @@ impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
 /// `fixed_dim` fixed-effect coordinates seeded through their charts (`fixed_dim = 0` is the
 /// latent-only pass).
 pub(crate) struct SecondOrderSeeder<'a> {
-    pub model: &'a ExecutableModelPlan,
+    pub plans: OccasionPlans<'a>,
     pub latents: Latents<'a>,
     pub fixed_dim: usize,
     pub width: usize,
@@ -234,12 +248,12 @@ impl SecondOrderSeeder<'_> {
             group,
             period,
             self.fixed_dim,
-            self.model.eta_dimension(),
-            self.model.kappa_dimension(),
+            self.plans.model().eta_dimension(),
+            self.plans.model().kappa_dimension(),
             self.kappa_groups,
-            self.model.period_dimension(),
+            self.plans.model().period_dimension(),
             self.period_groups,
-            self.model.group_dimension(),
+            self.plans.model().group_dimension(),
         )
     }
 }
@@ -248,7 +262,8 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
     fn maps(&self, group: usize, period: usize) -> Result<Maps<SecondOrderDual>> {
         let l = &self.latents;
         let (mut fixed, mut random) = if self.fixed_dim > 0 {
-            self.model
+            self.plans
+                .of(group)
                 .joint_seeds_with_kappa_and_period_and_group_second_order(
                     l.eta,
                     l.kappa(group),
@@ -256,7 +271,8 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
                     l.group,
                 )?
         } else {
-            self.model
+            self.plans
+                .of(group)
                 .seeds_with_kappa_and_period_and_group_second_order(
                     l.eta,
                     l.kappa(group),
@@ -280,7 +296,7 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
         let l = &self.latents;
         let local = if self.fixed_dim > 0 {
             crate::steady_state::with_seeds(
-                self.model,
+                self.plans.of(group),
                 time,
                 self.fixed_dim
                     + l.eta.len()
@@ -288,7 +304,8 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
                     + l.period(period).len()
                     + l.group.len(),
                 || {
-                    self.model
+                    self.plans
+                        .of(group)
                         .joint_seeds_with_kappa_and_period_and_group_second_order(
                             l.eta,
                             l.kappa(group),
@@ -297,7 +314,8 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
                         )
                 },
                 |time| {
-                    self.model
+                    self.plans
+                        .of(group)
                         .joint_initial_state_with_kappa_and_period_and_group_second_order(
                             l.eta,
                             l.kappa(group),
@@ -309,11 +327,12 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
             )?
         } else {
             crate::steady_state::with_seeds(
-                self.model,
+                self.plans.of(group),
                 time,
                 l.eta.len() + l.kappa(group).len() + l.period(period).len() + l.group.len(),
                 || {
-                    self.model
+                    self.plans
+                        .of(group)
                         .seeds_with_kappa_and_period_and_group_second_order(
                             l.eta,
                             l.kappa(group),
@@ -322,7 +341,8 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
                         )
                 },
                 |time| {
-                    self.model
+                    self.plans
+                        .of(group)
                         .initial_state_with_kappa_and_period_and_group_second_order(
                             l.eta,
                             l.kappa(group),
@@ -341,17 +361,24 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
     }
 
     fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<SecondOrderDual>>> {
-        if !self.model.resolves_doses_at_execution() {
+        if !self.plans.model().resolves_doses_at_execution() {
             return Ok(None);
         }
         // The pair's own seeds at the subject's width, exactly the kernel's (issue #197: a
         // period's and a group's effects included, each at its own slots).
         let (fixed, random) = self.maps(group, period)?;
-        Ok(Some(DoseContext::new(fixed, random, self.width)))
+        Ok(Some(self.plans.dose_context(
+            group,
+            DoseContext::new(fixed, random, self.width),
+        )))
     }
 
     fn zero(&self) -> SecondOrderDual {
         SecondOrderDual::constant(0.0, self.width)
+    }
+
+    fn plan(&self, group: usize, _period: usize) -> Option<&ExecutableModelPlan> {
+        self.plans.masked(group)
     }
 }
 
@@ -486,8 +513,9 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber + 'static>(
             )
         }
         CompiledComponent::MatrixExponential(_) => {
-            let mut drive = drive(model, schedule, period_schedule, seeder, |_, (f, r)| {
-                Ok((f.clone(), r.clone()))
+            let mut drive = drive(model, schedule, period_schedule, seeder, |plan, (f, r)| {
+                let other = (!std::ptr::eq(plan, model)).then(|| plan.clone());
+                Ok(((f.clone(), r.clone()), other))
             })?;
             // The loop takes its working width from these maps before the drive seeds the first
             // pair, so they must already be at the subject's width.
@@ -555,8 +583,9 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber + 'static>(
         CompiledComponent::GenericOde(_) => {
             // Reached only on the matrix-exponential backend (issue #139); the generator is
             // evaluated from the seeded leaves, as for `matrix_exponential`.
-            let mut drive = drive(model, schedule, period_schedule, seeder, |_, (f, r)| {
-                Ok((f.clone(), r.clone()))
+            let mut drive = drive(model, schedule, period_schedule, seeder, |plan, (f, r)| {
+                let other = (!std::ptr::eq(plan, model)).then(|| plan.clone());
+                Ok(((f.clone(), r.clone()), other))
             })?;
             let (fixed, random) = seeder.maps(0, 0)?;
             crate::generic_ode_exponential::simulate_subject_with_occasion(
@@ -614,7 +643,7 @@ pub(crate) fn second_order_pass(
 ) -> Result<OccasionSecondOrderPass> {
     let width = fixed_dim + n_latent + model.group_dimension();
     let seeder = SecondOrderSeeder {
-        model,
+        plans: OccasionPlans::new(model, subject, schedule)?,
         latents,
         fixed_dim,
         width,

@@ -67,6 +67,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   variance would differ from the rest. The refusal names the pair and a `block_diagonal` structure that
   compiles; `mantra model add-iov-lumped` writes it. Never write a lumped model by hand in a test
   or fixture without the structure.
+  Beside an occasion block (#512) the plan is an occasion plan whose subject effects depend on the
+  occasion: a loop seeds occasion `g` from `plan.for_occasion(g)` (the engine's `OccasionPlans`),
+  which makes every other lumped effect the constant zero in every seed, and a seeder told no
+  occasion refuses. Refused at compile: another rule than the block's, inferred boundaries, a model
+  that runs as a `generic_ode`, and a group block. `docs/model-ir.md` has the list; keep the two in step.
 - A package may declare no random effect (#389, `docs/model-ir.md` "Models with no random
   effect"): a single-level fixed-effects model, compiled against an empty subject block, whose one
   objective is `FixedEffectsLikelihood` whatever approximation is requested; every other level, a
