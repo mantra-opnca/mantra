@@ -111,8 +111,8 @@ fn shash_words(score_p: Option<f64>, deviance: Option<f64>, p: Option<f64>) -> O
 pub fn eta_samples(report: &PopulationDiagnostics) -> Result<Vec<EffectSample>, String> {
     if !report.eta_level_diagnostics_computed || report.eta_shrinkage.is_empty() {
         return Err(
-            "the diagnostics report has no subject-level estimates (an occasion-level model's \
-             report holds its kappas: read them with the occasion level)"
+            "the diagnostics report has no one set of subject-level estimates: a model with classes \
+             has a set in each class, and occasion effects are read with the occasion level"
                 .into(),
         );
     }
@@ -1162,7 +1162,15 @@ mod tests {
             group("3", "a", 0.0, serde_json::json!({"kind": "marginalized"})),
         ]);
         let report: PopulationDiagnostics = serde_json::from_value(value).unwrap();
-        assert!(eta_samples(&report).unwrap_err().contains("occasion level"));
+        // The subjects' own effects stand beside the kappas (issue #512), one value a subject.
+        let own = eta_samples(&report).unwrap();
+        assert_eq!(own.len(), report.eta_shrinkage.len());
+        assert!(own.iter().all(|s| s.values.len() == report.subjects.len()));
+        let mut classes = report.clone();
+        classes.eta_shrinkage.clear();
+        assert!(eta_samples(&classes)
+            .unwrap_err()
+            .contains("occasion level"));
         let samples = kappa_samples(&report).unwrap();
         let occasions = report.kappa_shrinkage.as_ref().unwrap();
         for (l, s) in samples.iter().enumerate() {

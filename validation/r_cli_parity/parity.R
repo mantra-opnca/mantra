@@ -2045,10 +2045,11 @@ parity_cases <- function() {
       function(out) c("commands"),
       # Issue #465: the build's optional features. The binary links the kernel compiler and the R
       # library does not, so this one key of the build record differs; the commit and tree do not.
-      # Issue #503: the R library is built without `mantra dsl`, so the binary lists its leaves
-      # beside the ones both have. They are taken out of its listing and named in the result, and `surface`, the digest
-      # of the listing, differs with them.
-      report = "stdout", volatile = "^(features|surface)$", binary_only = "^dsl "),
+      # Issue #503: the R library is built without `mantra dsl`, so the binary lists its leaves, and the
+      # two arguments by which `fit` keeps a document's build, beside what both have. They are taken out
+      # of its listing and named in the result, and `surface`, the digest of the listing, differs with them.
+      report = "stdout", volatile = "^(features|surface)$",
+      binary_only = list(commands = "^dsl ", arguments = "^fit --(build-record|keep-source)$")),
     # Issue #427: the credited methods, one by name and the whole list as JSON.
     case("references", "references",
       function(out) mantra::mantra_references("npag"),
@@ -2094,6 +2095,12 @@ without_volatile <- function(value, volatile, removed) {
   lapply(value, without_volatile, volatile = volatile, removed = removed)
 }
 
+argument_names <- function(entry) {
+  vapply(entry$arguments, function(argument) {
+    paste0(entry$name, " --", if (is.null(argument$long)) argument$id else argument$long)
+  }, "")
+}
+
 same_text <- function(a, b, volatile, removed, binary_only = NULL) {
   if (identical(a, b)) {
     return(TRUE)
@@ -2105,7 +2112,11 @@ same_text <- function(a, b, volatile, removed, binary_only = NULL) {
   left <- parse(a)
   right <- parse(b)
   if (!is.null(binary_only)) {
-    right$commands <- Filter(function(entry) !grepl(binary_only, entry$name), right$commands)
+    right$commands <- Filter(function(entry) !grepl(binary_only$commands, entry$name), right$commands)
+    right$commands <- lapply(right$commands, function(entry) {
+      entry$arguments <- entry$arguments[!grepl(binary_only$arguments, argument_names(entry))]
+      entry
+    })
   }
   !is.null(left) && identical(without_volatile(left, volatile, removed), without_volatile(right, volatile, removed))
 }
@@ -2242,8 +2253,11 @@ run_case <- function(case, cli, scratch) {
     mantra:::read_text(file.path(cli_out, case$report))
   )
   if (!is.null(case$binary_only)) {
-    listed <- vapply(jsonlite::fromJSON(cli_text, simplifyVector = FALSE)$commands, function(entry) entry$name, "")
-    result$binary_only_commands <- as.list(grep(case$binary_only, listed, value = TRUE))
+    listed <- jsonlite::fromJSON(cli_text, simplifyVector = FALSE)$commands
+    result$binary_only_commands <- as.list(grep(case$binary_only$commands,
+      vapply(listed, function(entry) entry$name, ""), value = TRUE))
+    result$binary_only_arguments <- as.list(grep(case$binary_only$arguments,
+      unlist(lapply(listed, argument_names)), value = TRUE))
   }
   result$report_identical <- same_text(r_text, cli_text, case$volatile, removed, case$binary_only)
   result$report_bytes <- nchar(cli_text, type = "bytes")
