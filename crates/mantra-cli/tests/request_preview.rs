@@ -282,10 +282,19 @@ fn another_commands_preview_names_its_inputs_settings_and_destination() {
             &out,
             "--threads",
             "2",
+            "--generic-ode-rtol",
+            "1e-6",
         ],
     );
     assert_eq!(shown["status"], "ready", "{shown:#}");
     assert_eq!(shown["command"], "simulate");
+    // A flag every command takes is a setting of this one, once.
+    assert_eq!(setting(&shown, "--generic-ode-rtol")["value"][0], "1e-6");
+    assert_eq!(setting(&shown, "--generic-ode-rtol")["default"], false);
+    let settings = shown["settings"].as_array().unwrap();
+    let flags: std::collections::BTreeSet<_> =
+        settings.iter().map(|s| s["flag"].as_str()).collect();
+    assert_eq!(flags.len(), settings.len());
     assert!(shown.get("fit").is_none());
     assert!(shown["checked"]
         .as_str()

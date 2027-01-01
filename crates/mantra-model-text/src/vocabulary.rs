@@ -9,6 +9,10 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Heading {
     Model,
+    /// Models of other files put together as one.
+    Composition,
+    /// A summary of one child's output that another reads, in a composition.
+    Exposure,
     /// Population parameters of one role, the grammar's word for it.
     Parameters(&'static str),
     /// A random-effect block drawn per subject.
@@ -39,6 +43,10 @@ pub enum Heading {
 pub enum Accessory {
     HeldParameters,
     PopulationPrior,
+    /// The files the document is about.
+    Data,
+    /// How a build is fitted.
+    FitSettings,
     AddLumped,
     CreateNetwork,
     ExpandModel,
@@ -46,9 +54,11 @@ pub enum Accessory {
 }
 
 impl Accessory {
-    pub const ALL: [Accessory; 6] = [
+    pub const ALL: [Accessory; 8] = [
         Self::HeldParameters,
         Self::PopulationPrior,
+        Self::Data,
+        Self::FitSettings,
         Self::AddLumped,
         Self::CreateNetwork,
         Self::ExpandModel,
@@ -60,6 +70,8 @@ impl Accessory {
         match self {
             Self::HeldParameters => "Held parameters",
             Self::PopulationPrior => "Population prior",
+            Self::Data => "Data",
+            Self::FitSettings => "Fit settings",
             Self::AddLumped => "Add lumped occasion variability",
             Self::CreateNetwork => "Create network",
             Self::ExpandModel => "Expand model",
@@ -67,10 +79,13 @@ impl Accessory {
         }
     }
 
-    /// Whether it is a recipe, which changes the model and runs only when it is built. A request
-    /// leaves the model as it is.
+    /// Whether it is a recipe, which changes the model and runs only when it is built. A request,
+    /// the data and the settings leave the model as it is.
     pub fn is_recipe(self) -> bool {
-        !matches!(self, Self::HeldParameters | Self::PopulationPrior)
+        !matches!(
+            self,
+            Self::HeldParameters | Self::PopulationPrior | Self::Data | Self::FitSettings
+        )
     }
 }
 
@@ -192,6 +207,8 @@ impl Heading {
     pub fn all() -> Vec<Heading> {
         let mut out = vec![
             Heading::Model,
+            Heading::Composition,
+            Heading::Exposure,
             Heading::SubjectVariability,
             Heading::Variability,
             Heading::IndividualParameters,
@@ -215,6 +232,8 @@ impl Heading {
     pub fn words(self) -> &'static str {
         match self {
             Self::Model => "Model",
+            Self::Composition => "Composition",
+            Self::Exposure => "Exposure",
             Self::Parameters(role) => ROLES
                 .iter()
                 .find(|(r, _)| *r == role)
@@ -249,6 +268,8 @@ impl Heading {
     pub fn takes_id(self) -> bool {
         match self {
             Self::Model
+            | Self::Composition
+            | Self::Exposure
             | Self::SubjectVariability
             | Self::Variability
             | Self::Component

@@ -1433,7 +1433,6 @@ fn fit_occasion_in_region(
                 .into(),
         ));
     }
-    initial.reject_structured_omega("fit_trust_region_occasion")?;
     // Issue #81 axis 3 phase 8d: `occasion_expected_information_blocks_cached`/
     // `conditional_nll_occasion_aware_joint_gradient_hessian_and_period`/
     // `evaluate_subject_occasion_aware_laplace_detailed_and_period` all now resolve a Subject-,

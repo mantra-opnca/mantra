@@ -354,8 +354,8 @@ pub enum InformationKind {
     /// (issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at
     /// `latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching
     /// on the compiled plan's own occasion/group shape — occasion/period-only, a single
-    /// unparented group tier, a connected `group_chain` of any depth, or the group+occasion
-    /// combination. Rejected for a plan with neither an occasion nor a group block; use
+    /// unparented group tier, a connected `group_chain` of any depth, or either beside an occasion
+    /// block. Rejected for a plan with neither an occasion nor a group block; use
     /// `IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own
     /// per-record Gauss-Newton sum stays additive even when its evaluation point came from a
     /// cross-subject joint mode search, so subject/record attribution is populated for every
@@ -365,7 +365,7 @@ pub enum InformationKind {
     /// [`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint
     /// conditional mode instead of `latent = 0` — the occasion/group generalization of
     /// [`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).
-    /// "Unit" is one subject for occasion-only, one group for every group-bearing family (the
+    /// "Unit" is one subject for occasion-only, one top-level group for every group-bearing family (the
     /// joint mode is solved across the whole group, but the resulting Gauss-Newton sum stays
     /// record-additive).
     FixedEffectConditionalGaussNewtonLatentModes,
@@ -2871,8 +2871,7 @@ fn variance_component_expected_information_decomposition(
     // the same reorder `mantra-fit`'s Monte Carlo metric assembly already applies.
     let p = model.free_fixed_coordinate_labels().len();
     let r = model.free_residual_coordinate_labels().len();
-    let single_tier_group = model.group_chain.len() <= 1;
-    let theta_names = if has_group && !single_tier_group {
+    let theta_names = if model.group_chain.len() > 1 && model.occasion_block.is_none() {
         group_chain_population_closure::group_chain_theta_parameter_names(model)
     } else {
         population_conditional_nll_closure::theta_parameter_names(model)

@@ -12,6 +12,7 @@
 
 pub mod archive;
 pub mod authoring;
+pub mod built;
 pub mod comparison;
 pub mod correction;
 pub mod decision;
@@ -43,6 +44,10 @@ pub use archive::{
     WITHHELD_VALUE,
 };
 pub use authoring::{compose_models, import_model, revision_bytes, transform_model};
+pub use built::{
+    register_build, BuildDerivation, BuildFiles, BuildOrigin, RecipeStep, RegisteredBuild,
+    WrittenModel, BUILD_MANIFEST_SCHEMA, REGISTERED_BUILD_SCHEMA,
+};
 pub use comparison::{compare, compare_loaded, Comparison, ComparisonBody, COMPARISON_SCHEMA};
 pub use correction::{
     record_correction, staleness_report, DataCorrection, StalenessReport, DATA_CORRECTION_SCHEMA,
@@ -61,11 +66,12 @@ pub use lineage::{lineage, Lineage, LINEAGE_SCHEMA};
 pub use manifests::*;
 pub use provenance::{validate_acyclic, Capture, Derivation, ProvenanceError};
 pub use register::{
-    arguments_of_flags, attempt_of_ended_job, ingest_bundle, jobs_root_kind, materialize_run,
-    publish_run, record_analysis, record_attempt_from_job, register_data, register_data_file,
-    register_generated_events, register_model, register_whole_view, resolve_analysis,
-    AnalysisInputs, AnalysisResolution, Ingested, Recorder, ResolvedAnalysisInputs, RunPublication,
-    BUNDLE_ADAPTER,
+    arguments_of_flags, attempt_of_ended_job, ingest_bundle, ingest_bundle_of, jobs_root_kind,
+    materialize_run, publish_run, record_analysis, record_attempt_from_job, register_data,
+    register_data_file, register_generated_events, register_model, register_whole_view,
+    resolve_analysis, AnalysisInputs, AnalysisResolution, Ingested, Recorder,
+    ResolvedAnalysisInputs, RunPublication, BUNDLE_ADAPTER, KEPT_BUILD, KEPT_BUILD_FILE,
+    KEPT_DOCUMENT,
 };
 pub use run_record::{RunRecord, RUN_RECORD_SCHEMA};
 pub use run_table::{run_table, RunTable, RUN_TABLE_SCHEMA};

@@ -30,6 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use mantra_data::{EventKind, EventRecord, SegmentedPopulation, SeriesValue, SubjectEvents};
 use mantra_engine::group_membership::{
     group_chain_root_tier, group_chain_units, resolve_group_membership, GroupChainUnit,
+    GroupMembership, UnitHub,
 };
 use mantra_engine::subject_unit::{LevelDraws, UnitForm};
 use mantra_engine::LatentStructure;
@@ -554,14 +555,7 @@ impl GroupUnits {
             layout,
             source: plan.clone(),
         };
-        found.check(
-            &groups,
-            &instances,
-            &membership.subject_group_path,
-            population,
-            policy,
-            what,
-        )?;
+        found.check(&groups, &instances, &membership, population, policy, what)?;
         Ok(Some(found))
     }
 
@@ -570,7 +564,7 @@ impl GroupUnits {
         &self,
         groups: &[GroupChainUnit],
         instances: &[BTreeMap<(usize, &str), usize>],
-        paths: &BTreeMap<SubjectId, Vec<String>>,
+        membership: &GroupMembership,
         population: &SegmentedPopulation,
         policy: &RuntimePolicy,
         what: &str,
@@ -624,12 +618,13 @@ impl GroupUnits {
                 }
                 let source = &self.source;
                 let by_group = if source.occasion_block.is_some() {
+                    let hub = UnitHub::of_unit(source, group, membership, &members)?;
                     mantra_engine::group_occasion_execution::group_occasion_full_joint_observation_term(
-                        source, &members, &schedules, &point, solver,
+                        source, &hub, &members, &schedules, &point, solver,
                     )?
                 } else if source.group_chain.len() > 1 {
                     mantra_engine::group_chain_execution::group_chain_full_joint_observation_term(
-                        source, group, paths, &members, &point, solver,
+                        source, group, &membership.subject_group_path, &members, &point, solver,
                     )?
                 } else {
                     mantra_engine::group_execution::group_full_joint_observation_term(

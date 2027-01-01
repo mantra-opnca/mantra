@@ -35,12 +35,22 @@
           "value": "marginal-integral"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "marginal-integral"
+        },
+        {
           "command": "evaluate-population",
           "flag": "--population-objective",
           "value": "marginal-integral"
         },
         {
           "command": "fit",
+          "flag": "--agq-nodes",
+          "value": "1"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--agq-nodes",
           "value": "1"
         },
@@ -122,11 +132,23 @@
           "flag": "--agq-nodes"
         },
         {
+          "command": "dsl fit",
+          "flag": "--agq-nodes"
+        },
+        {
           "command": "fit",
           "flag": "--agq-grid-factor"
         },
         {
+          "command": "dsl fit",
+          "flag": "--agq-grid-factor"
+        },
+        {
           "command": "fit",
+          "flag": "--agq-anchor"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--agq-anchor"
         },
         {
@@ -204,6 +226,10 @@
           "flag": "--expected-curvature"
         },
         {
+          "command": "dsl fit",
+          "flag": "--expected-curvature"
+        },
+        {
           "command": "evaluate-population",
           "flag": "--expected-curvature"
         },
@@ -245,12 +271,26 @@
           "value": "first-order-gaussian-continuous"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "first-order-gaussian-continuous"
+        },
+        {
           "command": "fit",
           "flag": "--optimizer",
           "value": "full-fisher-rao-trust-region"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "full-fisher-rao-trust-region"
+        },
+        {
           "command": "fit",
+          "flag": "--first-order-information"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--first-order-information"
         },
         {
@@ -300,7 +340,17 @@
           "value": "first-order-conditional-gaussian-continuous"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "first-order-conditional-gaussian-continuous"
+        },
+        {
           "command": "fit",
+          "flag": "--optimizer",
+          "value": "full-fisher-rao-trust-region"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--optimizer",
           "value": "full-fisher-rao-trust-region"
         },
@@ -348,7 +398,16 @@
           "value": "prior-moment-gaussian-continuous"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "prior-moment-gaussian-continuous"
+        },
+        {
           "command": "fit",
+          "flag": "--prior-moment-nodes"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--prior-moment-nodes"
         },
         {
@@ -420,7 +479,17 @@
           "value": "iterative-two-stage"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "iterative-two-stage"
+        },
+        {
           "command": "fit",
+          "flag": "--population-objective",
+          "value": "iterative-two-stage-gaussian"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--population-objective",
           "value": "iterative-two-stage-gaussian"
         },
@@ -489,6 +558,9 @@
           "command": "fit"
         },
         {
+          "command": "dsl fit"
+        },
+        {
           "command": "evaluate-population"
         }
       ],
@@ -507,12 +579,26 @@
           "value": "saem"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "saem"
+        },
+        {
           "command": "fit",
           "flag": "--population-objective",
           "value": "stochastic-approximation-em"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "stochastic-approximation-em"
+        },
+        {
           "command": "fit",
+          "flag": "--saem-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--saem-request"
         },
         {
@@ -601,12 +687,26 @@
           "value": "importance-sampling"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "importance-sampling"
+        },
+        {
           "command": "fit",
           "flag": "--population-objective",
           "value": "importance-sampling-continuous"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "importance-sampling-continuous"
+        },
+        {
           "command": "fit",
+          "flag": "--importance-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--importance-request"
         },
         {
@@ -639,12 +739,26 @@
           "value": "importance-em"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "importance-em"
+        },
+        {
           "command": "fit",
           "flag": "--population-objective",
           "value": "importance-sampling-em"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "importance-sampling-em"
+        },
+        {
           "command": "fit",
+          "flag": "--importance-em-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--importance-em-request"
         },
         {
@@ -692,7 +806,17 @@
           "value": "variational"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "variational"
+        },
+        {
           "command": "fit",
+          "flag": "--population-objective",
+          "value": "gaussian-variational-bound"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--population-objective",
           "value": "gaussian-variational-bound"
         },
@@ -701,7 +825,15 @@
           "flag": "--variational-request"
         },
         {
+          "command": "dsl fit",
+          "flag": "--variational-request"
+        },
+        {
           "command": "fit",
+          "flag": "--variational-step-check"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--variational-step-check"
         },
         {
@@ -774,12 +906,26 @@
           "value": "npag"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "npag"
+        },
+        {
           "command": "fit",
           "flag": "--population-objective",
           "value": "discrete-mixing-continuous"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "discrete-mixing-continuous"
+        },
+        {
           "command": "fit",
+          "flag": "--support-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--support-request"
         },
         {
@@ -890,6 +1036,10 @@
           "flag": "--segmentation-request"
         },
         {
+          "command": "dsl fit",
+          "flag": "--segmentation-request"
+        },
+        {
           "command": "simulate",
           "flag": "--segmentation-request"
         }
@@ -980,6 +1130,11 @@
           "value": "natural-gradient"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "natural-gradient"
+        },
+        {
           "command": "fit-pipeline",
           "request_field": "stages[].optimizer",
           "value": "natural-gradient"
@@ -1004,6 +1159,11 @@
       "surfaces": [
         {
           "command": "fit",
+          "flag": "--optimizer",
+          "value": "fisher"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--optimizer",
           "value": "fisher"
         },
@@ -1036,6 +1196,11 @@
           "value": "euclidean"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "euclidean"
+        },
+        {
           "command": "fit-pipeline",
           "request_field": "stages[].optimizer",
           "value": "euclidean"
@@ -1052,6 +1217,11 @@
       "surfaces": [
         {
           "command": "fit",
+          "flag": "--optimizer",
+          "value": "bfgs"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--optimizer",
           "value": "bfgs"
         },
@@ -1128,6 +1298,11 @@
           "value": "lbfgs"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "lbfgs"
+        },
+        {
           "command": "fit-pipeline",
           "request_field": "stages[].optimizer",
           "value": "lbfgs"
@@ -1167,6 +1342,11 @@
       "surfaces": [
         {
           "command": "fit",
+          "flag": "--optimizer",
+          "value": "rbfgs"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--optimizer",
           "value": "rbfgs"
         },
@@ -1222,6 +1402,11 @@
           "value": "rtr"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "rtr"
+        },
+        {
           "command": "fit-pipeline",
           "request_field": "stages[].optimizer",
           "value": "rtr"
@@ -1232,7 +1417,17 @@
           "value": "riemannian-trust-region"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "riemannian-trust-region"
+        },
+        {
           "command": "fit",
+          "flag": "--trust-region-step",
+          "value": "riemannian"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--trust-region-step",
           "value": "riemannian"
         }
@@ -1282,6 +1477,11 @@
           "command": "fit",
           "flag": "--optimizer",
           "value": "joint-simultaneous"
+        },
+        {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "joint-simultaneous"
         }
       ],
       "doc": "docs/extending-optimizers.md",
@@ -1298,7 +1498,16 @@
           "value": "gage"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "gage"
+        },
+        {
           "command": "fit",
+          "flag": "--search-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--search-request"
         }
       ],
@@ -1355,7 +1564,16 @@
           "value": "cma-es"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "cma-es"
+        },
+        {
           "command": "fit",
+          "flag": "--search-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--search-request"
         }
       ],
@@ -1406,7 +1624,16 @@
           "value": "multistart"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "multistart"
+        },
+        {
           "command": "fit",
+          "flag": "--search-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--search-request"
         }
       ],
@@ -1437,6 +1664,11 @@
       "surfaces": [
         {
           "command": "fit",
+          "flag": "--optimizer",
+          "value": "ess"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--optimizer",
           "value": "ess"
         }
@@ -1489,6 +1721,11 @@
           "value": "full-fisher-rao-trust-region"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "full-fisher-rao-trust-region"
+        },
+        {
           "command": "fit-pipeline",
           "request_field": "stages[].optimizer",
           "value": "full-fisher-rao-trust-region"
@@ -1518,7 +1755,16 @@
           "value": "group-lasso"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "group-lasso"
+        },
+        {
           "command": "fit",
+          "flag": "--group-lasso-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--group-lasso-request"
         },
         {
@@ -1634,7 +1880,16 @@
           "value": "conventional"
         },
         {
+          "command": "dsl fit",
+          "flag": "--trust-region-step",
+          "value": "conventional"
+        },
+        {
           "command": "fit",
+          "flag": "--trust-region-bounds"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--trust-region-bounds"
         },
         {
@@ -1700,7 +1955,15 @@
           "flag": "--armijo-c1"
         },
         {
+          "command": "dsl fit",
+          "flag": "--armijo-c1"
+        },
+        {
           "command": "fit",
+          "flag": "--armijo-backtrack"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--armijo-backtrack"
         },
         {
@@ -1735,7 +1998,17 @@
           "value": "audit"
         },
         {
+          "command": "dsl fit",
+          "flag": "--saddle-policy",
+          "value": "audit"
+        },
+        {
           "command": "fit",
+          "flag": "--saddle-policy",
+          "value": "escape"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--saddle-policy",
           "value": "escape"
         },
@@ -1772,12 +2045,26 @@
           "value": "nuts"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "nuts"
+        },
+        {
           "command": "fit",
           "flag": "--population-objective",
           "value": "bayesian-joint-continuous"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "bayesian-joint-continuous"
+        },
+        {
           "command": "fit",
+          "flag": "--sampling-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--sampling-request"
         },
         {
@@ -1855,12 +2142,26 @@
           "value": "metropolis-gibbs"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "metropolis-gibbs"
+        },
+        {
           "command": "fit",
           "flag": "--population-objective",
           "value": "bayesian-joint-continuous"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-objective",
+          "value": "bayesian-joint-continuous"
+        },
+        {
           "command": "fit",
+          "flag": "--sampling-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--sampling-request"
         },
         {
@@ -1908,12 +2209,26 @@
           "value": "nuts"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "nuts"
+        },
+        {
           "command": "fit",
           "flag": "--optimizer",
           "value": "metropolis-gibbs"
         },
         {
+          "command": "dsl fit",
+          "flag": "--optimizer",
+          "value": "metropolis-gibbs"
+        },
+        {
           "command": "fit",
+          "flag": "--sampling-request"
+        },
+        {
+          "command": "dsl fit",
           "flag": "--sampling-request"
         },
         {
@@ -1969,6 +2284,10 @@
           "flag": "--population-prior"
         },
         {
+          "command": "dsl fit",
+          "flag": "--population-prior"
+        },
+        {
           "command": "prior check"
         },
         {
@@ -1984,6 +2303,11 @@
         },
         {
           "command": "fit",
+          "request_field": "factors[].input.convention",
+          "value": "nwpri"
+        },
+        {
+          "command": "dsl fit",
           "request_field": "factors[].input.convention",
           "value": "nwpri"
         },
@@ -2060,6 +2384,11 @@
           "value": "regularized_horseshoe"
         },
         {
+          "command": "dsl fit",
+          "request_field": "factors[].kind",
+          "value": "regularized_horseshoe"
+        },
+        {
           "command": "prior check",
           "request_field": "factors[].kind",
           "value": "regularized_horseshoe"
@@ -2119,6 +2448,11 @@
       "surfaces": [
         {
           "command": "fit",
+          "request_field": "factors[].kind",
+          "value": "bayesian_group_lasso"
+        },
+        {
+          "command": "dsl fit",
           "request_field": "factors[].kind",
           "value": "bayesian_group_lasso"
         },
@@ -5855,6 +6189,9 @@
           "command": "fit"
         },
         {
+          "command": "dsl fit"
+        },
+        {
           "command": "evaluate-population"
         }
       ],
@@ -5898,6 +6235,9 @@
       "surfaces": [
         {
           "command": "fit"
+        },
+        {
+          "command": "dsl fit"
         },
         {
           "command": "evaluate-population"
@@ -6451,6 +6791,10 @@
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
     {
+      "command": "project add-build",
+      "reason": "records the revisions of a model document's build"
+    },
+    {
       "command": "project lineage",
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
@@ -6577,6 +6921,22 @@
     {
       "command": "dsl export",
       "reason": "translates a package into a model document"
+    },
+    {
+      "command": "dsl restore",
+      "reason": "copies a model document out of a run bundle"
+    },
+    {
+      "command": "dsl expand",
+      "reason": "writes the rows an extension's calls stand for"
+    },
+    {
+      "command": "dsl lock",
+      "reason": "pins a project's Lua modules by digest"
+    },
+    {
+      "command": "dsl extensions",
+      "reason": "lists the extensions of the model language"
     },
     {
       "command": "dsl reference",

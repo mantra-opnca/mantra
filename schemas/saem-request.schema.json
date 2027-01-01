@@ -1,0 +1,157 @@
+{
+  "$defs": {
+    "SaemAnnealing": {
+      "additionalProperties": false,
+      "description": "Simulated annealing of the variances, as nlmixr2's SAEM runs it on a diagonal Omega: while it\nlasts, an M-step may not take a variance below `factor` times its present value, so the chains\nkeep exploring widely while the population parameters settle. Residual parameters are free. A block's correlations are the\nM-step's own; its rows are scaled to the raised variances. A held cell is refused.",
+      "properties": {
+        "factor": {
+          "description": "The least share of its value a variance keeps from one iterate to the next, strictly\nbetween 0 and 1. nlmixr2 takes 0.95, over the first three quarters of its burn-in.",
+          "format": "double",
+          "type": "number"
+        },
+        "iterations": {
+          "description": "The first iterations it acts in, within the burn-in: an averaging phase that still\nannealed would average iterates of another recursion.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iterations",
+        "factor"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.saem-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The declared rules of the stage. Its two phase lengths are its whole iteration budget:\n`FitConfig::max_iterations` is not read.",
+  "properties": {
+    "acceptance_target": {
+      "description": "The acceptance rate the random-walk scales adapt toward.",
+      "format": "double",
+      "type": "number"
+    },
+    "accumulation_iterations": {
+      "description": "Iterations of the averaging phase, with step size `k^-step_exponent` at its `k`-th.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "adaptation_iterations": {
+      "description": "The first iterations, in which the random-walk scales adapt; they are frozen after.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "annealing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SaemAnnealing"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Simulated annealing of the random effects' variances in the burn-in; none by default."
+    },
+    "burn_in_iterations": {
+      "description": "Iterations with step size one: each M-step reads its own iteration's states alone.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "chains": {
+      "description": "Chains per subject; each contributes its state after the iteration's sweeps with weight\n`1 / chains`.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "conditional_maximization_steps": {
+      "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "coordinate_walk_passes": {
+      "description": "Passes of the coordinate-wise random walk per sweep.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "initial_sweeps": {
+      "description": "Sweeps every chain takes at the start's parameters before the first iteration's own, whose\nstates no M-step reads: without them the first M-step reads chains one iteration from\ntheir common start. None by default; nlmixr2 runs its first iteration's kernels 20 times,\nwhich is 19 here.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "marginal_evaluation": {
+      "description": "Whether the stage evaluates the marginal objective at its start, whose conditional modes\nstart the chains, and at its last iterate, which it reports. Off, every chain starts at the\nprior mean and the stage reports no objective: for a plan with more effects than the\nevaluator can afford or than its population can support (issue #448), to be scored by an\n`importance-sampling` stage.",
+      "type": "boolean"
+    },
+    "prior_independence_proposals": {
+      "description": "Proposals of the prior-independence kernel per sweep.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "random_walk_proposals": {
+      "description": "Proposals of the full-vector random walk per sweep.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "retained_iterations": {
+      "description": "The most recent iterations whose states the surrogate averages over. The default keeps the\nwhole averaging phase, which is the stochastic-approximation average exactly; a smaller\nnumber bounds the cost of each M-step (one second-order pass per retained state per\nsurrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a\nmoving average over that many iterations, the weight dropped at the cap is reported, and\nthe rest renormalized. Where only residual parameters are left to the surrogate, a retained\nstate is held as its predictions and costs no solve.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "seed": {
+      "description": "The master seed of every chain's streams.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "stationarity_test": {
+      "description": "Whether the averaging phase accumulates the complete-data score and information for the\nstage's stationarity test (one second-order pass per chain state per iteration).",
+      "type": "boolean"
+    },
+    "stationarity_tolerance": {
+      "description": "The test's bound on the Newton decrement of the averaged score in the averaged\ninformation, in units of the negative log-likelihood.",
+      "format": "double",
+      "type": "number"
+    },
+    "step_exponent": {
+      "description": "The step-size exponent, in `(0.5, 1]`. The default, 0.7, is not the textbook `1`: where EM\nitself converges slowly (the burn-in's iterates then wander about the estimate with a lag-1\nautocorrelation near 0.9), a step of `1/k` removes the offset the burn-in ended at only as\n`k^-(1 - rate)`, and a slower-decaying step removes it geometrically at a small cost in\nnoise (`validation/saem/README.md`, \"Schedules\").",
+      "format": "double",
+      "type": "number"
+    },
+    "sweeps_per_iteration": {
+      "description": "Sweeps of every chain per iteration.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "seed",
+    "chains",
+    "sweeps_per_iteration",
+    "prior_independence_proposals",
+    "random_walk_proposals",
+    "coordinate_walk_passes",
+    "acceptance_target",
+    "adaptation_iterations",
+    "burn_in_iterations",
+    "accumulation_iterations",
+    "step_exponent",
+    "retained_iterations",
+    "conditional_maximization_steps",
+    "stationarity_test",
+    "stationarity_tolerance"
+  ],
+  "title": "MANTRA SAEM request",
+  "type": "object"
+}

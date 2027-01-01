@@ -16,6 +16,8 @@ pub mod attribution;
 mod average_models_cli;
 mod benchmark_fit_cli;
 pub mod build_identity;
+#[cfg(feature = "model-text")]
+mod build_record;
 mod causal_er_cli;
 pub mod decomposition_cli;
 mod design_mie_be_cli;
@@ -26,7 +28,17 @@ pub mod document_cli;
 #[cfg(feature = "model-text")]
 mod dsl_build;
 #[cfg(feature = "model-text")]
+mod dsl_bundle;
+#[cfg(feature = "model-text")]
 pub mod dsl_cli;
+#[cfg(feature = "model-text")]
+mod dsl_compose;
+#[cfg(feature = "model-text")]
+mod dsl_coverage;
+#[cfg(feature = "model-text")]
+mod dsl_extensions;
+#[cfg(feature = "model-text")]
+mod dsl_fit;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;
 pub mod exchange_cli;
@@ -518,6 +530,9 @@ pub struct FitArgs {
     pub(crate) bundle: Option<PathBuf>,
     #[command(flatten)]
     pub(crate) model_source: macro_cli::ModelSourceArgs,
+    #[cfg(feature = "model-text")]
+    #[command(flatten)]
+    pub(crate) build_record: build_record::BuildRecordArgs,
     #[arg(long)]
     pub(crate) overwrite: bool,
 }
@@ -635,7 +650,7 @@ impl Command {
             Command::Reduce { action } => (action.name(), true),
             Command::Mmf { action } => (action.name(), true),
             #[cfg(feature = "model-text")]
-            Command::Dsl { action } => (action.name(), true),
+            Command::Dsl { action, .. } => (action.name(), true),
             Command::Exchange { action } => (action.name(), true),
             Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
@@ -1493,7 +1508,7 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
 /// `--exclude-zero-variance-records` (issue #312), on every command that scores the likelihood
 /// of a population at the package's starting point.
 #[derive(Debug, Clone, Copy, Default, clap::Args)]
-struct ZeroVarianceArgs {
+pub struct ZeroVarianceArgs {
     /// Exclude, as a declared part of the analysis, every observed record whose residual variance
     /// is zero at the analysis's starting point (issue #312): a proportional or power error at a
     /// zero prediction, such as a sample before the first dose or inside an absorption lag. The
@@ -1509,7 +1524,7 @@ struct ZeroVarianceArgs {
 /// `--entry-law` (issue #401), on every command that scores or simulates the subjects of a
 /// delayed entry.
 #[derive(Debug, Clone, Copy, Default, clap::Args)]
-struct EntryLawArgs {
+pub struct EntryLawArgs {
     /// Whose random effects the subjects of a model with a delayed entry have (issue #401):
     /// `entrant_population`, the subjects who entered, or `origin_population`, the population
     /// they survived from, whose likelihood is divided by each subject's marginal probability of
@@ -1534,7 +1549,7 @@ fn parse_entry_law(text: &str) -> std::result::Result<engine::time_to_event::Ent
 /// `--resume DIR` (issue #304) on `fit` and `fit-pipeline`: checkpoints of the stages that write
 /// them, so an interrupted run of the same analysis resumes and gives the same result bytes.
 #[derive(Debug, Clone, Default, clap::Args)]
-struct CheckpointArgs {
+pub struct CheckpointArgs {
     /// A directory for the checkpoints of a stage that writes them (`importance-em`; issue #304),
     /// kept under the hash of the analysis's inputs: the model package, the bound data, the
     /// configuration or pipeline request, the held parameters and the runtime policy but its
@@ -1697,7 +1712,7 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// Flatten a composition (`mantra.model-composition/v1alpha1`, issue #34) over its child
+    /// Flatten a composition (`mantra.model-composition/v1alpha2`; v1alpha1 is still read) over its child
     /// packages into one ordinary model package, and write the composition record beside it.
     /// `--child NAMESPACE=PATH` once per child. `--check` re-flattens and fails unless the
     /// result equals the committed `--output` byte for byte.
@@ -3070,6 +3085,10 @@ enum Command {
     /// package, laid out, and written from a package.
     #[cfg(feature = "model-text")]
     Dsl {
+        /// Lets the document's project run its own Lua modules, those its `mantra.lock` pins.
+        /// Without it no file of a project runs, and a document that needs one says so.
+        #[arg(long, global = true)]
+        trust_project: bool,
         #[command(subcommand)]
         action: dsl_cli::DslCommand,
     },
@@ -5260,6 +5279,11 @@ struct Ctx<'a> {
     entry_law_record: std::cell::RefCell<Option<fit::entry_selection::EntryLawRecord>>,
     /// `--model-source` (issue #19): the files the run's bundle carries.
     model_source: Option<macro_cli::ModelSourceFiles>,
+    /// What the fit's `--stage-request` says, for its bundle.
+    stage_request: std::cell::RefCell<Option<Vec<u8>>>,
+    /// The record of the document's build the fit is of (issue #503).
+    #[cfg(feature = "model-text")]
+    build_record: Option<build_record::BuildRecordFiles>,
     /// The package and population of a run whose model declares `model_events` rules (issue #194):
     /// every JSON result that run writes carries the generated events' counts.
     model_events: std::cell::RefCell<Option<(model::ModelPackage, data::SegmentedPopulation)>>,
@@ -5448,6 +5472,20 @@ impl Ctx<'_> {
         };
         let builder = match &self.model_source {
             Some(source) => source.attach(builder),
+            None => builder,
+        };
+        let builder = match self.stage_request.borrow().as_ref() {
+            Some(bytes) => builder.with_artifact(
+                "stage-request",
+                "authoring/stage-request.json",
+                "fit_stage_request_source",
+                bytes.clone(),
+            ),
+            None => builder,
+        };
+        #[cfg(feature = "model-text")]
+        let builder = match &self.build_record {
+            Some(record) => record.attach(builder),
             None => builder,
         };
         if let Some((project, attempt)) = &self.record_run {
@@ -5955,6 +5993,16 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     if let Command::Ui { args } = &cli.command {
         return frontend.launch_interactive("ui", args);
     }
+    // `mantra dsl fit` is a build and then the fit it prints, which shows its own status.
+    #[cfg(feature = "model-text")]
+    if let Command::Dsl {
+        action: dsl_cli::DslCommand::Fit(fit),
+        ..
+    } = &cli.command
+    {
+        let dry_run = fit.dry_run;
+        return dsl_fit::run(cli, frontend, dry_run);
+    }
     // `mantra status` reads other runs' snapshots (issue #417): it shows no status of its own
     // and keeps no snapshot.
     if let Command::Status {
@@ -6056,6 +6104,12 @@ fn run(
     };
     let model_source =
         macro_cli::ModelSourceFiles::for_command(&cli.command, record_run.is_some())?;
+    #[cfg(feature = "model-text")]
+    let build_record = build_record::BuildRecordFiles::for_command(
+        &cli.command,
+        &frontend.environment().cli_args,
+        record_run.is_some(),
+    )?;
     let ctx = &Ctx {
         frontend,
         backend: generic_ode_solver.backend,
@@ -6068,6 +6122,9 @@ fn run(
         entry_law: cli.command.entry_law(),
         entry_law_record: std::cell::RefCell::new(None),
         model_source,
+        stage_request: std::cell::RefCell::new(None),
+        #[cfg(feature = "model-text")]
+        build_record,
         model_events: std::cell::RefCell::new(None),
         preview,
     };
@@ -8197,20 +8254,20 @@ fn run(
                     generic_ode_solver: policy.generic_ode_solver,
                     capture_failures: false,
                 };
-                let mut result = if plan.group_chain.len() > 1 {
-                    engine::group_occasion_population::evaluate_population_group_chain_aware(
-                        &plan,
-                        &population,
-                        &settings,
-                    )
-                    .and_then(|evaluation| evaluation.modes(&plan))
-                } else if plan.occasion_block.is_some() {
+                let mut result = if plan.occasion_block.is_some() {
                     engine::group_occasion_population::evaluate_population_group_occasion_aware(
                         &plan,
                         &population,
                         &settings,
                         None,
                         None,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                } else if plan.group_chain.len() > 1 {
+                    engine::group_occasion_population::evaluate_population_group_chain_aware(
+                        &plan,
+                        &population,
+                        &settings,
                     )
                     .and_then(|evaluation| evaluation.modes(&plan))
                 } else {
@@ -9218,7 +9275,10 @@ fn run(
         }
         Command::Mmf { action } => return mmf_cli::run(ctx, action),
         #[cfg(feature = "model-text")]
-        Command::Dsl { action } => return dsl_cli::run(ctx, action),
+        Command::Dsl {
+            action,
+            trust_project,
+        } => return dsl_cli::run(ctx, action, trust_project),
         Command::Exchange { action } => {
             exchange_cli::run(ctx, action, generic_ode_solver)?;
             return Ok(Exit::Success);
@@ -9573,6 +9633,8 @@ fn run(
                 output,
                 bundle,
                 model_source: _,
+                #[cfg(feature = "model-text")]
+                    build_record: _,
                 overwrite,
                 latent_coordinates: _,
             } = *args;
@@ -9593,6 +9655,10 @@ fn run(
                 && group_lasso_request.is_none()
                 && population_prior.is_none()
                 && ctx.entry_law.is_none();
+            if let Some(path) = &stage_request {
+                let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+                *ctx.stage_request.borrow_mut() = Some(bytes);
+            }
             let stage_request: Option<fit::pipeline::StageFitRequest> =
                 stage_request.as_deref().map(read_json).transpose()?;
             if let Some(stage) = &stage_request {

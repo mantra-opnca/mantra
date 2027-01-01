@@ -11,7 +11,9 @@ use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::group_membership::{group_chain_units, resolve_group_membership};
+use mantra_engine::group_membership::{
+    group_chain_units, resolve_group_membership, GroupChainUnit, UnitHub,
+};
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
 use mantra_engine::prior_whitened_curvature::{
     group_chain_mode_curvature, group_mode_curvature, group_occasion_mode_curvature,
@@ -118,24 +120,47 @@ pub fn group_occasion_block_curvatures(
     closures: &[GroupOccasionLaplaceClosure],
 ) -> Vec<BlockCurvature> {
     let subjects = subject_index(population);
+    let layout = resolve_group_membership(model, population).map(|membership| {
+        let units = group_chain_units(model, &membership);
+        (membership, units)
+    });
     mantra_exec::map(mantra_exec::Axis::Group, closures, |closure| {
         let recomputed = members(&subjects, &closure.member_subjects).and_then(|members| {
             let schedules = members
                 .iter()
                 .map(|subject| build_subject_schedules_with_period(model, subject))
                 .collect::<Result<Vec<_>>>()?;
+            let (membership, units) = layout
+                .as_ref()
+                .map_err(|error| MantraError::Validation(error.to_string()))?;
+            let unit = units
+                .iter()
+                .find(|unit| unit.root_label == closure.group_label)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "the population has no top-level group {}",
+                        closure.group_label
+                    ))
+                })?;
+            let hub = UnitHub::of_unit(model, unit, membership, &members)?;
             let curvature = group_occasion_mode_curvature(
                 model,
+                &hub,
                 &members,
                 &schedules,
                 &closure.mode,
                 policy.generic_ode_solver,
             )?;
-            let mut labels: Vec<String> = model
-                .group_chain
-                .iter()
-                .flat_map(|tier| tier.group_effect_ids.iter().map(|id| id.0.clone()))
-                .collect();
+            // One tier's effects are named by their ids alone, as they were before several could be.
+            let mut labels: Vec<String> = if model.group_chain.len() == 1 {
+                model.group_chain[0]
+                    .group_effect_ids
+                    .iter()
+                    .map(|id| id.0.clone())
+                    .collect()
+            } else {
+                hub_labels(model, unit)
+            };
             for (subject, (occasions, periods)) in closure.member_subjects.iter().zip(&schedules) {
                 labels.extend(occasion_latent_labels(
                     model,
@@ -158,6 +183,24 @@ pub fn group_occasion_block_curvatures(
             recomputed,
         )
     })
+}
+
+/// The effects of every group of `unit`, in the order its joint mode holds them.
+fn hub_labels(model: &ExecutableModelPlan, unit: &GroupChainUnit) -> Vec<String> {
+    let mut hub: Vec<(usize, usize, &String)> = unit
+        .offsets
+        .iter()
+        .map(|((tier, label), offset)| (*offset, *tier, label))
+        .collect();
+    hub.sort_unstable();
+    hub.into_iter()
+        .flat_map(|(_, tier, label)| {
+            let tier = &model.group_chain[tier];
+            tier.group_effect_ids
+                .iter()
+                .map(move |id| format!("{}[{} = {label}]", id.0, tier.covariate.0))
+        })
+        .collect()
 }
 
 /// One block per top-level unit of `population_group_chain_laplace_nll_closure`:
@@ -196,21 +239,7 @@ pub fn group_chain_block_curvatures(
                     &closure.mode,
                     policy.generic_ode_solver,
                 )?;
-                let mut hub: Vec<(usize, usize, &String)> = unit
-                    .offsets
-                    .iter()
-                    .map(|((tier, label), offset)| (*offset, *tier, label))
-                    .collect();
-                hub.sort_unstable();
-                let mut labels = Vec::with_capacity(closure.mode.len());
-                for (_, tier, label) in hub {
-                    let tier = &model.group_chain[tier];
-                    labels.extend(
-                        tier.group_effect_ids
-                            .iter()
-                            .map(|id| format!("{}[{} = {label}]", id.0, tier.covariate.0)),
-                    );
-                }
+                let mut labels = hub_labels(model, unit);
                 for subject in &unit.subject_ids {
                     labels.extend(member_effect_labels(model, subject));
                 }

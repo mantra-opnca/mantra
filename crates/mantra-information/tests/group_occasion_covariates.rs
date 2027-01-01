@@ -15,6 +15,7 @@ use mantra_data::{
     compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
 };
 use mantra_engine::covariates::bind_series_backed_covariates;
+use mantra_engine::group_membership::UnitHub;
 use mantra_engine::group_occasion_execution::{
     group_occasion_full_joint_gradient_hessian, group_occasion_joint_mode_search, MemberSchedule,
 };
@@ -241,7 +242,8 @@ fn joint(
         .iter()
         .map(|subject| schedule_of(plan, subject))
         .collect();
-    group_occasion_full_joint_gradient_hessian(plan, members, &schedules, point, solver())
+    let hub = UnitHub::single_tier(plan, members.len());
+    group_occasion_full_joint_gradient_hessian(plan, &hub, members, &schedules, point, solver())
 }
 
 /// The group's joint objective, gradient and Hessian at `point = [kappa_g; latent_a; latent_b]`
@@ -386,9 +388,18 @@ fn check_mode_search(weight: WeightSource) {
         .iter()
         .map(|subject| schedule_of(&plan, subject))
         .collect();
-    let result =
-        group_occasion_joint_mode_search(&plan, &members, &schedules, 1e-10, 100, solver(), None)
-            .unwrap();
+    let hub = UnitHub::single_tier(&plan, members.len());
+    let result = group_occasion_joint_mode_search(
+        &plan,
+        &hub,
+        &members,
+        &schedules,
+        1e-10,
+        100,
+        solver(),
+        None,
+    )
+    .unwrap();
     assert!(result.converged, "{:?}", result.termination);
     let norm = truth_gradient_norm(&population, &plan, &result.mode);
     assert!(
@@ -400,6 +411,7 @@ fn check_mode_search(weight: WeightSource) {
         let flat = plan_of(&model_json(WeightSource::Constant(wrong)));
         let flat_mode = group_occasion_joint_mode_search(
             &flat,
+            &hub,
             &members,
             &schedules,
             1e-10,

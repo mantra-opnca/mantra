@@ -37,6 +37,325 @@
    "semantic_hash_moved": true
   }
  ],
+ "extensions": [
+  {
+   "document": "validation/model_text/extensions/friberg-myelosuppression.mantra",
+   "package": "examples/models/friberg-myelosuppression/model.json",
+   "lines": 61,
+   "core_lines": 66,
+   "checks": {
+    "the document builds to the package": true,
+    "its core rows build to the package": true
+   }
+  },
+  {
+   "document": "validation/model_text/extensions/hmm-fev1-pro-bivariate.mantra",
+   "package": "examples/models/hmm-fev1-pro-bivariate/model.json",
+   "lines": 76,
+   "core_lines": 80,
+   "checks": {
+    "the document builds to the package": true,
+    "its core rows build to the package": true
+   }
+  },
+  {
+   "document": "validation/model_text/extensions/irt-mixed-item-3pl.mantra",
+   "package": "examples/models/irt-mixed-item-3pl/model.json",
+   "lines": 37,
+   "core_lines": 99,
+   "checks": {
+    "the document builds to the package": true,
+    "its core rows build to the package": true
+   }
+  }
+ ],
+ "compositions": [
+  {
+   "composition": "examples/models/pkpd-composition/pkpd.composition.json",
+   "models": 2,
+   "lines": 8,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composition.json",
+   "models": 2,
+   "lines": 8,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/auc_driven.composition.json",
+   "models": 2,
+   "lines": 13,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/auc_window_driven.composition.json",
+   "models": 2,
+   "lines": 14,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/autoinduction.composition.json",
+   "models": 2,
+   "lines": 9,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/biomarker_duration_er.composition.json",
+   "models": 2,
+   "lines": 14,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/cavg_ss_driven.composition.json",
+   "models": 2,
+   "lines": 23,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/chain_four.composition.json",
+   "models": 4,
+   "lines": 14,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/chain_three.composition.json",
+   "models": 3,
+   "lines": 11,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/cmax_driven.composition.json",
+   "models": 2,
+   "lines": 14,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/disconnected_pk_biomarker.composition.json",
+   "models": 2,
+   "lines": 7,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/lagged_auc_driven.composition.json",
+   "models": 2,
+   "lines": 14,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/pkpd_biomarker.composition.json",
+   "models": 2,
+   "lines": 7,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/pkpd_effect_emax.composition.json",
+   "models": 2,
+   "lines": 8,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  },
+  {
+   "composition": "validation/model_composition/fixtures/pkpd_irm.composition.json",
+   "models": 2,
+   "lines": 8,
+   "checks": {
+    "the document makes the package `mantra compose` makes": true,
+    "and its record": true
+   }
+  }
+ ],
+ "study": {
+  "runs": [
+   {
+    "build": "base",
+    "settings": "default",
+    "flags": [
+     "--max-iterations",
+     "2",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "base",
+    "settings": "quick",
+    "flags": [
+     "--max-iterations",
+     "1",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "base",
+    "settings": "careful",
+    "flags": [
+     "--max-iterations",
+     "2",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty",
+     "--generic-ode-rtol",
+     "1e-9"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "covariates",
+    "settings": "default",
+    "flags": [
+     "--max-iterations",
+     "2",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "covariates",
+    "settings": "quick",
+    "flags": [
+     "--max-iterations",
+     "1",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "covariates",
+    "settings": "careful",
+    "flags": [
+     "--max-iterations",
+     "2",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty",
+     "--generic-ode-rtol",
+     "1e-9"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "occasions",
+    "settings": "default",
+    "flags": [
+     "--max-iterations",
+     "2",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "occasions",
+    "settings": "quick",
+    "flags": [
+     "--max-iterations",
+     "1",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   },
+   {
+    "build": "occasions",
+    "settings": "careful",
+    "flags": [
+     "--max-iterations",
+     "2",
+     "--allow-fewer-subjects-than-omega-coordinates",
+     "--no-uncertainty",
+     "--generic-ode-rtol",
+     "1e-9"
+    ],
+    "checks": {
+     "the fit of the build, by hand, is the same": true,
+     "the fit of the run's exported document is the same": true,
+     "the restored document is the one written": true
+    }
+   }
+  ],
+  "checks": {
+   "a set of settings changes no package": true,
+   "each build has its own package": true,
+   "each set has its own flags": true
+  }
+ },
  "cases": [
   {
    "group": "Basic pharmacokinetics",
@@ -81,7 +400,7 @@
    "package": "examples/models/one-compartment-oral/model.json",
    "text_lines": 38,
    "json_lines": 177,
-   "text_sha256": "b3d5db6b9683183df380d4aa2d90c35b44debbcb597c712f711825401115514c",
+   "text_sha256": "43388243f485324d2168d72a8ba52fcf558f57f6d03c5fd9a29ec9e3c63763a8",
    "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
    "canonical_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
    "differences": [],
@@ -214,7 +533,7 @@
    "package": "examples/models/zero-first-order-absorption/model.json",
    "text_lines": 40,
    "json_lines": 260,
-   "text_sha256": "fe3db5e9b891c12316076a025ec861ec3240b26ed6970065e84ee9e610fb69a4",
+   "text_sha256": "7efb96fdf4bca13b7d664e2fee330afcbf4b2fc214146c063cb136aa6fa8f4ff",
    "semantic_hash": "b9db359de46b0fa4e742d1a84b4e63f7d307cd0aae2d2d2b0e9218d2144274a5",
    "canonical_digest": "ca378b3de5af8c1d0fdfc82821a136ce22bcb79c80060da3e27d8f658b2a75bb",
    "differences": [],
@@ -499,7 +818,7 @@
    "package": "examples/models/viral-kinetics-target-cell-limited/model.json",
    "text_lines": 43,
    "json_lines": 367,
-   "text_sha256": "496472b9b08c44d9a3dd96d19807b4dd8a8996f64ea49039f8c86cdb4b3791bc",
+   "text_sha256": "f04e22ae78041d14083be50594229d9fe13e55e6a1e59f59f67bb331c1d533e3",
    "semantic_hash": "b3dcd76eedabd55c5905e8b10def527a26657da1a4c2cb740859f8c67a227ec4",
    "canonical_digest": "74f352975a492f2b2b1989feba9670ed519643adbbfd9b7789c8df72c1d3950b",
    "differences": [],
@@ -955,7 +1274,7 @@
    "package": "examples/models/model-events-rescue-dosing/model.json",
    "text_lines": 41,
    "json_lines": 242,
-   "text_sha256": "c2ead279d480062b1bab341c95b55a045d30fee0c4c26bb3920ba5afaf2e7858",
+   "text_sha256": "2556979b6ee3c79817e042b2639e131c66e4bd40d22ffc1a0fb62cfc60c2645f",
    "semantic_hash": "d8803ba286b112ded520f47b8d1c47a16843ffdfccc31e6801ca5196fabbe1db",
    "canonical_digest": "8eeea35367c5e00d49e615d15310611e4025ae02dfa9ddda2aed45b4ea5dcbea",
    "differences": [],
@@ -974,7 +1293,7 @@
    "package": "examples/models/pkpd-composition/model.json",
    "text_lines": 60,
    "json_lines": 482,
-   "text_sha256": "f00e28610efa6d84360a1333a7342f9155084b7caee71c4fa5dc2a0385ef55e6",
+   "text_sha256": "ce28011ab3b03b3a05c364d35af2f90dc959b1102826c089b5fa8f306ca5594b",
    "semantic_hash": "5b5b5c633009458e17b52c375d06dfc48b69e5f49cf3c8b02ca81d64ff6ab08d",
    "canonical_digest": "e312dbeea7da923d0860cb29a1b1e120663b6eaf892bedf4f7b1f796366a913c",
    "differences": [],
@@ -993,7 +1312,7 @@
    "package": "examples/models/pkpd-composition/pd.model.json",
    "text_lines": 36,
    "json_lines": 234,
-   "text_sha256": "2e74ca567f87378e618de22a194ed06e03b4dfbebe82d82ed3e380b365f83ef1",
+   "text_sha256": "6a5c2b325bd715dfe8acc1ebdc8bbae562ebf2c01b604f057052ad123019226c",
    "semantic_hash": "8c266726001d7a688e70e4550623b11f4cc3eee5bf1cbb22b73a1f554bcb7d0e",
    "canonical_digest": "3863e772c76d9fd31c41efcf3a98f12dff257107027a99a83973392371273d0f",
    "differences": [],
@@ -1012,7 +1331,7 @@
    "package": "examples/models/pkpd-composition/pk.model.json",
    "text_lines": 36,
    "json_lines": 166,
-   "text_sha256": "7b925e9d73ee31e71867a82562d37cad3029231cdd6dd91801e111e374d15b38",
+   "text_sha256": "1f3bc3c8a46c522e13bf5ffef1470b16df6d41f6fab5ae4fbfafaeff2aebc389",
    "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
    "canonical_digest": "ba6b15c1e3bddf1961db3a6854ef1fcdf69142533bcf947ef2b6da2f4e593c7e",
    "differences": [],
@@ -1031,7 +1350,7 @@
    "package": "examples/models/neural-covariate-effect/model.json",
    "text_lines": 68,
    "json_lines": 457,
-   "text_sha256": "12fb9e03ab5b913bebd4c6ba28e94f88cbbba680aed1741f20d90d286fdcd3a4",
+   "text_sha256": "7e133c9f3f344130f96eff4234652731958ccfd254f1d4e7f9f3660db949799f",
    "semantic_hash": "ff58cb25d2cafd1f9951f7db598a4109beabe5371e3975cc5ec1a5ab8439b60e",
    "canonical_digest": "90566d3ffb5f08eb56cdf018568a7f80b5c69d01834b64b0bf3119dbc9e80512",
    "differences": [],
@@ -1050,7 +1369,7 @@
    "package": "validation/run-bundle/golden_bundle/model/package.json",
    "text_lines": 41,
    "json_lines": 179,
-   "text_sha256": "e3770a747703f0dcf9a54b4df2480f1354044a96e2ad21cb493d2def7ccb8a7d",
+   "text_sha256": "5e2ae17d05580a382345b1bc81afcc803e6437482f83575d813d81e67c582d7c",
    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
    "canonical_digest": "24cb6ce0a236b3a57fd12ae645aec0e1c8656dab3a51a98520efe98e10cc9d4a",
    "differences": [],
@@ -1069,7 +1388,7 @@
    "package": "validation/run-bundle/golden_bundle_b/model/package.json",
    "text_lines": 41,
    "json_lines": 179,
-   "text_sha256": "e3770a747703f0dcf9a54b4df2480f1354044a96e2ad21cb493d2def7ccb8a7d",
+   "text_sha256": "5e2ae17d05580a382345b1bc81afcc803e6437482f83575d813d81e67c582d7c",
    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
    "canonical_digest": "24cb6ce0a236b3a57fd12ae645aec0e1c8656dab3a51a98520efe98e10cc9d4a",
    "differences": [],
@@ -1088,7 +1407,7 @@
    "package": "validation/run-bundle/golden_bundle_c/model/package.json",
    "text_lines": 41,
    "json_lines": 179,
-   "text_sha256": "c9b4edc78e19bad80399f659f9e5f8b6c748f45e5e5c724e1594e36e44d9cab4",
+   "text_sha256": "3f027f1aa846805700ff1a6252a051f72350653d268aa53c44bca8419de3cc51",
    "semantic_hash": "a8a98fc26dd75230757c06c85771e1fece269bbd5db185cda3f186ec44b27483",
    "canonical_digest": "9dbb4ff989d2c43568854041a36c38e2fdadfd918d91d3f8c7ccb4a13896e4be",
    "differences": [],

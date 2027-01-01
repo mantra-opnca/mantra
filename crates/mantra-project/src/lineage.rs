@@ -33,6 +33,9 @@ pub struct RevisionNode {
     pub note: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub names: Vec<String>,
+    /// The build of a document that gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub built: Option<crate::built::BuildOrigin>,
 }
 
 /// One derivation edge: `revision` came from `source` by `relation`. `source` is a revision,
@@ -162,6 +165,7 @@ pub fn lineage(store: &Store, revision_id: &str) -> Result<Lineage> {
         derivation: revision.derivation.kind().to_string(),
         capture: revision.capture,
         note: revision.note.clone(),
+        built: revision.built.clone(),
         names: names
             .get(&revision.revision_id)
             .cloned()

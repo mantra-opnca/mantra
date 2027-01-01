@@ -159,19 +159,8 @@ impl<'a> OccasionMetricField<'a> {
         // Pi's in the chart (`crate::read_coordinates`), its information blocks and crosses are
         // `occasion_expected_information_blocks_cached`'s own, and its natural rows the shared
         // tier listing's (`covariance_tiers`).
-        if !model.omega_replicas.is_empty() {
-            // Issues #98/#186: covariance replication is landed for the eta-only
-            // `PopulationMetricField`/`ParameterUncertaintyReport` path, but this occasion-aware
-            // sibling's coordinate/Jacobian bookkeeping below still assumes every Omega entry has
-            // its own free coordinate — combining a subject-level `same` declaration with an
-            // occasion-level block is unsupported until that is wired.
-            return Err(MantraError::Unsupported(
-                "covariance replication ('same', issues #98/#186) on the subject-level Omega \
-                 block has no uncertainty report beside an occasion-level random-effect block: its rows \
-                 map one coordinate to each Omega entry, and a replica shares its source's"
-                    .into(),
-            ));
-        }
+        // A `same` replica of the subject block (issues #98/#186) owns no coordinate: the shared
+        // rows list its cells as tied and carry its source's derivatives (`place_omega`).
         if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
             return Err(MantraError::Validation(
                 "metric finite-difference step must be finite and positive".into(),

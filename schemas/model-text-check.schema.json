@@ -1,0 +1,336 @@
+{
+  "$defs": {
+    "CallReport": {
+      "description": "A call as it was expanded, for a report.",
+      "properties": {
+        "arguments": {
+          "description": "What the module read, defaults included."
+        },
+        "declaration": {
+          "type": "string"
+        },
+        "extension": {
+          "type": "string"
+        },
+        "line": {
+          "description": "The line of its heading.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "The core lines it stands for.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "extension",
+        "version",
+        "declaration",
+        "line",
+        "arguments",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "CheckStatus": {
+      "oneOf": [
+        {
+          "const": "compiles",
+          "description": "The compiler takes the model.",
+          "type": "string"
+        },
+        {
+          "const": "builds_have_errors",
+          "description": "The compiler takes the model, and a build, request or recipe beside it has an error. The\nother builds stand.",
+          "type": "string"
+        },
+        {
+          "const": "builds_only",
+          "description": "The document says no model of its own, and nothing is wrong with its builds.",
+          "type": "string"
+        },
+        {
+          "const": "has_errors",
+          "description": "The document is no model until its errors are repaired.",
+          "type": "string"
+        }
+      ]
+    },
+    "Finding": {
+      "description": "A [`Diagnostic`] with its lines and columns.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/Place"
+        },
+        "related": {
+          "items": {
+            "$ref": "#/$defs/PlacedRelated"
+          },
+          "type": "array"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "suggestions": {
+          "items": {
+            "$ref": "#/$defs/Suggestion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "place",
+        "message",
+        "related",
+        "suggestions"
+      ],
+      "type": "object"
+    },
+    "Listed": {
+      "description": "One line of `mantra dsl builds`.",
+      "properties": {
+        "accessories": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "broken": {
+          "description": "Whether the document has an error that stops it.",
+          "type": "boolean"
+        },
+        "build": {
+          "type": "string"
+        },
+        "default": {
+          "description": "Whether it is built where no build is named.",
+          "type": "boolean"
+        },
+        "inputs": {
+          "description": "What a recipe reads beside the document.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "model": {
+          "type": "string"
+        },
+        "settings": {
+          "description": "The set of fit settings it takes where the caller names none, where the document has any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "build",
+        "default",
+        "model",
+        "accessories",
+        "inputs",
+        "broken"
+      ],
+      "type": "object"
+    },
+    "Place": {
+      "description": "A range of the source in bytes and in lines and columns, both from 1, the end past the last\ncharacter.",
+      "properties": {
+        "bytes": {
+          "$ref": "#/$defs/Range"
+        },
+        "end": {
+          "$ref": "#/$defs/Position"
+        },
+        "start": {
+          "$ref": "#/$defs/Position"
+        }
+      },
+      "required": [
+        "bytes",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "PlacedRelated": {
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/Place"
+        }
+      },
+      "required": [
+        "place",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Position": {
+      "description": "A line and a column, both from 1, the column in characters.",
+      "properties": {
+        "column": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "line": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "line",
+        "column"
+      ],
+      "type": "object"
+    },
+    "Range": {
+      "description": "A half-open range of byte offsets into the source.",
+      "properties": {
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The document is no model until this is repaired.",
+          "type": "string"
+        },
+        {
+          "const": "warning",
+          "description": "The document is a model, and this is probably not what was meant.",
+          "type": "string"
+        },
+        {
+          "const": "note",
+          "description": "Something to know: a unit nothing could verify, a value a shorthand resolved to.",
+          "type": "string"
+        }
+      ]
+    },
+    "Suggestion": {
+      "description": "A replacement that would repair the finding. The choice is the author's.",
+      "properties": {
+        "range": {
+          "$ref": "#/$defs/Range"
+        },
+        "replacement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "range",
+        "replacement"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-text-check/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "builds": {
+      "description": "Every build of the document, the model as written first.",
+      "items": {
+        "$ref": "#/$defs/Listed"
+      },
+      "type": "array"
+    },
+    "calls": {
+      "description": "Each call of an extension, with what it was given and the core rows it stands for.",
+      "items": {
+        "$ref": "#/$defs/CallReport"
+      },
+      "type": "array"
+    },
+    "canonical_digest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "type": "array"
+    },
+    "language_version": {
+      "type": "string"
+    },
+    "notices": {
+      "description": "The compiler's notices, such as the solver a component got.",
+      "items": true,
+      "type": "array"
+    },
+    "revision": {
+      "description": "Which text of the source this is about, [`Analysis::version`].",
+      "format": "int64",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.model-text-check/v1alpha1"
+    },
+    "semantic_hash": {
+      "description": "`null` where the document has no model or the model has an error.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "description": "The name of the source, as the caller gave it.",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/CheckStatus"
+    }
+  },
+  "required": [
+    "schema_version",
+    "language_version",
+    "source",
+    "revision",
+    "status",
+    "notices",
+    "builds",
+    "calls",
+    "diagnostics"
+  ],
+  "title": "MANTRA model text check report",
+  "type": "object"
+}

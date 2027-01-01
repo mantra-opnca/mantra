@@ -7,6 +7,8 @@
 //!
 //! - [`analyze`] is the one entry point over a text that may be unfinished: tree, declarations,
 //!   diagnostics with ranges and, where the text is complete, the compiled result.
+//! - [`analyze_in`] is the same with a [`Host`] that reads files, which a `Composition` needs: its
+//!   models are other files, and what is checked is the one model they make.
 //! - [`Analysis::build`] makes one of the document's builds: the model with the requests and
 //!   recipes a `Build` names, or as written. A [`Host`] runs what this crate does not own.
 //! - [`CheckReport`] is what an analysis says, for a person and as JSON.
@@ -46,27 +48,49 @@ mod analysis;
 mod assemble;
 mod builds;
 mod check;
+mod composition;
 mod diagnostic;
 mod export;
+mod extension;
 mod format;
 mod forms;
 mod kinds;
 mod reference;
 mod rows;
+mod settings;
 mod spellings;
 pub mod syntax;
 pub mod vocabulary;
 
-pub use analysis::{analyze, Analysis, Compiled};
+pub use analysis::{analyze, analyze_in, Analysis, Compiled};
 pub use assemble::Declared;
 pub use builds::{
-    BuildRefusal, Built, ChosenBy, Construction, Created, Expansion, Host, Listed, Report, BASE,
+    BuildRefusal, BuildRequest, Built, ChosenBy, Construction, Created, EventsFrom, Expansion,
+    Host, Listed, Report, SetChosenBy, Settings, Step, BASE,
 };
 pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
+pub use composition::{Child, Composed, ComposedChild};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
-pub use export::{export, export_in, ExportError};
-pub use format::{format, Formatted};
-pub use reference::reference;
+pub use export::{
+    difference, export, export_analysis, export_composition, export_in, ExportError, FitInputs,
+};
+pub use extension::{
+    CallReport, Extension, Field, FieldKind, Origin, Registration, Table, Written, WrittenKind,
+};
+pub use format::{format, format_in, Formatted};
+pub use reference::{extension_reference, reference};
+
+/// The words of every heading, as the formatter writes them.
+pub fn headings() -> Vec<&'static str> {
+    vocabulary::Heading::all()
+        .into_iter()
+        .map(vocabulary::Heading::words)
+        .collect()
+}
+
+pub use settings::{
+    Effective, Override, Part, Setting, Source, Takes, DEFAULT_SET, NOT_SETTINGS, SETTINGS,
+};
 
 /// The version of the language this crate reads and writes. A document may state it
 /// (`Language = 1`, under its `Model` heading); one that does not is read as this version.

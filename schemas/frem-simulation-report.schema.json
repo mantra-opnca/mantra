@@ -94,6 +94,37 @@
       ],
       "type": "object"
     },
+    "FremSimulation": {
+      "additionalProperties": false,
+      "description": "What a simulation of a FREM model drew beside its records (issue #512), and the experiment it\nran.",
+      "properties": {
+        "cells": {
+          "description": "Each simulated subject's cell of the categorical covariates (issue #302).",
+          "items": {
+            "$ref": "#/$defs/SimulatedFremCell"
+          },
+          "type": "array"
+        },
+        "covariates": {
+          "description": "The covariates the joint experiment drew, by replicate and subject.",
+          "items": {
+            "$ref": "#/$defs/SimulatedFremCovariate"
+          },
+          "type": "array"
+        },
+        "experiment": {
+          "$ref": "#/$defs/FremSimulationExperiment"
+        },
+        "experiment_description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "experiment",
+        "experiment_description"
+      ],
+      "type": "object"
+    },
     "FremSimulationExperiment": {
       "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
       "oneOf": [
@@ -259,7 +290,7 @@
         },
         {
           "const": "beyond_horizon",
-          "description": "After the subject's last record: traced, applied to nothing.",
+          "description": "After the subject's last record, and the last time an analysis reads: traced, applied to\nnothing.",
           "type": "string"
         },
         {
@@ -902,6 +933,17 @@
             "$ref": "#/$defs/SimulationFailure"
           },
           "type": "array"
+        },
+        "frem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremSimulation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a simulation of a FREM model drew beside the records, and the experiment it ran\n(issue #512)."
         },
         "model_events": {
           "description": "What each subject's model event rules generated and decided in each replicate of a\nsingle-level stochastic simulation (issues #326, #399), by replicate and subject.",

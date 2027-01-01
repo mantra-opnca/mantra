@@ -10,10 +10,11 @@
 use std::path::{Path, PathBuf};
 
 use mantra_authoring::{apply_operations, Gate, TransformOperation};
+use mantra_model::composition::document::ModelComposition;
 use mantra_model::held::HeldParameterRequest;
 use mantra_model::{load_model_package, ModelPackage};
 use mantra_model_text::{
-    analyze, export, format, reference, Construction, Expansion, Host, Severity,
+    analyze, export, export_composition, format, reference, Construction, Expansion, Host, Severity,
 };
 
 fn root() -> PathBuf {
@@ -103,6 +104,29 @@ fn a_quoted_section_is_in_the_model_it_is_quoted_from() {
 }
 
 #[test]
+fn a_composition_of_the_guide_says_the_one_it_is_quoted_from() {
+    let mut quoted = 0;
+    for (mark, text) in blocks() {
+        let Some(path) = mark.as_deref().and_then(|m| m.strip_prefix("composes ")) else {
+            continue;
+        };
+        let composition: ModelComposition = serde_json::from_str(&read(path)).unwrap();
+        let children = composition.children.iter();
+        let sources = children
+            .map(|c| (c.namespace.clone(), format!("{}.mantra", c.namespace)))
+            .collect();
+        let theirs = export_composition(&composition, &sources).unwrap();
+        let theirs: Vec<&str> = theirs
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("Hash "))
+            .collect();
+        assert_eq!(text.lines().collect::<Vec<_>>(), theirs);
+        quoted += 1;
+    }
+    assert_eq!(quoted, 1);
+}
+
+#[test]
 fn the_operations_of_the_guide_make_the_sections_under_them() {
     let guide = read("docs/model-text.md");
     let (_, after) = guide.split_once("<!-- operations on ").unwrap();
@@ -131,9 +155,9 @@ impl Host for Checks {
         &self,
         _: &ModelPackage,
         _: Option<&HeldParameterRequest>,
-        factors: &[serde_json::Value],
+        document: &serde_json::Value,
     ) -> Result<serde_json::Value, String> {
-        Ok(factors.into())
+        Ok(document.clone())
     }
     fn expand(&self, _: &str) -> Result<Expansion, String> {
         unreachable!("the guide's builds are made without one")
@@ -145,6 +169,7 @@ impl Host for Checks {
         &self,
         _: &ModelPackage,
         _: &serde_json::Value,
+        _: Option<&str>,
     ) -> Result<Construction, String> {
         unreachable!("there are no events")
     }
@@ -167,11 +192,13 @@ fn the_builds_of_the_guide_are_made_with_the_model_above_them() {
             match analysis.build(Some(&build.build), &Checks) {
                 Ok(_) => made += 1,
                 Err(_) if build.inputs == ["events"] => waiting += 1,
+                // A module is the program's to run.
+                Err(_) if build.inputs[0].starts_with("package macro") => waiting += 1,
                 Err(refusal) => panic!("{refusal:#?}"),
             }
         }
     }
-    assert_eq!((made, waiting), (6, 1));
+    assert_eq!((made, waiting), (13, 2));
 }
 
 #[test]
@@ -217,6 +244,7 @@ fn every_block_of_the_guide_is_checked() {
         let known = [
             "from ",
             "with ",
+            "composes ",
             "replace: ",
             "of the next document: ",
             "after those operations",
@@ -228,9 +256,9 @@ fn every_block_of_the_guide_is_checked() {
 
 #[test]
 fn the_reference_page_is_what_the_table_gives() {
-    assert_eq!(
-        read("docs/model-text-reference.md"),
-        reference(),
+    // What follows is of the extensions, which are the program's to read.
+    assert!(
+        read("docs/model-text-reference.md").starts_with(&reference()),
         "write it again: mantra dsl reference > docs/model-text-reference.md"
     );
 }

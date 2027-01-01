@@ -319,6 +319,13 @@ const FEATURES: &[Feature] = &[
         "fixtures/one_compartment_iv_bolus_group_iov.events.json",
         Check::Continuous,
     ),
+    edited(
+        "group effects at two tiers beside occasion effects",
+        "validation/r_cli_parity/fixtures/group_chain.model.json",
+        "validation/r_cli_parity/fixtures/group_chain.events.json",
+        Check::Continuous,
+        with_occasions,
+    ),
     feature(
         "model-triggered events",
         RESCUE,

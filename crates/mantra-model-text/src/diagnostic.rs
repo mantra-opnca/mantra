@@ -1,9 +1,10 @@
 //! Findings with the place in the source they are about.
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 /// A half-open range of byte offsets into the source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 pub struct Range {
     pub start: usize,
     pub end: usize,
@@ -20,7 +21,7 @@ impl Range {
 }
 
 /// A line and a column, both from 1, the column in characters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Position {
     pub line: usize,
     pub column: usize,
@@ -37,7 +38,7 @@ impl Position {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
     /// The document is no model until this is repaired.
@@ -56,7 +57,7 @@ pub struct Related {
 }
 
 /// A replacement that would repair the finding. The choice is the author's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Suggestion {
     pub range: Range,
     pub replacement: String,
@@ -79,7 +80,9 @@ pub struct Diagnostic {
 /// reads a declaration of that class.
 pub const CODES: &[(&str, &str)] = &[
     ("ambiguous_name", "An expression reads a bare name that two classes share. Say which: `fixed(CL)`, `individual(CL)`."),
+    ("child", "A model a composition names cannot be read, or has an error of its own. The message gives the first."),
     ("compiler", "The compiler refuses the model. The message is its own."),
+    ("composition", "The models cannot be put together as the rows say. The message is that of what puts them together."),
     ("covariance", "A covariance row is not between two effects, or `Other covariances` is not 0."),
     ("covariance_not_stated", "A covariance that will be estimated has no starting value."),
     ("covariate", "A row under `Covariates` is not `NAME imputation = RULE`."),
@@ -88,6 +91,8 @@ pub const CODES: &[(&str, &str)] = &[
     ("duplicate_field", "Two rows say the same thing."),
     ("duplicate_model", "There are two `Model` headings."),
     ("duplicate_section", "A section a model has once is given twice."),
+    ("draft", "The model alone does not compile, and a build of the document expands it before anything else. That build can be made; the model as written cannot."),
+    ("extension", "A module that adds to the language cannot be used or read, or what it wrote is not what it registered. The message names the module."),
     ("factor", "A `factor` row has the wrong number of values for its place in the lower triangle."),
     ("generated", "A build whose recipe holds what it adds has holds of its own and does not say that it has both, or says so and no recipe holds anything."),
     ("grammar", "The rows can be read, but the declaration they make is not one the grammar takes."),
@@ -103,6 +108,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("input", "An input is not `covariate(NAME) [unit]`."),
     ("language_version", "The document states a version of the language this MANTRA does not read."),
     ("metadata", "A value under `Package metadata` is not JSON, or gives a name twice."),
+    ("misplaced_section", "A section of a model stands in a composition, or one of a composition in a model."),
     ("missing_derivative", "A state has no equation."),
     ("missing_domain", "A parameter does not say which values it may take."),
     ("missing_field", "A section lacks something it needs. The message names the row that gives it."),
@@ -116,14 +122,19 @@ pub const CODES: &[(&str, &str)] = &[
     ("not_run", "Note: a build has a recipe, which a check does not run."),
     ("not_a_number", "A number was expected."),
     ("not_a_row", "A line is neither a heading nor a row, or is a row its section does not read."),
+    ("port", "A connection, an exposure or a shared parameter names what its child does not have. The message lists what it has."),
     ("prior", "A prior cannot be used on the built model. The message is the prior's own check."),
     ("recipe", "A recipe could not be carried out. The message is that of what runs it."),
-    ("reserved_name", "A section is named `base` or `none`, which a `Build` row reads as something else."),
+    ("reserved_name", "A section is named `base` or `none`, or a set of settings `default`, which a selection reads as something else."),
     ("resolved_value", "Note: the package stores a value in another form than it was given, such as an SD as a variance."),
+    ("setting", "A fit setting has a value it does not take. The message says which it does."),
+    ("settings", "Two fit settings that hold cannot stand together, or one needs another. Both are named with where they came from."),
+    ("stale_child", "A child is not the model its `Hash` row pins. The message gives the hash it has now."),
     ("structural_zero", "A covariance is given between two groups the structure keeps apart."),
     ("structure", "A `Structure` is neither `dense` nor `blocks (A, B), (C)`."),
     ("structure_not_stated", "A block of two or more effects does not say how they vary together."),
     ("unclosed_bracket", "A bracket is open at the end of a row."),
+    ("table", "A table's first line names a column it does not have, or a line has more or fewer cells than that."),
     ("undeclared_name", "Nothing declares the name. It is never taken for a covariate."),
     ("unfinished_row", "A row ends with an operator, a comma or `=`."),
     ("unknown_build", "`Default build` or `Model` names nothing in the document."),
@@ -131,6 +142,8 @@ pub const CODES: &[(&str, &str)] = &[
     ("unknown_field", "The section has no such row. The message lists those it has."),
     ("unknown_heading", "A line looks like a heading and is none."),
     ("unknown_section", "A `Build` row names a section the document does not have."),
+    ("unknown_setting", "A row under `Fit settings` is no setting. The message says where it belongs instead, where it has a place."),
+    ("unknown_settings", "`Default settings`, a `Build` or the caller names a set of settings the document does not have."),
     ("unknown_word", "A value is not one of the words the row takes."),
     ("unreadable", "A value or an expression cannot be read. The message says where it stopped."),
     ("unselected", "Warning: no build selects a named request or recipe."),

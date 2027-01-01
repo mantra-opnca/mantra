@@ -2113,12 +2113,9 @@ fn evaluate_subject(
             .or(group_only.as_ref());
         // An `iov_lumped` eta acts only in its own occasion group: the row sees every other
         // group's eta as zero, exactly as execution does.
-        let lumped_masked_indices = match (&lumped_schedule, identity.occasion_group) {
-            (Some(_), Some(group)) => {
-                crate::iov_lumped::masked_eta_indices_for_group(&plan.iov_lumped, group)
-            }
-            _ => Vec::new(),
-        };
+        let lumped_masked_indices = identity.occasion_group.map_or_else(Vec::new, |group| {
+            crate::iov_lumped::masked_eta_indices_for_group(&plan.iov_lumped, group)
+        });
         let row_eta: Vec<f64> = {
             let mut row_eta = eta.clone();
             for &index in &lumped_masked_indices {

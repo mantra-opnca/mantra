@@ -11,6 +11,7 @@
 //! - [`fields`]: rows read through the spelling table or the grammar's schema, which the others
 //!   share, and every rare section, which needs nothing else;
 //! - [`metadata`]: what the package carries beside the model;
+//! - [`composition`]: a document that puts models of other files together;
 //! - [`accessories`]: the requests, recipes and builds of the document, which are in no package.
 //!
 //! [`typed`] then holds each declaration to its grammar type. A declaration that cannot be read is
@@ -20,6 +21,7 @@
 
 mod accessories;
 mod components;
+mod composition;
 mod endpoints;
 mod fields;
 mod metadata;
@@ -39,8 +41,9 @@ use crate::rows::{self, Names};
 use crate::syntax::{trim, unit_end, Document, HeadingLine, Row};
 use crate::vocabulary::{nearest, normal, quoted, Accessory, Heading};
 
-pub(crate) use accessories::{Accessories, Beside, Content, Hold, Selection};
-pub(crate) use metadata::json_text;
+pub(crate) use accessories::{Accessories, Beside, Content, Hold, Selection, FACTOR_BEGINS};
+pub(crate) use composition::{Draft, CUMULATIVE, EXPOSURE};
+pub(crate) use metadata::{json_of, json_text};
 use names::closed_form_states;
 pub(crate) use names::names_of;
 
@@ -48,7 +51,7 @@ pub(crate) use names::names_of;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
     /// `parameter`, `random_effect`, `individual`, `covariate`, `state`, `block`, `component`,
-    /// `output`, `input`, `endpoint`, `model`, or the section key of any other declaration.
+    /// `output`, `input`, `endpoint`, `model`, `child`, `exposure`, or the section key of any other declaration.
     pub class: &'static str,
     pub id: String,
     pub range: Range,
@@ -68,7 +71,7 @@ pub(crate) struct Place {
 pub(crate) struct Assembly {
     /// The package as JSON, placeholders included.
     pub document: Value,
-    /// Whether `Requires` was given.
+    /// Whether `Capabilities` was given.
     pub requires: bool,
     pub places: Vec<Place>,
     pub declared: Vec<Declared>,
@@ -78,6 +81,8 @@ pub(crate) struct Assembly {
     /// Whether the document says no model of its own and expands one another file pins.
     pub rootless: bool,
     pub accessories: Accessories,
+    /// What a composition says, which has no package before its children are read.
+    pub composition: Option<Draft>,
 }
 
 /// A heading with the rows under it.
@@ -136,6 +141,9 @@ pub(crate) fn assemble(document: &Document) -> Assembly {
         seen: BTreeMap::new(),
     };
     let sections = a.sections(document);
+    if composition::is_composition(&sections) {
+        return a.composed(&sections);
+    }
     a.package(&sections)
 }
 
@@ -395,6 +403,13 @@ impl<'d> Assembler<'d> {
                 Heading::PackageMetadata => a.metadata(section, &mut extensions),
                 Heading::Declaration(d) => a.declaration(section, d, model),
                 Heading::Accessory(_) | Heading::Build => {}
+                Heading::Composition => {}
+                Heading::Exposure => a.error(
+                    "misplaced_section",
+                    section.line.range,
+                    "an `Exposure` stands in a `Composition`; a model reads a metric of its own \
+                     output through `Processed value NAME`",
+                ),
             }
         });
         self.typed(&model);
@@ -414,6 +429,7 @@ impl<'d> Assembler<'d> {
             root,
             rootless: is_rootless(sections),
             accessories,
+            composition: None,
         }
     }
 
@@ -466,7 +482,7 @@ impl<'d> Assembler<'d> {
         (root, self.model_rows(first))
     }
 
-    /// `Language` and `Requires`; the capabilities where the latter is given.
+    /// `Language` and `Capabilities`; the capabilities where the latter is given.
     pub(super) fn model_rows(&mut self, section: &Section<'d>) -> Option<Vec<String>> {
         let mut requires = None;
         for row in &section.rows {
@@ -484,12 +500,22 @@ impl<'d> Assembler<'d> {
                         );
                     }
                 }
-                "requires" if value.text(self.clean) == "nothing" => requires = Some(Vec::new()),
-                "requires" => {
-                    let names = self.names(value);
-                    requires = Some(names.into_iter().map(|(name, _)| name).collect());
+                // `Requires` is the older spelling.
+                "capabilities" | "requires" => {
+                    let names: Vec<String> = if value.text(self.clean) == "nothing" {
+                        Vec::new()
+                    } else {
+                        let names = self.names(value);
+                        names.into_iter().map(|(name, _)| name).collect()
+                    };
+                    if requires.as_ref().is_some_and(|before| *before != names) {
+                        let message = "`Capabilities` and its older spelling `Requires` say \
+                                       different things; keep one";
+                        self.error("duplicate_field", row.range, message);
+                    }
+                    requires = Some(names);
                 }
-                _ => self.unknown_row(row.key, &["Language", "Requires"]),
+                _ => self.unknown_row(row.key, &["Language", "Capabilities"]),
             }
         }
         requires
@@ -539,6 +565,8 @@ pub(crate) fn class_words(class: &str) -> &str {
         "input" => "an input",
         "endpoint" => "a measurement",
         "model" => "the model",
+        "child" => "a model of this composition",
+        "exposure" => "an exposure",
         _ => "a declaration of this kind",
     }
 }

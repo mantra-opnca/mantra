@@ -29,7 +29,7 @@ translation, in-process execution, input documents passed as R objects, and bund
 - every subcommand but `schema`, which writes the repository's JSON schemas, the interactive
   `ui`, and the `project` commands that write a store (issue #288: `init`, `add-model`,
   `add-data`, `new-step`, `submit`, `record-attempt`, `materialize`; issue #274's worked example:
-  `transform`, `compose`, `transfer`), each of which records an occurrence id and a time, so two
+  `transform`, `compose`, `transfer`; issue #503: `add-build`), each of which records an occurrence id and a time, so two
   calls never write the same bytes; their R and CLI agreement is the round trip in the package's
   `test-project.R`, a CLI-built project reopened in R and the reverse. The `project` commands that
   only read a store (`ls`, `show`, `verify`, `runs`, `lineage`, `stale`, and `extract`, which

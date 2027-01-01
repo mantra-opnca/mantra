@@ -303,6 +303,19 @@ fn bundles_of_one_model_file_are_runs_of_one_revision() {
     assert_eq!(store.list_ids(layout::REVISIONS_DIR).unwrap().len(), 2);
     assert_ne!(golden.run.bundle_id, b.run.bundle_id);
     assert_eq!(golden.run.model, b.run.model);
+    // Their events too: one data artifact and view for each document, not one for each ingestion.
+    let events: std::collections::BTreeSet<&str> = [&golden, &b, &other]
+        .map(|one| one.run.events.digest.hex.as_str())
+        .into();
+    assert!(events.len() < 3, "two of the bundles share their events");
+    assert_eq!(
+        store.list_ids(layout::DATA_DIR).unwrap().len(),
+        events.len()
+    );
+    assert_eq!(
+        store.list_ids(layout::VIEWS_DIR).unwrap().len(),
+        events.len()
+    );
 
     // A revision recorded before them is the one used, whatever it was derived by; one recorded
     // by another command afterwards stays its own.

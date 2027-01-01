@@ -76,7 +76,7 @@ impl Default for IterativeTwoStagePolicy {
 }
 
 impl IterativeTwoStagePolicy {
-    pub(crate) fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         if self.conditional_maximization_steps == 0 {
             return Err(MantraError::Validation(
                 "iterative_two_stage.conditional_maximization_steps must be at least one".into(),

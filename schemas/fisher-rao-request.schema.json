@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "FisherRaoStepControl": {
+      "description": "How the first-order fitter globalizes its natural-gradient direction. The trust region is the\nrecovery step; the other two are experimental comparators of issue #305's ablation and never\nreplace it silently.",
+      "oneOf": [
+        {
+          "const": "trust_region",
+          "description": "The natural-gradient step scaled into a trust region of the metric's own norm.",
+          "type": "string"
+        },
+        {
+          "const": "line_search",
+          "description": "The natural-gradient direction under the shared Armijo backtracking rules\n(`StoppingPolicy::armijo_*`, the descent optimizers' defaults).",
+          "type": "string"
+        },
+        {
+          "const": "chart_quasi_newton",
+          "description": "A BFGS direction in the chart's raw coordinates under the same backtracking rules: no\nFisher scaling at all (the metric is still factored and reported).",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.fisher-rao-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The declared rules of the first-order recovery step. Every number is stated here and in the\nresult; none is a universal cutoff. The `provisional_v0` preset is the historical trust-region\nrule of the marginal fitters (shrink by a quarter under a ratio of a quarter, double over three\nquarters at the boundary), not yet calibrated for this objective: issue #305's pilot calibrates\nit and its preregistration freezes it.",
+  "properties": {
+    "acceptance_ratio": {
+      "description": "A trial is accepted when its ratio of actual to predicted reduction exceeds this.",
+      "format": "double",
+      "type": "number"
+    },
+    "calibrated": {
+      "description": "Whether these rules were calibrated for this objective. `provisional_v0` was not.",
+      "type": "boolean"
+    },
+    "grow_above": {
+      "description": "Over this ratio, with the step at the boundary, the radius is multiplied by `grow_factor`.",
+      "format": "double",
+      "type": "number"
+    },
+    "grow_factor": {
+      "format": "double",
+      "type": "number"
+    },
+    "initial_radius": {
+      "description": "The first radius, in the metric's own norm `|s|_G` (an information distance).",
+      "format": "double",
+      "type": "number"
+    },
+    "max_evaluations": {
+      "description": "Evaluations of the objective (start and trials) before the episode stops.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "preset": {
+      "description": "The name of the rules, `provisional_v0` unless declared otherwise.",
+      "type": "string"
+    },
+    "radius_max": {
+      "format": "double",
+      "type": "number"
+    },
+    "radius_min": {
+      "format": "double",
+      "type": "number"
+    },
+    "shrink_below": {
+      "description": "Under this ratio (or on a refused trial) the radius is multiplied by `shrink_factor`.",
+      "format": "double",
+      "type": "number"
+    },
+    "shrink_factor": {
+      "format": "double",
+      "type": "number"
+    },
+    "step_control": {
+      "$ref": "#/$defs/FisherRaoStepControl",
+      "default": "trust_region"
+    }
+  },
+  "required": [
+    "preset",
+    "calibrated",
+    "initial_radius",
+    "acceptance_ratio",
+    "shrink_below",
+    "shrink_factor",
+    "grow_above",
+    "grow_factor",
+    "radius_min",
+    "radius_max",
+    "max_evaluations"
+  ],
+  "title": "MANTRA Fisher-Rao trust-region request",
+  "type": "object"
+}

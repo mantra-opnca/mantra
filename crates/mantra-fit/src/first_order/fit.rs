@@ -63,11 +63,11 @@ impl FirstOrderChartMap {
         layout: &FirstOrderParameterLayout,
     ) -> Result<Self> {
         let template = read_coordinates(plan)?;
-        for (kind, name) in [
-            (ParameterBlockKind::GroupSigma { tier: 0 }, "Sigma_group"),
-            (ParameterBlockKind::MixtureWeights, "mixture weight"),
+        for (present, name) in [
+            (template.has_sigma_group(), "Sigma_group"),
+            (!template.weights().is_empty(), "mixture weight"),
         ] {
-            if !template.block(kind).is_empty() {
+            if present {
                 return Err(MantraError::Unsupported(format!(
                     "{ENTRY_POINT}: the first-order objective has no {name} coordinates, and this \
                      plan has some (issue #305)"

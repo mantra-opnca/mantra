@@ -8,8 +8,8 @@ use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
 use mantra_model::{load_model_package, ModelPackage};
 use mantra_model_text::{
-    analyze, export, format, BuildRefusal, Built, CheckReport, CheckStatus, ChosenBy, Construction,
-    Diagnostic, Expansion, Host, Severity,
+    analyze, export, format, BuildRefusal, BuildRequest, Built, CheckReport, CheckStatus, ChosenBy,
+    Construction, Diagnostic, EventsFrom, Expansion, Host, Override, SetChosenBy, Severity, Source,
 };
 use mantra_types::SemanticId;
 use serde_json::{json, Value};
@@ -41,12 +41,13 @@ impl Host for Stub {
         &self,
         _: &ModelPackage,
         _: Option<&HeldParameterRequest>,
-        factors: &[Value],
+        document: &Value,
     ) -> Result<Value, String> {
         self.asked.borrow_mut().push("prior".into());
-        match factors.iter().find(|f| f["family"]["mean"] == 666) {
+        let mut factors = document["factors"].as_array().into_iter().flatten();
+        match factors.find(|f| f["family"]["mean"] == 666) {
             Some(_) => Err("no such mean".into()),
-            None => Ok(json!({"factors": factors})),
+            None => Ok(document.clone()),
         }
     }
 
@@ -70,8 +71,12 @@ impl Host for Stub {
         &self,
         package: &ModelPackage,
         request: &Value,
+        events: Option<&str>,
     ) -> Result<Construction, String> {
-        self.asked.borrow_mut().push("frem".into());
+        self.asked.borrow_mut().push(match events {
+            Some(path) => format!("frem {path}"),
+            None => "frem".into(),
+        });
         self.frem_requests.borrow_mut().push(request.clone());
         let mut package = package.clone();
         package.scientific_model.parameters[0].value = 4.5;
@@ -451,6 +456,75 @@ fn each_law_of_a_prior_gives_its_factor() {
             "Effects = ETA_CL\nMeasure = natural\nDistribution = flat".into(),
             json!({"kind": "flat", "effects": ["ETA_CL"], "measure": "natural"}),
         ),
+        (
+            "Concentration = fast 2, slow 3.5\nDistribution = Dirichlet".into(),
+            json!({"kind": "dirichlet", "concentration": {"fast": 2, "slow": 3.5}}),
+        ),
+        (
+            "Parameters = T1, T2\nDistribution = ordered normal\nMean = -1, 1\nSD = 2, 3".into(),
+            json!({"kind": "ordered_normal", "parameters": ["T1", "T2"], "mean": [-1, 1], "sd": [2, 3]}),
+        ),
+        (
+            "Parameters = T1\nDistribution = ordered normal\nMean = 0\nSD = 2".into(),
+            json!({"kind": "ordered_normal", "parameters": ["T1"], "mean": [0], "sd": [2]}),
+        ),
+        (
+            "Effects = L_SEV, L_PAIN\nDistribution = latent loadings\nSD = 1".into(),
+            json!({"kind": "latent_loadings", "effects": ["L_SEV", "L_PAIN"], "sd": 1}),
+        ),
+        (
+            "Network = NET\nOutput = h\nDistribution = network roughness\n\
+             Line = wt from 40 to 120, 21 points, at age 30, crcl 90\n\
+             Line = age from 20 to 80, 5 points\nTau = 0.5\nWeight SD = 2"
+                .into(),
+            json!({
+                "kind": "network_roughness", "network": "NET", "output": "h",
+                "lines": [
+                    {"input": "wt", "from": 40, "to": 120, "points": 21, "at": {"age": 30, "crcl": 90}},
+                    {"input": "age", "from": 20, "to": 80, "points": 5},
+                ],
+                "tau": 0.5, "weight_sd": 2,
+            }),
+        ),
+        (
+            "Group WT = B1, B2\nGroup SEX = B3\nDistribution = regularized horseshoe\n\
+             Units = B1 0.5, B3 2\nGlobal = half Cauchy, scale 0.1\n\
+             Local = half Student t, degrees of freedom 3, scale 1\n\
+             Slab = Student t, degrees of freedom 4, scale 2"
+                .into(),
+            json!({
+                "kind": "regularized_horseshoe",
+                "groups": [{"id": "WT", "parameters": ["B1", "B2"]}, {"id": "SEX", "parameters": ["B3"]}],
+                "units": {"B1": 0.5, "B3": 2},
+                "global": {"kind": "half_cauchy", "scale": 0.1},
+                "local": {"kind": "half_student_t", "df": 3, "scale": 1},
+                "slab": {"kind": "student_t", "df": 4, "scale": 2},
+            }),
+        ),
+        (
+            "Group WT = B1, B2\nGroup WT weight = 1.5\nDistribution = Bayesian group LASSO\n\
+             Rate squared = gamma, shape 1, rate 0.001"
+                .into(),
+            json!({
+                "kind": "bayesian_group_lasso",
+                "groups": [{"id": "WT", "parameters": ["B1", "B2"], "weight": 1.5}],
+                "rate": {"kind": "gamma", "shape": 1, "rate": 0.001},
+            }),
+        ),
+        (
+            "Group WT = B1\nDistribution = Bayesian group LASSO\nRate = fixed 2".into(),
+            json!({
+                "kind": "bayesian_group_lasso", "groups": [{"id": "WT", "parameters": ["B1"]}],
+                "rate": {"kind": "fixed", "lambda": 2},
+            }),
+        ),
+        (
+            "Group WT = B1\nDistribution = Bayesian group LASSO\nRate = gamma, shape 1, rate 2".into(),
+            json!({
+                "kind": "bayesian_group_lasso", "groups": [{"id": "WT", "parameters": ["B1"]}],
+                "rate": {"kind": "prior", "distribution": {"kind": "gamma", "shape": 1, "rate": 2}},
+            }),
+        ),
     ];
     let mut whole = String::from("Population prior\n");
     for (rows, _) in &cases {
@@ -502,16 +576,29 @@ fn a_prior_that_says_too_little_or_too_much_is_reported_where_it_is() {
         ),
         (format!("{on}gamma"), "unknown_word", "gamma", "lognormal"),
         (
-            "Parameter = V\nDistribution = regularized horseshoe".into(),
-            "unsupported",
-            "Distribution = regularized horseshoe",
-            "--population-prior",
+            "Group WT = V\nDistribution = regularized horseshoe\nGlobal = half normal, scale 1".into(),
+            "missing_field",
+            "Group WT = V",
+            "a regularized horseshoe prior needs `Local`",
         ),
         (
-            "Effects = L_SEV\nDistribution = latent loadings".into(),
-            "unsupported",
-            "Distribution = latent loadings",
-            "no rows for a latent loadings prior",
+            "Group WT weight = 2\nDistribution = Bayesian group LASSO\nRate = fixed 1".into(),
+            "missing_field",
+            "Group WT weight = 2",
+            "`Group WT = PARAMETERS`",
+        ),
+        (
+            "Effects = L_SEV\nDistribution = latent loadings\nSD = 1, 2".into(),
+            "unknown_field",
+            "SD = 1, 2",
+            "one SD",
+        ),
+        (format!("{on}normal\nMean = 1\nSD = 1, 2"), "unknown_field", "SD = 1, 2", "one SD"),
+        (
+            "Concentration = fast 2, slow 3\nMeasure = natural\nDistribution = Dirichlet".into(),
+            "unknown_field",
+            "Measure = natural",
+            "a Dirichlet prior",
         ),
         (format!("{on}normal\nMean = 666\nSD = 1"), "prior", "Parameter = V", "no such mean"),
         (format!("{on}normal\nMean = 1\nMean = 2\nSD = 1"), "duplicate_field", "Mean", "again"),
@@ -530,6 +617,15 @@ fn a_prior_that_says_too_little_or_too_much_is_reported_where_it_is() {
         let text = with(&format!("{empty}\n"));
         assert_eq!(errors(&text), [("missing_field".into(), empty)]);
     }
+}
+
+#[test]
+fn a_hold_is_found_inside_a_shrinkage_priors_groups() {
+    let text = with(
+        "Held parameters\n    Parameter = V\n\nPopulation prior\n    Group WT = CL, V\n    \
+         Distribution = Bayesian group LASSO\n    Rate = fixed 1\n",
+    );
+    assert_eq!(errors(&text), [("held_prior".into(), "Group WT = CL, V")]);
 }
 
 const OCCASIONS: &str = "\
@@ -741,7 +837,7 @@ fn a_construction_is_asked_of_the_host_with_what_its_rows_say() {
     };
     assert_eq!(
         message,
-        "the build `frem` reads the events in `Construct FREM demographics`; add --events EVENTS.json"
+        "the build `frem` reads the events in `Construct FREM demographics`; add --events EVENTS.json, or an `Events` row to it or to `Data`"
     );
     assert!(without.asked.borrow().is_empty());
 
@@ -750,7 +846,7 @@ fn a_construction_is_asked_of_the_host_with_what_its_rows_say() {
         ..Stub::default()
     };
     let frem = analysis.build(Some("frem"), &host).unwrap();
-    assert!(frem.read_events);
+    assert_eq!(frem.read_events, Some(EventsFrom::Caller));
     assert_eq!(frem.held, Some(held(&["V"])));
     assert_eq!(frem.reports[0].role, "frem_construction");
     assert_eq!(frem.package.scientific_model.parameters[0].value, 4.5);
@@ -1018,4 +1114,240 @@ fn the_layout_of_every_section_is_settled_and_changes_nothing() {
     assert_eq!(format(&once).text, once);
     let squeezed: String = text.lines().map(|l| format!("{}\n", l.trim())).collect();
     assert_eq!(format(&squeezed).text, once);
+}
+
+const SETTINGS: &str = "\
+Fit settings
+    Optimizer = rtr
+    Max iterations = 50
+
+Fit settings quick
+    Max iterations = 5
+
+Fit settings careful
+    Max iterations = 200
+    ODE relative tolerance = 1e-10
+
+Build slow
+    Fit settings = careful
+
+Build plain
+    Fit settings = default
+
+Build either
+";
+
+/// The set in force for a build, who chose it, and each value with its source.
+fn fitted(text: &str, request: &BuildRequest<'_>) -> (String, SetChosenBy, Vec<String>) {
+    let built = analyze(text, 1)
+        .build_with(request, &Stub::default())
+        .unwrap();
+    let of = |v: &mantra_model_text::Effective| {
+        format!(
+            "{} = {} ({})",
+            v.setting,
+            v.value.join("; "),
+            v.source.words()
+        )
+    };
+    let values = built.settings.values.iter().map(of).collect();
+    (built.settings.set, built.settings.chosen_by, values)
+}
+
+fn asking<'a>(build: &'a str, settings: Option<&'a str>) -> BuildRequest<'a> {
+    BuildRequest {
+        build: Some(build),
+        settings,
+        flags: &[],
+    }
+}
+
+#[test]
+fn a_named_set_stands_over_the_common_one_by_who_names_it() {
+    let plain = with(SETTINGS);
+    let lead = with(&format!("Default settings = quick\n\n{SETTINGS}"));
+    // `Default settings` stands above the first heading.
+    let lead = format!(
+        "Default settings = quick\n{}",
+        lead.replace("Default settings = quick\n\n", "")
+    );
+    let iterations = |text: &str, request: &BuildRequest<'_>| {
+        let (set, by, values) = fitted(text, request);
+        let found = values.iter().find(|v| v.starts_with("Max iterations"));
+        (set, by, found.cloned().unwrap())
+    };
+    for (text, request, set, by, value) in [
+        (
+            &plain,
+            asking("either", None),
+            "default",
+            SetChosenBy::Common,
+            "50",
+        ),
+        (
+            &lead,
+            asking("either", None),
+            "quick",
+            SetChosenBy::Default,
+            "5",
+        ),
+        (
+            &lead,
+            asking("slow", None),
+            "careful",
+            SetChosenBy::Build,
+            "200",
+        ),
+        (
+            &lead,
+            asking("slow", Some("quick")),
+            "quick",
+            SetChosenBy::Name,
+            "5",
+        ),
+        (
+            &lead,
+            asking("plain", None),
+            "default",
+            SetChosenBy::Build,
+            "50",
+        ),
+        (
+            &lead,
+            asking("slow", Some("default")),
+            "default",
+            SetChosenBy::Name,
+            "50",
+        ),
+    ] {
+        let (got, chosen, row) = iterations(text, &request);
+        assert_eq!((got.as_str(), chosen), (set, by), "{request:?}");
+        assert!(
+            row.starts_with(&format!("Max iterations = {value} (")),
+            "{row}"
+        );
+    }
+}
+
+#[test]
+fn a_flag_stands_over_every_set_and_what_it_replaced_is_kept() {
+    let text = with(SETTINGS);
+    let flags = [Override {
+        flag: "max-iterations".into(),
+        values: vec!["7".into()],
+    }];
+    let request = BuildRequest {
+        flags: &flags,
+        ..asking("slow", None)
+    };
+    let built = analyze(&text, 1)
+        .build_with(&request, &Stub::default())
+        .unwrap();
+    let of = |name: &str| {
+        let mut values = built.settings.values.iter();
+        values.find(|v| v.setting == name).unwrap()
+    };
+    let iterations = of("Max iterations");
+    assert_eq!(iterations.value, ["7"]);
+    assert_eq!(iterations.source, Source::CommandLine);
+    let (was, _) = iterations.instead_of.as_ref().unwrap();
+    assert_eq!(was, &["200"]);
+    // What no later level gives keeps the level that did.
+    assert_eq!(of("Optimizer").source, Source::Common);
+    assert_eq!(
+        of("ODE relative tolerance").source,
+        Source::Set("careful".into())
+    );
+}
+
+#[test]
+fn a_set_that_is_not_there_is_an_error_where_it_is_named() {
+    let text = with(&SETTINGS.replace("Fit settings = careful\n", "Fit settings = carefull\n"));
+    assert_eq!(
+        said(&text, Severity::Error),
+        [("unknown_settings".to_string(), "carefull")]
+    );
+    assert!(matches!(
+        build(&text, Some("slow")),
+        Err(BuildRefusal::Findings(_))
+    ));
+    // No other build is lost to it.
+    build(&text, Some("either")).unwrap();
+    let request = asking("either", Some("nowhere"));
+    let refused = analyze(&text, 1).build_with(&request, &Stub::default());
+    let Err(BuildRefusal::Selection(message)) = refused else {
+        panic!("there is no such set");
+    };
+    assert!(
+        message.contains("nowhere") && message.contains("quick"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_wrong_row_of_a_set_stops_the_builds_that_use_it_and_no_other() {
+    let text = with(&SETTINGS.replace("Max iterations = 200", "Max iterations = many"));
+    assert_eq!(said(&text, Severity::Error).len(), 1);
+    assert!(build(&text, Some("slow")).is_err());
+    build(&text, Some("either")).unwrap();
+    for (row, code) in [
+        ("Max iteration = 3", "unknown_setting"),
+        ("Held request = \"x.json\"", "unknown_setting"),
+        (
+            "Max iterations = 3\n    Max iterations = 4",
+            "duplicate_field",
+        ),
+    ] {
+        let text = with(&format!("Fit settings\n    {row}\n"));
+        let found = said(&text, Severity::Error);
+        assert_eq!(found.len(), 1, "{row}: {found:?}");
+        assert_eq!(found[0].0, code, "{row}");
+    }
+}
+
+#[test]
+fn the_values_that_hold_are_checked_together() {
+    // Each set is good alone; over the common one the two do not agree.
+    let text = with(
+        "Fit settings\n    Stage request = \"stage.json\"\n\nFit settings more\n    Max iterations = 9\n",
+    );
+    let found = said(&text, Severity::Error);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let request = asking("base", Some("default"));
+    analyze(&text, 1)
+        .build_with(&request, &Stub::default())
+        .unwrap();
+    let request = asking("base", Some("more"));
+    assert!(analyze(&text, 1)
+        .build_with(&request, &Stub::default())
+        .is_err());
+}
+
+#[test]
+fn a_construction_reads_its_own_events_and_then_those_of_data() {
+    let data = "\nData\n    Events = \"study.json\"\n";
+    let own = FREM.replacen(
+        "Construct FREM demographics\n",
+        "Construct FREM demographics\n    Events = \"baseline.json\"\n",
+        1,
+    );
+    for (recipe, rest, read) in [
+        (FREM, data, "study.json"),
+        (own.as_str(), data, "baseline.json"),
+        (own.as_str(), "", "baseline.json"),
+    ] {
+        // Events the caller gives are for the fit, and never change what the document constructs from.
+        for events in [false, true] {
+            let host = Stub {
+                events,
+                ..Stub::default()
+            };
+            let text = with(&format!("{recipe}{rest}"));
+            let built = analyze(&text, 1).build(Some("frem"), &host).unwrap();
+            assert_eq!(built.read_events, Some(EventsFrom::Document(read.into())));
+            assert!(host.asked.borrow().contains(&format!("frem {read}")));
+            assert_eq!(host.frem_requests.borrow()[0].get("events"), None);
+            assert_eq!(built.data.is_some(), !rest.is_empty());
+        }
+    }
 }

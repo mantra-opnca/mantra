@@ -91,13 +91,19 @@ Each by name, with nothing written:
   gains an effect is changed, so its id is listed;
 - a script that reaches for a file, a clock, the environment, the network or chance. None of `io`,
   `os`, `require`, `load`, `debug`, `coroutine`, `next` or `math.random` exists, and `pairs` visits
-  keys in a fixed order;
+  keys in a fixed order. A table or a function is written as the word for it (`tostring({})` is
+  `table`), since its address is another in the next run;
 - a script past 64 MiB, a hundred million instructions a call, 2,000 operations or 4 MiB of output.
   `pcall` cannot catch the budget's error;
 - an answer that moves. The whole source is expanded twice, in fresh interpreters;
 - a result that does not compile, naming the call that broke it.
 
 Modules do not call each other: calls are listed in the source, where a reader sees them.
+
+A `.mantra` document can hold the same calls as rows, with no source file
+([`model-text.md`](model-text.md), "Recipes"). Its language extensions are another kind of module, which
+writes rows of a document and never operations on a package: [`model-text-extensions.md`](model-text-extensions.md)
+compares the two.
 
 ## The report, and where a model came from
 

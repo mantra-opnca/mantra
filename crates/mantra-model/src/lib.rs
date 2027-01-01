@@ -6866,6 +6866,11 @@ pub struct SubjectBinding {
     /// Set on a plan whose every subject is a unit of several subjects that share a random effect
     /// (issue #494): how a unit's records are scored. `None` for every plan `compile()` produces.
     pub units: Option<SubjectUnits>,
+    /// The lumped occasion effects out of force in the occasion this pass is in (issue #512), as
+    /// positions in `eta_ids`: each is the constant zero in every seed this plan makes. Set by
+    /// [`ExecutableModelPlan::for_occasion`] alone. `None` where no occasion has been chosen, and
+    /// a plan with lumped effects beside an occasion block then refuses to seed an occasion.
+    pub masked_effects: Option<std::sync::Arc<[usize]>>,
 }
 
 /// The evaluator of a plan whose subjects are units of several subjects. Its content belongs to
@@ -9508,6 +9513,7 @@ continuously between events",
                 self.kappa_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
@@ -9540,6 +9546,7 @@ continuously between events",
                 self.period_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
@@ -9571,6 +9578,7 @@ continuously between events",
                 )));
             }
         }
+        self.require_occasion()?;
         let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
@@ -9610,6 +9618,7 @@ continuously between events",
                 self.group_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
@@ -10392,6 +10401,52 @@ changes within the subject, so the instant would move with it (issue #303)",
         Cow::Owned(plan)
     }
 
+    /// Whether the plan carries lumped occasion effects beside an occasion block (issue #512): the
+    /// one structure whose subject effects depend on the occasion group in force.
+    pub fn has_lumped_effects_beside_occasions(&self) -> bool {
+        self.occasion_block.is_some() && !self.iov_lumped.is_empty()
+    }
+
+    /// The plan as occasion group `group` reads it (issue #512): the lumped effects of every other
+    /// group are the constant zero in every seed the returned plan makes, at every derivative
+    /// order, and a declared transform of one is zero too
+    /// ([`Self::with_transform_masked_definitions`]). `self`, borrowed, for a plan with no lumped
+    /// effects beside an occasion block, which reads the same in every occasion.
+    pub fn for_occasion(&self, group: usize) -> Cow<'_, Self> {
+        if !self.has_lumped_effects_beside_occasions() {
+            return Cow::Borrowed(self);
+        }
+        let masked: Vec<usize> = self
+            .iov_lumped
+            .iter()
+            .flat_map(|declaration| {
+                declaration
+                    .eta_indices
+                    .iter()
+                    .enumerate()
+                    .filter(|(of, _)| *of != group)
+                    .map(|(_, &index)| index)
+            })
+            .collect();
+        let mut plan = self.with_transform_masked_definitions(&masked).into_owned();
+        plan.binding.masked_effects = Some(masked.into());
+        Cow::Owned(plan)
+    }
+
+    /// Refuses to seed one occasion's effects on a plan whose lumped effects have not been told
+    /// which occasion is in force ([`Self::for_occasion`]): every one of them would act at once.
+    fn require_occasion(&self) -> Result<()> {
+        if self.has_lumped_effects_beside_occasions() && self.binding.masked_effects.is_none() {
+            return Err(MantraError::Unsupported(
+                "this evaluation reads an occasion's effects without saying which occasion is in \
+force, and the model's iov_lumped effects act in one occasion each; it would add every one of them \
+in every occasion (issue #512)"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// As `second_order_individual_values`, but every eta index in `masked_indices` is seeded as
     /// a `SecondOrderDual` *constant* at value 0.0 — never given a coordinate tangent — rather
     /// than as a genuine coordinate (issue #183 round 2's masking contract for `iov_lumped`'s
@@ -10438,6 +10493,7 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.kappa_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
@@ -10469,6 +10525,7 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.period_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) =
             self.seed_eta_second_order(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
@@ -10509,6 +10566,7 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.group_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) =
             self.seed_eta_second_order(eta, Some(kappa), Some(period), Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
@@ -10590,6 +10648,7 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.kappa_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
@@ -10623,6 +10682,7 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.period_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) =
             self.seed_joint_second_order(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
@@ -10686,6 +10746,7 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.group_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) =
             self.seed_joint_second_order(eta, Some(kappa), None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
@@ -10729,6 +10790,7 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.group_dimension()
             )));
         }
+        self.require_occasion()?;
         let (mut fixed, random) =
             self.seed_joint_second_order(eta, Some(kappa), Some(period), Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
@@ -10995,6 +11057,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         BTreeMap<SemanticId, HigherOrderDual>,
         BTreeMap<SemanticId, HigherOrderDual>,
     )> {
+        self.require_occasion()?;
         let p = self.fixed_parameter_ids.len();
         let q = self.eta_ids.len();
         let r = kappa.len();
@@ -11091,13 +11154,17 @@ changes within the subject, so the instant would move with it (issue #303)",
             .cloned()
             .enumerate()
             .map(|(index, id)| {
+                let masked = self.is_masked_effect(index);
                 let mut dual = HigherOrderDual::constant_through_order_graded(
-                    eta[index],
+                    if masked { 0.0 } else { eta[index] },
                     dimension,
                     seeding.max_order,
                     p,
                     seeding.policy,
                 );
+                if masked {
+                    return (id, dual);
+                }
                 dual.d1[p + index] = 1.0;
                 if let Some(direction) = latent_direction {
                     dual.d1[w] += direction[index];
@@ -11141,7 +11208,11 @@ changes within the subject, so the instant would move with it (issue #303)",
                 self.kappa_dimension()
             )));
         }
-        Ok(())
+        // The single-level masked seeders check a plan with no occasion block here.
+        if kappa.is_empty() {
+            return Ok(());
+        }
+        self.require_occasion()
     }
 
     /// As [`Self::check_eta_kappa_dimensions`], plus a period dimension check (issue #81 Stage 2a
@@ -21754,15 +21825,6 @@ the endpoint's structural prediction would never enter the likelihood"
         };
         let iov_lumped =
             resolve_iov_lumped(&self.iov_lumped, block, &definitions, &mut identifiers)?;
-        if occasion.is_some() && !iov_lumped.is_empty() {
-            return Err(MantraError::Unsupported(
-                "iov_lumped declarations and an occasion-level random-effect block are mutually \
-exclusive on one model (issue #183) — the occasion-aware execution path has no iov_lumped \
-awareness and would silently sum every declared group's eta across every occasion instead of \
-masking to the active one; pick one IOV representation"
-                    .into(),
-            ));
-        }
         refuse_covariance_across_occasions(
             &iov_lumped,
             block,
@@ -23042,6 +23104,9 @@ greater_than with lower >= 0 or bounded with lower >= 0",
                 }
             })
             .collect();
+        if let (Some(lumped), Some(occasion)) = (iov_lumped.first(), &occasion_block) {
+            require_lumped_beside_occasions(lumped, occasion, &kernel, !group_chain.is_empty())?;
+        }
         let compiled_residual_effect_bindings = resolve_residual_effect_bindings(
             self,
             residual_bindings,
@@ -31138,6 +31203,62 @@ to group eta {}, which is a `same` source — either tie every group eta via `sa
         }
     }
     Ok(compiled)
+}
+
+/// What a model may declare when it carries lumped occasion effects beside an occasion block (issue
+/// #512). The occasion-aware loops walk one schedule, the block's own, and read the group in force
+/// from it for both, so the lumped rule has to be that rule; a second rule would need a second
+/// schedule in every loop.
+fn require_lumped_beside_occasions(
+    lumped: &CompiledIovLumped,
+    occasion: &CompiledOccasionBlock,
+    kernel: &CompiledComponent,
+    grouped: bool,
+) -> Result<()> {
+    let refuse = |reason: &str| {
+        Err(MantraError::Unsupported(format!(
+            "iov_lumped declaration {} beside an occasion-level random-effect block: {reason} \
+             (issue #512)",
+            lumped.id.0
+        )))
+    };
+    match &occasion.boundaries {
+        OccasionBoundaries::Inferred(_) => {
+            return refuse(
+                "the block's boundaries are inferred, and a lumped effect belongs to an occasion \
+                 that is known",
+            )
+        }
+        OccasionBoundaries::Observed(rule) if *rule != lumped.rule => {
+            return refuse(
+                "the two declare different occasion rules, and each subject is run over one \
+                 occasion schedule; give the declaration the block's own level.occasion as its rule",
+            )
+        }
+        OccasionBoundaries::Observed(_) => {}
+    }
+    match kernel {
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => {}
+        CompiledComponent::GenericOde(_) => {
+            return refuse(
+                "the model runs as a generic_ode, whose integrators seed a subject effect once \
+                 for all occasions; declare a closed-form component, and nothing beside it that is \
+                 compiled as a generic_ode (some model-triggered events and output ports are)",
+            )
+        }
+    }
+    if grouped {
+        return refuse(
+            "the model also has a group-level block, and no group-level evaluation reads a lumped \
+             effect",
+        );
+    }
+    Ok(())
 }
 
 /// Refuses a lumped model whose estimated covariances do not treat the occasions alike (issue
@@ -40262,28 +40383,74 @@ got {a1}"
         );
     }
 
-    #[test]
-    fn iov_lumped_and_an_occasion_level_block_are_mutually_exclusive() {
-        // A model declaring both `iov_lumped` (on the subject-level "OMEGA" block) and a separate
-        // occasion-level kappa block (issue #183 RQ-b): the occasion-aware execution path has no
-        // `iov_lumped` awareness and would silently sum every declared group's eta across every
-        // occasion instead of masking to the active one, so this combination must be rejected at
-        // compile time rather than reaching a strange, unsound plan.
+    /// `model_with_iov_lumped` beside an occasion block on its volume, under `rule`.
+    fn lumped_beside_a_block(rule: OccasionRule) -> ScientificModel {
         let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
         model.random_effects.push(RandomEffectBlock {
             id: SemanticId("KAPPA".into()),
             effects: vec![SemanticId("KAPPA_V".into())],
             covariance: vec![vec![0.01]],
-            level: RandomEffectLevel::Occasion(every_dose_rule()),
+            level: RandomEffectLevel::Occasion(rule),
             same: Vec::new(),
             covariance_cholesky: None,
             structure: None,
         });
-        let error = model.compile().unwrap_err();
-        assert!(
-            matches!(error, MantraError::Unsupported(_)),
-            "expected Unsupported, got {error:?}"
-        );
+        model
+    }
+
+    /// Issue #512: each occasion's plan seeds its own lumped effect and no other, and a seeder that
+    /// was told no occasion refuses, where it would add every one of them.
+    #[test]
+    fn a_lumped_effect_beside_an_occasion_block_is_seeded_in_its_own_occasion() {
+        let plan = lumped_beside_a_block(every_dose_rule()).compile().unwrap();
+        assert!(plan.has_lumped_effects_beside_occasions());
+        let eta = [0.5, 1.0, 2.0, 3.0];
+        for group in 0..3 {
+            let bound = plan.for_occasion(group);
+            let (_, random) = bound
+                .joint_seeds_with_kappa_second_order(&eta, &[0.25])
+                .unwrap();
+            for (other, id) in plan.iov_lumped[0].eta_indices.iter().enumerate() {
+                let seed = &random[&plan.eta_ids[*id]];
+                let own = other == group;
+                assert_eq!(seed.value(), if own { eta[*id] } else { 0.0 });
+                assert_eq!(seed.gradient.iter().any(|g| *g != 0.0), own);
+            }
+            assert_eq!(random[&plan.eta_ids[0]].value(), 0.5);
+        }
+        let message = plan
+            .joint_seeds_with_kappa_second_order(&eta, &[0.25])
+            .unwrap_err()
+            .to_string();
+        assert!(message.contains("which occasion is in force"), "{message}");
+    }
+
+    #[test]
+    fn lumped_effects_beside_an_occasion_block_refuse_what_no_loop_runs_by_name() {
+        let refusal = |model: ScientificModel| match model.compile() {
+            Err(MantraError::Unsupported(message)) => message,
+            other => panic!("expected a refusal, got {:?}", other.map(|_| "a plan")),
+        };
+        let message = refusal(lumped_beside_a_block(OccasionRule {
+            before_first_boundary: PreBoundaryPolicy::Reject,
+            ..every_dose_rule()
+        }));
+        assert!(message.contains("different occasion rules"), "{message}");
+        let mut grouped = lumped_beside_a_block(every_dose_rule());
+        grouped.random_effects.push(RandomEffectBlock {
+            id: SemanticId("SITE_BLOCK".into()),
+            effects: vec![SemanticId("ETA_SITE".into())],
+            covariance: vec![vec![0.01]],
+            level: RandomEffectLevel::Group {
+                covariate: SemanticId("SITE".into()),
+                parent: None,
+            },
+            same: Vec::new(),
+            covariance_cholesky: None,
+            structure: None,
+        });
+        let message = refusal(grouped);
+        assert!(message.contains("group-level block"), "{message}");
     }
 
     fn model_with_shash_on_eta_v(epsilon_value: f64, delta_value: f64) -> ScientificModel {

@@ -271,6 +271,51 @@
         "recomputation"
       ],
       "type": "object"
+    },
+    "StaleBuild": {
+      "additionalProperties": false,
+      "description": "A model made from data that has been corrected.",
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "corrections": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "latest_view_id": {
+          "type": "string"
+        },
+        "rebuilt": {
+          "description": "The revisions the same recipe made of the same model from the corrected events.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "recipe": {
+          "type": "string"
+        },
+        "revision_id": {
+          "type": "string"
+        },
+        "view_id": {
+          "description": "The view of the events the recipe read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_id",
+        "build",
+        "recipe",
+        "view_id",
+        "corrections",
+        "latest_view_id",
+        "rebuilt"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.staleness-report/v1alpha1",
@@ -281,6 +326,13 @@
     "analyses": {
       "items": {
         "$ref": "#/$defs/StaleAnalysis"
+      },
+      "type": "array"
+    },
+    "builds": {
+      "description": "The models a recipe made from data that has been corrected since (issue #503). A model is\nkept as it is: fitting it to the corrected data is one analysis, and building it again from\nthem another.",
+      "items": {
+        "$ref": "#/$defs/StaleBuild"
       },
       "type": "array"
     },
@@ -296,7 +348,7 @@
         "minimum": 0,
         "type": "integer"
       },
-      "description": "`analyses`, `requires_recomputation`, `pending`, `recomputed`, `not_reproducible`.",
+      "description": "`analyses`, `requires_recomputation`, `pending`, `recomputed`, `not_reproducible`, and\n`builds` where there is one.",
       "type": "object"
     },
     "project_id": {

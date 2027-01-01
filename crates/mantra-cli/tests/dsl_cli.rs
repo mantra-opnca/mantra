@@ -651,8 +651,9 @@ Build frem
     assert_eq!(json(&format!("{target}/held.json")), json(&held));
     let manifest = json(&format!("{target}/manifest.json"));
     assert_eq!(manifest["build_inputs"][0]["role"], "events");
-    let report = &manifest["artifacts"][2];
-    assert_eq!(report["role"], "frem_construction");
+    let artifacts = manifest["artifacts"].as_array().unwrap();
+    let report = artifacts.iter().find(|a| a["role"] == "frem_construction");
+    let report = report.unwrap();
     // The construction's report is no input of a fit.
     assert_eq!(report["used_by"], serde_json::json!([]));
     assert!(!out(&made).contains("report"), "{}", out(&made));
@@ -744,4 +745,427 @@ fn an_expansion_build_is_what_model_expand_makes() {
         "{}",
         err(&over)
     );
+}
+
+/// How the tests' study is fitted, and the events it names beside the document.
+const STUDY: &str = "
+Data
+    Events = \"data/events.json\"
+
+Fit settings
+    Max iterations = 2
+    Uncertainty = none
+
+Fit settings longer
+    Max iterations = 3
+";
+
+/// A study of its own directory: the document and the events it names.
+fn study(dir: &Dir) -> String {
+    fs::create_dir_all(dir.path("data")).unwrap();
+    fs::copy(root().join(SIMPLE_EVENTS), dir.path("data/events.json")).unwrap();
+    simple(dir, &format!("{REQUESTS}{STUDY}"))
+}
+
+fn mantra_in(directory: &Path, args: &[&str]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mantra"));
+    command.current_dir(directory).args(args).output().unwrap()
+}
+
+#[test]
+fn a_fit_of_a_document_is_the_fit_its_build_prints() {
+    let dir = Dir::new("fit");
+    study(&dir);
+    // From the document's own directory, with no path to anything but the document.
+    let bundle = dir.path("bundle");
+    let fitted = mantra_in(
+        &dir.0,
+        &[
+            "dsl",
+            "fit",
+            "simple.mantra",
+            "--build",
+            "steady",
+            "--settings",
+            "longer",
+            "--threads",
+            "2",
+            "--bundle",
+            &bundle,
+        ],
+    );
+    assert!(fitted.status.success(), "{}", err(&fitted));
+    let said = err(&fitted);
+    assert!(
+        said.contains("fit settings `longer`, named by --settings"),
+        "{said}"
+    );
+    let row = said
+        .lines()
+        .find(|l| l.starts_with("Max iterations"))
+        .unwrap();
+    assert!(row.contains('3') && row.contains("over"), "{row}");
+
+    // The two steps by hand, from another directory.
+    let target = dir.path("by-hand");
+    let made = run(&[
+        "build",
+        &dir.path("simple.mantra"),
+        "--build",
+        "steady",
+        "--settings",
+        "longer",
+        "--out-dir",
+        &target,
+    ]);
+    assert!(made.status.success(), "{}", err(&made));
+    let words = json(&format!("{target}/manifest.json"))["fit_command"].clone();
+    let words: Vec<String> = serde_json::from_value(words).unwrap();
+    let mut words: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+    let by_hand = dir.path("by-hand-bundle");
+    words.extend(["--threads", "2", "--bundle", by_hand.as_str()]);
+    let second = mantra_in(&root(), &words);
+    assert!(second.status.success(), "{}", err(&second));
+
+    for name in ["model.json", "held.json", "prior.json"] {
+        let of = |at: &str| fs::read(format!("{at}/{name}")).unwrap();
+        assert_eq!(of(&dir.path("builds/steady")), of(&target), "{name}");
+    }
+    // The record of a run names its own command and time; what it found is the same bytes.
+    for name in [
+        "configuration.json",
+        "estimates.json",
+        "subject-results.json",
+        "held-request.json",
+        "population-prior.json",
+        "runtime-policy.json",
+        "events.json",
+    ] {
+        let of = |bundle: &str| fs::read(format!("{bundle}/{name}")).unwrap();
+        assert!(of(&bundle) == of(&by_hand), "{name} differs");
+    }
+    // The run is recorded as the ordinary fit it was.
+    let manifest = json(&format!("{bundle}/manifest.json")).to_string();
+    assert!(
+        manifest.contains("\"cli_args\":[\"mantra\",\"fit\","),
+        "{manifest}"
+    );
+    assert!(!manifest.contains("\"dsl\""), "{manifest}");
+}
+
+#[test]
+fn a_dry_run_prints_the_fit_and_writes_nothing() {
+    let dir = Dir::new("dry-run");
+    let document = study(&dir);
+    let before = dir.names();
+    let fit = ["fit", document.as_str(), "--dry-run"];
+    let printed = good(&[&fit[..], &["--build", "steady"]].concat());
+    assert!(printed.starts_with("mantra fit "), "{printed}");
+    assert!(
+        printed.contains("--max-iterations 2 --no-uncertainty"),
+        "{printed}"
+    );
+    assert!(printed.contains("data/events.json"), "{printed}");
+    // What is typed stands over the document, the events included.
+    let typed = [
+        &fit[..1],
+        &[
+            document.as_str(),
+            SIMPLE_EVENTS,
+            "--dry-run",
+            "--max-iterations",
+            "9",
+        ],
+    ];
+    let typed = good(&typed.concat());
+    assert!(
+        typed.contains(SIMPLE_EVENTS) && typed.contains("--max-iterations 9"),
+        "{typed}"
+    );
+    assert!(!typed.contains("data/events.json"), "{typed}");
+    assert_eq!(dir.names(), before);
+}
+
+#[test]
+fn a_fit_is_refused_before_anything_is_written() {
+    let dir = Dir::new("refused");
+    let document = study(&dir);
+    let refused = |args: &[&str], said: &str| {
+        let output = run(args);
+        assert!(!output.status.success(), "{args:?}");
+        assert!(err(&output).contains(said), "{args:?}: {}", err(&output));
+        assert!(!dir.names().contains(&"builds".to_string()), "{args:?}");
+    };
+    refused(&["fit", &document, "--settings", "nowhere"], "nowhere");
+    refused(
+        &["fit", &document, "--held-request", "held.json"],
+        "`Held parameters`",
+    );
+    let bare = simple(&dir, REQUESTS);
+    refused(&["fit", &bare], "nothing says which events to fit");
+
+    // A build's directory is replaced by the same build and by no other.
+    let document = study(&dir);
+    let target = dir.path("runs");
+    good(&[
+        "build",
+        &document,
+        "--build",
+        "steady",
+        "--out-dir",
+        &target,
+    ]);
+    let manifest = fs::read(format!("{target}/manifest.json")).unwrap();
+    refused(
+        &["fit", &document, "--build", "plain", "--out-dir", &target],
+        "holds the build `steady`",
+    );
+    assert_eq!(
+        fs::read(format!("{target}/manifest.json")).unwrap(),
+        manifest
+    );
+}
+
+const COMPOSITION: &str = "examples/models/pkpd-composition";
+
+/// The example composition as documents in `dir`: its own, and one for each child.
+fn composed(dir: &Dir) -> String {
+    let study = dir.path("study.mantra");
+    let source = |name: &str| format!("{COMPOSITION}/{name}");
+    good(&[
+        "export",
+        &source("pkpd.composition.json"),
+        "--child",
+        &format!("pk={}", source("pk.model.json")),
+        "--child",
+        &format!("pd={}", source("pd.model.json")),
+        "-o",
+        &study,
+    ]);
+    study
+}
+
+#[test]
+fn a_composition_goes_to_documents_and_builds_what_compose_makes() {
+    let dir = Dir::new("composition");
+    let study = composed(&dir);
+    assert_eq!(dir.names(), ["pd.mantra", "pk.mantra", "study.mantra"]);
+    let compose = |composition: &str, children: [String; 2], to: &str, record: &str| {
+        let [pk, pd] = children;
+        let output = mantra_in(
+            &root(),
+            &[
+                "compose",
+                composition,
+                "--child",
+                &pk,
+                "--child",
+                &pd,
+                "--output",
+                to,
+                "--record",
+                record,
+            ],
+        );
+        assert!(output.status.success(), "{}", err(&output));
+    };
+    let (theirs, their_record) = (dir.path("theirs.json"), dir.path("their-record.json"));
+    compose(
+        &format!("{COMPOSITION}/pkpd.composition.json"),
+        [
+            format!("pk={COMPOSITION}/pk.model.json"),
+            format!("pd={COMPOSITION}/pd.model.json"),
+        ],
+        &theirs,
+        &their_record,
+    );
+    let (ours, our_record) = (dir.path("ours.json"), dir.path("our-record.json"));
+    good(&["build", &study, "-o", &ours, "--record", &our_record]);
+    assert_eq!(json(&ours), json(&theirs));
+    assert_eq!(json(&our_record), json(&their_record));
+    // The directory of a build has what makes the same model again without the documents.
+    let built = dir.path("built");
+    good(&["build", &study, "--out-dir", &built]);
+    let inside = |name: &str| format!("{built}/{name}");
+    let (again, again_record) = (dir.path("again.json"), dir.path("again-record.json"));
+    compose(
+        &inside("composition.json"),
+        [
+            format!("pk={}", inside("child-pk.json")),
+            format!("pd={}", inside("child-pd.json")),
+        ],
+        &again,
+        &again_record,
+    );
+    assert_eq!(json(&again), json(&theirs));
+    let manifest = json(&inside("manifest.json"));
+    let inputs = manifest["build_inputs"].as_array().unwrap();
+    let children: Vec<&Value> = inputs
+        .iter()
+        .filter(|i| i["role"] == "child_model")
+        .collect();
+    assert_eq!(children.len(), 2, "{manifest:#}");
+    assert_eq!(children[0]["path"], "pk.mantra");
+    assert_eq!(children[0]["sha256"], sha256(&dir.path("pk.mantra")));
+}
+
+#[test]
+fn a_record_is_written_with_its_package_or_not_at_all() {
+    let dir = Dir::new("composition-record");
+    let study = composed(&dir);
+    let (model, record) = (dir.write("model.json", "mine"), dir.path("record.json"));
+    let output = run(&["build", &study, "-o", &model, "--record", &record]);
+    assert!(!output.status.success());
+    assert!(!Path::new(&record).exists());
+    let output = run(&["build", &study, "-o", &record, "--record", &record]);
+    assert!(!output.status.success());
+    assert!(!Path::new(&record).exists());
+}
+
+#[test]
+fn a_child_that_changed_stops_the_build_and_writes_nothing() {
+    let dir = Dir::new("composition-stale");
+    let study = composed(&dir);
+    let pk = dir.path("pk.mantra");
+    let text = fs::read_to_string(&pk).unwrap();
+    let row = text.lines().find(|l| l.contains(" positive")).unwrap();
+    let value = row.split('=').nth(1).unwrap().split_whitespace().next();
+    let changed = row.replacen(value.unwrap(), "7.25", 1);
+    fs::write(&pk, text.replacen(row, &changed, 1)).unwrap();
+    let to = dir.path("model.json");
+    let output = run(&["build", &study, "-o", &to]);
+    assert!(!output.status.success());
+    assert!(err(&output).contains("stale_child"), "{}", err(&output));
+    assert!(!Path::new(&to).exists());
+}
+
+#[test]
+fn files_that_name_each_other_are_refused_and_a_child_is_never_an_output() {
+    let dir = Dir::new("composition-cycle");
+    let study = composed(&dir);
+    let refused = run(&["build", &study, "-o", &dir.path("pk.mantra"), "--overwrite"]);
+    assert!(!refused.status.success());
+    assert!(!fs::read_to_string(dir.path("pk.mantra"))
+        .unwrap()
+        .starts_with('{'));
+    for (file, other) in [("a.mantra", "b.mantra"), ("b.mantra", "a.mantra")] {
+        let text = format!("Composition c\n    Model x = \"{other}\"\n    Dose into x\n");
+        fs::write(dir.path(file), text).unwrap();
+    }
+    let output = run(&["check", &dir.path("a.mantra")]);
+    assert!(!output.status.success());
+    let said = format!("{}{}", out(&output), err(&output));
+    assert!(said.contains("a.mantra -> b.mantra -> a.mantra"), "{said}");
+}
+
+#[test]
+fn an_export_of_a_composition_needs_the_models_it_pins() {
+    let dir = Dir::new("composition-children");
+    let composition = format!("{COMPOSITION}/pkpd.composition.json");
+    let pk = format!("pk={COMPOSITION}/pk.model.json");
+    let study = dir.path("study.mantra");
+    let output = run(&["export", &composition, "--child", &pk, "-o", &study]);
+    assert!(!output.status.success());
+    assert!(err(&output).contains("--child pd="), "{}", err(&output));
+    let wrong = format!("pd={COMPOSITION}/pk.model.json");
+    let output = run(&[
+        "export",
+        &composition,
+        "--child",
+        &pk,
+        "--child",
+        &wrong,
+        "-o",
+        &study,
+    ]);
+    assert!(
+        err(&output).contains("is not the model"),
+        "{}",
+        err(&output)
+    );
+    // A document named as one of its children would be written over.
+    let right = format!("pd={COMPOSITION}/pd.model.json");
+    let output = run(&[
+        "export",
+        &composition,
+        "--child",
+        &pk,
+        "--child",
+        &right,
+        "-o",
+        &dir.path("pk.mantra"),
+    ]);
+    assert!(err(&output).contains("written twice"), "{}", err(&output));
+    assert!(dir.names().is_empty());
+}
+
+/// The factors of a prior's rows, as a build over the model of `package` checks and writes them.
+fn prior_of(dir: &Dir, package: &str, rows: &str) -> Value {
+    let text = good(&["export", package]);
+    let document = dir.path("prior.mantra");
+    fs::write(&document, format!("{text}\nPopulation prior\n{rows}")).unwrap();
+    let target = dir.path("prior-build");
+    let _ = fs::remove_dir_all(&target);
+    good(&["build", &document, "--out-dir", &target]);
+    json(&format!("{target}/prior.json"))["factors"].clone()
+}
+
+#[test]
+fn a_shrinkage_prior_is_the_one_postre_exports() {
+    let dir = Dir::new("shrinkage");
+    let rows = "    Group \"CL_i~WT\" = SCR1_1\n    Group \"V_i~WT\" = SCR2_1\n    Group \"Ka_i~WT\" = SCR3_1\n    \
+                Distribution = Bayesian group LASSO\n    Rate squared = gamma, shape 1, rate 0.001\n    \
+                Parameters = CL, V, Ka, SIGMA_ADD, SIGMA_PROP\n    Measure = chart\n    \
+                Distribution = flat\n    Effects = ETA_CL, ETA_V, ETA_KA\n    Measure = natural\n    \
+                Distribution = flat\n";
+    let made = prior_of(&dir, "fixtures/postre/export.model.json", rows);
+    let theirs = root().join("fixtures/postre/export.prior.json");
+    assert_eq!(made, json(&theirs.display().to_string())["factors"]);
+}
+
+#[test]
+fn each_law_with_rows_of_its_own_is_read_by_the_fit_it_is_for() {
+    let dir = Dir::new("laws");
+    for (package, rows, factors) in [
+        (
+            "examples/models/population-mixture/model.json",
+            "    Concentration = EM 2, PM 3\n    Distribution = Dirichlet\n",
+            serde_json::json!([{"kind": "dirichlet", "concentration": {"EM": 2.0, "PM": 3.0}}]),
+        ),
+        (
+            "examples/models/neural-covariate-effect/model.json",
+            "    Network = EFF\n    Output = EFFECT\n    Distribution = network roughness\n    \
+             Line = WT from 50 to 100, 11 points, at AGE 30\n    Tau = 0.5\n    Weight SD = 2\n",
+            serde_json::json!([{
+                "kind": "network_roughness", "network": "EFF", "output": "EFFECT",
+                "lines": [{"input": "WT", "from": 50.0, "to": 100.0, "points": 11, "at": {"AGE": 30.0}}],
+                "tau": 0.5, "weight_sd": 2.0,
+            }]),
+        ),
+        (
+            "fixtures/frem/linear_ordinal.model.json",
+            "    Parameters = TAU_SEV1, TAU_SEV2\n    Distribution = ordered normal\n    \
+             Mean = 0, 1\n    SD = 2, 2\n    Effects = L_SEV, L_GRADE\n    \
+             Distribution = latent loadings\n    SD = 1.5\n",
+            serde_json::json!([
+                {"kind": "ordered_normal", "parameters": ["TAU_SEV1", "TAU_SEV2"],
+                 "mean": [0.0, 1.0], "sd": [2.0, 2.0]},
+                {"kind": "latent_loadings", "effects": ["L_SEV", "L_GRADE"], "sd": 1.5},
+            ]),
+        ),
+        (
+            "examples/models/voriconazole-autoinhibition/model.json",
+            "    Group clearance = B_CL_IM, B_CL_PM\n    Distribution = regularized horseshoe\n    \
+             Global = half Cauchy, scale 0.1\n    Local = half normal, scale 1\n    Slab = fixed 2\n",
+            serde_json::json!([{
+                "kind": "regularized_horseshoe",
+                "groups": [{"id": "clearance", "parameters": ["B_CL_IM", "B_CL_PM"]}],
+                "global": {"kind": "half_cauchy", "scale": 0.1},
+                "local": {"kind": "half_normal", "scale": 1.0},
+                "slab": {"kind": "fixed", "scale": 2.0},
+            }]),
+        ),
+    ] {
+        assert_eq!(prior_of(&dir, package, rows), factors, "{package}");
+    }
 }

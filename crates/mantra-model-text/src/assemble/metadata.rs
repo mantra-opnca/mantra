@@ -101,8 +101,8 @@ impl<'d> Assembler<'d> {
                 continue;
             }
             self.place(path, row.range, None);
-            match serde_json::from_str::<Strict>(value.text(self.clean)) {
-                Ok(Strict(value)) => {
+            match json_of(value.text(self.clean)) {
+                Ok(value) => {
                     into.insert(name, value);
                 }
                 Err(error) => {
@@ -117,6 +117,11 @@ impl<'d> Assembler<'d> {
             }
         }
     }
+}
+
+/// The JSON value `text` is, no object of which gives a name twice.
+pub(crate) fn json_of(text: &str) -> Result<Value, serde_json::Error> {
+    serde_json::from_str::<Strict>(text).map(|Strict(value)| value)
 }
 
 /// A JSON value as an export writes it, in one line.

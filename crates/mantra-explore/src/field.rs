@@ -118,7 +118,7 @@ impl<'a> SurfaceField<'a> {
                 LOGDET_STEP,
                 0.0,
             )?),
-            (true, true, 1) => Self::GroupOccasion(GroupOccasionMetricField::new(
+            (true, true, _) => Self::GroupOccasion(GroupOccasionMetricField::new(
                 plan,
                 population,
                 policy,
@@ -136,13 +136,6 @@ impl<'a> SurfaceField<'a> {
                 LOGDET_STEP,
                 0.0,
             )?),
-            (true, true, _) => {
-                return Err(mantra_types::MantraError::Unsupported(
-                    "surface exploration does not support a multi-tier group chain combined with \
-                     an occasion/period block"
-                        .into(),
-                ))
-            }
         })
     }
 

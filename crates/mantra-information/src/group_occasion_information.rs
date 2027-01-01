@@ -42,8 +42,8 @@
 //! declared variance components (`crates/mantra-fit/tests/group_occasion_recovery.rs`'s
 //! `joint_laplace_matches_the_exact_gaussian_marginal_on_a_model_linear_in_eta_kappa_occasion_kappa_period_and_kappa_group`).
 //!
-//! **Scope.** A single, unparented group tier only
-//! (`mantra_engine::group_membership::require_single_group_tier`), and an occasion-level block
+//! **Scope.** One tree of group tiers of any depth (issue #512,
+//! `mantra_engine::group_membership::require_connected_group_tree`), and an occasion-level block
 //! required (the inverse of `group_information.rs`'s own scope, which rejects one). This module
 //! does *not* call the blanket `mantra_engine::reject_group_level_random_effects` or
 //! `reject_occasion_level_random_effects` — that would reject the very capability being added here.
@@ -52,7 +52,9 @@ use mantra_manifolds::CovarianceChart;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::group_membership::{require_single_group_tier, resolve_group_membership};
+use mantra_engine::group_membership::{
+    group_chain_units, require_connected_group_tree, resolve_group_membership, UnitHub,
+};
 use mantra_engine::group_occasion_execution::{
     group_occasion_joint_mode_search, GroupOccasionModeCache, MemberSchedule,
 };
@@ -74,7 +76,7 @@ fn require_group_occasion_hub_scope(model: &ExecutableModelPlan, entry_point: &s
              occasion_expected_information_blocks_cached for an occasion-only plan"
         )));
     }
-    require_single_group_tier(model, entry_point)?;
+    require_connected_group_tree(model, entry_point)?;
     if model.occasion_block.is_none() {
         return Err(MantraError::Validation(format!(
             "{entry_point} needs an occasion-level random-effect block; use \
@@ -99,7 +101,7 @@ fn member_latent_width(model: &ExecutableModelPlan, schedule: &MemberSchedule) -
                 .map_or(0, SubjectPeriodSchedule::group_count)
 }
 
-/// One group's own linearization at its joint `[kappa_g; latent_1; ...; latent_m]` conditional
+/// One top-level unit's own linearization at its joint `[hub; latent_1; ...; latent_m]` conditional
 /// mode, each member's own latent block at its own occasion/period-extended width — the
 /// group+occasion/period analogue of `group_information::GroupLinearization`, widened by
 /// `group_occasion_execution.rs`'s own varying-per-member leaf width.
@@ -107,7 +109,7 @@ struct GroupOccasionLinearization {
     included_predictions: Vec<f64>,
     included_endpoints: Vec<usize>,
     included_records: Vec<RecordData>,
-    /// records x `(group_dim + sum(width_i))`, `[kappa_g; latent_1; ...; latent_m]` order.
+    /// records x `(hub.dimension + sum(width_i))`, `[hub; latent_1; ...; latent_m]` order.
     latent_jacobian: Vec<Vec<f64>>,
     /// `records x p`: each included record's prediction derivative with respect to every fixed
     /// effect's chart coordinate (`fixed_parameter_ids` order) at the group's joint mode, the
@@ -118,7 +120,7 @@ struct GroupOccasionLinearization {
     /// Which member (0-indexed within the group) each included record belongs to.
     member_of_row: Vec<usize>,
     /// Each member's own offset within the members' block (i.e. *excluding* the leading
-    /// `group_dim` columns) and width, index-aligned with `member_of_row`'s values.
+    /// hub's columns) and width, index-aligned with `member_of_row`'s values.
     member_offsets: Vec<usize>,
     /// Issue #81 axis 3 phase 10: each included record's own active occasion/period group, needed
     /// to resolve an `Occasion`/`Period`-level residual-effect binding at the right coordinate —
@@ -137,9 +139,9 @@ struct GroupOccasionLinearization {
 #[allow(clippy::too_many_arguments)]
 fn resolved_group_occasion_residual<'m>(
     model: &'m ExecutableModelPlan,
+    hub: &UnitHub,
     schedules: &[MemberSchedule],
     mode: &[f64],
-    group_dim: usize,
     q: usize,
     r: usize,
     s: usize,
@@ -149,7 +151,7 @@ fn resolved_group_occasion_residual<'m>(
     occasion_group: usize,
     period_group: Option<usize>,
 ) -> Result<std::borrow::Cow<'m, mantra_model::ResidualError>> {
-    let base = group_dim + member_offset;
+    let base = hub.dimension + member_offset;
     let (occasion_schedule, period_schedule) = &schedules[member_index];
     let period_base_local = base + q + r * occasion_schedule.group_count();
     let period_group_count = period_schedule
@@ -159,7 +161,7 @@ fn resolved_group_occasion_residual<'m>(
     model.resolved_endpoint_residual_occasion_aware(
         endpoint,
         &mode[base..base + q],
-        &mode[..group_dim],
+        &hub.effects_of(member_index, mode),
         &mode[base + q..period_base_local],
         occasion_group,
         &mode[period_base_local..member_end],
@@ -170,13 +172,13 @@ fn resolved_group_occasion_residual<'m>(
 #[allow(clippy::needless_range_loop)]
 fn group_occasion_linearization_at_conditional_mode(
     model: &ExecutableModelPlan,
+    hub: &UnitHub,
     members: &[&SubjectEvents],
     schedules: &[MemberSchedule],
     mode: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GroupOccasionLinearization> {
-    let group_dim = model.group_dimension();
-    let group = &mode[..group_dim];
+    let group_dim = hub.dimension;
     let widths: Vec<usize> = schedules
         .iter()
         .map(|schedule| member_latent_width(model, schedule))
@@ -209,7 +211,7 @@ fn group_occasion_linearization_at_conditional_mode(
             occasion_schedule,
             period_schedule.as_ref(),
             latent,
-            group,
+            &hub.effects_of(member_index, mode),
             generic_ode_solver,
         )?;
         // Issue #81 axis 3 phase 10: `record_group`/`record_period_group` are indexed by a
@@ -251,8 +253,10 @@ fn group_occasion_linearization_at_conditional_mode(
     let total_width = group_dim + acc;
     let mut latent_jacobian = vec![vec![0.0; total_width]; n];
     for row in 0..n {
-        latent_jacobian[row][..group_dim].copy_from_slice(&group_columns[row]);
         let (member_index, gradient) = &latent_columns[row];
+        for (at, value) in hub.places(*member_index).iter().zip(&group_columns[row]) {
+            latent_jacobian[row][*at] = *value;
+        }
         let base = group_dim + offsets[*member_index];
         latent_jacobian[row][base..base + gradient.len()].copy_from_slice(gradient);
     }
@@ -266,11 +270,14 @@ fn group_occasion_linearization_at_conditional_mode(
     for row in 0..n {
         for col in 0..n {
             let mut value = 0.0;
-            for k in 0..group_dim {
-                for l in 0..group_dim {
-                    value += group_columns[row][k]
-                        * model.group_chain[0].sigma_group[k][l]
-                        * group_columns[col][l];
+            for &(offset, tier) in &hub.groups {
+                let sigma = &model.group_chain[tier].sigma_group;
+                for k in 0..sigma.len() {
+                    for l in 0..sigma.len() {
+                        value += latent_jacobian[row][offset + k]
+                            * sigma[k][l]
+                            * latent_jacobian[col][offset + l];
+                    }
                 }
             }
             if member_of_row[row] == member_of_row[col] {
@@ -322,9 +329,9 @@ fn group_occasion_linearization_at_conditional_mode(
                 // phase 8d fix, one axis further combined.
                 let resolved = resolved_group_occasion_residual(
                     model,
+                    hub,
                     schedules,
                     mode,
-                    group_dim,
                     q,
                     r,
                     s,
@@ -526,23 +533,16 @@ fixed-effect metric instead"
         ));
     }
     let p = model.fixed_parameter_ids.len();
-    let group_dim = model.group_dimension();
 
     let membership = resolve_group_membership(model, population)?;
-    let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
-    for (subject, path) in &membership.subject_group_path {
-        groups
-            .entry(path[0].clone())
-            .or_default()
-            .push(subject.clone());
-    }
+    let mut ordered = group_chain_units(model, &membership);
+    ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
     let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
         .subjects
         .iter()
         .map(|subject| (&subject.subject, subject))
         .collect();
 
-    let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
     type MemberContribution = (
         SubjectId,
         Vec<Vec<f64>>,
@@ -551,8 +551,9 @@ fixed-effect metric instead"
     let contributions: Vec<Vec<MemberContribution>> = mantra_exec::try_map(
         mantra_exec::Axis::Group,
         &ordered,
-        |(label, subject_ids)| -> Result<Vec<MemberContribution>> {
-            let members: Vec<&SubjectEvents> = subject_ids
+        |unit| -> Result<Vec<MemberContribution>> {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
                 .iter()
                 .map(|id| {
                     *subjects_by_id.get(id).expect(
@@ -564,17 +565,19 @@ fixed-effect metric instead"
                 .iter()
                 .map(|subject| build_subject_schedules_with_period(model, subject))
                 .collect::<Result<Vec<_>>>()?;
+            let hub = UnitHub::of_unit(model, unit, &membership, &members)?;
+            let group_dim = hub.dimension;
             let mode = group_occasion_joint_mode_search(
                 model,
+                &hub,
                 &members,
                 &schedules,
                 policy.eta_tolerance,
                 policy.eta_max_iterations,
                 policy.generic_ode_solver,
-                cache.and_then(|c| c.seed_for(label)),
+                cache.and_then(|c| c.seed_for(&unit.root_label)),
             )?
             .mode;
-            let group = &mode[..group_dim];
             let widths: Vec<usize> = schedules
                 .iter()
                 .map(|schedule| member_latent_width(model, schedule))
@@ -598,7 +601,7 @@ fixed-effect metric instead"
                         occasion_schedule,
                         period_schedule.as_ref(),
                         latent,
-                        group,
+                        &hub.effects_of(member_index, &mode),
                         policy.generic_ode_solver,
                     )?;
                 let predictions: Vec<(mantra_engine::Prediction, Vec<f64>)> = sensitivities
@@ -671,6 +674,8 @@ pub struct GroupOccasionExpectedInformationBlocks {
     pub omega: Vec<Vec<f64>>,
     pub pi: Vec<Vec<f64>>,
     pub rho: Vec<Vec<f64>>,
+    /// Every group tier's coordinates, in the plan's tier order, cross blocks between tiers
+    /// included.
     pub sigma_group: Vec<Vec<f64>>,
     pub residual: Vec<Vec<f64>>,
     pub omega_pi_cross: Vec<Vec<f64>>,
@@ -716,7 +721,6 @@ fn group_occasion_expected_information_blocks_cached_in_region(
     step: f64,
 ) -> Result<GroupOccasionExpectedInformationBlocks> {
     require_group_occasion_hub_scope(model, "group_occasion_expected_information_blocks_cached")?;
-    let group_dim = model.group_dimension();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let s = model.period_dimension();
@@ -728,7 +732,10 @@ fn group_occasion_expected_information_blocks_cached_in_region(
     // information, as a held Omega group is none; `r` and `s` stay the latent widths.
     let m_pi = model.pi_coordinate_dimension();
     let m_rho = model.rho_coordinate_dimension();
-    let m_sigma_group = model.group_coordinate_dimension(0);
+    // Every tier's coordinates, in the plan's tier order (issue #512).
+    let m_sigma_group: usize = (0..model.group_chain.len())
+        .map(|tier| model.group_coordinate_dimension(tier))
+        .sum();
     let residual_coordinates = model.free_residual_log_coordinates();
     // Built once for the evaluation, on first use, not once per subject.
     let perturbed = crate::perturbed_plans::PerturbedPlans::new(
@@ -808,31 +815,35 @@ fn group_occasion_expected_information_blocks_cached_in_region(
         }
     }
 
-    let sigma_group_derivatives_natural = crate::group_log_cholesky_natural_derivatives(model, 0)?;
+    let sigma_group_derivatives_natural = (0..model.group_chain.len())
+        .map(|tier| {
+            Ok(crate::group_log_cholesky_natural_derivatives(model, tier)?
+                .into_iter()
+                .map(move |derivative| (tier, derivative)))
+        })
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
 
     let membership = resolve_group_membership(model, population)?;
-    let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
-    for (subject, path) in &membership.subject_group_path {
-        groups
-            .entry(path[0].clone())
-            .or_default()
-            .push(subject.clone());
-    }
+    let mut ordered = group_chain_units(model, &membership);
+    ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
     let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
         .subjects
         .iter()
         .map(|subject| (&subject.subject, subject))
         .collect();
 
-    let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
     let p = model.fixed_parameter_ids.len();
     let auxiliaries =
         crate::effect_relation_auxiliary_positions(model, &(0..p).collect::<Vec<_>>());
     let contributions: Vec<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
         mantra_exec::Axis::Group,
         &ordered,
-        |(_label, subject_ids)| -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
-            let members: Vec<&SubjectEvents> = subject_ids
+        |unit| -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
                 .iter()
                 .map(|id| {
                     *subjects_by_id.get(id).expect(
@@ -844,8 +855,11 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                 .iter()
                 .map(|subject| build_subject_schedules_with_period(model, subject))
                 .collect::<Result<Vec<_>>>()?;
+            let hub = UnitHub::of_unit(model, unit, &membership, &members)?;
+            let group_dim = hub.dimension;
             let mode = group_occasion_joint_mode_search(
                 model,
+                &hub,
                 &members,
                 &schedules,
                 policy.eta_tolerance,
@@ -856,6 +870,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
             .mode;
             let linearization = group_occasion_linearization_at_conditional_mode(
                 model,
+                &hub,
                 &members,
                 &schedules,
                 &mode,
@@ -941,16 +956,19 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                 }
                 derivatives.push(derivative);
             }
-            for dsigma in &sigma_group_derivatives_natural {
+            for (tier, dsigma) in &sigma_group_derivatives_natural {
                 let mut derivative = vec![vec![0.0; n]; n];
                 for row in 0..n {
                     for col in 0..n {
                         let mut value = 0.0;
-                        for k in 0..group_dim {
-                            for l in 0..group_dim {
-                                value += linearization.latent_jacobian[row][k]
-                                    * dsigma[k][l]
-                                    * linearization.latent_jacobian[col][l];
+                        // Every group of the tier in this unit shares the tier's covariance.
+                        for (offset, _) in hub.groups.iter().filter(|(_, at)| at == tier) {
+                            for k in 0..dsigma.len() {
+                                for l in 0..dsigma.len() {
+                                    value += linearization.latent_jacobian[row][offset + k]
+                                        * dsigma[k][l]
+                                        * linearization.latent_jacobian[col][offset + l];
+                                }
                             }
                         }
                         derivative[row][col] = value;
@@ -971,9 +989,9 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                     fisher_weight(
                         resolved_group_occasion_residual(
                             plan,
+                            &hub,
                             &schedules,
                             &mode,
-                            group_dim,
                             q,
                             r,
                             s,
@@ -1648,8 +1666,10 @@ mod tests {
                 .map(|subject| build_subject_schedules_with_period(&model, subject).unwrap())
                 .collect();
             let policy = policy();
+            let hub = UnitHub::single_tier(&model, members.len());
             let mode = group_occasion_joint_mode_search(
                 &model,
+                &hub,
                 &members,
                 &schedules,
                 policy.eta_tolerance,
@@ -1661,6 +1681,7 @@ mod tests {
             .mode;
             let linearization = group_occasion_linearization_at_conditional_mode(
                 &model,
+                &hub,
                 &members,
                 &schedules,
                 &mode,
@@ -1725,9 +1746,9 @@ mod tests {
                 }
                 let expected = resolved_group_occasion_residual(
                     &model,
+                    &hub,
                     &schedules,
                     &mode,
-                    group_dim,
                     q,
                     r,
                     s,

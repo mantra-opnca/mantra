@@ -26,6 +26,7 @@ use mantra_model::{
 use mantra_types::{MantraError, Result};
 
 use crate::dose_events::DoseContext;
+use crate::iov_lumped::OccasionPlans;
 use crate::occasion_kernel_loops::{LatentSeeder, Maps};
 use crate::occasions::{kappa_slot_map, SubjectOccasionSchedule};
 use crate::{ConditionalJoint, PredictionJointHigherOrderSensitivity};
@@ -157,7 +158,7 @@ pub(crate) fn occasion_aware_joint_higher_order_records(
             .map(|group| &latent[q + group * r..q + (group + 1) * r])
             .collect();
         let seeder = HigherOrderSeeder {
-            model,
+            plans: OccasionPlans::new(model, subject, schedule)?,
             eta: &latent[..q],
             kappa_by_group,
             seeding: JointJetSeeding {
@@ -186,7 +187,7 @@ pub(crate) fn occasion_aware_joint_higher_order_records(
         // On the integrator: the single-level fourth-order solve under an occasion drive, each
         // group's effects swapped in at its first record while the state flows on.
         let seeder = HigherOrderSeeder {
-            model,
+            plans: OccasionPlans::new(model, subject, schedule)?,
             eta: &latent[..q],
             kappa_by_group: (0..k)
                 .map(|group| &latent[q + group * r..q + (group + 1) * r])
@@ -235,7 +236,7 @@ pub(crate) fn occasion_aware_joint_higher_order_records(
 /// Fourth-order seeding at the subject's global width `[fixed_log; eta; kappa per group]`: each
 /// group's local jet embedded at its own slots, under one grading.
 struct HigherOrderSeeder<'a> {
-    model: &'a ExecutableModelPlan,
+    plans: OccasionPlans<'a>,
     eta: &'a [f64],
     kappa_by_group: Vec<&'a [f64]>,
     seeding: JointJetSeeding<'static>,
@@ -273,7 +274,7 @@ impl HigherOrderSeeder<'_> {
         std::collections::BTreeMap<SemanticId, HigherOrderDual>,
         std::collections::BTreeMap<SemanticId, HigherOrderDual>,
     )> {
-        self.model.joint_higher_order_seeds_with_kappa(
+        self.plans.of(group).joint_higher_order_seeds_with_kappa(
             self.eta,
             self.kappa(group),
             &self.seeding,
@@ -293,7 +294,9 @@ impl LatentSeeder<HigherOrderDual> for HigherOrderSeeder<'_> {
             .iter()
             .map(|(id, dual)| (id.clone(), self.embed(group, dual)))
             .collect();
-        self.model.extend_fixed_with_covariates(&mut fixed);
+        self.plans
+            .of(group)
+            .extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
 
@@ -303,12 +306,12 @@ impl LatentSeeder<HigherOrderDual> for HigherOrderSeeder<'_> {
         _period: usize,
         time: mantra_model::clocks::ClockInstant,
     ) -> Result<Vec<Option<HigherOrderDual>>> {
-        if !self.model.declares_state_values() && time.steady_state.is_none() {
+        if !self.plans.of(group).declares_state_values() && time.steady_state.is_none() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.local_seeds(group)?;
         let local = crate::steady_state::baseline(
-            self.model,
+            self.plans.of(group),
             &fixed,
             &random,
             self.p + self.q + self.r,
@@ -326,7 +329,7 @@ impl LatentSeeder<HigherOrderDual> for HigherOrderSeeder<'_> {
         _period: usize,
     ) -> Result<Option<DoseContext<HigherOrderDual>>> {
         crate::dose_events::styles::occasion_higher_order(
-            self.model,
+            self.plans.of(group),
             self.eta,
             self.kappa(group),
             &self.seeding,
@@ -334,6 +337,11 @@ impl LatentSeeder<HigherOrderDual> for HigherOrderSeeder<'_> {
             self.width(),
             |dual| self.embed(group, &dual),
         )
+        .map(|context| context.map(|context| self.plans.dose_context(group, context)))
+    }
+
+    fn plan(&self, group: usize, _period: usize) -> Option<&ExecutableModelPlan> {
+        self.plans.masked(group)
     }
 
     fn zero(&self) -> HigherOrderDual {
