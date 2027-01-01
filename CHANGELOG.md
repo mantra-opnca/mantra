@@ -10,9 +10,17 @@ The release workflow publishes the section of the released version as the releas
 - A `.mantra` document can put several models together, and can use a heading a Lua module adds;
   three such modules come with MANTRA (`docs/model-text-extensions.md`).
 - A project keeps the builds of a document (`mantra project add-build`).
-- `simulate`, `metrics`, `outputs`, `explore`, `information` and `evaluate-population` run on
-  combinations of occasions, groups, model-triggered events and FREM covariates that they refused
-  before. `simulate` takes the covariate experiment of a FREM model by name (`--experiment`).
+- Three kinds of model that did not run before can be simulated, evaluated, fitted and diagnosed:
+  groups inside groups beside occasion effects, lumped occasion effects beside an occasion block, and
+  mixtures with model-triggered events.
+- `metrics` reads models with occasion, period and group effects, model-triggered events or FREM
+  covariates. `outputs` and `explore` read models with model-triggered events, and `simulate` and
+  `outputs` read FREM models. `simulate` takes a FREM model's covariate experiment by name
+  (`--experiment`).
+- Corrected results: a value read just before or after a model-triggered event or a covariate change
+  could come from the wrong side of it; an ordinal FREM covariate was ignored with the random effects
+  off; a lumped occasion effect on a `matrix_exponential` model could act outside its occasion where
+  its transform is not zero at the origin.
 - Runs imported into a project keep their population prior, and runs of the same events share one
   data record. An analysis imported before keeps the id it has.
 - A run bundle that names a file outside its own directory no longer verifies.
