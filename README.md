@@ -1,5 +1,7 @@
 # MANTRA
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25882837.svg)](https://doi.org/10.5281/zenodo.25882837)
+
 Manifold Analysis and NLME Transport Runtime Architecture: population pharmacokinetic and
 nonlinear mixed-effects analysis from one portable model file.
 
