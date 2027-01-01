@@ -61,15 +61,18 @@ jobs:
         include:
           # Old images, so the Linux binaries ask for an old glibc. The Blacksmith runners are paid,
           # and `minutes` caps what each can bill. Blacksmith has no Windows runner for arm64.
-          - { asset: mantra-linux-x64, os: blacksmith-8vcpu-ubuntu-2204, target: x86_64-unknown-linux-gnu, minutes: 90 }
-          - { asset: mantra-linux-arm64, os: blacksmith-8vcpu-ubuntu-2204-arm, target: aarch64-unknown-linux-gnu, minutes: 90 }
-          - { asset: mantra-win32-x64.exe, os: blacksmith-8vcpu-windows-2025, target: x86_64-pc-windows-msvc, minutes: 180 }
-          - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc, minutes: 350 }
+          - { asset: mantra-linux-x64, os: blacksmith-8vcpu-ubuntu-2204, target: x86_64-unknown-linux-gnu, minutes: 150, jobs: 3 }
+          - { asset: mantra-linux-arm64, os: blacksmith-8vcpu-ubuntu-2204-arm, target: aarch64-unknown-linux-gnu, minutes: 150, jobs: 3 }
+          - { asset: mantra-win32-x64.exe, os: blacksmith-8vcpu-windows-2025, target: x86_64-pc-windows-msvc, minutes: 240, jobs: 2 }
+          - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc, minutes: 350, jobs: 2 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.minutes }}
     defaults:
       run:
         shell: bash
+    # Large crates compiled side by side exhaust a runner's memory, so the matrix limits the jobs.
+    env:
+      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
     steps: &build-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,7 +83,7 @@ jobs:
       - name: Add swap
         if: runner.os == 'Linux'
         run: |
-          sudo fallocate -l 12G /swap-mantra
+          sudo fallocate -l 24G /swap-mantra
           sudo chmod 600 /swap-mantra
           sudo mkswap /swap-mantra
           sudo swapon /swap-mantra
@@ -145,12 +148,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - { asset: mantra-darwin-arm64, os: blacksmith-6vcpu-macos-15, target: aarch64-apple-darwin, minutes: 75 }
+          - { asset: mantra-darwin-arm64, os: blacksmith-6vcpu-macos-15, target: aarch64-apple-darwin, minutes: 120, jobs: 3 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.minutes }}
     defaults:
       run:
         shell: bash
+    env:
+      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
     steps: *build-steps
 
   # Cross-compiled on the same paid runner. Rosetta does not reproduce an Intel Mac's results to
@@ -162,12 +167,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - { asset: mantra-darwin-x64, os: blacksmith-6vcpu-macos-15, target: x86_64-apple-darwin, minutes: 75 }
+          - { asset: mantra-darwin-x64, os: blacksmith-6vcpu-macos-15, target: x86_64-apple-darwin, minutes: 120, jobs: 3 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.minutes }}
     defaults:
       run:
         shell: bash
+    env:
+      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
     steps: *build-steps
 
   check-intel-mac:
