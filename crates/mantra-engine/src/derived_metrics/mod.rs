@@ -8,6 +8,7 @@
 mod composite;
 mod compute;
 pub use compute::endpoint_window_integral;
+pub(crate) use compute::endpoint_window_integral_at;
 mod events;
 mod extended;
 pub mod individual;
@@ -33,7 +34,8 @@ pub use compute::{
     ParameterDraws, SubjectLatent,
 };
 pub use individual::{
-    individual_effects_from_diagnostics, individual_effects_from_evaluation, IndividualEffects,
+    individual_effects_from_diagnostics, individual_effects_from_evaluation,
+    individual_effects_from_level_evaluation, IndividualEffects,
 };
 
 pub use report::{

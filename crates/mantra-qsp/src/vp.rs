@@ -412,11 +412,7 @@ impl VpEvaluator {
                         mantra_engine::derived_metrics::evaluate_subject_metrics(
                             plan,
                             subject,
-                            &mantra_engine::derived_metrics::SubjectLatent {
-                                eta: Vec::new(),
-                                occasion: Vec::new(),
-                                period: Vec::new(),
-                            },
+                            &mantra_engine::derived_metrics::SubjectLatent::default(),
                             request,
                             policy,
                         )

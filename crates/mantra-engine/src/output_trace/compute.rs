@@ -9,6 +9,7 @@ use mantra_types::math;
 use super::report::*;
 use super::request::*;
 use crate::derived_metrics::probe::TrajectoryPoint;
+use crate::derived_metrics::trajectory::LevelEffects;
 use crate::group_occasion_population::GroupModesEvaluation;
 use crate::occasion_population::OccasionPopulationEvaluation;
 use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
@@ -61,22 +62,22 @@ impl<'a> From<&'a GroupModesEvaluation> for EvaluationData<'a> {
 }
 
 /// One subject's evaluator-owned values, read uniformly from any evaluation shape.
-struct SubjectEntry<'a> {
+pub(crate) struct SubjectEntry<'a> {
     /// `[eta]` for a plain evaluation; `[eta; kappa...; period...]` with an occasion block.
-    mode: &'a [f64],
+    pub(crate) mode: &'a [f64],
     /// The modes of every group tier in group-chain order, for a group-bearing model.
-    group: Option<Vec<f64>>,
+    pub(crate) group: Option<Vec<f64>>,
     /// Objective terms an evaluation does not report are `None`, never recomputed.
     conditional_nll: Option<f64>,
     laplace_nll: Option<f64>,
     /// `None` for a group evaluation, or an occasion evaluation written before it was reported.
     hessian_log_determinant: Option<f64>,
     iterations: usize,
-    converged: bool,
+    pub(crate) converged: bool,
 }
 
 impl EvaluationData<'_> {
-    fn subject(
+    pub(crate) fn subject(
         &self,
         plan: &ExecutableModelPlan,
         subject: &str,
@@ -609,9 +610,10 @@ fn sensitivity_rows(
     let width = p + q + layout.len();
     let mut by_id: BTreeMap<(usize, usize), TrajectoryPoint> =
         probe_ids.into_iter().zip(points).collect();
+    let in_force = crate::occasions::positions_in_force(plan, &stream)?;
     let mut rows = Vec::with_capacity(specs.len() * endpoint_ids.len());
     for (row, spec) in specs.iter().enumerate() {
-        let position = positions[&(row, 0)];
+        let position = in_force[positions[&(row, 0)]];
         let identity = match (&structure, &lumped_schedule) {
             (Some(st), _) => RowIdentity {
                 occasion_group: Some(st.schedule.record_group[position]),
@@ -1007,18 +1009,6 @@ fn validate(
                 None
             }
             RowSource::CumulativeIntegral { endpoint, from } => {
-                if !plan.group_chain.is_empty()
-                    || plan.occasion_block.is_some()
-                    || plan.period_block.is_some()
-                    || !plan.iov_lumped.is_empty()
-                {
-                    return Err(MantraError::Unsupported(format!(
-                        "quantity `{}` (cumulative_integral) is available on plain single-level \
-                         models only: the shared derived-metrics trajectory evaluator (issue #64) \
-                         does not execute occasion, period, group or lumped-IOV structure",
-                        quantity.id.0
-                    )));
-                }
                 if let Some(from) = from {
                     if !from.is_finite() {
                         return Err(validation(format!(
@@ -2074,11 +2064,27 @@ fn evaluate_subject(
     };
     let compartments = plan.kernel.compartment_names();
     let state_names = plan.kernel.state_read_names();
+    let levels = LevelEffects {
+        occasion: structure.as_ref().map(|st| st.latent.clone()),
+        group: structure
+            .as_ref()
+            .map(|st| &st.group)
+            .or(group_only.as_ref())
+            .cloned()
+            .unwrap_or_default(),
+    };
+    let in_force = crate::occasions::positions_in_force(plan, &stream)?;
+    // The anchored clocks the dynamics read, resolved on the records the pass above solved.
+    let clocks = if plan.clocks.is_empty() {
+        crate::clocks::SubjectClocks::default()
+    } else {
+        crate::clocks::SubjectClocks::resolve(plan, &stream)?
+    };
     let mut out = Vec::with_capacity(specs.len());
     for (row, spec) in specs.iter().enumerate() {
         let mut values: Vec<Option<QuantityValue>> = vec![None; request.row_quantities.len()];
-        // Which occasion/period draw is in force at this row's own position in the event order.
-        let position = positions[&(row, 0)];
+        // Which occasion/period draw is in force where this row reads, as the pass above read it.
+        let position = in_force[positions[&(row, 0)]];
         let identity = match (&structure, &lumped_schedule) {
             (Some(st), _) => RowIdentity {
                 occasion_group: Some(st.schedule.record_group[position]),
@@ -2126,6 +2132,7 @@ fn evaluate_subject(
             for (id, interpolator) in &smooth {
                 values.insert(id.clone(), interpolator.value_at(spec.time));
             }
+            values.extend(clocks.at_probe(spec.time, probe_side(spec.side)));
             Ok(values)
         });
         let evaluate_at_row = |job: RowJob<'_>| -> std::result::Result<f64, (ValueStatus, String)> {
@@ -2217,6 +2224,19 @@ fn evaluate_subject(
                         }
                         for (id, value) in overlay {
                             fixed.insert(id.clone(), constant(*value));
+                        }
+                        // A rate is the limit from its side of the row's instant. A switch of the
+                        // dynamics at that instant is found by a subtraction that rounds, so the
+                        // time is read a few units in the last place to that side of it.
+                        let time = mantra_model::time_leaf_synthetic_id();
+                        if !matches!(job, RowJob::Individual(_)) && overlay.contains_key(&time) {
+                            let size = spec.time.abs().max(subject.state_start().abs()).max(1.0);
+                            let aside = 8.0 * f64::EPSILON * size;
+                            let at = match spec.side {
+                                Side::Before => spec.time - aside,
+                                Side::After => spec.time + aside,
+                            };
+                            fixed.insert(time, constant(at));
                         }
                         let amounts: BTreeMap<SemanticId, mantra_model::ForwardValue> = state
                             .iter()
@@ -2407,6 +2427,7 @@ fn evaluate_subject(
                     plan,
                     subject,
                     &eta,
+                    &levels,
                     inputs.solver,
                     endpoint,
                     *from,
@@ -2509,10 +2530,12 @@ fn component_flow_at_row(
 
 /// `cumulative_integral` at one row: the shared #64 window integral from `from` (default: the
 /// subject's first dose) to the row's time.
+#[allow(clippy::too_many_arguments)]
 fn cumulative_integral_at_row(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    levels: &LevelEffects,
     solver: GenericOdeSolverPolicy,
     endpoint: &SemanticId,
     from: Option<f64>,
@@ -2548,8 +2571,9 @@ fn cumulative_integral_at_row(
         generic_ode_solver: solver,
         ..mantra_model::RuntimePolicy::default()
     };
-    let result = crate::derived_metrics::endpoint_window_integral(
-        plan, subject, eta, &policy, endpoint, index, start, time,
+    let scenario = crate::derived_metrics::trajectory::scenario_of(plan, subject);
+    let result = crate::derived_metrics::endpoint_window_integral_at(
+        plan, &scenario, eta, levels, &policy, endpoint, index, start, time,
     )
     .map_err(|e| (ValueStatus::Failed, e.to_string()))?;
     match result.value {

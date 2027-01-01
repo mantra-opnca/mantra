@@ -1092,10 +1092,10 @@ fn decide(
         tight
     };
     let start = subject.state_start();
+    // The last record, or the last time an analysis reads (issue #512).
     let last = subject
         .events
         .iter()
-        .filter(|record| !matches!(record.event, EventKind::AnalysisProbe { .. }))
         .map(|record| record.time)
         .fold(f64::NEG_INFINITY, f64::max);
     if last.is_nan() || last < start {

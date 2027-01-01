@@ -4902,7 +4902,10 @@ fn simulate_subject_forward<T: DualNumber>(
         // scheduler at all. A model with no series-backed covariate never enters this branch, since
         // `breakpoints` is then always empty.
         if let Some(bp_time) = next_breakpoint_time(&breakpoints, &categorical_breakpoints) {
-            if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
+            if scheduler
+                .changes_due_by()
+                .is_none_or(|next| bp_time <= next)
+            {
                 propagate(&mut state, bp_time, &rates)?;
                 apply_due_series_breakpoints_map(
                     &mut breakpoints,

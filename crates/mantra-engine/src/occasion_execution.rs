@@ -383,7 +383,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
             };
             let mut predictions = Vec::new();
             loop {
-                if let Some(at) = covariates.due(feed.peek_time()) {
+                if let Some(at) = covariates.due(feed.changes_due_by()) {
                     propagate(&mut state, at, &rates)?;
                     covariates.advance(at);
                     rates = crate::OneCompartmentRates::new(seed(
@@ -1673,7 +1673,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
             Ok(())
         };
         loop {
-            if let Some(at) = covariates.due(feed.peek_time()) {
+            if let Some(at) = covariates.due(feed.changes_due_by()) {
                 propagate(&mut state, at, &rates)?;
                 covariates.advance(at);
                 rates = crate::OneCompartmentRates::new(seed(
@@ -3318,7 +3318,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
             };
             let mut sensitivities = Vec::new();
             loop {
-                if let Some(at) = covariates.due(feed.peek_time()) {
+                if let Some(at) = covariates.due(feed.changes_due_by()) {
                     propagate(&mut state, at, &rates)?;
                     covariates.advance(at);
                     rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);

@@ -1147,6 +1147,18 @@ only itself out of `mantra.diagnostics-report/v1alpha2`.
 - **Modes of nested group tiers**: `evaluate-population` writes each outermost group's modes with
   `nested_groups`, every group inside it once, and each member's own groups
   (`group_occasion_population.rs`, `GroupModes::group_effects_of` the one reader).
+- **Derived metrics at every level** (`docs/derived-metrics.md`): occasion, period, lumped and group
+  effects, `typical` with each at zero, drawn on keyed streams (a group's by its label, so its
+  members share it), given, or read from an evaluation or an occasion fit. One scenario keeps the
+  subject's own occasion numbering (`trajectory::scenario_of`), and the record that brings another
+  occasion's effects in is a discontinuity. A probe is no record: it reads under the effects in
+  force (`occasions.rs`) and, on its `before` side, ahead of a covariate that changes at its time
+  (`covariates::changes_due_by`). `outputs`' `cumulative_integral` takes the same path. A structured uncertainty
+  report gives the parameter draws (`parameter_draws_from_any_uncertainty_report`).
+  A model with event rules is read by `metrics`, `outputs`, `explore` and `explore-sensitivity`: rules
+  run to the last record or read, every read of a metric carries the same last time
+  (`KernelSampler::horizon`), and the instants its solve resolved are cuts
+  (`generated_instants`); `validate_model_events` refuses what has no value, each with its reason.
 - **The matrix**: `validation/diagnostics_capabilities/` runs nine commands on every kind of model
   and holds the reasons (`crates/mantra-cli/tests/diagnostics_capabilities.rs`,
   `just check-heavy`). Add a row with a new structure or likelihood.

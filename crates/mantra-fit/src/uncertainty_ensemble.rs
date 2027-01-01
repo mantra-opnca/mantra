@@ -394,6 +394,135 @@ fn recorded_report(fit: &AnyFitResult) -> Result<&dyn EnsembleReport> {
     })
 }
 
+/// The outer parameter-draw axis of a derived-metrics request from an uncertainty report of any
+/// latent structure (issue #512): the report's own schema says which. A single-level report is
+/// read by [`crate::parameter_draws_from_uncertainty_report`] unchanged. A structured one is held
+/// to the same rules, and each draw is applied by the chart its provider drew it in.
+///
+/// Refused by name: a report of another package or latent structure, one with no draws, an
+/// unqualified one without `allow_unqualified`, and draws whose coordinates are not those of the
+/// plan `held` gives (a structured report does not record what its fit held).
+pub fn parameter_draws_from_any_uncertainty_report(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    report: &[u8],
+    held: Option<&mantra_model::held::HeldParameterRequest>,
+    allow_unqualified: bool,
+) -> Result<mantra_engine::derived_metrics::ParameterDraws> {
+    use mantra_engine::derived_metrics::{ParameterDraw, ParameterDraws};
+    #[derive(Deserialize)]
+    struct Versioned {
+        schema_version: String,
+    }
+    fn read<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T> {
+        serde_json::from_slice(bytes).map_err(|error| {
+            MantraError::Serialization(format!("parameter uncertainty report: {error}"))
+        })
+    }
+    let (structure, report): (LatentStructure, Box<dyn EnsembleReport>) = match read::<Versioned>(
+        report,
+    )?
+    .schema_version
+    .as_str()
+    {
+        crate::occasion_uncertainty::OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA => (
+            LatentStructure::Occasion,
+            Box::new(read::<
+                crate::occasion_uncertainty::OccasionParameterUncertaintyReport,
+            >(report)?),
+        ),
+        crate::group_uncertainty::GROUP_PARAMETER_UNCERTAINTY_REPORT_SCHEMA => (
+            LatentStructure::Group,
+            Box::new(read::<
+                crate::group_uncertainty::GroupParameterUncertaintyReport,
+            >(report)?),
+        ),
+        crate::group_chain_uncertainty::GROUP_CHAIN_PARAMETER_UNCERTAINTY_REPORT_SCHEMA => (
+            LatentStructure::GroupChain,
+            Box::new(read::<
+                crate::group_chain_uncertainty::GroupChainParameterUncertaintyReport,
+            >(report)?),
+        ),
+        crate::group_occasion_uncertainty::GROUP_OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA => (
+            LatentStructure::GroupOccasion,
+            Box::new(read::<
+                crate::group_occasion_uncertainty::GroupOccasionParameterUncertaintyReport,
+            >(report)?),
+        ),
+        _ => {
+            return crate::parameter_draws_from_uncertainty_report(
+                package,
+                population,
+                &read(report)?,
+                held,
+                allow_unqualified,
+            )
+        }
+    };
+    if report.source_model_hash() != package.semantic_hash()? {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report does not match the supplied model package".into(),
+        ));
+    }
+    let qualified = report.qualified();
+    if !qualified && !allow_unqualified {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report is unqualified; explicit caller opt-in is required"
+                .into(),
+        ));
+    }
+    if report.draw_request().is_none() || report.draws().is_empty() {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report contains covariance only; derived metrics need draws"
+                .into(),
+        ));
+    }
+    let base = crate::uncertainty::compile_with_held(package, held, population)?;
+    let of_plan = mantra_engine::latent_structure(&base, "derived metrics")?;
+    if of_plan != structure {
+        return Err(MantraError::Validation(format!(
+            "the uncertainty report is of a fit of {} plans, the model of {} plans",
+            structure.name(),
+            of_plan.name()
+        )));
+    }
+    let draws: Vec<ParameterDraw> = report
+        .draws()
+        .iter()
+        .map(|draw| ParameterDraw {
+            source_draw: draw.draw,
+            model: match (&draw.status, &draw.coordinates) {
+                (Status::Ok, Some(coordinates)) => {
+                    apply_draw(structure, &base, coordinates).map_err(|e| e.to_string())
+                }
+                _ => Err(draw
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "the provider reported this draw as failed".into())),
+            },
+        })
+        .collect();
+    let source = std::collections::BTreeMap::from([
+        (
+            "report_schema_version".to_string(),
+            report.schema_version().to_string(),
+        ),
+        ("provider".to_string(), report.provider_name()),
+        ("draw_construction".to_string(), report.construction()),
+        ("qualified".to_string(), qualified.to_string()),
+        ("accepted_unqualified".to_string(), (!qualified).to_string()),
+        (
+            "source_model_hash".to_string(),
+            report.source_model_hash().to_string(),
+        ),
+        (
+            "fitted_model_hash".to_string(),
+            report.fitted_model_hash().to_string(),
+        ),
+    ]);
+    Ok(ParameterDraws { draws, source })
+}
+
 /// One draw's coordinates applied to the fitted plan by the chart its structure's provider read
 /// them in.
 pub(crate) fn apply_draw(

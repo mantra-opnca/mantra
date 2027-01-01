@@ -391,6 +391,9 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     individual.population = PopulationSpec::Individual {
         source: IndividualEffectSource::Explicit {
             eta: vec![0.0, 0.0, 0.0],
+            occasion: Vec::new(),
+            period: Vec::new(),
+            group: Vec::new(),
         },
     };
     let zero = compute_derived_metrics(
@@ -410,6 +413,9 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     individual.population = PopulationSpec::Individual {
         source: IndividualEffectSource::Explicit {
             eta: vec![math::ln(2.0_f64), 0.0, 0.0],
+            occasion: Vec::new(),
+            period: Vec::new(),
+            group: Vec::new(),
         },
     };
     let moved = compute_derived_metrics(

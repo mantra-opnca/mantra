@@ -1263,6 +1263,7 @@ saem:
 # `just check` through `cargo test`, and it is the target a CI job would run on its own.
 stochastic-invariance-smoke:
     cargo test -p mantra-fit --test stochastic_parallel_invariance
+    cargo test -p mantra-engine --test derived_metrics_levels a_population_draws
     cargo test -p mantra-fit --test posterior_predictive the_same_at_every_thread_count
     cargo test -p mantra-fit --test posterior_shrinkage the_same_at_every_thread_count
     cargo test -p mantra-fit --test group_lasso_catalog

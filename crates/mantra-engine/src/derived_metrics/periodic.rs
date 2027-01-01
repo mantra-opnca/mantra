@@ -38,7 +38,9 @@ use crate::derived_metrics::request::{
     BurnInPolicy, DerivedMetricRequest, MetricKind, PeriodicRegimen, ReferenceSpec, RegimenAction,
     SeriesTransform, TrajectorySpec, Window,
 };
-use crate::derived_metrics::trajectory::{scenario_without_observations, KernelSampler};
+use crate::derived_metrics::trajectory::{
+    scenario_without_observations, KernelSampler, LevelEffects,
+};
 use mantra_data::{execution_order, EventKind, EventRecord, SubjectEvents};
 use mantra_model::{DecisionSeedLayout, DoseSeedField, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -481,10 +483,12 @@ fn unshift(mut results: Vec<MetricResult>, t0: f64) -> Vec<MetricResult> {
     results
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn evaluate(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    levels: &LevelEffects,
     request: &DerivedMetricRequest,
     regimen: &PeriodicRegimen,
     endpoint_index: usize,
@@ -506,7 +510,7 @@ pub(super) fn evaluate(
                     endpoint_index,
                     policy,
                     None,
-                    None,
+                    levels,
                 )?,
                 t0,
             );
@@ -557,7 +561,8 @@ pub(super) fn evaluate(
                 track: false,
                 phase_cuts: Vec::new(),
                 cache: Default::default(),
-                occasion_latent: None,
+                levels: levels.clone(),
+                horizon: None,
             };
             let points: Vec<(f64, AnalysisProbeSide)> = (0..=maximum)
                 .map(|k| (k as f64 * period, AnalysisProbeSide::Before))
@@ -618,7 +623,7 @@ pub(super) fn evaluate(
                     endpoint_index,
                     policy,
                     None,
-                    None,
+                    levels,
                 )?,
                 t0,
             );
@@ -636,7 +641,7 @@ pub(super) fn evaluate(
                             endpoint_index,
                             policy,
                             None,
-                            None,
+                            levels,
                         )?,
                         start,
                     ))

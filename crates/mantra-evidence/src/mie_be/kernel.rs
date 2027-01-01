@@ -173,6 +173,7 @@ fn latent(
             eta: vec![0.0; plan.eta_dimension()],
             occasion: zeros(plan.kappa_dimension(), occasion_groups),
             period: zeros(plan.period_dimension(), period_groups),
+            ..SubjectLatent::default()
         });
     };
     let key = format!("virtual/{virtual_subject}");
@@ -221,6 +222,7 @@ fn latent(
         eta,
         occasion: tier(pi, plan.kappa_dimension(), occasion_groups, "iov"),
         period: tier(rho, plan.period_dimension(), period_groups, "period"),
+        ..SubjectLatent::default()
     })
 }
 

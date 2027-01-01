@@ -900,7 +900,7 @@ pub(crate) const GROUP_STREAM: &str = "group_random_effects";
 
 /// The stream of the group `label` of one tier. Site "1" and study "1" are two groups with
 /// independent effects, so a label an earlier tier has too draws on its tier's own stream.
-fn group_stream(tier_labels: &[Vec<String>], tier: usize, label: &str) -> String {
+pub(crate) fn group_stream(tier_labels: &[Vec<String>], tier: usize, label: &str) -> String {
     let repeated = tier_labels[..tier]
         .iter()
         .any(|labels| labels.iter().any(|other| other == label));
@@ -1433,80 +1433,8 @@ pub fn simulate_subject_occasion_aware_stochastic_with_period(
         )
     })?;
     let q = model.eta_dimension();
-    let r = model.kappa_dimension();
-    let s = model.period_dimension();
-    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
-    let mut latent = Vec::with_capacity(q + r * schedule.group_count() + s * m);
-    if config.with_random_effects && q > 0 {
-        let mut eta_rng = KeyedRng::new(
-            config.seed,
-            config.run_id.as_deref(),
-            replicate,
-            &subject.subject.0,
-            "random_effects",
-        );
-        latent.extend(sample_eta(model.omega_lower()?, &mut eta_rng));
-    } else {
-        latent.extend(std::iter::repeat_n(0.0, q));
-    }
-    let pi_lower = if config.with_random_effects && r > 0 {
-        Some(model.pi_lower()?)
-    } else {
-        None
-    };
-    for group in &schedule.groups {
-        match &pi_lower {
-            Some(lower) => {
-                let purpose = format!("occasion_random_effects:{}:{}", group.index, group.label);
-                let mut kappa_rng = KeyedRng::new(
-                    config.seed,
-                    config.run_id.as_deref(),
-                    replicate,
-                    &subject.subject.0,
-                    &purpose,
-                );
-                latent.extend(sample_eta(lower, &mut kappa_rng));
-            }
-            None => latent.extend(std::iter::repeat_n(0.0, r)),
-        }
-    }
-    if let Some(period_schedule) = period_schedule {
-        model.period_block.as_ref().ok_or_else(|| {
-            MantraError::Validation(
-                "simulate_subject_occasion_aware_stochastic was given a period schedule but the \
-model has no period-level block"
-                    .into(),
-            )
-        })?;
-        let rho_lower = if config.with_random_effects && s > 0 {
-            Some(model.rho_lower()?)
-        } else {
-            None
-        };
-        let mut global_index = 0usize;
-        for occasion_local_schedule in &period_schedule.by_occasion {
-            for period_group in &occasion_local_schedule.groups {
-                match &rho_lower {
-                    Some(lower) => {
-                        let purpose = format!(
-                            "period_random_effects:{global_index}:{}",
-                            period_group.label
-                        );
-                        let mut period_rng = KeyedRng::new(
-                            config.seed,
-                            config.run_id.as_deref(),
-                            replicate,
-                            &subject.subject.0,
-                            &purpose,
-                        );
-                        latent.extend(sample_eta(lower, &mut period_rng));
-                    }
-                    None => latent.extend(std::iter::repeat_n(0.0, s)),
-                }
-                global_index += 1;
-            }
-        }
-    }
+    let latent =
+        occasion_aware_latent(model, subject, schedule, period_schedule, replicate, config)?;
     refuse_grid(subject, config, "an occasion-aware simulation")?;
     crate::time_to_event::refuse(model, "an occasion-aware simulation")?;
     let predictions = crate::occasion_execution::simulate_subject_occasion_aware_with_period(
@@ -1532,6 +1460,85 @@ model has no period-level block"
         None,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
+}
+
+/// The latent vector `[eta; kappa per occasion group; period effects per period group]` of one
+/// simulated subject: drawn, or zero with the random effects off.
+fn occasion_aware_latent(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &crate::occasions::SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<Vec<f64>> {
+    if period_schedule.is_some() && model.period_block.is_none() {
+        return Err(MantraError::Validation(
+            "an occasion-aware simulation was given a period schedule but the model has no \
+             period-level block"
+                .into(),
+        ));
+    }
+    let q = model.eta_dimension();
+    if !config.with_random_effects {
+        let periods = period_schedule.map_or(0, |periods| periods.group_count());
+        let width = q
+            + model.kappa_dimension() * schedule.group_count()
+            + model.period_dimension() * periods;
+        return Ok(vec![0.0; width]);
+    }
+    let stream = |purpose: &str| {
+        KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            purpose,
+        )
+    };
+    let mut latent = if q > 0 {
+        sample_eta(model.omega_lower()?, &mut stream("random_effects"))
+    } else {
+        Vec::new()
+    };
+    let (occasion, period) = draw_occasion_levels(model, schedule, period_schedule, &stream)?;
+    latent.extend(occasion.into_iter().chain(period).flatten());
+    Ok(latent)
+}
+
+/// One draw of a subject's occasion and period effects: `kappa ~ N(0, Pi)` for each occasion group
+/// and `N(0, Rho)` for each period group, every group on the stream `stream` gives for its index
+/// and label.
+#[allow(clippy::type_complexity)]
+pub(crate) fn draw_occasion_levels(
+    model: &ExecutableModelPlan,
+    schedule: &crate::occasions::SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
+    stream: &dyn Fn(&str) -> KeyedRng,
+) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
+    let mut occasion = Vec::with_capacity(schedule.group_count());
+    for group in &schedule.groups {
+        occasion.push(if model.kappa_dimension() > 0 {
+            let purpose = format!("occasion_random_effects:{}:{}", group.index, group.label);
+            sample_eta(model.pi_lower()?, &mut stream(&purpose))
+        } else {
+            Vec::new()
+        });
+    }
+    let mut period = Vec::new();
+    let groups = period_schedule
+        .iter()
+        .flat_map(|periods| &periods.by_occasion)
+        .flat_map(|within| &within.groups);
+    for (index, group) in groups.enumerate() {
+        period.push(if model.period_dimension() > 0 {
+            let purpose = format!("period_random_effects:{index}:{}", group.label);
+            sample_eta(model.rho_lower()?, &mut stream(&purpose))
+        } else {
+            Vec::new()
+        });
+    }
+    Ok((occasion, period))
 }
 
 /// Group-aware sibling of [`simulate_subject_occasion_aware_stochastic_with_period`] (issue #81
@@ -1563,83 +1570,8 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
         )
     })?;
     let q = model.eta_dimension();
-    let r = model.kappa_dimension();
-    let s = model.period_dimension();
-    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
-    let mut latent = Vec::with_capacity(q + r * schedule.group_count() + s * m);
-    if config.with_random_effects && q > 0 {
-        let mut eta_rng = KeyedRng::new(
-            config.seed,
-            config.run_id.as_deref(),
-            replicate,
-            &subject.subject.0,
-            "random_effects",
-        );
-        latent.extend(sample_eta(model.omega_lower()?, &mut eta_rng));
-    } else {
-        latent.extend(std::iter::repeat_n(0.0, q));
-    }
-    let pi_lower = if config.with_random_effects && r > 0 {
-        Some(model.pi_lower()?)
-    } else {
-        None
-    };
-    for occasion_group in &schedule.groups {
-        match &pi_lower {
-            Some(lower) => {
-                let purpose = format!(
-                    "occasion_random_effects:{}:{}",
-                    occasion_group.index, occasion_group.label
-                );
-                let mut kappa_rng = KeyedRng::new(
-                    config.seed,
-                    config.run_id.as_deref(),
-                    replicate,
-                    &subject.subject.0,
-                    &purpose,
-                );
-                latent.extend(sample_eta(lower, &mut kappa_rng));
-            }
-            None => latent.extend(std::iter::repeat_n(0.0, r)),
-        }
-    }
-    if let Some(period_schedule) = period_schedule {
-        model.period_block.as_ref().ok_or_else(|| {
-            MantraError::Validation(
-                "simulate_subject_occasion_aware_stochastic_with_group was given a period \
-schedule but the model has no period-level block"
-                    .into(),
-            )
-        })?;
-        let rho_lower = if config.with_random_effects && s > 0 {
-            Some(model.rho_lower()?)
-        } else {
-            None
-        };
-        let mut global_index = 0usize;
-        for occasion_local_schedule in &period_schedule.by_occasion {
-            for period_group in &occasion_local_schedule.groups {
-                match &rho_lower {
-                    Some(lower) => {
-                        let purpose = format!(
-                            "period_random_effects:{global_index}:{}",
-                            period_group.label
-                        );
-                        let mut period_rng = KeyedRng::new(
-                            config.seed,
-                            config.run_id.as_deref(),
-                            replicate,
-                            &subject.subject.0,
-                            &purpose,
-                        );
-                        latent.extend(sample_eta(lower, &mut period_rng));
-                    }
-                    None => latent.extend(std::iter::repeat_n(0.0, s)),
-                }
-                global_index += 1;
-            }
-        }
-    }
+    let latent =
+        occasion_aware_latent(model, subject, schedule, period_schedule, replicate, config)?;
     let group: Vec<f64> = if config.with_random_effects {
         group.to_vec()
     } else {

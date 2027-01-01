@@ -3257,7 +3257,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         // structural value against the newly-updated covariate map, and re-check before touching
         // the scheduler at all. A model with no series-backed covariate never enters this branch.
         if let Some(bp_time) = crate::next_breakpoint_time(&breakpoints, &categorical_breakpoints) {
-            if source.peek_time().is_none_or(|next| bp_time <= next) {
+            if source.changes_due_by().is_none_or(|next| bp_time <= next) {
                 propagate_to(
                     &mut state,
                     &crate::dose_events::EventTime::fixed(bp_time),

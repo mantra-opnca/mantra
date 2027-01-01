@@ -2,6 +2,7 @@
 //! the commands taught events carry the generated events' counts in their results, and every other
 //! command refuses a model with rules by name.
 
+use mantra_api::types::math::exp;
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;
@@ -153,6 +154,146 @@ fn diagnostics_and_information_carry_the_generated_events() {
         "{error}"
     );
     assert!(error.contains("population_observed_hessian"), "{error}");
+}
+
+/// A reader of the trajectory runs the events the rules generate (issue #512). The dose the rule
+/// gives is at 6 h, so the area to 24 h and the amount on either side of it are written out.
+#[test]
+fn metrics_outputs_and_explore_read_the_generated_events() {
+    let (k, end) = (0.3_f64, 24.0);
+    let request = |label: &str, value: Value| {
+        let path = temporary_path(label);
+        fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+        path
+    };
+    let metrics = serde_json::json!({
+        "schema_version": "mantra.derived-metric-request/v1alpha2",
+        "target": {"endpoint": "DV"},
+        "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": end},
+            "event_side": "after", "end_event_side": "before"},
+        "metrics": [{"id": "auc", "kind": "integral"}],
+        "population": {"kind": "typical"},
+        "numerics": {"absolute_tolerance": 1e-9, "relative_tolerance": 1e-9,
+            "maximum_refinements": 40}
+    });
+    let path = request("event-metric-request", metrics.clone());
+    let report = json_of("event-metrics", "metrics", MODEL, &[path.to_str().unwrap()]);
+    fs::remove_file(path).unwrap();
+    let area = (10.0 * (1.0 - exp(-k * end)) + 5.0 * (1.0 - exp(-k * (end - 6.0)))) / k;
+    let metric = &report["results"][0]["metrics"][0];
+    let value = metric["value"].as_f64().unwrap();
+    assert!((value - area).abs() < 1e-5 * area, "{value} against {area}");
+    assert_eq!(
+        metric["certificate"]["discontinuities_considered"],
+        serde_json::json!([0.0, 6.0])
+    );
+
+    for (side, extra) in [("before", 0.0), ("after", 5.0)] {
+        let path = request(
+            "event-output-request",
+            serde_json::json!({
+                "schema_version": "mantra.output-trace-request/v1alpha1",
+                "context": {"kind": "typical_for_subject"},
+                "schedule": {"kind": "times", "values": [6.0], "event_side": side},
+                "row_quantities": [{"id": "A", "source": {"kind": "state", "compartment": "A"}}]
+            }),
+        );
+        let report = json_of("event-outputs", "outputs", MODEL, &[path.to_str().unwrap()]);
+        fs::remove_file(path).unwrap();
+        let amount = report["rows"][0]["values"][0]["value"].as_f64().unwrap();
+        let exact = 10.0 * exp(-k * 6.0) + extra;
+        assert!(
+            (amount - exact).abs() < 1e-5 * exact,
+            "{side}: {amount} against {exact}"
+        );
+    }
+
+    // A point of the surface is the evaluation of the package with that value written in.
+    let path = request(
+        "event-explore-request",
+        serde_json::json!({
+            "schema_version": "mantra.surface-exploration-request/v1alpha2",
+            "anchor": {"kind": "model"},
+            "axes": [{"target": {"kind": "parameter", "id": "K"},
+                "range": {"chart_offset": [-0.3, 0.3]}}],
+            "nuisance_treatment": {"kind": "held_at_anchor"},
+            "evaluands": [{"id": "nll", "kind": "laplace_continuous_observed_nll"}],
+            "design": {"kind": "tensor_grid", "points_per_axis": 2},
+            "summaries": []
+        }),
+    );
+    let bundle = std::env::temp_dir().join(format!("mantra-event-explore-{}", std::process::id()));
+    let arguments = ["--bundle", bundle.to_str().unwrap()];
+    let report = json_of(
+        "event-explore",
+        "explore",
+        MODEL,
+        &[&[path.to_str().unwrap()], &arguments[..]].concat(),
+    );
+    fs::remove_file(path).unwrap();
+    assert_eq!(report["denominators"]["failed"], 0, "{report}");
+    let points: Vec<f64> = fs::read_to_string(bundle.join("points.ndjson"))
+        .unwrap()
+        .lines()
+        .skip(1)
+        .map(|line| {
+            serde_json::from_str::<Value>(line).unwrap()["value"]
+                .as_f64()
+                .unwrap()
+        })
+        .collect();
+    fs::remove_dir_all(&bundle).unwrap();
+    assert_eq!(points.len(), 2);
+    for (offset, point) in [-0.3_f64, 0.3].into_iter().zip(points) {
+        let mut package: Value =
+            serde_json::from_slice(&fs::read(root().join(MODEL)).unwrap()).unwrap();
+        package["scientific_model"]["parameters"][0]["value"] = serde_json::json!(k * exp(offset));
+        let moved = request("event-explore-model", package);
+        let there = json_of(
+            "event-explore-evaluation",
+            "evaluate-population",
+            moved.to_str().unwrap(),
+            &[],
+        );
+        fs::remove_file(moved).unwrap();
+        let objective = there["objective"].as_f64().unwrap();
+        assert!(
+            (point - objective).abs() < 1e-8 * objective.abs(),
+            "{point} {objective}"
+        );
+    }
+
+    // The sensitivity of the area to `K`, by the metric's own differences.
+    let path = request(
+        "event-sensitivity-request",
+        serde_json::json!({
+            "schema_version": "mantra.local-sensitivity-request/v1alpha1",
+            "anchor": {"kind": "model"},
+            "parameters": ["K"],
+            "target": {"kind": "derived_metrics", "request": metrics,
+                "finite_difference_step": 1e-2},
+            "definition": {"kind": "absolute"},
+            "chart": "natural"
+        }),
+    );
+    let report = json_of(
+        "event-sensitivity",
+        "explore-sensitivity",
+        MODEL,
+        &[path.to_str().unwrap()],
+    );
+    fs::remove_file(path).unwrap();
+    let slope = |dose: f64, span: f64| {
+        dose * (span * exp(-k * span) / k - (1.0 - exp(-k * span)) / (k * k))
+    };
+    let exact = slope(10.0, end) + slope(5.0, end - 6.0);
+    let slope = report["metric_rows"][0]["sensitivities"][0]
+        .as_f64()
+        .unwrap();
+    assert!(
+        (slope - exact).abs() < 1e-3 * exact.abs(),
+        "{slope} against {exact}"
+    );
 }
 
 #[test]

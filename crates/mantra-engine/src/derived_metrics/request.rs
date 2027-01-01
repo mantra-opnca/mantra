@@ -351,8 +351,19 @@ pub enum PopulationSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IndividualEffectSource {
+    /// Effects given in the request, applied to every subject of the events. Every level the model
+    /// has must be given (issue #512): an effect that is not stated is never taken as zero.
     Explicit {
         eta: Vec<f64>,
+        /// One vector per occasion group of the subject's schedule, in its order.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        occasion: Vec<Vec<f64>>,
+        /// One vector per period group.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        period: Vec<Vec<f64>>,
+        /// The effects of every group tier, in the model's order.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        group: Vec<f64>,
     },
     /// A subject's conditional modes (empirical Bayes estimates) read from a versioned artifact
     /// (issue #255): a `mantra diagnostics` report, a `mantra evaluate-population` evaluation or a
@@ -360,6 +371,9 @@ pub enum IndividualEffectSource {
     /// hash), the latent effects must be the model's in order, and the modes must have converged;
     /// the metrics run on the events' subject of the same id. EBEs are never reconstructed from
     /// tabular observations. A path is read relative to the request file.
+    ///
+    /// For a model with occasion, period or group effects the artifact is an `evaluate-population`
+    /// evaluation or a fit (issue #512), which hold each subject's effects at every level.
     Ebe {
         #[serde(alias = "diagnostics_report")]
         artifact: PathBuf,
