@@ -421,6 +421,25 @@ fn fit_pipeline_runs_structured_stages_and_names_the_authoritative_one() {
         "cold-start",
     ]);
     assert!(stderr.contains("--stage-request sets"), "{stderr}");
+    // Both were once read and then dropped, without a word, beside a stage request.
+    for flags in [
+        &["--expected-curvature"][..],
+        &["--prior-moment-nodes", "5"][..],
+    ] {
+        let mut args = vec![
+            "fit",
+            OCCASION_MODEL,
+            OCCASION_EVENTS,
+            "--stage-request",
+            stage_request.to_str().unwrap(),
+        ];
+        args.extend(flags);
+        let stderr = refused(&args);
+        assert!(
+            stderr.contains("--stage-request sets"),
+            "{flags:?}: {stderr}"
+        );
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 

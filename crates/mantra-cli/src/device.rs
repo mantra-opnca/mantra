@@ -41,8 +41,8 @@ fn takes_batches(command: &Command) -> bool {
                 | PostreCommand::Frem { .. }
         ),
         Command::Information { kind, .. } => kind == "complete_data_louis",
-        Command::Fit { optimizer, .. } => matches!(
-            optimizer.parse(),
+        Command::Fit { args, .. } => matches!(
+            args.optimizer.parse(),
             Ok(OptimizerKind::ImportanceSampling
                 | OptimizerKind::ImportanceEm
                 | OptimizerKind::Npag

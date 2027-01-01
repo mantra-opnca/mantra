@@ -222,6 +222,306 @@ pub struct Cli {
     attempt: Option<String>,
 }
 
+// The flags of `mantra fit` but its inputs, its entry law, exclusion and checkpoints, which `mantra
+// dsl fit` takes as the values that override a document's settings (issue #503). Not a doc comment:
+// clap would take one for the command's own help.
+#[derive(Debug, clap::Args)]
+pub struct FitArgs {
+    #[arg(long, default_value_t = 30)]
+    pub(crate) max_iterations: usize,
+    #[command(flatten)]
+    pub(crate) stopping: StoppingArgs,
+    #[command(flatten)]
+    pub(crate) audit: ConditionalHessianAuditArgs,
+    #[command(flatten)]
+    pub(crate) marginal: MarginalApproximationArgs,
+    #[command(flatten)]
+    pub(crate) saddle: SaddleAuditArgs,
+    /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
+    /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
+    /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
+    /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12. An occasion- or
+    /// group-level plan is fitted by its structure's fitter, stepped by any optimizer built for
+    /// that structure (`mantra optimizers`, `latent_structures`; issues #314, #494); one that
+    /// is not is refused by name, and a slow one says that it has not converged. See
+    /// `validation/structured_optimizers/README.md`.
+    #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = optimizer_value_parser())]
+    pub(crate) optimizer: String,
+    #[command(flatten)]
+    pub(crate) runtime: RuntimePolicyArgs,
+    /// Who chooses the `generic_ode` solver of the fit (issue #476): `declared`, the default,
+    /// integrates on the solver methods `--generic-ode-solver-*` name or default to, and
+    /// `per_fit` leaves one choice to the fit. It solves every subject once at the starting
+    /// values on an explicit pair (`vern7_jet`, else `tsit45_jet`) and on the default methods,
+    /// takes the pair for the whole fit where every solve arrives in no more steps, and starts
+    /// the whole fit again on the default methods where a later solve fails or takes more.
+    /// Taken by a `LaplaceContinuous` or adaptive Gauss-Hermite fit of a single-level
+    /// integrated plan by an optimizer that reads `--joint-pass`, or, where the factored pass
+    /// does not cover the plan (a network's weights, a baseline that reads the parameters), by
+    /// one that reads the contracted adjoint; every other fit integrates as declared. The result's `ode_solver` entry says what was chosen, why, and any
+    /// restart. Refused beside a named solver method. `docs/execution-contract.md`.
+    #[arg(long, value_name = "CHOICE", value_parser = clap::builder::PossibleValuesParser::new(types::OdeSolverChoice::NAMES))]
+    pub(crate) ode_solver: Option<String>,
+    /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
+    /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
+    /// non-default value is rejected, not silently ignored, for the others. The default
+    /// `auto` is the historical `eta-zero` block, bit for bit, unless that block is
+    /// numerically rank-deficient (e.g. a `random_effect_transforms` shape parameter, which
+    /// the eta=0 linearization carries no information on), where it switches to
+    /// `conditional-gauss-newton` and reports the switch. See
+    /// `validation/random_effect_transforms/metric_degeneracy/README.md`.
+    #[arg(long, default_value = "auto", value_parser = ["auto", "eta-zero", "conditional-gauss-newton"])]
+    pub(crate) fixed_effect_metric: String,
+    /// Issue #282: the coordinates `optimizer = joint-simultaneous` carries each subject's
+    /// random effects in. `centered` (the default) carries `eta` itself, the better state
+    /// where the data inform each subject's effects. `non-centered` carries `w` with
+    /// `eta = B(theta) w`, `B B^T = Omega`, so the effects move with Omega: the state for an
+    /// optimum at or near a singular Omega, where the centered step can stall, and slower
+    /// where Omega is well inside the cone. Either stops on the gradient over `(theta, w)`,
+    /// and a non-default value is named in the result's `optimizer`. No other optimizer
+    /// carries the random effects as a state; a non-default value is rejected for them, not
+    /// silently ignored. See `validation/joint_simultaneous_step/README.md` section 3c.
+    #[arg(long, default_value = "centered", value_parser = ["centered", "non-centered"])]
+    pub(crate) latent_coordinates: String,
+    /// The parameter-uncertainty request the fit's default uncertainty step reads (as
+    /// `mantra uncertainty --request`): which metric, chart and provider; every field at
+    /// its default without one.
+    #[arg(long)]
+    pub(crate) uncertainty_request: Option<PathBuf>,
+    /// Draw this many parameter samples; the flag alone draws 1000.
+    #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+    pub(crate) uncertainty_draws: Option<usize>,
+    /// Score each uncertainty draw's objective difference from the fit (dOFV); read with
+    /// `--uncertainty-draws`.
+    #[arg(long)]
+    pub(crate) uncertainty_d_ofv: bool,
+    /// Leave the parameter uncertainty out of the result: `uncertainty` is null, or, for a
+    /// first-order fit, absent with `uncertainty_not_requested` saying why. A stage that
+    /// computes no parameter uncertainty (iterative two-stage, SAEM, importance sampling,
+    /// variational, posterior sampling, NPAG) is the same with and without it.
+    #[arg(long)]
+    pub(crate) no_uncertainty: bool,
+    /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
+    /// Omega/Pi covariance groups at their model-declared values while the rest of the
+    /// population fit proceeds — a `mantra.held-parameter-request/v1alpha1` document (see
+    /// `docs/model-ir.md`). Supported for every `optimizer` above, `joint-simultaneous`
+    /// included (issue #210). A held-*zero* (exactly
+    /// deterministic) Omega group is supported for evaluation/diagnostics/simulation but not
+    /// yet for population-level fitting itself; `mantra fit` rejects it explicitly rather
+    /// than silently misfitting.
+    #[arg(long)]
+    pub(crate) held_request: Option<PathBuf>,
+    /// Issue #100: a `mantra.output-trace-request/v1alpha1` document evaluated at the fitted
+    /// model (fitted estimates, conditional modes from this fit's own evaluation). The report
+    /// is written into the run bundle beside the request, which it echoes by hash; it needs
+    /// `--bundle`, and is computed only when asked for. Repeatable (issue #327): the first
+    /// request and report are `output-trace-request.json` and `output-traces.json`, the
+    /// `n`-th `output-trace-request-n.json` and `output-traces-n.json` (an individual and a
+    /// typical profile from one fit).
+    #[arg(long, requires = "bundle")]
+    pub(crate) output_trace_request: Vec<PathBuf>,
+    /// Issue #306: a `mantra.global-search-request/v1alpha2` document, required by the
+    /// global searches (`--optimizer gage`, `cma-es` or `multistart`) and refused for every
+    /// other optimizer: the searched chart coordinates and their boxes, the algorithm and its
+    /// operators, the budget, seed and stop tests, and an optional basin inventory and local
+    /// polish (multistart's local fits). Every candidate is scored by the fit's own objective,
+    /// and `gage` and `cma-es` test no gradient; see `docs/global-start.md`. The bundle
+    /// carries the request and every candidate (`search-archive.ndjson`).
+    #[arg(long)]
+    pub(crate) search_request: Option<PathBuf>,
+    /// The project a search request's seeds name attempts of (issue #306): each such seed is
+    /// read from the attempt's recorded estimates, checked against the SHA-256 the seed
+    /// declares, and put in the searched chart coordinates before the fit.
+    #[arg(long, requires = "search_request")]
+    pub(crate) search_project: Option<PathBuf>,
+    /// Issue #413: the trust-region step `rtr` takes, on a plan of any latent structure but
+    /// a segmented one. `riemannian` (the default) is rtr's own: the truncated
+    /// conjugate-gradient solve in the fit's metric, unchanged bit for bit. `conventional` is
+    /// Coleman and Li's interior trust region over a declared box of chart coordinates
+    /// (`--trust-region-bounds`), in chart units, with fides's acceptance and radius rules;
+    /// it stops on the scaled gradient, which vanishes at an optimum on a side. The result's
+    /// optimizer names it (`[trust_region=conventional]`), a coordinate the box holds at a
+    /// side is named `estimate_at_declared_bound` and leaves the uncertainty unqualified,
+    /// and every other optimizer refuses it by name. See `docs/conventional-trust-region.md`.
+    #[arg(long, default_value = "riemannian", value_parser = ["riemannian", "conventional"])]
+    pub(crate) trust_region_step: String,
+    /// Issue #413: the box and units of `--trust-region-step conventional`, a JSON document
+    /// `{"bounds": [...], "scales": [...]}`: each bound a target (`{"kind": "parameter", "id":
+    /// "CL"}`) with a `natural`, `natural_offset`, `chart` or `chart_offset` range, each scale the
+    /// unit of an unbounded coordinate with none of its own (`mantra model coordinates` lists the
+    /// targets and previews the limits). A coordinate not named is
+    /// unbounded; absent, every coordinate is. A start not strictly inside is refused, never
+    /// clipped.
+    #[arg(long)]
+    pub(crate) trust_region_bounds: Option<PathBuf>,
+    /// Alternating updates of a neural model's weights and its other population parameters
+    /// (issue #177), as `NETWORK,POPULATION` steps per turn, for example `5,5`: `bfgs` and
+    /// `lbfgs` only, on the same objective and the same convergence test. Absent, every
+    /// coordinate moves at once. The result's optimizer names it.
+    #[arg(long, value_name = "NETWORK,POPULATION")]
+    pub(crate) block_schedule: Option<String>,
+    /// Issue #368: a group-LASSO request, required by `--optimizer group-lasso` and refused
+    /// for every other optimizer: groups of real-domain fixed effects, the penalty `lambda`,
+    /// each group's weight (the root of its size unless given) and each parameter's unit.
+    /// The fit minimizes `LaplaceContinuous` plus `lambda sum_g w_g ||u_g theta_g||` on a
+    /// single-level plan; its estimate is `lasso(<objective>)`, recorded with the likelihood
+    /// and the penalty apart, and is refused by every reader of a marginal fit
+    /// (uncertainty, SIR, the score screen, PostRe's banks, information criteria). See
+    /// `docs/group-lasso.md`. The bundle carries the request.
+    #[arg(long)]
+    pub(crate) group_lasso_request: Option<PathBuf>,
+    /// The population objective (issues #305, #222): `marginal-integral` (the default; the
+    /// `LaplaceContinuous`, adaptive Gauss-Hermite or expected-curvature Laplace objective),
+    /// or a first-order Gaussian law, optimized only by `--optimizer
+    /// full-fisher-rao-trust-region`: `first-order-gaussian-continuous` (linearized at eta = 0)
+    /// or `first-order-conditional-gaussian-continuous` (linearized at each subject's
+    /// conditional mode), or `prior-moment-gaussian-continuous` (the Gaussian with the
+    /// records' prior moments under a fixed Gauss-Hermite rule; a research pilot, issue #222,
+    /// `--prior-moment-nodes`). A first-order fit is a final estimate of its named law, with a
+    /// covariance from the law's own Fisher information, written as a `mantra.stage-result`
+    /// (`docs/lower-laplace.md`); it is never an estimate of a marginal objective.
+    /// `iterative-two-stage-gaussian`
+    /// is the iterative two-stage recovery stage, run only by `--optimizer
+    /// iterative-two-stage` (issue #307, `docs/iterative-two-stage.md`), whose iterates
+    /// `LaplaceContinuous` evaluates; it too is a recovery stage with no uncertainty.
+    #[arg(long, default_value = "marginal-integral", value_parser = FIT_POPULATION_OBJECTIVES)]
+    pub(crate) population_objective: String,
+    /// The first-order objective's Fisher information: `full` (the default) or the
+    /// experimental `block-diagonal` comparator.
+    #[arg(long, value_parser = ["full", "block-diagonal"])]
+    pub(crate) first_order_information: Option<String>,
+    /// The points per dimension of `prior-moment-gaussian-continuous`'s fixed Gauss-Hermite
+    /// rule (issue #222, research pilot): 3 (the default) or 5.
+    #[arg(long, value_parser = ["3", "5"])]
+    pub(crate) prior_moment_nodes: Option<String>,
+    /// The first-order recovery step's declared rules, a JSON `FisherRaoTrustRegionPolicy`
+    /// (step control, radius rules, ratio thresholds, evaluation budget); omitted, the
+    /// uncalibrated `provisional_v0` preset.
+    #[arg(long)]
+    pub(crate) fisher_rao_request: Option<PathBuf>,
+    /// The iterative two-stage stage's declared rules, a JSON `IterativeTwoStagePolicy`
+    /// (conditional-maximization steps, fixed-point tolerance, failed-subject policy);
+    /// omitted, the defaults (issue #307).
+    #[arg(long)]
+    pub(crate) its_request: Option<PathBuf>,
+    /// The SAEM reference stage's declared rules, a JSON `SaemPolicy` (seed, chains,
+    /// kernels, burn-in and averaging schedule, retention, stationarity test); omitted, the
+    /// defaults (issue #54).
+    #[arg(long)]
+    pub(crate) saem_request: Option<PathBuf>,
+    /// The importance-sampling evaluation's declared rules, a JSON `ImportanceSamplingPolicy`
+    /// (seed, draws per subject, proposal family and scale, the effective-sample-size rule);
+    /// omitted, the defaults (issue #54).
+    #[arg(long)]
+    pub(crate) importance_request: Option<PathBuf>,
+    /// The importance-sampling EM stage's declared rules, a JSON `ImportanceEmPolicy` (seed,
+    /// starting draws, proposal and its policy, iterations, the ascent rule, the final
+    /// evaluation's rules); omitted, the defaults (issue #304).
+    /// `docs/requests/importance-em-mode-refreshed-normal.json` is the mode-refreshed preset
+    /// (IMPMAP-style proposal refresh, a search term only): normal proposals at unit scale,
+    /// re-centred on every subject's mode and observed conditional Hessian at every iterate
+    /// (issue #438, `docs/importance-em.md`).
+    #[arg(long)]
+    pub(crate) importance_em_request: Option<PathBuf>,
+    /// The variational stage's declared rules, a JSON `VariationalPolicy` (seed, posterior
+    /// family, draws and whether they are fixed, the schedule and its optimizers, the
+    /// posteriors' start, iterations, tolerances); omitted, the defaults (issue #55,
+    /// docs/variational.md). Its `amortization` block gives every posterior by one encoder
+    /// trained with the parameters (its shape and inputs, the pretraining and the warm-up,
+    /// subjects per batch); hold Omega with `--held-request` for a fixed prior.
+    #[arg(long)]
+    pub(crate) variational_request: Option<PathBuf>,
+    /// Where a step of the variational stage is checked, the request's `step_check`
+    /// (docs/variational.md): `same-draws`, the default, evaluates the new point on the step's
+    /// own draws and again on the next iteration's; `next-draws` evaluates it on the next
+    /// iteration's alone, for about half the work. Joint Adam on fresh draws without an encoder
+    /// only. It sets the field of `--variational-request`, which it needs (issue #484).
+    #[arg(long, requires = "variational_request", value_parser = ["same-draws", "next-draws"])]
+    pub(crate) variational_step_check: Option<String>,
+    /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
+    /// `PosteriorSamplingPolicy` (seed, chains, warm-up and retained draws, starts, latent
+    /// retention, the output model, the qualification rule, the kernel's settings); omitted,
+    /// the defaults. Needs `--population-prior` (issue #304).
+    #[arg(long)]
+    pub(crate) sampling_request: Option<PathBuf>,
+    /// NPAG's declared rules, a JSON `SupportDistributionPolicy`: the box of random-effect
+    /// coordinates the support lives in (required), the initial grid, the grid and
+    /// interior-point settings, the shared parameters' rounds, the subject limit, the probes
+    /// and an optional bootstrap (issue #304, docs/nonparametric.md).
+    #[arg(long)]
+    pub(crate) support_request: Option<PathBuf>,
+    /// The segmentation request of a model with an `inferred_occasion` block (issue #293,
+    /// `docs/segmented-iov.md`), a `mantra.segmentation-request/v1alpha1`: candidate cuts,
+    /// admissibility, the configuration cap and the analysis (`mixture`, the
+    /// `SegmentedIovMixtureLaplace` objective; or `profile_map`, a comparator). Required to fit
+    /// such a model; refused by name for every other.
+    #[arg(long)]
+    pub(crate) segmentation_request: Option<PathBuf>,
+    /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
+    /// factor they are whitened by, by effect id) to start each subject's first mode search
+    /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
+    /// from an iterative two-stage source.
+    #[arg(long)]
+    pub(crate) latent_seed: Option<PathBuf>,
+    /// A `mantra.fit-stage-request/v1alpha1` document: the optimizer and the whole fit
+    /// configuration of one pipeline stage (issue #305), the form a project's stage attempt
+    /// runs. It refuses every flag that sets the optimizer or the configuration; runtime
+    /// policy, held parameters and uncertainty flags still apply.
+    #[arg(long)]
+    pub(crate) stage_request: Option<PathBuf>,
+    /// A `mantra.population-prior/v1alpha1` document (issue #202, `docs/population-priors.md`):
+    /// the fit minimizes the objective's negative log-likelihood plus the prior's negative log
+    /// density, a maximum a posteriori estimate, recorded with both parts. Every catalog
+    /// optimizer reads it. Its uncertainty report adds `posterior_local`; draws, dOFV and SIR
+    /// are refused. The posterior samplers (`nuts`, `metropolis-gibbs`; issue #304) require one
+    /// and sample the posterior it defines instead. Check a prior first with `mantra prior
+    /// check`.
+    #[arg(long)]
+    pub(crate) population_prior: Option<PathBuf>,
+    /// Issue #185: how the occasion-level fit (a plan with an occasion-level block, fitted by
+    /// the occasion fitter under any optimizer it lists) searches each subject's `[eta; kappa]`
+    /// mode:
+    /// `warm-start-with-predictor` (the default), `warm-start`, `cold-start`, or
+    /// `inexact-inner` (a capped search, `--inexact-inner-max-iterations`, default 1).
+    /// Refused for a plan without an occasion-level block. See
+    /// `validation/iov_fitting/README.md`.
+    #[arg(long, value_parser = ["cold-start", "warm-start", "warm-start-with-predictor", "inexact-inner"])]
+    pub(crate) inner_treatment: Option<String>,
+    /// The mode-search cap of `--inner-treatment inexact-inner`; refused without it.
+    #[arg(long)]
+    pub(crate) inexact_inner_max_iterations: Option<usize>,
+    /// Issue #185: the occasion-level fit's expected-information metric: `block-diagonal`
+    /// (the default; every cross block dropped) or `dense` (the cross blocks among Omega, Pi,
+    /// Rho and the residual kept). Refused for a plan without an occasion-level block, for an
+    /// optimizer that steps in no metric (issue #314), and `dense` for a plan whose metric is
+    /// a Monte Carlo score outer product. See
+    /// `validation/occasion_metric_density/README.md`.
+    #[arg(long, value_parser = ["block-diagonal", "dense"])]
+    pub(crate) occasion_metric: Option<String>,
+    /// Issue #185: the central finite-difference step of the Laplace log-determinant's
+    /// gradient in the occasion- and group-level fits (default 1e-4; the occasion fit
+    /// differences along the mode's linearized path, issue #257). Refused for a
+    /// single-level plan.
+    #[arg(long)]
+    pub(crate) logdet_finite_difference_step: Option<f64>,
+    /// Issue #293 (gate G1): how the occasion-level fit takes the Laplace log-determinant's
+    /// gradient and curvature: `linearized-finite-difference` (the default: a central
+    /// difference along the mode's linearized path and a secant curvature) or `exact` (the
+    /// exact gradient and Hessian from a fourth-order pass, for few occasions per subject;
+    /// refused by name where it does not cover the plan). Refused for a plan without an
+    /// occasion-level block. See `validation/occasion_exact_closure/README.md`.
+    #[arg(long, value_parser = ["linearized-finite-difference", "exact"])]
+    pub(crate) occasion_logdet: Option<String>,
+    #[arg(long)]
+    pub(crate) output: Option<PathBuf>,
+    #[arg(long)]
+    pub(crate) bundle: Option<PathBuf>,
+    #[command(flatten)]
+    pub(crate) model_source: macro_cli::ModelSourceArgs,
+    #[arg(long)]
+    pub(crate) overwrite: bool,
+}
+
 impl Command {
     /// The declared zero-variance exclusion of a command that takes one (issue #312); none for
     /// every other command, which does not accept the flag.
@@ -310,7 +610,7 @@ impl Command {
             Command::BenchmarkFit { output, .. } => ("benchmark-fit", output.is_none()),
             Command::Uncertainty { output, .. } => ("uncertainty", output.is_none()),
             Command::Sir { output, .. } => ("sir", output.is_none()),
-            Command::Fit { output, .. } => ("fit", output.is_none()),
+            Command::Fit { args, .. } => ("fit", args.output.is_none()),
             Command::FitPipeline { output, .. } => ("fit-pipeline", output.is_none()),
             Command::VerifyBundle { output, .. } => ("verify-bundle", output.is_none()),
             Command::Optimizers => ("optimizers", true),
@@ -2469,299 +2769,8 @@ enum Command {
         checkpoint: CheckpointArgs,
         model: PathBuf,
         events: PathBuf,
-        #[arg(long, default_value_t = 30)]
-        max_iterations: usize,
         #[command(flatten)]
-        stopping: StoppingArgs,
-        #[command(flatten)]
-        audit: ConditionalHessianAuditArgs,
-        #[command(flatten)]
-        marginal: MarginalApproximationArgs,
-        #[command(flatten)]
-        saddle: SaddleAuditArgs,
-        /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
-        /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
-        /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
-        /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12. An occasion- or
-        /// group-level plan is fitted by its structure's fitter, stepped by any optimizer built for
-        /// that structure (`mantra optimizers`, `latent_structures`; issues #314, #494); one that
-        /// is not is refused by name, and a slow one says that it has not converged. See
-        /// `validation/structured_optimizers/README.md`.
-        #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = optimizer_value_parser())]
-        optimizer: String,
-        #[command(flatten)]
-        runtime: RuntimePolicyArgs,
-        /// Who chooses the `generic_ode` solver of the fit (issue #476): `declared`, the default,
-        /// integrates on the solver methods `--generic-ode-solver-*` name or default to, and
-        /// `per_fit` leaves one choice to the fit. It solves every subject once at the starting
-        /// values on an explicit pair (`vern7_jet`, else `tsit45_jet`) and on the default methods,
-        /// takes the pair for the whole fit where every solve arrives in no more steps, and starts
-        /// the whole fit again on the default methods where a later solve fails or takes more.
-        /// Taken by a `LaplaceContinuous` or adaptive Gauss-Hermite fit of a single-level
-        /// integrated plan by an optimizer that reads `--joint-pass`, or, where the factored pass
-        /// does not cover the plan (a network's weights, a baseline that reads the parameters), by
-        /// one that reads the contracted adjoint; every other fit integrates as declared. The result's `ode_solver` entry says what was chosen, why, and any
-        /// restart. Refused beside a named solver method. `docs/execution-contract.md`.
-        #[arg(long, value_name = "CHOICE", value_parser = clap::builder::PossibleValuesParser::new(types::OdeSolverChoice::NAMES))]
-        ode_solver: Option<String>,
-        /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
-        /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
-        /// non-default value is rejected, not silently ignored, for the others. The default
-        /// `auto` is the historical `eta-zero` block, bit for bit, unless that block is
-        /// numerically rank-deficient (e.g. a `random_effect_transforms` shape parameter, which
-        /// the eta=0 linearization carries no information on), where it switches to
-        /// `conditional-gauss-newton` and reports the switch. See
-        /// `validation/random_effect_transforms/metric_degeneracy/README.md`.
-        #[arg(long, default_value = "auto", value_parser = ["auto", "eta-zero", "conditional-gauss-newton"])]
-        fixed_effect_metric: String,
-        /// Issue #282: the coordinates `optimizer = joint-simultaneous` carries each subject's
-        /// random effects in. `centered` (the default) carries `eta` itself, the better state
-        /// where the data inform each subject's effects. `non-centered` carries `w` with
-        /// `eta = B(theta) w`, `B B^T = Omega`, so the effects move with Omega: the state for an
-        /// optimum at or near a singular Omega, where the centered step can stall, and slower
-        /// where Omega is well inside the cone. Either stops on the gradient over `(theta, w)`,
-        /// and a non-default value is named in the result's `optimizer`. No other optimizer
-        /// carries the random effects as a state; a non-default value is rejected for them, not
-        /// silently ignored. See `validation/joint_simultaneous_step/README.md` section 3c.
-        #[arg(long, default_value = "centered", value_parser = ["centered", "non-centered"])]
-        latent_coordinates: String,
-        /// The parameter-uncertainty request the fit's default uncertainty step reads (as
-        /// `mantra uncertainty --request`): which metric, chart and provider; every field at
-        /// its default without one.
-        #[arg(long)]
-        uncertainty_request: Option<PathBuf>,
-        /// Draw this many parameter samples; the flag alone draws 1000.
-        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
-        uncertainty_draws: Option<usize>,
-        /// Score each uncertainty draw's objective difference from the fit (dOFV); read with
-        /// `--uncertainty-draws`.
-        #[arg(long)]
-        uncertainty_d_ofv: bool,
-        /// Leave the parameter uncertainty out of the result: `uncertainty` is null, or, for a
-        /// first-order fit, absent with `uncertainty_not_requested` saying why. A stage that
-        /// computes no parameter uncertainty (iterative two-stage, SAEM, importance sampling,
-        /// variational, posterior sampling, NPAG) is the same with and without it.
-        #[arg(long)]
-        no_uncertainty: bool,
-        /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
-        /// Omega/Pi covariance groups at their model-declared values while the rest of the
-        /// population fit proceeds — a `mantra.held-parameter-request/v1alpha1` document (see
-        /// `docs/model-ir.md`). Supported for every `optimizer` above, `joint-simultaneous`
-        /// included (issue #210). A held-*zero* (exactly
-        /// deterministic) Omega group is supported for evaluation/diagnostics/simulation but not
-        /// yet for population-level fitting itself; `mantra fit` rejects it explicitly rather
-        /// than silently misfitting.
-        #[arg(long)]
-        held_request: Option<PathBuf>,
-        /// Issue #100: a `mantra.output-trace-request/v1alpha1` document evaluated at the fitted
-        /// model (fitted estimates, conditional modes from this fit's own evaluation). The report
-        /// is written into the run bundle beside the request, which it echoes by hash; it needs
-        /// `--bundle`, and is computed only when asked for. Repeatable (issue #327): the first
-        /// request and report are `output-trace-request.json` and `output-traces.json`, the
-        /// `n`-th `output-trace-request-n.json` and `output-traces-n.json` (an individual and a
-        /// typical profile from one fit).
-        #[arg(long, requires = "bundle")]
-        output_trace_request: Vec<PathBuf>,
-        /// Issue #306: a `mantra.global-search-request/v1alpha2` document, required by the
-        /// global searches (`--optimizer gage`, `cma-es` or `multistart`) and refused for every
-        /// other optimizer: the searched chart coordinates and their boxes, the algorithm and its
-        /// operators, the budget, seed and stop tests, and an optional basin inventory and local
-        /// polish (multistart's local fits). Every candidate is scored by the fit's own objective,
-        /// and `gage` and `cma-es` test no gradient; see `docs/global-start.md`. The bundle
-        /// carries the request and every candidate (`search-archive.ndjson`).
-        #[arg(long)]
-        search_request: Option<PathBuf>,
-        /// The project a search request's seeds name attempts of (issue #306): each such seed is
-        /// read from the attempt's recorded estimates, checked against the SHA-256 the seed
-        /// declares, and put in the searched chart coordinates before the fit.
-        #[arg(long, requires = "search_request")]
-        search_project: Option<PathBuf>,
-        /// Issue #413: the trust-region step `rtr` takes, on a plan of any latent structure but
-        /// a segmented one. `riemannian` (the default) is rtr's own: the truncated
-        /// conjugate-gradient solve in the fit's metric, unchanged bit for bit. `conventional` is
-        /// Coleman and Li's interior trust region over a declared box of chart coordinates
-        /// (`--trust-region-bounds`), in chart units, with fides's acceptance and radius rules;
-        /// it stops on the scaled gradient, which vanishes at an optimum on a side. The result's
-        /// optimizer names it (`[trust_region=conventional]`), a coordinate the box holds at a
-        /// side is named `estimate_at_declared_bound` and leaves the uncertainty unqualified,
-        /// and every other optimizer refuses it by name. See `docs/conventional-trust-region.md`.
-        #[arg(long, default_value = "riemannian", value_parser = ["riemannian", "conventional"])]
-        trust_region_step: String,
-        /// Issue #413: the box and units of `--trust-region-step conventional`, a JSON document
-        /// `{"bounds": [...], "scales": [...]}`: each bound a target (`{"kind": "parameter", "id":
-        /// "CL"}`) with a `natural`, `natural_offset`, `chart` or `chart_offset` range, each scale the
-        /// unit of an unbounded coordinate with none of its own (`mantra model coordinates` lists the
-        /// targets and previews the limits). A coordinate not named is
-        /// unbounded; absent, every coordinate is. A start not strictly inside is refused, never
-        /// clipped.
-        #[arg(long)]
-        trust_region_bounds: Option<PathBuf>,
-        /// Alternating updates of a neural model's weights and its other population parameters
-        /// (issue #177), as `NETWORK,POPULATION` steps per turn, for example `5,5`: `bfgs` and
-        /// `lbfgs` only, on the same objective and the same convergence test. Absent, every
-        /// coordinate moves at once. The result's optimizer names it.
-        #[arg(long, value_name = "NETWORK,POPULATION")]
-        block_schedule: Option<String>,
-        /// Issue #368: a group-LASSO request, required by `--optimizer group-lasso` and refused
-        /// for every other optimizer: groups of real-domain fixed effects, the penalty `lambda`,
-        /// each group's weight (the root of its size unless given) and each parameter's unit.
-        /// The fit minimizes `LaplaceContinuous` plus `lambda sum_g w_g ||u_g theta_g||` on a
-        /// single-level plan; its estimate is `lasso(<objective>)`, recorded with the likelihood
-        /// and the penalty apart, and is refused by every reader of a marginal fit
-        /// (uncertainty, SIR, the score screen, PostRe's banks, information criteria). See
-        /// `docs/group-lasso.md`. The bundle carries the request.
-        #[arg(long)]
-        group_lasso_request: Option<PathBuf>,
-        /// The population objective (issues #305, #222): `marginal-integral` (the default; the
-        /// `LaplaceContinuous`, adaptive Gauss-Hermite or expected-curvature Laplace objective),
-        /// or a first-order Gaussian law, optimized only by `--optimizer
-        /// full-fisher-rao-trust-region`: `first-order-gaussian-continuous` (linearized at eta = 0)
-        /// or `first-order-conditional-gaussian-continuous` (linearized at each subject's
-        /// conditional mode), or `prior-moment-gaussian-continuous` (the Gaussian with the
-        /// records' prior moments under a fixed Gauss-Hermite rule; a research pilot, issue #222,
-        /// `--prior-moment-nodes`). A first-order fit is a final estimate of its named law, with a
-        /// covariance from the law's own Fisher information, written as a `mantra.stage-result`
-        /// (`docs/lower-laplace.md`); it is never an estimate of a marginal objective.
-        /// `iterative-two-stage-gaussian`
-        /// is the iterative two-stage recovery stage, run only by `--optimizer
-        /// iterative-two-stage` (issue #307, `docs/iterative-two-stage.md`), whose iterates
-        /// `LaplaceContinuous` evaluates; it too is a recovery stage with no uncertainty.
-        #[arg(long, default_value = "marginal-integral", value_parser = FIT_POPULATION_OBJECTIVES)]
-        population_objective: String,
-        /// The first-order objective's Fisher information: `full` (the default) or the
-        /// experimental `block-diagonal` comparator.
-        #[arg(long, value_parser = ["full", "block-diagonal"])]
-        first_order_information: Option<String>,
-        /// The points per dimension of `prior-moment-gaussian-continuous`'s fixed Gauss-Hermite
-        /// rule (issue #222, research pilot): 3 (the default) or 5.
-        #[arg(long, value_parser = ["3", "5"])]
-        prior_moment_nodes: Option<String>,
-        /// The first-order recovery step's declared rules, a JSON `FisherRaoTrustRegionPolicy`
-        /// (step control, radius rules, ratio thresholds, evaluation budget); omitted, the
-        /// uncalibrated `provisional_v0` preset.
-        #[arg(long)]
-        fisher_rao_request: Option<PathBuf>,
-        /// The iterative two-stage stage's declared rules, a JSON `IterativeTwoStagePolicy`
-        /// (conditional-maximization steps, fixed-point tolerance, failed-subject policy);
-        /// omitted, the defaults (issue #307).
-        #[arg(long)]
-        its_request: Option<PathBuf>,
-        /// The SAEM reference stage's declared rules, a JSON `SaemPolicy` (seed, chains,
-        /// kernels, burn-in and averaging schedule, retention, stationarity test); omitted, the
-        /// defaults (issue #54).
-        #[arg(long)]
-        saem_request: Option<PathBuf>,
-        /// The importance-sampling evaluation's declared rules, a JSON `ImportanceSamplingPolicy`
-        /// (seed, draws per subject, proposal family and scale, the effective-sample-size rule);
-        /// omitted, the defaults (issue #54).
-        #[arg(long)]
-        importance_request: Option<PathBuf>,
-        /// The importance-sampling EM stage's declared rules, a JSON `ImportanceEmPolicy` (seed,
-        /// starting draws, proposal and its policy, iterations, the ascent rule, the final
-        /// evaluation's rules); omitted, the defaults (issue #304).
-        /// `docs/requests/importance-em-mode-refreshed-normal.json` is the mode-refreshed preset
-        /// (IMPMAP-style proposal refresh, a search term only): normal proposals at unit scale,
-        /// re-centred on every subject's mode and observed conditional Hessian at every iterate
-        /// (issue #438, `docs/importance-em.md`).
-        #[arg(long)]
-        importance_em_request: Option<PathBuf>,
-        /// The variational stage's declared rules, a JSON `VariationalPolicy` (seed, posterior
-        /// family, draws and whether they are fixed, the schedule and its optimizers, the
-        /// posteriors' start, iterations, tolerances); omitted, the defaults (issue #55,
-        /// docs/variational.md). Its `amortization` block gives every posterior by one encoder
-        /// trained with the parameters (its shape and inputs, the pretraining and the warm-up,
-        /// subjects per batch); hold Omega with `--held-request` for a fixed prior.
-        #[arg(long)]
-        variational_request: Option<PathBuf>,
-        /// Where a step of the variational stage is checked, the request's `step_check`
-        /// (docs/variational.md): `same-draws`, the default, evaluates the new point on the step's
-        /// own draws and again on the next iteration's; `next-draws` evaluates it on the next
-        /// iteration's alone, for about half the work. Joint Adam on fresh draws without an encoder
-        /// only. It sets the field of `--variational-request`, which it needs (issue #484).
-        #[arg(long, requires = "variational_request", value_parser = ["same-draws", "next-draws"])]
-        variational_step_check: Option<String>,
-        /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
-        /// `PosteriorSamplingPolicy` (seed, chains, warm-up and retained draws, starts, latent
-        /// retention, the output model, the qualification rule, the kernel's settings); omitted,
-        /// the defaults. Needs `--population-prior` (issue #304).
-        #[arg(long)]
-        sampling_request: Option<PathBuf>,
-        /// NPAG's declared rules, a JSON `SupportDistributionPolicy`: the box of random-effect
-        /// coordinates the support lives in (required), the initial grid, the grid and
-        /// interior-point settings, the shared parameters' rounds, the subject limit, the probes
-        /// and an optional bootstrap (issue #304, docs/nonparametric.md).
-        #[arg(long)]
-        support_request: Option<PathBuf>,
-        /// The segmentation request of a model with an `inferred_occasion` block (issue #293,
-        /// `docs/segmented-iov.md`), a `mantra.segmentation-request/v1alpha1`: candidate cuts,
-        /// admissibility, the configuration cap and the analysis (`mixture`, the
-        /// `SegmentedIovMixtureLaplace` objective; or `profile_map`, a comparator). Required to fit
-        /// such a model; refused by name for every other.
-        #[arg(long)]
-        segmentation_request: Option<PathBuf>,
-        /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
-        /// factor they are whitened by, by effect id) to start each subject's first mode search
-        /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
-        /// from an iterative two-stage source.
-        #[arg(long)]
-        latent_seed: Option<PathBuf>,
-        /// A `mantra.fit-stage-request/v1alpha1` document: the optimizer and the whole fit
-        /// configuration of one pipeline stage (issue #305), the form a project's stage attempt
-        /// runs. It refuses every flag that sets the optimizer or the configuration; runtime
-        /// policy, held parameters and uncertainty flags still apply.
-        #[arg(long)]
-        stage_request: Option<PathBuf>,
-        /// A `mantra.population-prior/v1alpha1` document (issue #202, `docs/population-priors.md`):
-        /// the fit minimizes the objective's negative log-likelihood plus the prior's negative log
-        /// density, a maximum a posteriori estimate, recorded with both parts. Every catalog
-        /// optimizer reads it. Its uncertainty report adds `posterior_local`; draws, dOFV and SIR
-        /// are refused. The posterior samplers (`nuts`, `metropolis-gibbs`; issue #304) require one
-        /// and sample the posterior it defines instead. Check a prior first with `mantra prior
-        /// check`.
-        #[arg(long)]
-        population_prior: Option<PathBuf>,
-        /// Issue #185: how the occasion-level fit (a plan with an occasion-level block, fitted by
-        /// the occasion fitter under any optimizer it lists) searches each subject's `[eta; kappa]`
-        /// mode:
-        /// `warm-start-with-predictor` (the default), `warm-start`, `cold-start`, or
-        /// `inexact-inner` (a capped search, `--inexact-inner-max-iterations`, default 1).
-        /// Refused for a plan without an occasion-level block. See
-        /// `validation/iov_fitting/README.md`.
-        #[arg(long, value_parser = ["cold-start", "warm-start", "warm-start-with-predictor", "inexact-inner"])]
-        inner_treatment: Option<String>,
-        /// The mode-search cap of `--inner-treatment inexact-inner`; refused without it.
-        #[arg(long)]
-        inexact_inner_max_iterations: Option<usize>,
-        /// Issue #185: the occasion-level fit's expected-information metric: `block-diagonal`
-        /// (the default; every cross block dropped) or `dense` (the cross blocks among Omega, Pi,
-        /// Rho and the residual kept). Refused for a plan without an occasion-level block, for an
-        /// optimizer that steps in no metric (issue #314), and `dense` for a plan whose metric is
-        /// a Monte Carlo score outer product. See
-        /// `validation/occasion_metric_density/README.md`.
-        #[arg(long, value_parser = ["block-diagonal", "dense"])]
-        occasion_metric: Option<String>,
-        /// Issue #185: the central finite-difference step of the Laplace log-determinant's
-        /// gradient in the occasion- and group-level fits (default 1e-4; the occasion fit
-        /// differences along the mode's linearized path, issue #257). Refused for a
-        /// single-level plan.
-        #[arg(long)]
-        logdet_finite_difference_step: Option<f64>,
-        /// Issue #293 (gate G1): how the occasion-level fit takes the Laplace log-determinant's
-        /// gradient and curvature: `linearized-finite-difference` (the default: a central
-        /// difference along the mode's linearized path and a secant curvature) or `exact` (the
-        /// exact gradient and Hessian from a fourth-order pass, for few occasions per subject;
-        /// refused by name where it does not cover the plan). Refused for a plan without an
-        /// occasion-level block. See `validation/occasion_exact_closure/README.md`.
-        #[arg(long, value_parser = ["linearized-finite-difference", "exact"])]
-        occasion_logdet: Option<String>,
-        #[arg(long)]
-        output: Option<PathBuf>,
-        #[arg(long)]
-        bundle: Option<PathBuf>,
-        #[command(flatten)]
-        model_source: macro_cli::ModelSourceArgs,
-        #[arg(long)]
-        overwrite: bool,
+        args: Box<FitArgs>,
     },
     /// Ordered fit stages as one request (issue #305; #180's staged pipeline): a
     /// `mantra.fit-pipeline-request/v1alpha1` document lists each stage's optimizer and
@@ -3955,46 +3964,32 @@ pub(crate) struct FitFlags<'a> {
 impl<'a> FitFlags<'a> {
     /// The flags of a parsed `fit` command line; `None` for any other command.
     pub(crate) fn of(command: &'a Command) -> Option<Self> {
-        let Command::Fit {
-            max_iterations,
-            stopping,
-            audit,
-            marginal,
-            saddle,
-            optimizer,
-            fixed_effect_metric,
-            latent_coordinates,
-            population_objective,
-            first_order_information,
-            prior_moment_nodes,
-            inner_treatment,
-            inexact_inner_max_iterations,
-            occasion_metric,
-            logdet_finite_difference_step,
-            occasion_logdet,
-            ..
-        } = command
-        else {
+        let Command::Fit { args, .. } = command else {
             return None;
         };
-        Some(Self {
-            max_iterations: *max_iterations,
-            optimizer,
-            population_objective,
-            first_order_information: first_order_information.as_deref(),
-            prior_moment_nodes: prior_moment_nodes.as_deref(),
-            fixed_effect_metric,
-            latent_coordinates,
-            stopping,
-            audit,
-            marginal,
-            saddle,
-            inner_treatment: inner_treatment.as_deref(),
-            inexact_inner_max_iterations: *inexact_inner_max_iterations,
-            occasion_metric: occasion_metric.as_deref(),
-            logdet_finite_difference_step: *logdet_finite_difference_step,
-            occasion_logdet: occasion_logdet.as_deref(),
-        })
+        Some(Self::of_args(args))
+    }
+
+    /// The same flags of a parsed argument group.
+    pub(crate) fn of_args(args: &'a FitArgs) -> Self {
+        Self {
+            max_iterations: args.max_iterations,
+            optimizer: &args.optimizer,
+            population_objective: &args.population_objective,
+            first_order_information: args.first_order_information.as_deref(),
+            prior_moment_nodes: args.prior_moment_nodes.as_deref(),
+            fixed_effect_metric: &args.fixed_effect_metric,
+            latent_coordinates: &args.latent_coordinates,
+            stopping: &args.stopping,
+            audit: &args.audit,
+            marginal: &args.marginal,
+            saddle: &args.saddle,
+            inner_treatment: args.inner_treatment.as_deref(),
+            inexact_inner_max_iterations: args.inexact_inner_max_iterations,
+            occasion_metric: args.occasion_metric.as_deref(),
+            logdet_finite_difference_step: args.logdet_finite_difference_step,
+            occasion_logdet: args.occasion_logdet.as_deref(),
+        }
     }
 
     /// Whether every flag is at its default, so a stage request may set the configuration
@@ -4005,6 +4000,7 @@ impl<'a> FitFlags<'a> {
                 && self.optimizer == fit::OptimizerKind::default_kind().name()
                 && self.population_objective == "marginal-integral"
                 && self.first_order_information.is_none()
+                && self.prior_moment_nodes.is_none()
                 && self.fixed_effect_metric == "auto"
                 && self.latent_coordinates == "centered"
                 && self.audit.conditional_hessian_flag_below.is_none()
@@ -4013,6 +4009,7 @@ impl<'a> FitFlags<'a> {
                 && self.marginal.agq_nodes.is_none()
                 && self.marginal.agq_grid_factor.is_none()
                 && self.marginal.agq_anchor.is_none()
+                && !self.marginal.expected_curvature
                 && self.stopping.policy()?.is_default()
                 && self.saddle.request()?.is_default()
                 && self.inner_treatment.is_none()
@@ -9443,77 +9440,65 @@ fn run(
         }
         Command::Fit {
             entry_law: _,
-            model: source,
-            events,
-            max_iterations,
-            stopping,
-            audit,
-            marginal,
-            saddle,
-            optimizer,
-            runtime,
-            ode_solver,
-            fixed_effect_metric,
-            uncertainty_request,
-            uncertainty_draws,
-            uncertainty_d_ofv,
-            no_uncertainty,
-            held_request,
-            output_trace_request,
-            search_request,
-            search_project,
-            trust_region_step,
-            trust_region_bounds,
-            block_schedule,
-            group_lasso_request,
-            population_objective,
-            first_order_information,
-            prior_moment_nodes,
-            fisher_rao_request,
-            its_request,
-            saem_request,
-            importance_request,
-            importance_em_request,
-            variational_request,
-            variational_step_check,
-            sampling_request,
-            support_request,
-            segmentation_request,
-            latent_seed,
-            stage_request,
-            population_prior,
-            inner_treatment,
-            inexact_inner_max_iterations,
-            occasion_metric,
-            logdet_finite_difference_step,
-            occasion_logdet,
-            output,
-            bundle,
-            model_source: _,
-            overwrite,
-            latent_coordinates,
             zero_variance: _,
             checkpoint,
+            model: source,
+            events,
+            args,
         } => {
-            let flags = FitFlags {
-                max_iterations,
-                optimizer: &optimizer,
-                population_objective: &population_objective,
-                first_order_information: first_order_information.as_deref(),
-                prior_moment_nodes: prior_moment_nodes.as_deref(),
-                fixed_effect_metric: &fixed_effect_metric,
-                latent_coordinates: &latent_coordinates,
-                stopping: &stopping,
-                audit: &audit,
-                marginal: &marginal,
-                saddle: &saddle,
-                inner_treatment: inner_treatment.as_deref(),
-                inexact_inner_max_iterations,
-                occasion_metric: occasion_metric.as_deref(),
-                logdet_finite_difference_step,
-                occasion_logdet: occasion_logdet.as_deref(),
-            };
-            let flag_config_is_default = flags.is_default()?
+            let flags = FitFlags::of_args(&args);
+            let (flags_are_default, flags_resolved) = (flags.is_default()?, flags.resolve());
+            // A field written `: _` is one `flags` has read.
+            let FitArgs {
+                max_iterations: _,
+                stopping: _,
+                audit: _,
+                marginal,
+                saddle: _,
+                optimizer: _,
+                runtime,
+                ode_solver,
+                fixed_effect_metric: _,
+                uncertainty_request,
+                uncertainty_draws,
+                uncertainty_d_ofv,
+                no_uncertainty,
+                held_request,
+                output_trace_request,
+                search_request,
+                search_project,
+                trust_region_step,
+                trust_region_bounds,
+                block_schedule,
+                group_lasso_request,
+                population_objective: _,
+                first_order_information: _,
+                prior_moment_nodes: _,
+                fisher_rao_request,
+                its_request,
+                saem_request,
+                importance_request,
+                importance_em_request,
+                variational_request,
+                variational_step_check,
+                sampling_request,
+                support_request,
+                segmentation_request,
+                latent_seed,
+                stage_request,
+                population_prior,
+                inner_treatment: _,
+                inexact_inner_max_iterations: _,
+                occasion_metric: _,
+                logdet_finite_difference_step: _,
+                occasion_logdet: _,
+                output,
+                bundle,
+                model_source: _,
+                overwrite,
+                latent_coordinates: _,
+            } = *args;
+            let flag_config_is_default = flags_are_default
                 && fisher_rao_request.is_none()
                 && its_request.is_none()
                 && saem_request.is_none()
@@ -9540,7 +9525,7 @@ fn run(
                 );
                 stage.validate().map_err(anyhow::Error::msg)?;
             }
-            let (flag_config, flag_optimizer, flag_latent_settings) = flags.resolve()?;
+            let (flag_config, flag_optimizer, flag_latent_settings) = flags_resolved?;
             let fisher_rao: Option<fit::FisherRaoTrustRegionPolicy> =
                 fisher_rao_request.as_deref().map(read_json).transpose()?;
             let iterative_two_stage: Option<fit::IterativeTwoStagePolicy> =
@@ -11394,14 +11379,10 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
         Command::DesignSampling { threads, .. } | Command::Explore { threads, .. } => {
             Some(threads_only(*threads))
         }
-        Command::Fit {
-            marginal,
-            runtime,
-            ode_solver,
-            ..
-        } => Some(with_solver_choice(
-            runtime.policy(generic_ode_solver, marginal.max_points())?,
-            ode_solver.as_deref(),
+        Command::Fit { args, .. } => Some(with_solver_choice(
+            args.runtime
+                .policy(generic_ode_solver, args.marginal.max_points())?,
+            args.ode_solver.as_deref(),
             names_a_solver(cli),
         )?),
         Command::FitPipeline {
