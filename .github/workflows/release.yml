@@ -61,13 +61,14 @@ jobs:
           # The oldest hosted images, so the Linux binaries ask for an old glibc.
           - { asset: mantra-linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
           - { asset: mantra-linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          # `minutes` caps what a paid runner can bill; raise it only with that cost in mind.
           # A paid Blacksmith M4 runner: the hosted macOS runners take over three hours for one of
           # the two programs. The publish job, which holds the signing key, stays on a GitHub runner.
-          - { asset: mantra-darwin-arm64, os: blacksmith-6vcpu-macos-15, target: aarch64-apple-darwin }
+          - { asset: mantra-darwin-arm64, os: blacksmith-6vcpu-macos-15, target: aarch64-apple-darwin, minutes: 75 }
           - { asset: mantra-win32-x64.exe, os: windows-2025, target: x86_64-pc-windows-msvc }
           - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 350
+    timeout-minutes: ${{ matrix.minutes || 350 }}
     defaults:
       run:
         shell: bash
@@ -129,9 +130,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { asset: mantra-darwin-x64, os: blacksmith-6vcpu-macos-15, target: x86_64-apple-darwin }
+          - { asset: mantra-darwin-x64, os: blacksmith-6vcpu-macos-15, target: x86_64-apple-darwin, minutes: 75 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 350
+    timeout-minutes: ${{ matrix.minutes || 350 }}
     defaults:
       run:
         shell: bash
