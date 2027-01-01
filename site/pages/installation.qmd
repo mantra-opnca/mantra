@@ -1,4 +1,4 @@
-The steps below are for readers who choose to evaluate MANTRA despite this warning. The command line program runs independently of R.
+The command line program runs independently of R.
 
 ## Download MANTRA
 

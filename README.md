@@ -6,8 +6,6 @@ nonlinear mixed-effects analysis from one portable model file.
 [Website](https://mantra.tools) · [Book](https://book.mantra.tools) ·
 [Examples](examples/README.md) · [Releases](https://github.com/mantra-opnca/mantra/releases)
 
-**MANTRA is still under development. Installation is not recommended.**
-
 ## Intended use
 
 MANTRA is research software. It has not been validated for clinical, diagnostic, regulatory or

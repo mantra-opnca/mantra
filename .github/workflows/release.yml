@@ -59,13 +59,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The oldest hosted images, so the Linux binaries ask for an old glibc.
-          - { asset: mantra-linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
-          - { asset: mantra-linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
-          - { asset: mantra-win32-x64.exe, os: windows-2025, target: x86_64-pc-windows-msvc }
-          - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          # Old images, so the Linux binaries ask for an old glibc. The Blacksmith runners are paid,
+          # and `minutes` caps what each can bill. Blacksmith has no Windows runner for arm64.
+          - { asset: mantra-linux-x64, os: blacksmith-8vcpu-ubuntu-2204, target: x86_64-unknown-linux-gnu, minutes: 90 }
+          - { asset: mantra-linux-arm64, os: blacksmith-8vcpu-ubuntu-2204-arm, target: aarch64-unknown-linux-gnu, minutes: 90 }
+          - { asset: mantra-win32-x64.exe, os: blacksmith-8vcpu-windows-2025, target: x86_64-pc-windows-msvc, minutes: 180 }
+          - { asset: mantra-win32-arm64.exe, os: windows-11-arm, target: aarch64-pc-windows-msvc, minutes: 350 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 350
+    timeout-minutes: ${{ matrix.minutes }}
     defaults:
       run:
         shell: bash
@@ -135,6 +136,7 @@ jobs:
 
   # The macOS programs are built on paid Blacksmith M4 runners: the hosted ones take over three
   # hours for one program. The publish job, which holds the signing key, stays on a GitHub runner.
+  # Every scope of a manual run bills Blacksmith.
   # `minutes` caps what a paid runner can bill; raise it only with that cost in mind.
   build-arm-mac:
     needs: version

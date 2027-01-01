@@ -19,7 +19,6 @@ from figures import profile, illustration
 from tide import tide
 
 INTENDED_USE = 'MANTRA is a research tool and has not been validated for clinical, diagnostic, or regulatory use.'
-WARNING = 'MANTRA is still under development. Installation is not recommended.'
 RELEASE_FILES = ('mantra-darwin-arm64', 'mantra-darwin-x64', 'mantra-linux-x64', 'mantra-linux-arm64',
                  'mantra-win32-x64.exe', 'mantra-win32-arm64.exe', 'SHA256SUMS', 'manifest.json',
                  'manifest.json.sig')
@@ -116,7 +115,7 @@ def render(out, key, parts):
     body = re.sub(r'\{\{([\w-]+)\}\}', lambda m: parts[m[1]], content)
     if key != 'index':
         body = (f'<div class="banner">{parts["field"]}<div class="wrap"><h1>{label}</h1></div></div>'
-                f'<article class="prose">{parts["warning"]}{body}</article>')
+                f'<article class="prose">{body}</article>')
     nav = []
     for name, (title, _) in PAGES.items():
         current = ' aria-current="page"' if name == key else ''
@@ -174,12 +173,6 @@ def check(out, online):
         html = (out/(name+'.html')).read_text()
         require(not any(s in html for s in ('{{', '/Users/', '/private/', 'mantra-opnca.github.io', 'jprybylski/mantra')), name)
         require(html.count(INTENDED_USE) == 1, 'Check intended use on '+name)
-        require(html.count(WARNING) == 1, 'Check the development warning on '+name)
-        # The warning stands above every installation link, command and heading.
-        content = html[html.index('<main'):]
-        before = content[:content.index(WARNING)]
-        require(not re.search(r'installation\.html|getting-started\.html|releases/|cargo |<h2', before),
-                'Put the development warning above installation guidance on '+name)
         if name == 'installation':
             require(all(f in html for f in RELEASE_FILES), 'Name every release file')
         parsed = Links(html)
@@ -233,7 +226,6 @@ def main():
         (out/'assets/tide.svg').write_text(art)
         parts = components(str(Path(cli).resolve()), out/'downloads')
         parts['notice'] = f'<p class="intended-use">{INTENDED_USE}</p>'
-        parts['warning'] = f'<p class="warning" role="note"><strong>{WARNING}</strong></p>'
         parts['field'] = '<div class="field" aria-hidden="true">'+art+'</div>'
         for key in PAGES:
             render(out, key, parts)

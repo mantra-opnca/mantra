@@ -217,10 +217,6 @@ th {font-weight:600}
   pre {font-size:.9rem;padding-left:.85rem}
   .prose {padding-bottom:3rem}
 }
-.warning {border:2px solid var(--fit);border-radius:7px;background:var(--panel);padding:.8rem 1rem;margin:0 0 1.8rem;line-height:1.45}
-.intro>p.warning {background:#0c222ee0;border-color:#f3b267;font-size:1rem;margin:0 0 1.4rem;max-width:31em;padding:.75rem 1rem;letter-spacing:normal}
-.intro>p.warning strong {color:#f4f3e9}
-.prose .warning+p {margin-top:0}
 .prose>table td,.prose>table th,.prose section>table td,.prose section>table th {text-align:left;vertical-align:top}
 .files {margin:1.5rem 0}
 .file-links {display:flex;flex-wrap:wrap;align-items:center;gap:.45rem 1.1rem}

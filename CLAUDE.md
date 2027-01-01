@@ -320,9 +320,9 @@ crates/
   mantra-cli               the mantra binary, a lib+bin writing through a Frontend; mantra project
   mantra-tui               the mantra-ui executable (#189, docs/tui.md); depends on mantra-cli, never the reverse
   support                  shared test source included by tests, not a crate
-adapters/pharmpy/    git submodule (private repo mantra-pharmpy): PharmPy adapter (`just check-pharmpy`)
-agents/              git submodule (private repo mantra-agents): the workspace agents and mantra-mcp (#335, #311; `just check-agents`)
-bindings/r/          git submodule (private repo mantra-r): R package, one function per CLI subcommand
+adapters/pharmpy/    git submodule (repo mantra-pharmpy): PharmPy adapter (`just check-pharmpy`)
+agents/              git submodule (repo mantra-agents): the workspace agents and mantra-mcp (#335, #311; `just check-agents`)
+bindings/r/          git submodule (repo mantra-r): R package, one function per CLI subcommand
 publication/         git submodule (private repo mantra-pub): manuscript scaffold
 schemas/             generated Draft 2020-12 JSON schemas
 fixtures/            small canonical model/event inputs
@@ -367,7 +367,7 @@ cargo run -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.js
   with just check-heavy"]`; any other ignored test is `#[ignore = "on demand: run with just
   <recipe>"]` and named `on_demand_*`. `check_test_rules.py` enforces this and that no doc comment
   holds a doctest. Run `check-heavy` before closing work on the paths it covers.
-- A change to a CLI subcommand or flag reaches R through `just check-r` (no CI, #13): it fails when
+- A change to a CLI subcommand or flag reaches R through `just check-r` (not run by this repository's CI): it fails when
   `R/commands.R` was not regenerated, and every subcommand needs a parity case
   (`validation/r_cli_parity/`) unless it is `interactive` or writes a project store.
 - `just check` runs the code-harmonization census (#339, `docs/code-harmonization-g3.md`). It fails
@@ -391,8 +391,9 @@ Each numerical primitive has one owner; reuse it:
   `mantra_engine::diagnostics::refined_standard_normal_quantile` cover their functions.
 - `mantra_data::replication` provides bootstrap indices.
 
-There is **no CI** (`.github/` does not exist; #13). All gating is local; don't assume a check ran
-unless you ran it.
+CI is narrow (`docs/ci.md`): a pull request gets format, consistency, Clippy and a smoke run, and no
+tests. `just check`, `just validation` and the other gates are local; don't assume one ran unless you
+ran it. Release runs bill paid runners: ask the owner before starting one.
 
 ## Issue and roadmap hygiene
 
@@ -438,7 +439,7 @@ evidence for a scientific kernel. Evidence lives under `validation/`, layered by
 
 ## Conventions
 
-- `adapters/pharmpy`, `agents`, `bindings/r` and `publication` are git submodules pointing at private repos.
+- `adapters/pharmpy`, `agents`, `bindings/r` and `publication` are git submodules under `mantra-opnca`; `publication` is private.
   Don't assume they are checked out or current; change them in their own working trees.
 - Commit messages are short, imperative-mood subjects with no body padding (e.g. `Introduce
   executable v1alpha2 model grammar`).
