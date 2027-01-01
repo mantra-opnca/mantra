@@ -2202,6 +2202,9 @@ run_case <- function(case, cli, scratch) {
   result$status <- status_expected
   result$warnings <- length(warnings)
   if (status_expected == "error") {
+    # Neither side writes a file or a report: the messages are what is compared.
+    result$files <- list()
+    result$volatile_keys_removed <- list()
     return(run_error_case(case, cli, cli_out, r_value, warnings, result))
   }
   if (inherits(r_value, "error")) {

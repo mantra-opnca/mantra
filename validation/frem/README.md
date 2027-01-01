@@ -253,17 +253,15 @@ model by name; none runs the response model alone.
 | `information --kind population_observed_hessian` | runs |
 | `information` | refused by name |
 | `simulate` | refused by name |
-| `diagnostics` | refused by name |
+| `simulate --experiment joint` | runs |
+| `diagnostics` | runs |
 | `geometry` | refused by name |
 | `laplace-adequacy` | refused by name |
 | `decode` | refused by name |
 | `classify` | refused by name |
 | `inspect-occasions` | refused by name |
-| `fit-occasion` | refused by name |
-| `fit-group` | refused by name |
-| `fit-group-occasion` | refused by name |
-| `metrics` | refused by name |
-| `outputs` | refused by name |
+| `metrics` | runs |
+| `outputs` | runs |
 | `design` | refused by name |
 | `design-sampling` | refused by name |
 | `explore-sensitivity` | refused by name |
@@ -281,12 +279,12 @@ the base model, for the same data.
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 2.34 | 1.19 | 37 | 30 |
-| sparse_mcar | 1.83 | 1.65 | 36 | 29 |
-| rich_mar | 1.62 | 0.982 | 38 | 31 |
-| rich_complete | 1.95 | 1.13 | 37 | 30 |
-| stress_mnar | 2.17 | 1.28 | 37 | 30 |
-| stress_skewed_age | 2.13 | 1.21 | 37 | 30 |
+| rich_mcar | 0.975 | 0.553 | 59 | 50 |
+| sparse_mcar | 0.913 | 0.817 | 57 | 50 |
+| rich_mar | 0.771 | 0.467 | 62 | 53 |
+| rich_complete | 0.869 | 0.514 | 63 | 54 |
+| stress_mnar | 0.952 | 0.602 | 65 | 55 |
+| stress_skewed_age | 1.01 | 0.602 | 65 | 57 |
 <!-- runtime:end -->
 
 ## What is not here

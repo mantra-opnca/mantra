@@ -2107,8 +2107,8 @@
    "working_tree_dirty": false
   },
   "validation/segmented_iov/reports/critical_care.json": {
-   "finished": "2026-12-03T23:49:32Z",
-   "head": "c4a632bcd8d6244384462e565b0c889b4549b508",
+   "finished": "2027-01-01T14:39:25Z",
+   "head": "67a296ffd51e72096b4201f40f3d4441479a6f43",
    "recipe": "segmented-iov-critical-care",
    "working_tree_dirty": false
   },
