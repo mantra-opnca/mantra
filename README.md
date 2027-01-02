@@ -22,6 +22,8 @@ Each [release](https://github.com/mantra-opnca/mantra/releases) has one executab
 `mantra-linux-x64`, `mantra-linux-arm64`, `mantra-darwin-x64`, `mantra-darwin-arm64`,
 `mantra-win32-x64.exe` and `mantra-win32-arm64.exe`, with `SHA256SUMS`. The
 [installation page](https://mantra.tools/installation.html) gives the steps for each system.
+From the release after 0.1.0, the Linux executables run on glibc 2.28 or later (Enterprise Linux 8,
+Debian 10, Ubuntu 20.04); those of 0.1.0 need glibc 2.35.
 `mantra ui` opens a terminal workspace, a second executable named `mantra-ui-*` in the same
 release. Rename it to `mantra-ui` and put it beside `mantra`.
 The executables are not signed by Apple or Microsoft, so the operating system warns about them.

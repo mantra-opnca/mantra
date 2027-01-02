@@ -2,6 +2,14 @@
 
 The release workflow publishes the section of the released version as the release notes.
 
+## [Unreleased]
+
+- The Linux executables run on glibc 2.28 and later, so on Enterprise Linux 8, Debian 10 and Ubuntu
+  20.04; the 0.1.0 ones need glibc 2.35 (#518).
+- `mantra project export-figure --format spec` and `--format theme` write what a figure was drawn
+  from, which `mantra plot render` draws again (#517).
+- `mantra commands` lists `--trust-project` on every `mantra dsl` command (#515).
+
 ## [0.1.0]
 
 First public release, for evaluation.

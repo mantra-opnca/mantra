@@ -6,6 +6,12 @@ on:
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
+    inputs:
+      scope:
+        description: What to run; `linux-binaries` builds and checks the two Linux programs alone
+        type: choice
+        options: [all, linux-binaries]
+        default: all
 
 permissions:
   contents: read
@@ -17,6 +23,7 @@ env:
 jobs:
   check:
     name: just check (Linux)
+    if: ${{ inputs.scope != 'linux-binaries' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -47,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+        os: ${{ fromJSON(inputs.scope == 'linux-binaries' && '["ubuntu-24.04", "ubuntu-24.04-arm"]' || '["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     # Two jobs on these 16 GB runners: large crates compiled side by side exhaust the memory.
@@ -72,12 +79,27 @@ jobs:
           sudo chmod 600 /swap-mantra
           sudo mkswap /swap-mantra
           sudo swapon /swap-mantra
-      # The release's two steps, with the memory readings it logs.
+      # The release's two steps, with the memory readings it logs; on Linux in its container.
       - run: |
+          build=(cargo build)
           if [ "$RUNNER_OS" = Linux ]; then
+            build=(bash .github/scripts/build_linux.sh)
             while sleep 120; do free -m; df -h /; done &
             trap 'kill $!' EXIT
           fi
-          cargo build --release --locked -p mantra-cli -p mantra-tui --bin mantra
-      - run: cargo build --release --locked -p mantra-cli -p mantra-tui
-      - run: bash .github/scripts/release_checks.sh target/release/mantra
+          "${build[@]}" --release --locked -p mantra-cli -p mantra-tui --bin mantra
+          "${build[@]}" --release --locked -p mantra-cli -p mantra-tui
+      - run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            bash .github/scripts/glibc_floor.sh 2.28 target/release/mantra target/release/mantra-ui
+            bash .github/scripts/release_checks_el8.sh target/release/mantra
+            target/release/mantra-ui --version
+          else
+            bash .github/scripts/release_checks.sh target/release/mantra
+          fi
+      # A floor that passes everything is no check: the 0.1.0 program asks for glibc 2.35.
+      - name: The floor refuses the 0.1.0 program
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          curl -fsSLo old https://github.com/mantra-opnca/mantra/releases/download/v0.1.0/mantra-linux-x64
+          if bash .github/scripts/glibc_floor.sh 2.28 old; then exit 1; fi

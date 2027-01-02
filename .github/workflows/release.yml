@@ -59,8 +59,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Old images, so the Linux binaries ask for an old glibc. The Blacksmith runners are paid,
-          # and `minutes` caps what each can bill. Blacksmith has no Windows runner for arm64.
+          # The Linux programs are built in a container, against glibc 2.28 (`build_linux.sh`). The
+          # Blacksmith runners are paid, and `minutes` caps what each can bill. Blacksmith has no
+          # Windows runner for arm64.
           - { asset: mantra-linux-x64, os: blacksmith-8vcpu-ubuntu-2204, target: x86_64-unknown-linux-gnu, minutes: 150, jobs: 3 }
           - { asset: mantra-linux-arm64, os: blacksmith-8vcpu-ubuntu-2204-arm, target: aarch64-unknown-linux-gnu, minutes: 150, jobs: 3 }
           - { asset: mantra-win32-x64.exe, os: blacksmith-8vcpu-windows-2025, target: x86_64-pc-windows-msvc, minutes: 240, jobs: 2 }
@@ -98,14 +99,18 @@ jobs:
             while sleep 120; do free -m; df -h /; done &
             trap 'kill $!' EXIT
           fi
-          cargo build --release --locked --timings --target ${{ matrix.target }} -p mantra-cli -p mantra-tui --bin mantra
+          build=(cargo build)
+          [ "$RUNNER_OS" != Linux ] || build=(bash .github/scripts/build_linux.sh)
+          "${build[@]}" --release --locked --timings --target ${{ matrix.target }} -p mantra-cli -p mantra-tui --bin mantra
       - name: Build mantra-ui
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             while sleep 120; do free -m; df -h /; done &
             trap 'kill $!' EXIT
           fi
-          cargo build --release --locked --timings --target ${{ matrix.target }} -p mantra-cli -p mantra-tui
+          build=(cargo build)
+          [ "$RUNNER_OS" != Linux ] || build=(bash .github/scripts/build_linux.sh)
+          "${build[@]}" --release --locked --timings --target ${{ matrix.target }} -p mantra-cli -p mantra-tui
       - name: Check the binary that will be distributed
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -115,12 +120,17 @@ jobs:
           suffix=; case "$ASSET" in *.exe) suffix=.exe ;; esac
           mkdir dist
           cp "target/$TARGET/release/mantra$suffix" "dist/$ASSET"
-          # The Intel macOS program is checked on an Intel Mac, by `check-intel-mac`.
-          if [ "$ASSET" != mantra-darwin-x64 ]; then
-            bash .github/scripts/release_checks.sh "dist/$ASSET" "$VERSION"
-          fi
           # The terminal workspace is an extra asset outside the signed manifest.
           cp "target/$TARGET/release/mantra-ui$suffix" "dist/mantra-ui-${ASSET#mantra-}"
+          # The Linux programs are checked on the oldest glibc they support. The Intel macOS program
+          # is checked on an Intel Mac, by `check-intel-mac`.
+          case "$ASSET" in
+            mantra-linux-*)
+              bash .github/scripts/glibc_floor.sh 2.28 "dist/$ASSET" "dist/mantra-ui-${ASSET#mantra-}"
+              bash .github/scripts/release_checks_el8.sh "dist/$ASSET" "$VERSION" ;;
+            mantra-darwin-x64) ;;
+            *) bash .github/scripts/release_checks.sh "dist/$ASSET" "$VERSION" ;;
+          esac
           "dist/mantra-ui-${ASSET#mantra-}" --version
           "$(command -v python || command -v python3)" .github/scripts/third_party_licenses.py \
             "$TARGET" "dist/THIRD_PARTY_LICENSES-${ASSET%.exe}.txt"

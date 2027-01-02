@@ -12,6 +12,12 @@
 and fit, then the quick tier of the example library against its recorded results. It compiles
 nothing and needs only `uv`.
 
+The Linux executables need glibc 2.28 or later (#518). `.github/scripts/build_linux.sh` builds them
+in the `manylinux_2_28` image with the runner's Rust toolchain, `glibc_floor.sh` fails on a program
+that asks for a newer glibc and names the symbols, and `release_checks_el8.sh` runs the checks on
+Enterprise Linux 8, whose glibc is 2.28. Both images are pinned by digest. `platforms.yml` does the
+same on GitHub's free runners; its `linux-binaries` scope runs the two Linux programs alone.
+
 Five of the six executables are built on paid Blacksmith runners: both macOS, both Linux and
 Windows x64. Windows arm64, the Intel macOS checks, signing and publishing run on GitHub's runners.
 A manual run takes a `scope`: `all` rehearses the release and leaves a draft, `linux-windows` builds
