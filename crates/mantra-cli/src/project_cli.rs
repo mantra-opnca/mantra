@@ -748,7 +748,9 @@ pub enum ProjectCommand {
         #[arg(long)]
         file: Option<PathBuf>,
     },
-    /// Writes a figure's export in one format, its bytes verified against the manifest.
+    /// Writes a figure's export in one format, its bytes verified against the manifest, or what the
+    /// figure was drawn from: its plot specification (`spec`) or its resolved theme (`theme`), which
+    /// `mantra plot render SPEC --theme THEME` draws again.
     ExportFigure {
         #[arg(long)]
         project: PathBuf,
@@ -861,6 +863,10 @@ pub enum FormatArg {
     Png,
     /// A figure with a 3-D scene, as one self-contained page.
     Html,
+    /// The `mantra.plot-spec` document the figure draws.
+    Spec,
+    /// The resolved theme it was drawn under, every patch applied.
+    Theme,
 }
 
 /// The subcommands a step may run: those that write a run bundle.
@@ -1825,18 +1831,36 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             let store = open(&project)?;
             let id =
                 project::figures::resolve_figure(&store, &figure).map_err(anyhow::Error::msg)?;
-            let format = match format {
-                FormatArg::Svg => mantra_api::plot::RenderFormat::Svg,
-                FormatArg::Png => mantra_api::plot::RenderFormat::Png,
-                FormatArg::Html => mantra_api::plot::RenderFormat::Html,
+            use crate::figure_cli::{export, export_source, FigurePart};
+            use mantra_api::plot::RenderFormat;
+            let (word, digest) = match format {
+                FormatArg::Svg => (
+                    "svg",
+                    export(&store, &id, RenderFormat::Svg, &output)?.digest,
+                ),
+                FormatArg::Png => (
+                    "png",
+                    export(&store, &id, RenderFormat::Png, &output)?.digest,
+                ),
+                FormatArg::Html => {
+                    let page = export(&store, &id, RenderFormat::Html, &output)?;
+                    ("html", page.digest)
+                }
+                FormatArg::Spec => {
+                    let spec = export_source(&store, &id, FigurePart::Spec, &output)?;
+                    ("spec", spec)
+                }
+                FormatArg::Theme => {
+                    let theme = export_source(&store, &id, FigurePart::Theme, &output)?;
+                    ("theme", theme)
+                }
             };
-            let export = crate::figure_cli::export(&store, &id, format, &output)?;
             print(
                 ctx,
                 &serde_json::json!({
                     "figure_id": id,
-                    "format": export.format,
-                    "digest": export.digest,
+                    "format": word,
+                    "digest": digest,
                     "output": output.display().to_string(),
                 }),
             )?;

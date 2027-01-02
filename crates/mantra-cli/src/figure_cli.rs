@@ -1489,6 +1489,46 @@ pub fn export(
     Ok(export)
 }
 
+/// What a figure was drawn from, which its manifest names beside the exports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FigurePart {
+    /// The `mantra.plot-spec` document.
+    Spec,
+    /// The resolved theme.
+    Theme,
+}
+
+/// Writes the stored bytes of a figure's specification or theme to `output` (issue #517), after the
+/// document is read and held to the digest the manifest records for it.
+pub fn export_source(
+    store: &Store,
+    figure_id: &str,
+    part: FigurePart,
+    output: &Path,
+) -> Result<Digest> {
+    let figure = store.figure(figure_id).map_err(anyhow::Error::msg)?;
+    let object = match part {
+        FigurePart::Spec => {
+            let digest = read_spec(store, &figure)?.digest();
+            if digest != figure.figure_digest {
+                bail!(
+                    "the specification object is a figure of digest {digest}, not the recorded {}",
+                    figure.figure_digest
+                );
+            }
+            &figure.spec
+        }
+        FigurePart::Theme => {
+            recorded_theme(store, &figure)?;
+            &figure.theme.object
+        }
+    };
+    store
+        .copy_object_to(object, output)
+        .map_err(anyhow::Error::msg)?;
+    Ok(object.clone())
+}
+
 // ---- the starter plotsets ----------------------------------------------------------------------
 
 /// What a starter plotset is of.
