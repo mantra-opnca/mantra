@@ -11611,13 +11611,24 @@ pub fn command_spec() -> Value {
     // Positional indices and propagated global flags are assigned when clap builds the parser.
     let mut root = Cli::command();
     root.build();
+    let every_command: std::collections::BTreeSet<String> = root
+        .get_arguments()
+        .filter(|arg| arg.is_global_set())
+        .map(|arg| arg.get_id().to_string())
+        .collect();
+    // A global flag of a group (`mantra dsl --trust-project`) is an argument of each of its
+    // leaves: only the root's own are listed apart (issue #515).
     let arguments = |command: &clap::Command, global: bool| -> Vec<Value> {
         command
             .get_arguments()
             .filter(|arg| !matches!(arg.get_id().as_str(), "help" | "version"))
             // A hidden flag is the binary's own plumbing (`--record-run`), never a binding's.
             .filter(|arg| !arg.is_hide_set())
-            .filter(|arg| arg.is_global_set() == global)
+            // A command's own flag may share the name of a hidden one of the root's.
+            .filter(|arg| {
+                let of_root = arg.is_global_set() && every_command.contains(arg.get_id().as_str());
+                of_root == global
+            })
             .map(argument_spec)
             .collect()
     };
@@ -11997,6 +12008,44 @@ mod tests {
             assert_ne!(arg["value_type"], "unknown", "{arg}");
             assert_ne!(arg["action"], "other", "{arg}");
         }
+    }
+
+    /// Issue #515: what a person may type after a command is in its entry or among the global flags,
+    /// a flag that a whole group takes included.
+    #[test]
+    fn command_spec_lists_every_flag_a_command_takes() {
+        use clap::CommandFactory;
+        let spec = command_spec();
+        let longs = |list: &Value| -> std::collections::BTreeSet<String> {
+            let list = list.as_array().unwrap().iter();
+            list.filter_map(|a| a["long"].as_str().map(String::from))
+                .collect()
+        };
+        let global = longs(&spec["global"]);
+        let mut root = Cli::command();
+        root.build();
+        let mut seen = 0;
+        for entry in spec["commands"].as_array().unwrap() {
+            let name = entry["name"].as_str().unwrap();
+            let command = name.split(' ').fold(&root, |command, word| {
+                command.find_subcommand(word).unwrap()
+            });
+            let listed = longs(&entry["arguments"]);
+            assert!(listed.is_disjoint(&global), "{name} repeats a global flag");
+            for arg in command.get_arguments().filter(|a| !a.is_hide_set()) {
+                let Some(long) = arg.get_long().filter(|l| !matches!(*l, "help" | "version"))
+                else {
+                    continue;
+                };
+                let known = listed.iter().chain(&global);
+                let known = known.map(|l| l.trim_start_matches("--"));
+                assert!(known.into_iter().any(|l| l == long), "{name} --{long}");
+                seen += 1;
+            }
+            let trusts = listed.iter().any(|l| l.ends_with("trust-project"));
+            assert_eq!(trusts, name.starts_with("dsl "), "{name}");
+        }
+        assert!(seen > 1000, "{seen}");
     }
 
     #[test]

@@ -1195,7 +1195,11 @@ and settings to the same bytes. With `--file`, a copy is held to the figure's ex
 that still carries the id is named as altered. `mantra project resolve-figure` finds the figure a ref,
 an id, the short id a footer prints or any prefix of six or more hex characters names (an ambiguous
 prefix is refused naming its matches), or the figure a detached file is an export of: by its bytes, else
-by the id it carries. `mantra project export-figure` writes one export's verified bytes; `mantra project
+by the id it carries. `mantra project export-figure` writes one export's verified bytes, or with
+`--format spec` and `--format theme` the plot specification and the resolved theme the figure was drawn
+from, each held to its recorded digest (#517). Every figure has these two, whatever formats its plotset
+asked for. `mantra plot render SPEC --theme THEME` with the recorded size and `--status` draws the figure
+again; its footer carries no figure id, and prints ids where the plotset declared aliases. `mantra project
 figures [--all]` lists the current (or every) figure with its short id, plotset, plot, lifecycle and
 supersession.
 

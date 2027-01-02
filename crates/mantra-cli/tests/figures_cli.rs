@@ -1141,3 +1141,91 @@ fn the_starter_kinds_are_listed_with_the_inputs_the_starters_hold_to() {
     assert_eq!(written, named);
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Issue #517: what a figure was drawn from, exported, draws it again through `plot render`.
+#[test]
+fn a_figures_specification_and_theme_are_exported_and_draw_the_figure_again() {
+    let (dir, project) = project("export-source");
+    let p = s(&project);
+    for (name, aliases) in [
+        ("plain", json!({})),
+        ("aliased", json!({"simple-population-initial": "pilot"})),
+    ] {
+        let plotset = dir.join(format!("{name}.plotset.json"));
+        let document = json!({
+            "schema_version": "mantra.plotset/v1alpha1",
+            "name": name,
+            "theme": {"base": "print"},
+            "size": {"width": 640.0, "height": 420.0, "dpi": 96.0},
+            "formats": ["svg"],
+            "aliases": aliases,
+            "sources": {"fit": {"kind": "ref", "name": "fit"}},
+            "plots": [{"name": "trace", "builder": "trace", "arguments": [{"source": "fit"}]}]
+        });
+        fs::write(&plotset, document.to_string()).unwrap();
+        let plotset = s(&plotset);
+        let add = ["project", "add-plotset", "--project", &p, &plotset];
+        json_of(&[&add[..], &["--name", name]].concat());
+        let drawn = json_of(&["project", "render-plotset", "--project", &p, name]);
+        let id = drawn["plots"][0]["figure_id"].as_str().unwrap().to_string();
+        let recorded = manifest(&["project", "show", "--project", &p, &id]);
+        let export = |format: &str| {
+            let path = dir.join(format!("{name}.{format}"));
+            let output = s(&path);
+            let what = ["project", "export-figure", "--project", &p, &id];
+            let how = ["--format", format, "--output", &output];
+            let report = json_of(&[&what[..], &how].concat());
+            assert_eq!(report["format"], format);
+            (path, report["digest"].clone())
+        };
+        let (svg, _) = export("svg");
+        let (spec, spec_digest) = export("spec");
+        let (theme, theme_digest) = export("theme");
+        assert_eq!(spec_digest, recorded["spec"]);
+        assert_eq!(theme_digest, recorded["theme"]["object"]);
+        let read = json_of(&["plot", "validate", &s(&spec)]);
+        assert_eq!(read["digest"], recorded["figure_digest"]);
+        // Neither is an export of the manifest: what a figure's record names is unchanged.
+        assert_eq!(recorded["exports"].as_array().unwrap().len(), 1);
+
+        let again = s(&dir.join(format!("{name}-again.svg")));
+        let (spec, theme) = (s(&spec), s(&theme));
+        let pair = ["plot", "render", &spec, "--theme", &theme];
+        let size = ["--width", "640", "--height", "420", "--dpi", "96"];
+        let rest = ["--status", "draft", "--format", "svg", "--output", &again];
+        json_of(&[&pair[..], &size, &rest].concat());
+
+        // The figure's id belongs to the project's own exports, and a plotset's aliases are no part
+        // of either file: with the two put back, the drawings are the same to the byte.
+        let original = fs::read_to_string(&svg).unwrap();
+        let again = fs::read_to_string(&again).unwrap();
+        let short = format!(" · figure {}", &id[..16]);
+        assert_eq!(original.matches(&short).count(), 2, "{name}");
+        assert_eq!(
+            original.matches("model pilot ").count() > 0,
+            name == "aliased"
+        );
+        let original = original
+            .replace(&short, "")
+            .replace(&format!("\"{id}\""), "null")
+            .replace("model pilot ", "model simple-population-initial ");
+        for (a, b) in original.lines().zip(again.lines()) {
+            assert_eq!(a, b, "{name}");
+        }
+        assert_eq!(original, again, "{name}");
+    }
+
+    // No figure, no file.
+    let missing = s(&dir.join("missing.json"));
+    let figure = [
+        "project",
+        "export-figure",
+        "--project",
+        &p,
+        "fig:000000000000",
+    ];
+    let how = ["--format", "spec", "--output", &missing];
+    failure(&[&figure[..], &how].concat());
+    assert!(!Path::new(&missing).exists());
+    let _ = fs::remove_dir_all(&dir);
+}
