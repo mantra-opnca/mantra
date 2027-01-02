@@ -72,6 +72,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
+          # Linux builds in a container with glibc 2.28, which cannot load the build scripts and
+          # procedural macros that were built on the runner itself.
+          key: ${{ runner.os == 'Linux' && 'glibc-2.28' || '' }}
       - name: Add swap
         if: runner.os == 'Linux'
         run: |
