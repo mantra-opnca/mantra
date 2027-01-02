@@ -146,7 +146,8 @@ Analysis requests and research capabilities:
 - **Models as text** (#503, `docs/model-text.md`, `mantra dsl`): `.mantra` documents to and
   from an ordinary package, a build, a fit or a run's bundle; an undeclared name is an error, an export is read back or
   refused; `Build` sections select requests, recipes and settings by name or a declared default, never by order; a new
-  request, operation or command needs a place in `dsl_coverage.rs`.
+  request, operation or command needs a place in `dsl_coverage.rs`. #516: a `Plot` document is a figure, and `After fit`
+  rows of a build are drawn beside its run, never in it.
 - **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
   request expanded into an ordinary binding; states by one table; conformance never evaluated.
 - **A diagnostics report for every model** (#512, `validation/diagnostics/README.md`): what a model does

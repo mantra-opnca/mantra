@@ -17,8 +17,8 @@ use mantra_api::model::{
 };
 use mantra_macros::{LoadedSource, ModelSource, ModuleRef, PinnedFile, MODEL_SOURCE_SCHEMA};
 use mantra_model_text::{
-    Built, Child, ChosenBy, Construction, Created, EventsFrom, Expansion, Extension, Host, Listed,
-    SetChosenBy, Settings, Takes, Written, DEFAULT_SET,
+    AfterFit, Built, Child, ChosenBy, Construction, Created, EventsFrom, Expansion, Extension,
+    Host, Listed, SetChosenBy, Settings, Takes, Written, DEFAULT_SET,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -280,6 +280,10 @@ impl Host for Runner<'_> {
 
     fn settings(&self, arguments: &[String]) -> Result<(), String> {
         super::dsl_fit::takes(arguments)
+    }
+
+    fn after_fit(&self, figure: &AfterFit) -> Result<(), String> {
+        super::dsl_after_fit::can_be_made(figure, &self.directory).map_err(|e| format!("{e:#}"))
     }
 
     fn child(&self, path: &str) -> Result<Child, String> {
@@ -1018,6 +1022,12 @@ pub(super) fn listing(builds: &[Listed], sets: &[String]) -> String {
             sets.join(", ")
         ));
     }
+    for b in builds.iter().filter(|b| !b.after_fit.is_empty()) {
+        out.push_str(&format!("\nafter a fit of {}", b.build));
+        for figure in &b.after_fit {
+            out.push_str(&format!("\n  {}: {}", figure.name, figure.shown()));
+        }
+    }
     out
 }
 
@@ -1036,6 +1046,7 @@ mod tests {
     #[test]
     fn a_table_lines_up_and_marks_the_default() {
         let row = |build: &str, default, accessories: &[&str], broken| Listed {
+            after_fit: Vec::new(),
             build: build.into(),
             default,
             model: "oral".into(),

@@ -8,8 +8,10 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+csv.workspace = true
 mantra-authoring = { path = "../mantra-authoring" }
 mantra-model = { path = "../mantra-model" }
+mantra-plot-spec = { path = "../mantra-plot-spec" }
 mantra-types = { path = "../mantra-types" }
 schemars.workspace = true
 serde.workspace = true

@@ -26,6 +26,8 @@ pub mod document_adapters;
 pub mod document_catalog;
 pub mod document_cli;
 #[cfg(feature = "model-text")]
+mod dsl_after_fit;
+#[cfg(feature = "model-text")]
 mod dsl_build;
 #[cfg(feature = "model-text")]
 mod dsl_bundle;
@@ -39,6 +41,8 @@ mod dsl_coverage;
 mod dsl_extensions;
 #[cfg(feature = "model-text")]
 mod dsl_fit;
+#[cfg(feature = "model-text")]
+mod dsl_plot;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;
 pub mod exchange_cli;

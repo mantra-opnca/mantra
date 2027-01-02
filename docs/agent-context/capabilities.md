@@ -1203,6 +1203,15 @@ document says one model, and beside it what to hold, a population prior, recipes
   command catalog, the document catalog and the authoring operations (`mantra-cli`'s `dsl_coverage.rs`). A new
   input contract, operation or command fails its test until it is classified there; a new flag of `mantra fit`
   needs a row in `mantra-model-text`'s `settings.rs`.
+- **Figures** (#516): a document whose first heading is `Plot` is a `mantra.plot-spec/v1alpha2` figure and never a
+  model (`mantra-model-text`'s `plot/`). `mantra-plot-spec`'s own validation judges it, and each finding is placed at
+  its row. No statistic, interval level or qualification is computed or inferred. A fit is read from its verified
+  bundle through a closed list of tables (`plot/reports.rs`), values unchanged.
+- **Figures after a fit** (#516, `After fit plot` and `After fit plotset` in a `Build`, `mantra-cli`'s
+  `dsl_after_fit.rs`): checked before the fit, drawn after it into `RUN-figures`, never into the sealed bundle and
+  never part of a package, a build's directory or the fit's output. `this fit` is the run this command made, never
+  the latest. A failed fit's earlier bundle is never taken for its own. Every outcome, failed and skipped ones
+  included, is in `mantra.post-fit-figures/v1alpha1`. `mantra dsl figures` draws again and fits nothing.
 - **Evidence**: `validation/model_text/` on every validation run. No usability claim is made.
 
 **Virtual population events** (issue #470, `docs/virtual-population-events.md`,

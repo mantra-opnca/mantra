@@ -6,7 +6,7 @@
 //! nothing after it. Reading never fails: what is wrong is kept in the tree and reported there.
 
 use crate::diagnostic::Range;
-use crate::vocabulary::{distance, normal, Heading};
+use crate::vocabulary::{distance, normal, Heading, PlotHeading};
 
 /// A document as read: its text, the same text with every comment blanked to spaces (so offsets
 /// agree), and its items in order.
@@ -356,8 +356,26 @@ pub fn pieces(text: &str, range: Range) -> Vec<Range> {
     out
 }
 
-/// Reads a line as a heading; `None` where it is not one.
-fn heading(clean: &str, line: Range) -> Option<HeadingLine> {
+/// Whether a document whose first line is `line` is a figure's: that line is a `Plot` heading.
+fn begins_a_plot(line: &str) -> bool {
+    let mut scan = Scan::default();
+    scan.read(line, Range::new(0, line.len()));
+    let first = line.trim_end_matches(':').split_whitespace().next();
+    scan.equals.is_none()
+        && first.is_some_and(|w| w.eq_ignore_ascii_case(PlotHeading::Plot.words()))
+}
+
+/// Whether `source` is the document of a figure, and of no model: it begins with `Plot`.
+pub fn is_plot(source: &str) -> bool {
+    source
+        .lines()
+        .map(|line| line[..comment_start(line).unwrap_or(line.len())].trim())
+        .find(|line| !line.is_empty())
+        .is_some_and(begins_a_plot)
+}
+
+/// Reads a line as one of the headings `known`; `None` where it is not one.
+fn heading(clean: &str, line: Range, known: &[Heading]) -> Option<HeadingLine> {
     let mut range = line;
     if range.text(clean).ends_with(':') {
         range = trim(clean, Range::new(range.start, range.end - 1));
@@ -370,7 +388,6 @@ fn heading(clean: &str, line: Range) -> Option<HeadingLine> {
     }
     let words = pieces(clean, range);
     let prefix = |k: usize| normal(&clean[range.start..words[k - 1].end]);
-    let known = Heading::all();
     let exact = known.iter().find_map(|h| {
         // Case and space alone are free; `Gauss-Hermite` may be written as two words.
         let same = |k: &usize| {
@@ -437,7 +454,7 @@ fn complete(
     };
     let words = heading.words();
     match (heading, rest) {
-        (Heading::Observe, [id, from, component])
+        (Heading::Observe | Heading::Plot(PlotHeading::Layer), [id, from, component])
             if from.text(clean).eq_ignore_ascii_case("from") =>
         {
             line.id = Some(*id);
@@ -448,6 +465,16 @@ fn complete(
                 "incomplete_heading",
                 range,
                 "write `Observe NAME from COMPONENT`: the measurement and the component it reads"
+                    .into(),
+            );
+            line.id = rest.first().copied();
+        }
+        (Heading::Plot(PlotHeading::Layer), rest) if rest.len() != 1 => {
+            complain(
+                "incomplete_heading",
+                range,
+                "write `Layer NAME from TABLE`: the layer and the table it draws, each in quotes \
+                 where it has a space"
                     .into(),
             );
             line.id = rest.first().copied();
@@ -507,11 +534,15 @@ pub fn read(source: &str) -> Document {
         .iter()
         .map(|(range, _)| trim(&clean, *range))
         .collect();
+    let known = match is_plot(source) {
+        true => Heading::of_a_plot(),
+        false => Heading::all(),
+    };
     let headings: Vec<Option<HeadingLine>> = content
         .iter()
         .map(|range| {
             (range.start < range.end)
-                .then(|| heading(&clean, *range))
+                .then(|| heading(&clean, *range, &known))
                 .flatten()
         })
         .collect();

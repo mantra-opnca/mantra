@@ -9,6 +9,7 @@ use crate::analysis::{Analysis, Compiled};
 use crate::builds::{Host, Listed};
 use crate::diagnostic::{Diagnostic, Position, Range, Severity, Suggestion};
 use crate::extension::CallReport;
+use crate::plot::PlotAnalysis;
 use crate::LANGUAGE_VERSION;
 
 /// The form of [`CheckReport`] as JSON.
@@ -24,8 +25,12 @@ pub enum CheckStatus {
     BuildsHaveErrors,
     /// The document says no model of its own, and nothing is wrong with its builds.
     BuildsOnly,
-    /// The document is no model until its errors are repaired.
+    /// The document is no model, or no figure, until its errors are repaired.
     HasErrors,
+    /// The document is a figure, and nothing is wrong with it.
+    Figure,
+    /// The document is a figure that reads a fit, and none was given: all but its values is checked.
+    FigureNeedsFit,
 }
 
 /// A range of the source in bytes and in lines and columns, both from 1, the end past the last
@@ -53,6 +58,17 @@ pub struct PlacedRelated {
     pub message: String,
 }
 
+/// What a check says of a figure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct FigureSummary {
+    /// The digest of the specification a build writes; `null` where there is none yet.
+    pub digest: Option<String>,
+    /// The fits it reads, by the names the document gives them.
+    pub inputs: Vec<String>,
+    /// The files its tables are read from, as the document names them.
+    pub files: Vec<String>,
+}
+
 /// A [`Diagnostic`] with its lines and columns.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Finding {
@@ -62,6 +78,26 @@ pub struct Finding {
     pub message: String,
     pub related: Vec<PlacedRelated>,
     pub suggestions: Vec<Suggestion>,
+}
+
+impl Finding {
+    fn of(text: &str, d: &Diagnostic) -> Self {
+        Self {
+            code: d.code.clone(),
+            severity: d.severity,
+            place: Place::of(text, d.range),
+            message: d.message.clone(),
+            related: d
+                .related
+                .iter()
+                .map(|r| PlacedRelated {
+                    place: Place::of(text, r.range),
+                    message: r.message.clone(),
+                })
+                .collect(),
+            suggestions: d.suggestions.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -83,6 +119,9 @@ pub struct CheckReport {
     /// Each call of an extension, with what it was given and the core rows it stands for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub calls: Vec<CallReport>,
+    /// What the figure is, where the document is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub figure: Option<FigureSummary>,
     pub diagnostics: Vec<Finding>,
     /// The findings as a terminal shows them.
     #[serde(skip)]
@@ -101,21 +140,6 @@ impl CheckReport {
             .compiled
             .as_ref()
             .filter(|_| !analysis.has_errors());
-        let placed = |d: &Diagnostic| Finding {
-            code: d.code.clone(),
-            severity: d.severity,
-            place: Place::of(text, d.range),
-            message: d.message.clone(),
-            related: d
-                .related
-                .iter()
-                .map(|r| PlacedRelated {
-                    place: Place::of(text, r.range),
-                    message: r.message.clone(),
-                })
-                .collect(),
-            suggestions: d.suggestions.clone(),
-        };
         let of = |field: fn(&Compiled) -> &String| compiled.map(|c| field(c).clone());
         Self {
             schema_version: CHECK_REPORT_SCHEMA,
@@ -137,13 +161,49 @@ impl CheckReport {
             builds: analysis.builds(),
             calls: analysis.calls().to_vec(),
             rendered: diagnostics.iter().map(|d| d.render(source, text)).collect(),
-            diagnostics: diagnostics.into_iter().map(placed).collect(),
+            diagnostics: diagnostics.iter().map(|d| Finding::of(text, d)).collect(),
+            figure: None,
+        }
+    }
+
+    /// The report of a figure's document, which must be of `text`.
+    pub fn of_plot(source: &str, text: &str, analysis: &PlotAnalysis) -> Self {
+        let digest = |figure| mantra_plot_spec::canonical_digest(figure);
+        let found = &analysis.diagnostics;
+        Self {
+            schema_version: CHECK_REPORT_SCHEMA,
+            language_version: LANGUAGE_VERSION,
+            source: source.into(),
+            revision: analysis.version,
+            status: match (&analysis.figure, analysis.has_errors()) {
+                (_, true) => CheckStatus::HasErrors,
+                (Some(_), false) => CheckStatus::Figure,
+                (None, false) => CheckStatus::FigureNeedsFit,
+            },
+            semantic_hash: None,
+            canonical_digest: None,
+            notices: Vec::new(),
+            builds: Vec::new(),
+            calls: Vec::new(),
+            figure: Some(FigureSummary {
+                digest: analysis.figure.as_ref().map(digest),
+                inputs: analysis.inputs.clone(),
+                files: analysis.files.clone(),
+            }),
+            rendered: found.iter().map(|d| d.render(source, text)).collect(),
+            diagnostics: found.iter().map(|d| Finding::of(text, d)).collect(),
         }
     }
 
     /// Whether nothing in the document is an error.
     pub fn is_good(&self) -> bool {
-        matches!(self.status, CheckStatus::Compiles | CheckStatus::BuildsOnly)
+        match self.status {
+            CheckStatus::Compiles
+            | CheckStatus::BuildsOnly
+            | CheckStatus::Figure
+            | CheckStatus::FigureNeedsFit => true,
+            CheckStatus::BuildsHaveErrors | CheckStatus::HasErrors => false,
+        }
     }
 
     fn count(&self, severity: Severity) -> usize {
@@ -178,7 +238,22 @@ impl CheckReport {
                 format!("{name}: {why}, {}", of(self.builds.len(), "build"))
             }
             CheckStatus::BuildsHaveErrors | CheckStatus::HasErrors => {
-                format!("{name}: no model, {errors}")
+                let what = if self.figure.is_some() {
+                    "figure"
+                } else {
+                    "model"
+                };
+                format!("{name}: no {what}, {errors}")
+            }
+            CheckStatus::Figure => {
+                let figure = self.figure.as_ref().and_then(|f| f.digest.as_deref());
+                format!("{name}: a figure, digest {}", figure.unwrap_or_default())
+            }
+            CheckStatus::FigureNeedsFit => {
+                let inputs = self.figure.iter().flat_map(|f| &f.inputs);
+                let inputs = inputs.map(|i| format!("--input {i}=RUN"));
+                let inputs = inputs.collect::<Vec<_>>().join(" ");
+                format!("{name}: a figure that reads a fit; give it with {inputs}")
             }
         });
         for (severity, word) in [(Severity::Warning, "warning"), (Severity::Note, "note")] {

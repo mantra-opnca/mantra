@@ -2497,8 +2497,10 @@ dependencies = [
 name = "mantra-model-text"
 version = "0.1.0"
 dependencies = [
+ "csv",
  "mantra-authoring",
  "mantra-model",
+ "mantra-plot-spec",
  "mantra-types",
  "schemars",
  "serde",

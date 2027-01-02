@@ -8,8 +8,9 @@ use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
 use mantra_model::{load_model_package, ModelPackage};
 use mantra_model_text::{
-    analyze, export, format, BuildRefusal, BuildRequest, Built, CheckReport, CheckStatus, ChosenBy,
-    Construction, Diagnostic, EventsFrom, Expansion, Host, Override, SetChosenBy, Severity, Source,
+    analyze, export, format, AfterFit, Argument, BuildRefusal, BuildRequest, Built, CheckReport,
+    CheckStatus, ChosenBy, Construction, Diagnostic, EventsFrom, Expansion, FigureFrom, Host,
+    OfFit, Override, SetChosenBy, Severity, Source,
 };
 use mantra_types::SemanticId;
 use serde_json::{json, Value};
@@ -88,6 +89,13 @@ impl Host for Stub {
             held: (request["hold_means"] == true).then(|| HeldParameterRequest::new(vec![held])),
             report: json!({"counts": 3}),
         })
+    }
+
+    fn after_fit(&self, figure: &AfterFit) -> Result<(), String> {
+        match &figure.from {
+            FigureFrom::File { path, .. } if path == "gone.mantra" => Err("no such file".into()),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -1350,4 +1358,132 @@ fn a_construction_reads_its_own_events_and_then_those_of_data() {
             assert_eq!(built.data.is_some(), !rest.is_empty());
         }
     }
+}
+
+const FIGURES: &str = r#"
+Held parameters fixedVolume
+    Parameter = V
+
+Build volume
+    Held parameters = fixedVolume
+    After fit plot agreement = builder("goodness-of-fit", source = this fit, against = ipred)
+
+Build many
+    After fit plot effects = file("plots/shrinkage.mantra", run = this fit)
+    After fit plot cohort = file("plots/cohort.mantra")
+    After fit plotset diagnostics = project("review", bind = {candidate = this fit})
+    After fit plot one = project("review", plot = "agreement", bind = {candidate = this fit})
+    After fit plot groups = builder("x", events = events of this fit, by = ["A B", 2], log = yes)
+"#;
+
+#[test]
+fn the_figures_after_a_fit_are_the_builds_own_and_change_nothing_else() {
+    let text = with(FIGURES);
+    let of = |name: Option<&str>| built(&text, name).after_fit;
+    assert_eq!(of(None), []);
+    let volume = of(Some("volume"));
+    let names = |rows: &[AfterFit]| rows.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&volume), ["agreement"]);
+    let FigureFrom::Builder { builder, arguments } = &volume[0].from else {
+        panic!("{volume:?}");
+    };
+    assert_eq!(builder, "goodness-of-fit");
+    let given: Vec<_> = arguments.iter().map(|a| (&*a.name, &a.value)).collect();
+    let ipred = Argument::Text("ipred".into());
+    let expected = [
+        ("source", &Argument::Fit(OfFit::Bundle)),
+        ("against", &ipred),
+    ];
+    assert_eq!(given, expected);
+    let many = of(Some("many"));
+    assert_eq!(
+        names(&many),
+        ["effects", "cohort", "diagnostics", "one", "groups"]
+    );
+    let reads: Vec<bool> = many.iter().map(AfterFit::reads_the_fit).collect();
+    assert_eq!(reads, [true, false, true, true, true]);
+    let shown: Vec<String> = many.iter().map(AfterFit::shown).collect();
+    assert_eq!(
+        shown,
+        [
+            "plots/shrinkage.mantra, run = this fit",
+            "plots/cohort.mantra",
+            "plotset review, candidate = this fit",
+            "plot agreement of plotset review, candidate = this fit",
+            "mantra plot x, events = events of this fit, by = A B, 2, log = yes",
+        ]
+    );
+    // Without the rows everything that is built is the same.
+    let rows = |line: &&str| !line.contains("After fit");
+    let without: Vec<&str> = text.lines().filter(rows).collect();
+    for name in ["volume", "many"] {
+        let with = Built {
+            after_fit: Vec::new(),
+            ..built(&text, Some(name))
+        };
+        assert_eq!(with, built(&without.join("\n"), Some(name)));
+    }
+    assert_eq!(errors(&text), []);
+    assert_eq!(format(&format(&text).text).text, format(&text).text);
+}
+
+#[test]
+fn a_figure_after_a_fit_that_cannot_be_is_said_at_its_row() {
+    let rows = |rows: &str| with(&format!("\nBuild one\n{rows}"));
+    let at = |row: &str, code: &str, why: &str| {
+        let text = rows(&format!("    {row}\n"));
+        let found = finding(&text, code);
+        assert!(found.message.contains(why), "{row}: {}", found.message);
+    };
+    at(
+        r#"After fit plot a = file("gone.mantra")"#,
+        "after_fit",
+        "no such file",
+    );
+    at(
+        r#"After fit plot a = file("x", run = 3)"#,
+        "after_fit",
+        "`run = this fit`",
+    );
+    at(
+        r#"After fit plot a = project("x")"#,
+        "after_fit",
+        "which plot",
+    );
+    at(
+        r#"After fit plotset a = project("x", plot = "b")"#,
+        "after_fit",
+        "After fit plot a",
+    );
+    at(
+        r#"After fit plotset a = project("x", bind = this fit)"#,
+        "after_fit",
+        "`bind`",
+    );
+    at(
+        r#"After fit plotset a = project("x", bind = {c = 1})"#,
+        "after_fit",
+        "bound to the fit",
+    );
+    at(
+        r#"After fit plot a = builder("x", y = {c = this fit})"#,
+        "after_fit",
+        "no braces",
+    );
+    at(
+        r#"After fit plot a = builder(x)"#,
+        "unreadable",
+        "in quotes",
+    );
+    at(
+        r#"After fit plot a = builder("x", y = 1, y = 2)"#,
+        "duplicate_field",
+        "twice",
+    );
+    // One name for a plot and a plotset would be one place for two figures.
+    let twice =
+        rows("    After fit plot a = file(\"x\")\n    After fit plotset a = project(\"y\")\n");
+    assert!(finding(&twice, "duplicate_field").message.contains("`a`"));
+    assert!(build(&twice, Some("one")).is_err());
+    assert!(build(&twice, None).is_ok());
 }

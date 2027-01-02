@@ -5,7 +5,9 @@
 //! message, marked `<!-- replace: A | B -->`, is what the document above says after that change
 //! (`of the next document:` takes the one below). Sections marked `<!-- with FILE -->` stand after that
 //! model's export, and are laid out and checked with it. Sections marked `<!-- after those operations -->`
-//! are in the export of the model the `json` block before them makes.
+//! are in the export of the model the `json` block before them makes. A whole figure builds, with the
+//! sections marked `<!-- after the figure above -->` too, and a message marked
+//! `<!-- of the figure above, replace: A | B -->` is what it says after that change.
 
 use std::path::{Path, PathBuf};
 
@@ -14,8 +16,11 @@ use mantra_model::composition::document::ModelComposition;
 use mantra_model::held::HeldParameterRequest;
 use mantra_model::{load_model_package, ModelPackage};
 use mantra_model_text::{
-    analyze, export, export_composition, format, reference, Construction, Expansion, Host, Severity,
+    analyze, analyze_plot, export, export_composition, format, reference, BoundInput, CellKind,
+    Cells, Construction, Expansion, Host, PlotAnalysis, PlotHost, ReportRows, ReportTable,
+    Severity,
 };
+use mantra_plot_spec::{Provenance, SourceRef};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -198,7 +203,7 @@ fn the_builds_of_the_guide_are_made_with_the_model_above_them() {
             }
         }
     }
-    assert_eq!((made, waiting), (13, 2));
+    assert_eq!((made, waiting), (16, 2));
 }
 
 #[test]
@@ -238,6 +243,75 @@ fn a_message_of_the_guide_is_what_the_reader_says() {
     assert_eq!(messages, 3);
 }
 
+/// What the figures of the guide read.
+struct Sources;
+
+impl PlotHost for Sources {
+    fn file(&self, path: &str) -> Result<Vec<u8>, String> {
+        assert_eq!(path, "profile.csv");
+        Ok(b"hour,p10,median,p90,P01\n8,0.65,0.89,1.27,1.07\n".to_vec())
+    }
+    fn input(&self, _: &str) -> Option<Result<BoundInput, String>> {
+        Some(Ok(BoundInput {
+            provenance: Provenance::default(),
+            notes: Vec::new(),
+        }))
+    }
+    fn rows(&self, _: &str, table: &ReportTable) -> Result<ReportRows, String> {
+        let columns = table.columns.iter().map(|(name, kind)| {
+            let cells = match kind {
+                CellKind::Number => Cells::Number(vec![Some(-4.4)]),
+                CellKind::Text => Cells::Text(vec![Some("CL".into())]),
+            };
+            (name.to_string(), cells)
+        });
+        Ok(ReportRows {
+            columns: columns.collect(),
+            source: SourceRef {
+                kind: "run_bundle:population_diagnostics".into(),
+                id: None,
+                digest: None,
+            },
+            notes: Vec::new(),
+        })
+    }
+}
+
+#[test]
+fn the_figures_of_the_guide_build_and_their_messages_are_the_readers() {
+    let errors = |analysis: &PlotAnalysis, text: &str| {
+        let found = analysis.diagnostics.iter();
+        let found = found.map(|d| d.render("cohort.mantra", text));
+        found.collect::<Vec<_>>().join("\n")
+    };
+    let (mut above, mut figures, mut messages) = (String::new(), 0, 0);
+    for (mark, block) in blocks() {
+        let mark = mark.unwrap_or_default();
+        if let Some(change) = mark.strip_prefix("of the figure above, replace: ") {
+            let (from, to) = change.split_once(" | ").expect("A | B");
+            let from = from.replace("\\n", "\n");
+            assert_eq!(above.matches(&from).count(), 1, "{from}");
+            let broken = above.replace(&from, to.trim_end());
+            let said = errors(&analyze_plot(&broken, 1, &Sources), &broken);
+            assert_eq!(said.trim_end(), block.trim_end());
+            messages += 1;
+            continue;
+        }
+        if mark == "after the figure above" {
+            above = format!("{above}\n{block}");
+        } else if block.starts_with("Plot ") {
+            above = block;
+        } else {
+            continue;
+        }
+        let analysis = analyze_plot(&above, 1, &Sources);
+        assert!(analysis.figure.is_some(), "{}", errors(&analysis, &above));
+        assert_eq!(format(&above).text, above);
+        figures += 1;
+    }
+    assert_eq!((figures, messages), (4, 1));
+}
+
 #[test]
 fn every_block_of_the_guide_is_checked() {
     for (mark, text) in blocks() {
@@ -248,9 +322,12 @@ fn every_block_of_the_guide_is_checked() {
             "replace: ",
             "of the next document: ",
             "after those operations",
+            "of the figure above, replace: ",
+            "after the figure above",
         ];
         let marked = mark.is_some_and(|m| known.iter().any(|k| m.starts_with(k)));
-        assert!(marked || text.starts_with("Model "), "unchecked: {text}");
+        let whole = text.starts_with("Model ") || text.starts_with("Plot ");
+        assert!(marked || whole, "unchecked: {text}");
     }
 }
 

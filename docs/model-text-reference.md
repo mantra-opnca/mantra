@@ -850,6 +850,10 @@ Add lumped occasion variability = NAME
 Create network = NAME
 Expand model = NAME
 Construct FREM = NAME
+After fit plot NAME = builder("NAME", ARGUMENT = VALUE)
+After fit plot NAME = file("NAME", ARGUMENT = VALUE)
+After fit plot NAME = project("NAME", ARGUMENT = VALUE)
+After fit plotset NAME = project("NAME", ARGUMENT = VALUE)
 ```
 
 ## Phrases inside a row
@@ -942,6 +946,510 @@ gamma, shape N, rate N
 fixed N
 ```
 
+## Figures
+
+A document begins with `Plot "TITLE"` in place of `Model NAME` where it is a figure. It has these
+sections and none of a model's. `TEXT` is in quotes, `COLUMN` and `LAYER` are names of the document,
+and `ROLE`, `GEOMETRY`, `SCALES` and `EMPTY` are the words listed below the tables. A value in
+parentheses or braces takes every field of the figure format by its own name;
+`schemas/plot-spec-v1alpha2.schema.json` lists them.
+
+### `Plot "TITLE"`
+
+| Row | |
+| --- | --- |
+| `Analysis = TEXT` | the line under the title |
+| `X axis = continuous(label = TEXT, unit = TEXT) or discrete(label = TEXT, levels = [TEXT, TEXT])` | needed; `levels = from table` takes the values of the columns mapped to it, as they are met |
+| `Y axis = as `X axis`` | needed |
+| `Z axis = as `X axis`` | the height of a surface |
+| `Fill = continuous(label = TEXT, palette = sequential) or discrete(label = TEXT, levels = [TEXT, TEXT])` | the colour scale of the columns mapped to `Fill` |
+| `Aspect = equal` | one unit is one length on both axes |
+| `Scene = {camera = {azimuth_deg = N, elevation_deg = N, projection = orthographic}, box_aspect = [N, N, N], max_cells = N}` | the box and camera of a surface |
+| `Frame = {label = TEXT, frames = [{id = TEXT, label = TEXT, value = N}]}` | the states an interactive figure steps through |
+| `Note = TEXT` | a line under the figure; may be repeated |
+| `Annotation = {text = TEXT, x = N, y = N}` | a text at a place; may be repeated |
+| `Panel note = {panel = [[COLUMN, LEVEL]], text = TEXT}` | a line in one panel; may be repeated |
+| `Input NAME = fit bundle` | a finished fit that a table reads; given by `--input NAME=RUN` |
+
+### `Table NAME`
+
+| Row | |
+| --- | --- |
+| `CSV = PATH` | the file the columns are read from, beside the document |
+| `Rows = REPORT(INPUT).ROWS` | the rows of a fit's report, listed below |
+| `Missing = TEXT, TEXT` | what a CSV file writes where there is no value |
+| `Column NAME = number, text or category(levels = [TEXT, TEXT]), then unit = TEXT, role = ROLE` | a column; with its values in the document, `number(1, 2, missing)`, `text("A", "B")` |
+
+### `Layer NAME from TABLE`
+
+| Row | |
+| --- | --- |
+| `Geometry = GEOMETRY` | needed: the marks |
+| `Role = ROLE` | needed: what the quantity is; a theme draws each role in its own way |
+| `Name = TEXT` | needed: what the legend calls it |
+| `Opacity = N` | from 0 to 1 |
+| `Outline opacity = N` | of a filled region's edge, from 0 to 1 |
+| `Occlude = true` | a filled region hides the layers below it |
+| `Tiled = true` | the rectangles cover a grid with no gap between them |
+| `In legend = false` | leaves the layer out of the legend |
+| `Attached to = LAYER` | the layer whose legend entry it shares |
+| `Position = {kind = WORD, parameters = {NAME = N}}` | how the offsets were made |
+| `Statistic = {transform = WORD, algorithm = TEXT, parameters = {NAME = N}}` | how the values were computed before they came here |
+| `Interval = TEXT` | what the interval is; needed by a ribbon and an error bar |
+| `Source = TEXT` | how the interval was computed |
+| `Level = N` | the interval's nominal coverage |
+| `Scale = WORD` | the scale the interval was computed on |
+| `Qualification = qualified, unqualified(TEXT) or not stated` | needed with `Interval` |
+| `Vector = {kind = WORD, sense = WORD, ...}` | what the arrows are, as in the example |
+| `Graph lift = {surface = LAYER}` | draws the vectors on a surface |
+
+### `Facet wrap`
+
+| Row | |
+| --- | --- |
+| `Column = COLUMN` | needed: a panel for each of its values; twice for the combinations of two columns; may be repeated |
+| `Label = TEXT` | needed after each `Column`: what the strip calls it; may be repeated |
+| `Levels = TEXT, TEXT` | needed after each `Column`: the values in order, or `from table`; may be repeated |
+| `Columns = N` | needed: how many panels stand side by side |
+| `Scales = SCALES` | whether the panels share their axes |
+| `Empty = EMPTY` | what becomes of a panel without a value |
+
+### `Facet grid`
+
+| Row | |
+| --- | --- |
+| `Rows = COLUMN` | a row of panels for each of its values; this, `Columns` or both |
+| `Rows label = TEXT` | needed with `Rows` |
+| `Rows levels = TEXT, TEXT` | needed with `Rows`, or `from table` |
+| `Columns = COLUMN` | a column of panels for each of its values |
+| `Columns label = TEXT` | needed with `Columns` |
+| `Columns levels = TEXT, TEXT` | needed with `Columns`, or `from table` |
+| `Scales = SCALES` | whether the panels share their axes |
+| `Empty = EMPTY` | what becomes of a panel without a value |
+
+A layer names its columns by `Fill`, `Frame`, `Group`, `Id`, `Label`, `U`, `V`, `W`, `X`, `X offset`, `Xend`, `Xmax`, `Xmin`, `Y`, `Y offset`, `Yend`, `Ymax`, `Ymin`, `Z`, each `= COLUMN`.
+
+- `ROLE` of a layer: `observed`, `censored`, `excluded`, `missing`, `aggregate`, `dose`, `reset`, `iteration`, `eigenvalue`, `other`, `predicted`, `population predicted`, `event`, `covariate measurement`, `rejected iteration`, `failed`, `estimate`, `simulated`, `observed statistic`, `simulated statistic`, `reference`, `distribution`.
+- `ROLE` of a column: `value`, `subject`, `source row`, `replicate`, `endpoint`, `label`.
+- `SCALES`: `fixed`, `free x`, `free y`, `free`.
+- `EMPTY`: `drop`, `show`.
+
+### What a table reads from a fit
+
+| `Rows` | One row is | Columns |
+| --- | --- | --- |
+| `diagnostics(INPUT).eta_shrinkage` | a random effect, in the report's order | `name`, `sd_shrinkage_fraction`, `sd_shrinkage_percent`, `var_shrinkage_fraction`, `var_shrinkage_percent`, `empirical_mean`, `empirical_sd`, `population_sd`, `mean_individual_shrinkage_percent` |
+| `diagnostics(INPUT).residuals` | a record, those with no residual (missing, excluded) included, with its state | `subject`, `time`, `source_row`, `endpoint`, `record_state`, `observation`, `pred`, `ipred`, `res`, `ires`, `wres`, `iwres`, `cwres`, `cpred`, `lloq`, `uloq`, `npde`, `dev_res`, `geodesic_residual`, `geometric_leverage` |
+| `estimates(INPUT).parameters` | a population parameter of the fitted model, on its natural scale, in the model's order | `id`, `role`, `unit`, `estimate` |
+
+### Geometries
+
+Each with the columns it needs and a whole document.
+
+#### `point`
+
+Draws a mark at each row; needs `X`, `Y`.
+
+```text
+Plot "Measured concentrations in P01"
+    X axis = continuous(label = "Time after dose", unit = "h")
+    Y axis = continuous(label = "Concentration", unit = "mg/L")
+
+Table visits
+    Column hour = number(0.5, 1, 2)
+    Column P01  = number(1.959672, 2.722970, 2.946301)
+
+Layer individual from visits
+    Geometry = point
+    X = hour
+    Y = P01
+    Role = observed
+    Name = "P01"
+```
+
+#### `line`
+
+Draws a line through the rows in their order, one for each value of `Group`; needs `X`, `Y`.
+
+```text
+Plot "Two profiles"
+    X axis = continuous(label = "Time after dose", unit = "h")
+    Y axis = continuous(label = "Concentration", unit = "mg/L")
+
+Table profiles
+    Column "Subject ID" = text("A", "B", "A", "B")
+    Column hour         = number(1, 1, 2, 2)
+    Column DV           = number(2.7, 2.5, 2.9, 3.1)
+
+Layer paths from profiles
+    Geometry = line
+    X = hour
+    Y = DV
+    Group = "Subject ID"
+    Role = observed
+    Name = "Individual profiles"
+
+Facet wrap
+    Column = "Subject ID"
+    Label = "Subject"
+    Levels = "A", "B"
+    Columns = 2
+    Scales = fixed
+```
+
+#### `step`
+
+Draws a line that holds each value until the next row (`hv`), or moves first (`vh`); needs `X`, `Y`.
+
+```text
+Plot "Participants still in the study"
+    X axis = continuous(label = "Time", unit = "week")
+    Y axis = continuous(label = "Fraction", limits = [0, 1])
+
+Table remaining
+    Column week     = number(0, 4, 8, 12)
+    Column fraction = number(1, 0.92, 0.8, 0.77)
+
+Layer remaining from remaining
+    Geometry = step(direction = hv)
+    X = week
+    Y = fraction
+    Role = observed statistic
+    Name = "In the study"
+```
+
+#### `bar`
+
+Draws a bar from `baseline`, 0 where it is not given, to each value; needs `X`, `Y`.
+
+```text
+Plot "Participants by dose"
+    X axis = discrete(label = "Dose", levels = from table)
+    Y axis = continuous(label = "Participants")
+
+Table arms
+    Column dose  = text("10 mg", "20 mg", "40 mg")
+    Column count = number(12, 11, 13)
+
+Layer participants from arms
+    Geometry = bar
+    X = dose
+    Y = count
+    Role = observed statistic
+    Name = "Participants"
+```
+
+#### `tick`
+
+Draws a short vertical mark at each row; needs `X`, `Y`.
+
+```text
+Plot "Doses taken"
+    X axis = continuous(label = "Time", unit = "h")
+    Y axis = discrete(label = "Participant", levels = from table)
+
+Table doses
+    Column hour        = number(0, 12, 24, 0, 24)
+    Column participant = text("P01", "P01", "P01", "P02", "P02")
+
+Layer doses from doses
+    Geometry = tick
+    X = hour
+    Y = participant
+    Role = dose
+    Name = "Dose"
+```
+
+#### `ribbon`
+
+Draws a band between two values along x; needs `X`, `Ymin`, `Ymax`, `Interval` and `Qualification`.
+
+```text
+Plot "P01 and the cohort"
+    Analysis = "Oral study"
+    X axis = continuous(label = "Time after dose", unit = "h")
+    Y axis = continuous(label = "Concentration", unit = "mg/L")
+
+Table visits
+    Column hour = number(0.5, 1, 2)
+    Column p10  = number(1.1, 1.6, 1.9)
+    Column p90  = number(2.4, 3.1, 3.3)
+
+Layer range from visits
+    Geometry = ribbon
+    X = hour
+    Ymin = p10
+    Ymax = p90
+    Role = distribution
+    Name = "10th to 90th percentile"
+    Opacity = 0.23
+    Interval = "Central 80% of observed concentrations by visit"
+    Source = "Empirical percentiles"
+    Level = 0.8
+    Scale = natural
+    Qualification = not stated
+```
+
+#### `error bar`
+
+Draws whiskers alone; needs `Ymin` and `Ymax` with `X`, or `Xmin` and `Xmax` with `Y`, and `Interval` and `Qualification`.
+
+```text
+Plot "Ratio of exposures"
+    X axis = continuous(label = "Ratio to reference", transform = log10)
+    Y axis = discrete(label = "Measure", levels = from table)
+
+Table ratios
+    Column measure = text("AUC", "Cmax")
+    Column ratio   = number(1.02, 0.95)
+    Column low     = number(0.94, 0.84)
+    Column high    = number(1.11, 1.07)
+
+Layer intervals from ratios
+    Geometry = error bar
+    Y = measure
+    Xmin = low
+    Xmax = high
+    Role = estimate
+    Name = "90% confidence interval"
+    Interval = "90% confidence interval of the geometric mean ratio"
+    Level = 0.9
+    Scale = log
+    Qualification = unqualified("two participants were excluded")
+
+Layer ratios from ratios
+    Geometry = point
+    X = ratio
+    Y = measure
+    Role = estimate
+    Name = "Ratio"
+```
+
+#### `area`
+
+Draws a region filled from `baseline`, 0 where it is not given, to each value; needs `X`, `Y`.
+
+```text
+Plot "Distribution of clearance"
+    X axis = continuous(label = "Clearance", unit = "L/h")
+    Y axis = continuous(label = "Density")
+
+Table density
+    Column clearance = number(2, 3, 4, 5, 6)
+    Column density   = number(0, 0.25, 0.5, 0.25, 0)
+
+Layer density from density
+    Geometry = area
+    X = clearance
+    Y = density
+    Role = distribution
+    Name = "Simulated participants"
+```
+
+#### `rect`
+
+Draws a rectangle for each row; needs `Xmin`, `Xmax`, `Ymin`, `Ymax`.
+
+```text
+Plot "Ages at entry"
+    X axis = continuous(label = "Age", unit = "year")
+    Y axis = continuous(label = "Participants")
+
+Table bins
+    Column from  = number(20, 30, 40)
+    Column to    = number(30, 40, 50)
+    Column zero  = number(0, 0, 0)
+    Column count = number(7, 15, 8)
+
+Layer bins from bins
+    Geometry = rect
+    Xmin = from
+    Xmax = to
+    Ymin = zero
+    Ymax = count
+    Role = observed statistic
+    Name = "Participants"
+```
+
+#### `segment`
+
+Draws a straight line for each row from one place to another; needs `X`, `Y`, `Xend`, `Yend`.
+
+```text
+Plot "Change from baseline"
+    X axis = continuous(label = "Week")
+    Y axis = continuous(label = "Score")
+
+Table changes
+    Column week  = number(0, 0)
+    Column score = number(21, 18)
+    Column last  = number(12, 12)
+    Column final = number(14, 17)
+
+Layer changes from changes
+    Geometry = segment
+    X = week
+    Y = score
+    Xend = last
+    Yend = final
+    Role = observed
+    Name = "One participant"
+```
+
+#### `text`
+
+Draws a text at each row; needs `X`, `Y`, `Label`.
+
+```text
+Plot "Participants to look at"
+    X axis = continuous(label = "Predicted", unit = "mg/L")
+    Y axis = continuous(label = "Observed", unit = "mg/L")
+
+Table far
+    Column predicted = number(1.2, 3.4)
+    Column observed  = number(2.6, 1.9)
+    Column who       = text("P07", "P21")
+
+Layer names from far
+    Geometry = text
+    X = predicted
+    Y = observed
+    Label = who
+    Role = observed
+    Name = "Participant"
+```
+
+#### `reference`
+
+Draws a line or band across the panel: `identity`, `horizontal(y = N)`, `vertical(x = N)`, `line(intercept = N, slope = N)` or `vertical_band(from = N, to = N)`; reads no table and no column.
+
+```text
+Plot "Observed and predicted"
+    X axis = continuous(label = "Predicted", unit = "mg/L")
+    Y axis = continuous(label = "Observed", unit = "mg/L")
+    Aspect = equal
+
+Table records
+    Column predicted = number(1, 2, 3)
+    Column observed  = number(1.1, 1.8, 3.2)
+
+Layer agreement
+    Geometry = reference(line = identity)
+    Role = reference
+    Name = "Equal"
+
+Layer records from records
+    Geometry = point
+    X = predicted
+    Y = observed
+    Role = observed
+    Name = "Record"
+```
+
+#### `polygon`
+
+Draws a closed region through the rows in their order, one for each value of `Group`; needs `X`, `Y`.
+
+```text
+Plot "Region of the design"
+    X axis = continuous(label = "First sample", unit = "h")
+    Y axis = continuous(label = "Last sample", unit = "h")
+
+Table corners
+    Column first = number(0.5, 2, 2, 0.5)
+    Column last  = number(8, 8, 24, 20)
+
+Layer region from corners
+    Geometry = polygon
+    X = first
+    Y = last
+    Role = distribution
+    Name = "Designs considered"
+    Opacity = 0.3
+```
+
+#### `field`
+
+Draws colour over a complete grid, one row for each of its corners; needs `X`, `Y`, `Fill`, the figure's `Fill` scale.
+
+```text
+Plot "Objective around the estimate"
+    X axis = continuous(label = "Clearance", unit = "L/h")
+    Y axis = continuous(label = "Volume", unit = "L")
+    Fill = continuous(label = "Increase", palette = sequential)
+
+Table grid
+    Column clearance = number(4, 5, 6, 4, 5, 6)
+    Column volume    = number(30, 30, 30, 40, 40, 40)
+    Column increase  = number(3.1, 0.4, 2.2, 2.6, 0, 1.9)
+
+Layer objective from grid
+    Geometry = field(interpolation = bilinear_v1, strip_height = 2)
+    X = clearance
+    Y = volume
+    Fill = increase
+    Role = other
+    Name = "Increase in the objective"
+```
+
+#### `vector`
+
+Draws an arrow for each row; needs `X`, `Y`, `U` and `V`, or `Xend` and `Yend` for a displacement, and the row `Vector`.
+
+```text
+Plot "Steps of a search"
+    X axis = continuous(label = "Clearance", unit = "L/h")
+    Y axis = continuous(label = "Volume", unit = "L")
+
+Table steps
+    Column clearance = number(3, 4.2)
+    Column volume    = number(50, 44)
+    Column to_cl     = number(4.2, 4.9)
+    Column to_v      = number(44, 41)
+
+Layer steps from steps
+    Geometry = vector
+    X = clearance
+    Y = volume
+    Xend = to_cl
+    Yend = to_v
+    Role = iteration
+    Name = "Accepted step"
+    Vector = {kind = displacement, sense = signed, quantity = "accepted step",
+        chart = "natural", axes = ["clearance", "volume"], restriction = full_chart,
+        qualification = not_stated,
+        display = {length = signed_raw(scale = 1), head = arrow, head_px = 8,
+        geometry = arrow_v1}}
+```
+
+#### `surface`
+
+Draws a height over a complete grid, one row for each of its corners; needs `X`, `Y`, `Z`, the figure's `Z axis` and `Scene`.
+
+```text
+Plot "Objective as a surface"
+    X axis = continuous(label = "Clearance", unit = "L/h")
+    Y axis = continuous(label = "Volume", unit = "L")
+    Z axis = continuous(label = "Increase")
+    Fill = continuous(label = "Increase", palette = sequential)
+    Scene = {camera = {azimuth_deg = -60, elevation_deg = 30,
+        projection = orthographic}, box_aspect = [1, 1, 0.7], max_cells = 40000}
+
+Table grid
+    Column clearance = number(4, 5, 6, 4, 5, 6)
+    Column volume    = number(30, 30, 30, 40, 40, 40)
+    Column increase  = number(3.1, 0.4, 2.2, 2.6, 0, 1.9)
+
+Layer objective from grid
+    Geometry = surface
+    X = clearance
+    Y = volume
+    Z = increase
+    Fill = increase
+    Role = other
+    Name = "Increase in the objective"
+```
+
 ## Diagnostic codes
 
 A code is stable and its message is not. `unread_CLASS` is the one family not listed: a warning
@@ -949,9 +1457,11 @@ that nothing reads a declaration of that class.
 
 | Code | Meaning |
 | --- | --- |
+| `after_fit` | An `After fit` row names a builder, a file or an input that is not there, or gives it what it does not take. |
 | `ambiguous_name` | An expression reads a bare name that two classes share. Say which: `fixed(CL)`, `individual(CL)`. |
 | `child` | A model a composition names cannot be read, or has an error of its own. The message gives the first. |
 | `compiler` | The compiler refuses the model. The message is its own. |
+| `column` | A figure's column has no values, too many or too few, a value outside its levels, or values from two places. |
 | `composition` | The models cannot be put together as the rows say. The message is that of what puts them together. |
 | `covariance` | A covariance row is not between two effects, or `Other covariances` is not 0. |
 | `covariance_not_stated` | A covariance that will be estimated has no starting value. |
@@ -961,15 +1471,17 @@ that nothing reads a declaration of that class.
 | `duplicate_field` | Two rows say the same thing. |
 | `duplicate_model` | There are two `Model` headings. |
 | `duplicate_section` | A section a model has once is given twice. |
+| `csv` | A CSV file a figure names cannot be read: the file, a header or a cell. The message gives the line and the column. |
 | `draft` | The model alone does not compile, and a build of the document expands it before anything else. That build can be made; the model as written cannot. |
 | `extension` | A module that adds to the language cannot be used or read, or what it wrote is not what it registered. The message names the module. |
 | `factor` | A `factor` row has the wrong number of values for its place in the lower triangle. |
+| `fit_not_given` | Note: a figure reads a fit and none was given, so only its columns are checked. |
 | `generated` | A build whose recipe holds what it adds has holds of its own and does not say that it has both, or says so and no recipe holds anything. |
 | `grammar` | The rows can be read, but the declaration they make is not one the grammar takes. |
 | `heading_name` | The name after a heading has a space and no quotes, or the heading takes no name. |
 | `held` | Something to hold is not in the built model, or cannot be held as the row says. |
 | `held_prior` | A build holds a parameter and puts a prior on it. The build, the hold and the prior are all given. |
-| `incomplete_heading` | A heading lacks the name it needs, or `Observe` lacks the component it reads. |
+| `incomplete_heading` | A heading lacks the name it needs, or `Observe` or `Layer` lacks what it reads. |
 | `inherited` | A build names a request where an unnamed one is inherited, and does not say `instead of base`. |
 | `initial` | A starting value is neither a number nor an individual parameter. |
 | `input` | An input is not `covariate(NAME) [unit]`. |
@@ -989,9 +1501,11 @@ that nothing reads a declaration of that class.
 | `not_run` | Note: a build has a recipe, which a check does not run. |
 | `not_a_number` | A number was expected. |
 | `not_a_row` | A line is neither a heading nor a row, or is a row its section does not read. |
+| `plot` | The figure format refuses the figure. The message is its own. |
 | `port` | A connection, an exposure or a shared parameter names what its child does not have. The message lists what it has. |
 | `prior` | A prior cannot be used on the built model. The message is the prior's own check. |
 | `recipe` | A recipe could not be carried out. The message is that of what runs it. |
+| `report` | The fit given for a figure's input cannot be read, or has no such report. The message says why. |
 | `reserved_name` | A section is named `base` or `none`, or a set of settings `default`, which a selection reads as something else. |
 | `resolved_value` | Note: the package stores a value in another form than it was given, such as an SD as a variance. |
 | `setting` | A fit setting has a value it does not take. The message says which it does. |

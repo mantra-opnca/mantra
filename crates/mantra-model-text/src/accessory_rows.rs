@@ -349,7 +349,8 @@ fn exposure() -> Vec<Form> {
     out
 }
 
-/// The rows of a `Build`: which model, and one row for each request and recipe.
+/// The rows of a `Build`: which model, one row for each request and recipe, and the figures that
+/// accompany its fit.
 fn build() -> Vec<Form> {
     let mut out = vec![Form::row("Model = {id:name}", r#"{"model": "{id}"}"#)];
     for a in Accessory::ALL {
@@ -380,6 +381,19 @@ fn build() -> Vec<Form> {
             row("none", r#""name": null"#);
         }
         row("{id:name}", name);
+    }
+    for (key, by) in [
+        ("plot", "builder"),
+        ("plot", "file"),
+        ("plot", "project"),
+        ("plotset", "project"),
+    ] {
+        out.push(Form::row(
+            &format!("After fit {key} {{id:name}} = {by}({{call:call}})"),
+            &format!(
+                r#"{{"after_fit": [{{"{key}": "{{id}}", "by": "{by}", "call": "{{call}}"}}]}}"#
+            ),
+        ));
     }
     out
 }

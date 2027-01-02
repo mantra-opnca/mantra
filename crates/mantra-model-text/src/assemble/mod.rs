@@ -403,7 +403,7 @@ impl<'d> Assembler<'d> {
                 Heading::PackageMetadata => a.metadata(section, &mut extensions),
                 Heading::Declaration(d) => a.declaration(section, d, model),
                 Heading::Accessory(_) | Heading::Build => {}
-                Heading::Composition => {}
+                Heading::Composition | Heading::Plot(_) => {}
                 Heading::Exposure => a.error(
                     "misplaced_section",
                     section.line.range,
@@ -458,6 +458,13 @@ impl<'d> Assembler<'d> {
             .collect();
         let Some(first) = models.first() else {
             let start = Range::new(0, 0);
+            if let Some(figure) = sections.first().map(|s| s.line) {
+                if let Heading::Plot(_) = figure.heading {
+                    let message = "this document is a figure and says no model";
+                    self.error("no_model", figure.range, message);
+                    return (figure.range, None);
+                }
+            }
             if !is_rootless(sections) {
                 self.error("no_model", start, "a document begins with `Model NAME`");
             }

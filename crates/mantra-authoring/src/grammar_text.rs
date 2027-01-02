@@ -123,6 +123,13 @@ pub fn print_compact(name: &str, value: &Value, declarations: &Declarations) -> 
     out
 }
 
+/// Reads `text` as the JSON of a value of `schema`, another document's schema than the model's, in
+/// the compact style. Every `$ref` must already be replaced by what it names: one left is read as
+/// the model grammar's.
+pub fn parse_as(schema: &Value, text: &str) -> Result<Value, TextError> {
+    compact_reader(&Declarations::default()).value(&Span::new(text, 0), schema)
+}
+
 fn compact_reader(declarations: &Declarations) -> Reader<'_> {
     Reader {
         declarations,

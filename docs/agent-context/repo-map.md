@@ -76,8 +76,15 @@ crates/
                        registration, the rows a call stands for, and the map from each generated row back
                        to the cell it came from; the modules, `mantra.lua` and `mantra.lock` are
                        `mantra-cli`'s `dsl_extensions.rs`, with the three bundled modules beside it.
-                       Depends on `mantra-authoring`, `mantra-model` and `mantra-types` alone;
-                       the host is `mantra-cli`'s `dsl_build.rs`, which also writes a build's
+                       `plot/` (#516) reads a document that begins with `Plot` into a figure: `read.rs`
+                       (rows), `tables.rs` (inline values, CSV cells, a report's rows), `layers.rs`,
+                       `schema.rs` (a part of the figure format read field by field), `reports.rs` (the closed
+                       list of a fit's tables), `reference.rs` and `examples.rs` (a document a geometry); what
+                       it reads beside the text is a `PlotHost`'s, `mantra-cli`'s `dsl_plot.rs`.
+                       `after_fit.rs` is what the `After fit` rows of a `Build` say; `mantra-cli`'s
+                       `dsl_after_fit.rs` plans, draws and reports them, and is `mantra dsl figures`.
+                       Depends on `mantra-authoring`, `mantra-model`, `mantra-plot-spec` and `mantra-types`
+                       alone; the host is `mantra-cli`'s `dsl_build.rs`, which also writes a build's
                        directory and `manifest.json`. `dsl_fit.rs` is `mantra dsl fit`: the build,
                        then the fit command it prints, run as typed. `dsl_bundle.rs` is the way back from a run
                        (`dsl export --bundle`, `dsl restore`; `export/beside.rs` here writes the sections),

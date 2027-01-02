@@ -6915,6 +6915,10 @@
       "reason": "lists the builds of a model document"
     },
     {
+      "command": "dsl figures",
+      "reason": "draws a build's figures from a finished run; each figure is drawn by its own command, under that command's credits"
+    },
+    {
       "command": "dsl fmt",
       "reason": "lays a model document out"
     },

@@ -6,16 +6,18 @@
 //! typed: there is no second reading of the document and no second way into a fit. The run records
 //! that command as its own, so its bundle says what fitted it.
 
-use super::dsl_build::{self, Origin, Runner};
+use super::dsl_after_fit::{self, Ended, Places, Plan};
+use super::dsl_build::{self, DocumentRecord, Origin, Runner};
 use super::{
-    attribution, bundle, dsl_cli, outcome, progress, CheckpointArgs, Cli, Ctx, EntryLawArgs, Exit,
-    FitArgs, FitFlags, Frontend, ZeroVarianceArgs,
+    attribution, bundle, dsl_cli, dsl_plot, outcome, progress, CheckpointArgs, Cli, Ctx,
+    EntryLawArgs, Exit, FitArgs, FitFlags, Frontend, ZeroVarianceArgs,
 };
 use anyhow::{anyhow, bail, Context, Result};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, CommandFactory, Parser};
-use mantra_model_text::{analyze_in, BuildRequest, Override, Setting};
-use std::path::PathBuf;
+use mantra_model_text::{analyze_in, BuildRequest, Built, Override, Setting};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// Where a build goes that is given no directory, under the document's own.
@@ -44,6 +46,13 @@ pub struct DslFitArgs {
     /// nothing.
     #[arg(long)]
     pub(crate) dry_run: bool,
+    /// The project that the build's `After fit` figures of a plotset are drawn from. The run
+    /// becomes an attempt of it.
+    #[arg(long, value_name = "DIR")]
+    pub(crate) project: Option<PathBuf>,
+    /// Where the build's `After fit` figures go. Without it, `RUN-figures` beside the run.
+    #[arg(long, value_name = "DIR")]
+    pub(crate) figures_dir: Option<PathBuf>,
     #[command(flatten)]
     pub(crate) entry_law: EntryLawArgs,
     #[command(flatten)]
@@ -66,7 +75,15 @@ pub(super) struct Given {
 }
 
 /// The flags of this command itself, which are not the fit's.
-const OWN: &[&str] = &["build", "settings", "out-dir", "dry-run", "trust-project"];
+const OWN: &[&str] = &[
+    "build",
+    "settings",
+    "out-dir",
+    "dry-run",
+    "project",
+    "figures-dir",
+    "trust-project",
+];
 
 /// The flags a document's sections write the file of.
 const WRITTEN: &[(&str, &str)] = &[
@@ -167,7 +184,7 @@ impl Given {
 }
 
 /// What the parser says is wrong, without its usage.
-fn sentence(error: &clap::Error) -> String {
+pub(super) fn sentence(error: &clap::Error) -> String {
     let text = error.to_string();
     let first = text.split("\n\n").next().unwrap_or_default();
     let words: Vec<&str> = first.split_whitespace().collect();
@@ -191,11 +208,7 @@ pub(super) fn takes(words: &[String]) -> Result<(), String> {
 
 /// The directory of a build that is given none.
 fn default_directory(runner: &Runner<'_>, build: &str) -> Result<PathBuf> {
-    let is_name = !build.is_empty()
-        && !build.starts_with('.')
-        && !build.contains(['/', '\\', ':'])
-        && !build.chars().any(char::is_control);
-    if !is_name {
+    if !dsl_after_fit::is_file_name(build) {
         bail!("the build `{build}` has no name for a directory; give one with --out-dir");
     }
     Ok(runner.directory.join(BUILDS).join(build))
@@ -206,6 +219,9 @@ fn default_directory(runner: &Runner<'_>, build: &str) -> Result<PathBuf> {
 pub(super) fn build(ctx: &Ctx<'_>, fit: &DslFitArgs, trusted: bool) -> Result<Exit> {
     let given = Given::of_invocation(&ctx.frontend.environment().cli_args)?;
     let (name, text) = dsl_cli::source(&fit.file)?;
+    if mantra_model_text::syntax::is_plot(&text) {
+        return Err(dsl_plot::refuse_command(&fit.file, "which nothing fits"));
+    }
     let runner = Runner::new(ctx, &fit.file, fit.events.as_deref(), trusted);
     let analysis = analyze_in(&text, 1, &runner);
     let request = BuildRequest {
@@ -227,30 +243,120 @@ pub(super) fn build(ctx: &Ctx<'_>, fit: &DslFitArgs, trusted: bool) -> Result<Ex
         None => default_directory(&runner, &built.target)?,
     };
     let mut run = given.run;
+    let mut plan = figures(ctx, fit, &built, &name, &text, &runner, &run)?;
+    if let Some(plan) = plan.as_mut().filter(|_| !fit.dry_run) {
+        plan.reserve()?;
+    }
+    if let Some(plan) = plan.as_ref().filter(|plan| plan.managed) {
+        if let Some(bundle) = &plan.bundle {
+            run.extend(["--bundle".into(), bundle.display().to_string()]);
+        }
+        if !fit.dry_run && !run.iter().any(|word| word == "--output") {
+            let printed = plan.printed();
+            run.extend(["--output".into(), printed.display().to_string()]);
+        }
+    }
+    let made = write(ctx, fit, &built, [&name, &text], &runner, (&directory, run));
+    match made {
+        Ok(None) => Ok(Exit::Success),
+        Ok(Some(words)) => {
+            let next = Next { words, plan };
+            ctx.frontend.stdout(&serde_json::to_string(&next)?);
+            Ok(Exit::Success)
+        }
+        Err(error) => {
+            if let Some(plan) = plan.filter(|_| !fit.dry_run) {
+                plan.release();
+            }
+            Err(error)
+        }
+    }
+}
+
+/// What the build gives the fit.
+#[derive(Serialize, Deserialize)]
+struct Next {
+    words: Vec<String>,
+    /// The figures that accompany the fit, where the build has any.
+    plan: Option<Plan>,
+}
+
+/// The plan of the build's `After fit` figures, none where it has none.
+fn figures(
+    ctx: &Ctx<'_>,
+    fit: &DslFitArgs,
+    built: &Built,
+    name: &str,
+    text: &str,
+    runner: &Runner<'_>,
+    run: &[String],
+) -> Result<Option<Plan>> {
+    if built.after_fit.is_empty() {
+        for (flag, given) in [
+            ("--project", &fit.project),
+            ("--figures-dir", &fit.figures_dir),
+        ] {
+            if given.is_some() {
+                let build = &built.target;
+                ctx.frontend.note(&format!(
+                    "{flag} is for the figures after a fit, and the build `{build}` has none"
+                ));
+            }
+        }
+        return Ok(None);
+    }
+    let bundle = run.iter().position(|word| word == "--bundle");
+    let bundle = bundle.and_then(|at| run.get(at + 1)).map(PathBuf::from);
+    let document = DocumentRecord {
+        path: name.into(),
+        sha256: bundle::compute_sha256(text.as_bytes()),
+    };
+    let places = Places {
+        bundle: bundle.as_deref(),
+        figures: fit.figures_dir.as_deref(),
+        project: fit.project.as_deref(),
+    };
+    let rows = &built.after_fit;
+    let plan = Plan::of(document, &runner.directory, &built.target, rows, places);
+    let plan = plan.map_err(|error| error.context(format!("{name}, build `{}`", built.target)))?;
+    for line in plan.lines() {
+        ctx.frontend.note(&line);
+    }
+    Ok(Some(plan))
+}
+
+/// Writes the build, and gives the words of its fit; a dry run prints them and gives none.
+fn write(
+    ctx: &Ctx<'_>,
+    fit: &DslFitArgs,
+    built: &Built,
+    [name, text]: [&str; 2],
+    runner: &Runner<'_>,
+    (directory, mut run): (&Path, Vec<String>),
+) -> Result<Option<Vec<String>>> {
     if run.iter().any(|word| word == "--bundle") {
         let manifest = directory.join(dsl_build::MANIFEST);
         run.extend([format!("--{RECORD}"), manifest.display().to_string()]);
     } else if run.iter().any(|word| word == "--keep-source") {
         bail!("--keep-source keeps the document in the run's bundle; add `--bundle DIR`");
     }
-    let mut words = dsl_build::fit_words(&built, &runner, &directory)?;
+    let mut words = dsl_build::fit_words(built, runner, directory)?;
     words.extend(run.iter().cloned());
     Cli::try_parse_from(&words).map_err(|e| anyhow!("{name}: {}", sentence(&e)))?;
     if fit.dry_run {
         ctx.frontend.stdout(&dsl_build::shell_line(&words));
-        return Ok(Exit::Success);
+        return Ok(None);
     }
     let origin = Origin {
-        name: &name,
+        name,
         file: &fit.file,
-        text: &text,
+        text,
     };
-    dsl_build::is_this_builds(&directory, &origin, &built)?;
-    let mut words = dsl_build::write_directory(&built, &origin, &runner, &directory, true)?;
+    dsl_build::is_this_builds(directory, &origin, built)?;
+    let mut words = dsl_build::write_directory(built, &origin, runner, directory, true)?;
     ctx.frontend.note(&format!("wrote {}", directory.display()));
     words.extend(run);
-    ctx.frontend.stdout(&serde_json::to_string(&words)?);
-    Ok(Exit::Success)
+    Ok(Some(words))
 }
 
 /// The frontend of one of the two steps.
@@ -317,7 +423,7 @@ impl Frontend for Step<'_> {
     }
 }
 
-/// The build and then its fit. Nothing is fitted where the build has an error.
+/// The build, its fit and the figures after it. Nothing is fitted where the build has an error.
 pub(super) fn run(cli: Cli, frontend: &dyn Frontend, dry_run: bool) -> Result<Exit> {
     let first = Step {
         inner: frontend,
@@ -330,7 +436,7 @@ pub(super) fn run(cli: Cli, frontend: &dyn Frontend, dry_run: bool) -> Result<Ex
         return Ok(ended);
     }
     let said = first.said.into_inner().unwrap_or_default();
-    let words: Vec<String> = serde_json::from_str(&said).context("the build gave no command")?;
+    let Next { words, plan } = serde_json::from_str(&said).context("the build gave no command")?;
     frontend.note(&format!("running {}", dsl_build::shell_line(&words)));
     let cli = attribution::try_parse_from(&words)
         .map_err(|error| anyhow!("{}", error.to_string().trim_end()))?;
@@ -339,7 +445,38 @@ pub(super) fn run(cli: Cli, frontend: &dyn Frontend, dry_run: bool) -> Result<Ex
         words: Some(words),
         said: Mutex::default(),
     };
-    super::execute(cli, &second)
+    let Some(plan) = plan else {
+        return super::execute(cli, &second);
+    };
+    let before = written_at(&plan);
+    let ended = super::execute(cli, &second);
+    let printed = plan.printed();
+    if let Ok(text) = std::fs::read_to_string(&printed) {
+        frontend.stdout(&text);
+        std::fs::remove_file(&printed).with_context(|| format!("remove {}", printed.display()))?;
+    }
+    let drawn = dsl_after_fit::draw(
+        frontend,
+        &plan,
+        &Ended {
+            // A run that was there before is of another fit.
+            has_run: ended.is_ok() || written_at(&plan) != before,
+            failure: ended.as_ref().err().map(|error| format!("{error:#}")),
+            fresh: true,
+        },
+    );
+    // The fit's own end is what a caller hears of first.
+    match (ended?, drawn) {
+        (Exit::Success, Ok(true)) => Ok(Exit::Success),
+        (_, Ok(_)) => Ok(Exit::Failure),
+        (_, Err(error)) => Err(error.context("the fit ended and its figures could not be drawn")),
+    }
+}
+
+/// When the run at the plan's place was written.
+fn written_at(plan: &Plan) -> Option<std::time::SystemTime> {
+    let manifest = plan.bundle.as_ref()?.join("manifest.json");
+    std::fs::metadata(manifest).ok()?.modified().ok()
 }
 
 #[cfg(test)]

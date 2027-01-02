@@ -34,6 +34,7 @@ const CONTRACTS: &[(Said, &[&str])] = &[
     (Said::Here("the model's own sections"), &["model-package"]),
     (Said::Here("`Composition`"), &["model-composition"]),
     (Said::Here("`Data`, by its file"), &["events"]),
+    (Said::Here("a document that begins with `Plot`"), &["plot-spec"]),
     (Said::Here("`Held parameters`"), &["held-parameter-request"]),
     (Said::Here("`Population prior`"), &["population-prior"]),
     (Said::Recipe("`Expand model`"), &["model-source"]),
@@ -87,7 +88,6 @@ const CONTRACTS: &[(Said, &[&str])] = &[
         Said::No(PROJECT),
         &[
             "tuning-request",
-            "plot-spec",
             "plot-theme",
             "plotset",
             "execution-profile",
@@ -262,6 +262,7 @@ const BUILDERS: &[(Said, &[&str])] = &[
             "dsl build",
             "dsl fit",
             "dsl builds",
+            "dsl figures",
             "dsl fmt",
             "dsl export",
             "dsl restore",

@@ -609,6 +609,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("dsl build", "file", "model_text"),
     ("dsl fit", "file", "model_text"),
     ("dsl builds", "file", "model_text"),
+    ("dsl figures", "file", "model_text"),
     ("dsl fmt", "file", "model_text"),
     ("dsl expand", "file", "model_text"),
     // A directory of the project whose `mantra.lua` is meant.

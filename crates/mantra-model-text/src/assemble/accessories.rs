@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 
 use super::sections::DEFAULT_SETTINGS;
 use super::{Assembler, Section};
+use crate::after_fit::AfterFit;
 use crate::diagnostic::{Diagnostic, Range, Severity};
 use crate::settings::{self, Given, Takes};
 use crate::spellings;
@@ -79,8 +80,13 @@ pub(crate) struct BuildSection {
     pub extent: Range,
     pub model: Option<(String, Range)>,
     pub selected: Vec<Selection>,
+    /// The figures that accompany its fit, in the order of their rows.
+    pub after_fit: Vec<AfterFit>,
     pub broken: bool,
 }
+
+/// What a `Build` says: its model, what it selects, and the figures after its fit.
+type Selected = (Option<(String, Range)>, Vec<Selection>, Vec<AfterFit>);
 
 /// Everything beside the model, as written.
 #[derive(Debug, Clone, Default)]
@@ -153,13 +159,14 @@ impl<'d> Assembler<'d> {
                     });
                 }
                 Heading::Build => {
-                    let (model, selected) = self.build(section);
+                    let (model, selected, after_fit) = self.build(section);
                     out.builds.extend(section.id.clone().map(|id| BuildSection {
                         id,
                         heading,
                         extent,
                         model,
                         selected,
+                        after_fit,
                         broken: self.has_error_in(extent),
                     }));
                 }
@@ -514,9 +521,10 @@ impl<'d> Assembler<'d> {
     }
 
     /// The rows of a `Build`.
-    fn build(&mut self, section: &Section<'d>) -> (Option<(String, Range)>, Vec<Selection>) {
+    fn build(&mut self, section: &Section<'d>) -> Selected {
         let mut model = None;
         let mut selected = Vec::new();
+        let mut after_fit: Vec<AfterFit> = Vec::new();
         for row in &section.rows {
             let mut said = Value::Null;
             // A model's name is read as its heading has it, where any text is a name.
@@ -536,6 +544,21 @@ impl<'d> Assembler<'d> {
             if let Some(id) = said["model"].as_str() {
                 model = Some((id.to_string(), row.range));
             }
+            if let Some(item) = said["after_fit"].get(0) {
+                let range = row.value.unwrap_or(row.range);
+                match AfterFit::of(item, range) {
+                    Err(message) => self.error("after_fit", range, message),
+                    Ok(figure) if after_fit.iter().any(|f| f.name == figure.name) => {
+                        let message = format!(
+                            "this build has a figure `{}` already; give each a name of its own",
+                            figure.name
+                        );
+                        self.error("duplicate_field", row.key, message);
+                    }
+                    Ok(figure) => after_fit.push(figure),
+                }
+                continue;
+            }
             let item = &said["selected"][0];
             let kind = Accessory::ALL
                 .into_iter()
@@ -548,7 +571,7 @@ impl<'d> Assembler<'d> {
                 range: row.value.unwrap_or(row.range),
             }));
         }
-        (model, selected)
+        (model, selected, after_fit)
     }
 }
 

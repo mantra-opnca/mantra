@@ -93,7 +93,7 @@ settings of a fit are in [`model-text-reference.md`](model-text-reference.md).
 | `screening-catalog` | no | asks for an analysis of a model or a fit; its own file, by `mantra document new` |  |
 | `execution-profile` | no | belongs to a project, a figure or a site, and to no model | job reconcile, job retrieve, job submit, and 2 more |
 | `virtual-population-request` | no | describes data or makes it; a document names the events alone | generate-events, project add-data |
-| `plot-spec` | no | belongs to a project, a figure or a site, and to no model | plot frames, plot migrate, plot render, and 1 more |
+| `plot-spec` | a document that begins with `Plot` |  | plot frames, plot migrate, plot render, and 1 more |
 | `plot-theme` | no | belongs to a project, a figure or a site, and to no model | project add-theme |
 | `plotset` | no | belongs to a project, a figure or a site, and to no model | project add-plotset, project validate-plotset |
 | `vpc-request` | no | asks for an analysis of a model or a fit; its own file, by `mantra document new` | project starter-plotset, vpc |
@@ -242,6 +242,7 @@ settings of a fit are in [`model-text-reference.md`](model-text-reference.md).
 | `dsl check` | the document itself |  |
 | `dsl build` | the document itself |  |
 | `dsl fit` | the document itself |  |
+| `dsl figures` | the document itself |  |
 | `dsl builds` | the document itself |  |
 | `dsl fmt` | the document itself |  |
 | `dsl export` | the document itself |  |

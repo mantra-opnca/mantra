@@ -19,6 +19,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::after_fit::AfterFit;
 use crate::analysis::Analysis;
 use crate::assemble::{Accessories, Beside, Content, Hold, Selection};
 use crate::composition::{Child, Composed};
@@ -63,6 +64,12 @@ pub trait Host {
     /// Whether `mantra fit` takes these arguments together, by its own reading of them. Their paths
     /// are the document's.
     fn settings(&self, _arguments: &[String]) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Whether the figure an `After fit` row asks for can be made, as far as that is known without
+    /// the fit: the builder takes its arguments, or the file is a figure with such inputs.
+    fn after_fit(&self, _figure: &AfterFit) -> Result<(), String> {
         Ok(())
     }
 
@@ -265,6 +272,8 @@ pub struct Built {
     pub settings: Settings,
     pub created: Vec<Created>,
     pub reports: Vec<Report>,
+    /// The figures that accompany its fit. Nothing that is built says them.
+    pub after_fit: Vec<AfterFit>,
 }
 
 /// Why nothing was built.
@@ -289,6 +298,9 @@ pub struct Listed {
     /// The set of fit settings it takes where the caller names none, where the document has any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settings: Option<String>,
+    /// The figures that accompany its fit.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub after_fit: Vec<AfterFit>,
     /// Whether the document has an error that stops it.
     pub broken: bool,
 }
@@ -996,6 +1008,7 @@ impl Analysis {
                 accessories,
                 inputs,
                 settings: self.has_settings().then(|| self.set_of(target, None).0),
+                after_fit: self.after_fit_of(&target.name).to_vec(),
                 broken: target.broken,
             }
         };
@@ -1010,6 +1023,13 @@ impl Analysis {
         for diagnostic in self.check_settings(host) {
             if !out.contains(&diagnostic) {
                 out.push(diagnostic);
+            }
+        }
+        for build in self.accessories.builds.iter().filter(|b| !b.broken) {
+            for figure in &build.after_fit {
+                if let Err(message) = host.after_fit(figure) {
+                    out.push(Diagnostic::error("after_fit", figure.range, message));
+                }
             }
         }
         for target in &self.targets.targets {
@@ -1198,7 +1218,24 @@ impl Analysis {
             settings,
             created: made.created,
             reports: made.reports,
+            after_fit: self.after_fit_of(&target.name).to_vec(),
         })
+    }
+
+    /// The `After fit` rows of the build `name`; the model as written has none.
+    fn after_fit_of(&self, name: &str) -> &[AfterFit] {
+        let build = self.accessories.builds.iter().find(|b| b.id == name);
+        build.map_or(&[], |b| &b.after_fit)
+    }
+
+    /// The build `selection` names, or the one that is fitted where it names none, with the figures
+    /// that accompany its fit. Nothing is built.
+    pub fn after_fit(&self, selection: Option<&str>) -> Result<(&str, &[AfterFit]), BuildRefusal> {
+        let (target, _) = self.target(selection).map_err(BuildRefusal::Selection)?;
+        if target.broken {
+            return Err(BuildRefusal::Findings(self.accessories.findings_of(target)));
+        }
+        Ok((&target.name, self.after_fit_of(&target.name)))
     }
 
     /// The events file of a target's `Data`.
