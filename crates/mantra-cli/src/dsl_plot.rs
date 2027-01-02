@@ -187,7 +187,7 @@ fn estimates(fit: &Fit, table: &ReportTable) -> Result<ReportRows> {
         .map(|p| {
             Ok(json!({
                 "id": p.id,
-                "role": serde_json::to_value(&p.role)?,
+                "role": serde_json::to_value(p.role)?,
                 "unit": p.unit,
                 "estimate": p.value,
             }))

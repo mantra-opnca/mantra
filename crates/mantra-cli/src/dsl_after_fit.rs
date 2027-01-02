@@ -935,8 +935,8 @@ pub(super) fn again(
         path: name.clone(),
         sha256: compute_sha256(text.as_bytes()),
     };
-    let kept = manifest.artifacts.iter();
-    let kept = kept.filter(|a| a.name == build_record::ASSOCIATION).next();
+    let mut kept = manifest.artifacts.iter();
+    let kept = kept.find(|a| a.name == build_record::ASSOCIATION);
     match kept {
         None => ctx.frontend.note(&format!(
             "{} does not say which build it is a fit of; its figures are drawn as `{build}`'s",
