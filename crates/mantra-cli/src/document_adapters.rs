@@ -557,6 +557,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("*", "out_dir", "directory"),
     ("*", "output_dir", "directory"),
     ("*", "export_dir", "directory"),
+    ("*", "figures_dir", "directory"),
     ("*", "draws_output", "output"),
     ("*", "bank_output", "output"),
     ("*", "held_output", "output"),

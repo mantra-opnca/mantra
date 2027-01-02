@@ -307,6 +307,15 @@ fn figures(
     }
     let bundle = run.iter().position(|word| word == "--bundle");
     let bundle = bundle.and_then(|at| run.get(at + 1)).map(PathBuf::from);
+    if let Some(there) = bundle.as_ref().filter(|there| there.exists()) {
+        // `mantra fit` says so too, once it has fitted.
+        if !run.iter().any(|word| word == "--overwrite") {
+            bail!(
+                "{} is there already; give another --bundle, or --overwrite to replace it",
+                there.display()
+            );
+        }
+    }
     let document = DocumentRecord {
         path: name.into(),
         sha256: bundle::compute_sha256(text.as_bytes()),
@@ -455,12 +464,19 @@ pub(super) fn run(cli: Cli, frontend: &dyn Frontend, dry_run: bool) -> Result<Ex
         frontend.stdout(&text);
         std::fs::remove_file(&printed).with_context(|| format!("remove {}", printed.display()))?;
     }
+    if let (Err(_), true) = (&ended, before.is_some() && written_at(&plan) == before) {
+        let run = plan.bundle.clone().unwrap_or_default();
+        frontend.note(&format!(
+            "{} is still the earlier run, and its figures are left as they are",
+            run.display()
+        ));
+        return ended;
+    }
     let drawn = dsl_after_fit::draw(
         frontend,
         &plan,
         &Ended {
-            // A run that was there before is of another fit.
-            has_run: ended.is_ok() || written_at(&plan) != before,
+            has_run: plan.bundle.as_ref().is_some_and(|run| run.exists()),
             failure: ended.as_ref().err().map(|error| format!("{error:#}")),
             fresh: true,
         },

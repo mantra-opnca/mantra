@@ -574,6 +574,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `dsl check` |  | reads a model document |
 | `dsl build` |  | translates a model document into a package; a recipe in it runs under its own command's credits |
 | `dsl builds` |  | lists the builds of a model document |
+| `dsl figures` |  | draws a build's figures from a finished run; each figure is drawn by its own command, under that command's credits |
 | `dsl fmt` |  | lays a model document out |
 | `dsl export` |  | translates a package into a model document |
 | `dsl restore` |  | copies a model document out of a run bundle |

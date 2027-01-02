@@ -1279,7 +1279,8 @@ mantra dsl figures oral.mantra --build report --bundle runs/report-1 --project t
    `unchanged`, `failed` or `skipped`, with the reason.
 
 A figure that fails stops no other, and the command then ends with a failure although the run is there. Where the
-fit fails, the figures that read it are skipped and the others are drawn. A fit that did not converge is drawn, and
+fit fails, the figures that read it are skipped and the others are drawn; where the run of an earlier fit is still at
+that place, its figures are left as they are. A fit that did not converge is drawn, and
 each of its figures says so. That a figure was drawn says nothing about the fit.
 
 `mantra dsl figures` draws them again from a run on disk and fits nothing. It refuses the run of another build. What

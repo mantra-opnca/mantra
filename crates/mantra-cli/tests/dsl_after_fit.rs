@@ -164,7 +164,11 @@ fn a_fit_is_the_same_with_figures_after_it_and_only_its_builds_are_drawn() {
     assert_eq!(printed, study.json("runs/volume/manifest.json"));
     let printed: Value = serde_json::from_slice(&plain.stdout).unwrap();
     assert_eq!(printed, study.json("runs/plain/manifest.json"));
-    for name in ["model/package.json", "estimates.json", "subject-results.json"] {
+    for name in [
+        "model/package.json",
+        "estimates.json",
+        "subject-results.json",
+    ] {
         let of = |run: &str| fs::read(study.0.join(run).join(name)).unwrap();
         assert!(of("runs/plain") == of("runs/volume"), "{name} differs");
     }
@@ -286,19 +290,46 @@ fn what_cannot_be_drawn_is_said_before_the_fit() {
 }
 
 #[test]
-fn a_fit_that_fails_skips_what_reads_it_and_never_takes_an_earlier_run_for_its_own() {
+fn a_fit_that_fails_skips_what_reads_it_and_leaves_an_earlier_run_and_its_figures() {
     let study = Study::new("failed");
     let at = ["--bundle", "runs/one"];
     study.fit("fixed", &at);
-    assert!(study.has("runs/one-figures/effects.svg"));
-    // The run is there already, and without --overwrite the fit does not replace it.
+    let files = |name: &str| -> Vec<(String, Vec<u8>)> {
+        let all = fs::read_dir(study.0.join(name)).unwrap();
+        let all = all.map(|f| f.unwrap().path()).filter(|p| p.is_file());
+        let named = |p: PathBuf| (p.display().to_string(), fs::read(&p).unwrap());
+        let mut all: Vec<_> = all.map(named).collect();
+        all.sort();
+        all
+    };
+    let before = (files("runs/one"), files("runs/one-figures"));
+    assert!(before
+        .1
+        .iter()
+        .any(|(name, _)| name.ends_with("effects.svg")));
+    // Refused before the fit, which would refuse it once it had fitted.
     let second = study.fit("fixed", &at);
-    assert!(!second.status.success());
-    let report = study.json("runs/one-figures/post-fit-figures.json");
+    assert!(
+        err(&second).contains("is there already"),
+        "{}",
+        err(&second)
+    );
+    // A dose by a route the model has not fails the fit that was to replace the run.
+    let events = fs::read_to_string(study.0.join("events.json")).unwrap();
+    study.write("events.json", &events.replace("extravascular", "iv"));
+    let third = study.fit("fixed", &[&at[..], &["--overwrite"]].concat());
+    assert!(!third.status.success());
+    assert!(err(&third).contains("earlier run"), "{}", err(&third));
+    assert_eq!((files("runs/one"), files("runs/one-figures")), before);
+
+    // With no run at all, what reads none is still drawn.
+    let fourth = study.fit("fixed", &["--bundle", "runs/two"]);
+    assert!(!fourth.status.success());
+    let report = study.json("runs/two-figures/post-fit-figures.json");
     let expected = [
         ("effects", "skipped"),
         ("absent", "skipped"),
-        ("profile", "unchanged"),
+        ("profile", "written"),
     ];
     assert_eq!(outcomes(&report), expected);
     assert!(report["fit"]["failure"].is_string(), "{report}");

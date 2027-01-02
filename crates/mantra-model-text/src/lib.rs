@@ -89,10 +89,12 @@ pub use plot::{
 };
 pub use reference::{extension_reference, reference};
 
-/// The words of every heading, as the formatter writes them.
+/// The words of every heading, a figure's after a model's, as the formatter writes them.
 pub fn headings() -> Vec<&'static str> {
+    let figure = vocabulary::PlotHeading::ALL.map(vocabulary::Heading::Plot);
     vocabulary::Heading::all()
         .into_iter()
+        .chain(figure)
         .map(vocabulary::Heading::words)
         .collect()
 }
