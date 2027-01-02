@@ -29,7 +29,7 @@ Add `--online` to check the public book chapters, section anchors, draft labels,
 
 Only `site/_site/` is a Pages artifact. The build stages an explicit list of assets, the rendered pages and the study files. A failed check leaves the preceding build intact. Keep generated files out of Git.
 
-[`.github/workflows/site.yml`](../.github/workflows/site.yml) builds the CLI from the checked-out revision and then the site with `--online`, on pull requests and on pushes to `main` that touch the site, the examples or the code. Only a run on `main` uploads and deploys the artifact, so a failed build leaves the published site in place. Only the deploy job holds Pages permissions. No submodule is fetched.
+[`.github/workflows/site.yml`](../.github/workflows/site.yml) builds the CLI from the checked-out revision, or reuses the one cached for the same compiled sources, and then builds the site with `--online`, on pull requests and on pushes to `main` that touch the site, the examples or the code. Only a run on `main` uploads and deploys the artifact, so a failed build leaves the published site in place. Only the deploy job holds Pages permissions. No submodule is fetched.
 
 Settings the workflow cannot make, once for the repository:
 

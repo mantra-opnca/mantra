@@ -58,7 +58,15 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
         with:
           version: '1.10.18'
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The CLI is reused until something compiled into it changes, so a change to the site alone
+      # does not rebuild it. A reused binary reports the commit it was built from.
+      - id: cli
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site-bin
+          key: site-cli-${{ runner.os }}-${{ hashFiles('crates/**', 'docs/references/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.github/workflows/site.yml') }}
+      - if: steps.cli.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -67,9 +75,13 @@ jobs:
           key: site-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
           restore-keys: site-${{ runner.os }}-
       - name: Build the CLI from this revision
-        run: cargo build --release --locked -p mantra-cli
+        if: steps.cli.outputs.cache-hit != 'true'
+        run: |
+          cargo build --release --locked -p mantra-cli
+          mkdir -p site-bin
+          cp target/release/mantra site-bin/
       - name: Build and check the site
-        run: python3 site/build.py --mantra target/release/mantra --online
+        run: python3 site/build.py --mantra site-bin/mantra --online
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
