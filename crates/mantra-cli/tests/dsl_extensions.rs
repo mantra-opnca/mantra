@@ -296,6 +296,26 @@ fn a_projects_module_runs_only_on_trust_and_only_as_it_was_locked() {
     lock["modules"][0]["sha256"] = "0".repeat(64).into();
     dir.write("mantra.lock", &lock.to_string());
     says(&["check", &friberg], "does not pin");
+    // Nor is a lock of another format read, nor a module that is not the version it says.
+    good(&["lock", &place, trust]);
+    let written: Value = serde_json::from_str(&dir.read("mantra.lock")).unwrap();
+    let changed = |change: &dyn Fn(&mut Value), words: &str| {
+        let mut lock = written.clone();
+        change(&mut lock);
+        dir.write("mantra.lock", &lock.to_string());
+        says(&["check", &document, trust], words);
+    };
+    changed(&|l| l["schema_version"] = "v0".into(), "is `v0`");
+    let lab = |lock: &mut Value, key: &str, value: &str| {
+        let all = lock["modules"].as_array_mut().unwrap();
+        let lab = all.iter_mut().find(|m| m["id"] == "lab.exponential");
+        lab.unwrap()[key] = value.into();
+    };
+    changed(&|l| lab(l, "version", "9.9.9"), "it says it is");
+    changed(&|l| lab(l, "path", "../lab.lua"), "no path inside");
+    changed(&|l| lab(l, "id", "lab.other"), "no module of that id");
+    dir.write("mantra.lock", "{");
+    says(&["check", &document, trust], "is no lock");
 }
 
 #[test]

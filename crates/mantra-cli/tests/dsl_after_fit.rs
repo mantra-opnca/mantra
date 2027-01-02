@@ -490,3 +490,68 @@ fn figures_of_a_run_are_of_the_document_it_was_fitted_from() {
         err(&typed)
     );
 }
+
+/// A row's words reach the builder as the command takes them: the parts of the run, a file from
+/// the document's directory, and a switch.
+#[test]
+fn a_row_says_what_the_command_line_would() {
+    let study = Study::new("words");
+    let text = fs::read_to_string(study.0.join("simple.mantra")).unwrap();
+    let rows = r#"
+Build words
+    After fit plot records = builder("timeline", events = events of this fit)
+    After fit plot linear = builder("goodness-of-fit", source = this fit, log = no)
+    After fit plot logs = builder("goodness-of-fit", source = this fit, log = yes)
+    After fit plot epred = builder("goodness-of-fit", source = this fit, against = epred,
+        simulation = "sims/gone.json")
+"#;
+    study.write("simple.mantra", &format!("{text}{rows}"));
+    let fitted = study.fit("words", &[]);
+    assert!(!fitted.status.success());
+    let report = study.json("runs/words-1-figures/post-fit-figures.json");
+    let expected = [
+        ("records", "written"),
+        ("linear", "written"),
+        ("logs", "written"),
+        ("epred", "failed"),
+    ];
+    assert_eq!(outcomes(&report), expected);
+    let reason = report["figures"][3]["reason"].as_str().unwrap();
+    assert!(reason.contains("sims/gone.json"), "{reason}");
+    let figure = |name: &str| study.json(&format!("runs/words-1-figures/{name}.json"));
+    let own = |more: &[&str]| -> Value {
+        let gof = ["plot", "goodness-of-fit", "runs/words-1"];
+        serde_json::from_str(&study.good(&[&gof[..], more].concat())).unwrap()
+    };
+    let (linear, logs) = (own(&[]), own(&["--log"]));
+    assert_ne!(linear["y"], logs["y"]);
+    assert_eq!(figure("linear")["y"], linear["y"]);
+    assert_eq!(figure("logs")["y"], logs["y"]);
+}
+
+/// Fits of one build that start together have a run each, and none writes another's.
+#[test]
+fn fits_that_start_together_have_a_run_each() {
+    let study = Study::new("together");
+    let fits: Vec<_> = (0..3)
+        .map(|_| {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_mantra"));
+            let fit = ["dsl", "fit", "simple.mantra", "--build", "fixed"];
+            command.current_dir(&study.0).args(fit);
+            std::thread::spawn(move || command.output().unwrap())
+        })
+        .collect();
+    for fit in fits {
+        // `absent` has no intervals to draw, which is all that is wrong.
+        let said = err(&fit.join().unwrap());
+        assert!(said.contains("absent"), "{said}");
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    for n in 1..=3 {
+        let manifest = study.json(&format!("runs/fixed-{n}/manifest.json"));
+        let report = study.json(&format!("runs/fixed-{n}-figures/post-fit-figures.json"));
+        assert_eq!(report["fit"]["bundle_id"], manifest["bundle_id"], "{n}");
+        ids.insert(manifest["bundle_id"].to_string());
+    }
+    assert_eq!(ids.len(), 3);
+}
