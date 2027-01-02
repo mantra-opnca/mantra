@@ -326,7 +326,12 @@ fn a_composition_says_what_its_rows_take() {
             "unknown_field",
             "Sauce",
         ),
-        ("", "\nInputs\n    X = 3\n", "misplaced_section", "`Inputs` is a section of a model"),
+        (
+            "",
+            "\nInputs\n    X = 3\n",
+            "misplaced_section",
+            "`Inputs` is a section of a model",
+        ),
     ] {
         let wrong = match from {
             "" => format!("{text}{to}"),
