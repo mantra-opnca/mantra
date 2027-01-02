@@ -35,7 +35,7 @@ pub const FIGURE_VERIFICATION_SCHEMA: &str = "mantra.figure-verification/v1alpha
 pub const FIGURE_RESOLUTION_SCHEMA: &str = "mantra.figure-resolution/v1alpha1";
 
 /// The `mantra plot` subcommands that are not builders: a plotset never names them.
-const NOT_BUILDERS: [&str; 5] = ["render", "frames", "validate", "migrate", "theme"];
+pub(super) const NOT_BUILDERS: [&str; 5] = ["render", "frames", "validate", "migrate", "theme"];
 
 /// A frontend for a command a rendering runs: its report goes to the file it is told to write,
 /// so stdout is dropped, and its warnings are kept for the rendering's report.
@@ -55,7 +55,7 @@ impl Frontend for Nested<'_> {
 }
 
 /// Runs `argv` (without the program name) through this binary's parser and command arms.
-fn run_nested(parent: &dyn Frontend, argv: &[String]) -> Result<Vec<String>> {
+pub(super) fn run_nested(parent: &dyn Frontend, argv: &[String]) -> Result<Vec<String>> {
     let nested = Nested {
         parent,
         warnings: RefCell::new(Vec::new()),
@@ -695,6 +695,14 @@ fn command_line(
         });
     }
     Ok(out)
+}
+
+/// Every source a plot and its checks read.
+pub(super) fn sources_of(plot: &PlotEntry) -> Vec<String> {
+    let checks = plot.all_checks().into_iter();
+    let checks = checks.flat_map(|check| check.arguments.iter());
+    let all: Vec<PlotArgument> = checks.chain(&plot.arguments).cloned().collect();
+    source_names(&all)
 }
 
 fn source_names(arguments: &[PlotArgument]) -> Vec<String> {

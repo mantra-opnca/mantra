@@ -4,6 +4,7 @@ use mantra_authoring::expression_text::{self, TextError};
 use mantra_authoring::grammar_text;
 use serde_json::{json, Map, Value};
 
+use crate::after_fit::OfFit;
 use crate::assemble::{json_of, json_text};
 use crate::diagnostic::Range;
 use crate::export::model_id;
@@ -80,6 +81,8 @@ pub(crate) enum Kind {
     Port,
     /// `pk.KA, pd.KA`, parameters of children.
     Members,
+    /// `"goodness-of-fit", source = this fit, against = ipred`: what a figure is made with.
+    Call,
 }
 
 impl Kind {
@@ -124,6 +127,7 @@ impl Kind {
             "argument" => Self::Argument,
             "port" => Self::Port,
             "members" => Self::Members,
+            "call" => Self::Call,
             other => panic!("no kind {other}"),
         }
     }
@@ -160,6 +164,7 @@ impl Kind {
             Self::Argument => "VALUE",
             Self::Port => "CHILD.PORT",
             Self::Members => "CHILD.PARAMETER, CHILD.PARAMETER",
+            Self::Call => "\"NAME\", ARGUMENT = VALUE",
             Self::Phrase(of) => match of.as_str() {
                 "TimeAnchor" => "ANCHOR",
                 "ModelEventAction" => "ACTION",
@@ -350,8 +355,39 @@ impl Kind {
                     members.map(|m| of_child(m, "parameter")).collect();
                 members?.join(", ")
             }
+            Self::Call => {
+                let mut out = vec![json!(value["of"].as_str()?).to_string()];
+                for one in value["given"].as_array()? {
+                    out.push(given(one)?);
+                }
+                out.join(", ")
+            }
         })
     }
+}
+
+/// `NAME = VALUE` of a call.
+fn given(one: &Value) -> Option<String> {
+    let value = &one["value"];
+    let text = if let Some(part) = value["fit"].as_str() {
+        let part = serde_json::from_value::<OfFit>(json!(part)).ok()?;
+        let words = OfFit::ALL.iter().find(|(known, _)| *known == part)?;
+        words.1.to_string()
+    } else if let Some(each) = value["each"].as_array() {
+        let each: Vec<String> = each.iter().map(given).collect::<Option<_>>()?;
+        format!("{{{}}}", each.join(", "))
+    } else if let Some(all) = value["list"].as_array() {
+        let all: Option<Vec<&str>> = all.iter().map(Value::as_str).collect();
+        let all: Vec<String> = all?.into_iter().map(quoted).collect();
+        format!("[{}]", all.join(", "))
+    } else {
+        let text = value["text"].as_str()?;
+        match text.parse::<f64>() {
+            Ok(_) => text.into(),
+            Err(_) => quoted(text),
+        }
+    };
+    Some(format!("{} = {text}", quoted(one["name"].as_str()?)))
 }
 
 /// `pk.CP`, the child and its `field`.
@@ -530,6 +566,52 @@ impl Kinds<'_> {
                 Ok((self.name(*name)?, *value))
             })
             .collect()
+    }
+
+    /// The `NAME = VALUE` arguments of a call, each name once.
+    fn given(&self, range: Range) -> Result<Vec<Value>, Fault> {
+        let mut out: Vec<Value> = Vec::new();
+        for (name, value) in self.keyed(range)? {
+            if out.iter().any(|one| one["name"] == name.as_str()) {
+                let message = format!("`{name}` is given twice");
+                return Err(Fault::new("duplicate_field", value, message));
+            }
+            let value = self.given_value(value)?;
+            out.push(json!({"name": name, "value": value}));
+        }
+        Ok(out)
+    }
+
+    /// `this fit`, `{A = this fit}`, `[a, b]`, or one word, number or quoted text.
+    fn given_value(&self, range: Range) -> Reading {
+        let text = self.of(range);
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let words = words.join(" ");
+        let part = OfFit::ALL
+            .iter()
+            .find(|(_, w)| words.eq_ignore_ascii_case(w));
+        if let Some((part, _)) = part {
+            return Ok(json!({"fit": part}));
+        }
+        let inside = |open: char, close: char| {
+            let inner = text.strip_prefix(open)?.strip_suffix(close)?;
+            let inner = Range::new(range.start + 1, range.start + 1 + inner.len());
+            Some(trim(self.text, inner))
+        };
+        if let Some(inner) = inside('{', '}') {
+            return Ok(json!({"each": self.given(inner)?}));
+        }
+        let one = |range: Range| -> Result<String, Fault> {
+            match self.of(range).parse::<f64>() {
+                Ok(_) => Ok(self.of(range).into()),
+                Err(_) => self.name(range),
+            }
+        };
+        if let Some(inner) = inside('[', ']') {
+            let all = self.pieces(inner).into_iter().map(one);
+            return Ok(json!({"list": all.collect::<Result<Vec<_>, _>>()?}));
+        }
+        Ok(json!({"text": one(range)?}))
     }
 
     /// Entries as an object, each name once.
@@ -920,6 +1002,20 @@ impl Kinds<'_> {
                 .into_iter()
                 .map(|piece| self.of_child(piece, "parameter"))
                 .collect(),
+            Kind::Call => {
+                let pieces = self.pieces(range);
+                let of = pieces[0];
+                if !self.of(of).starts_with('"') {
+                    let message = "the name comes first, in quotes";
+                    return Err(Fault::new("", of, message));
+                }
+                let of = self.name(of)?;
+                let given = match pieces.get(1) {
+                    Some(first) => self.given(Range::new(first.start, range.end))?,
+                    None => Vec::new(),
+                };
+                Ok(json!({"of": of, "given": given}))
+            }
         }
     }
 }
@@ -994,6 +1090,10 @@ impl Kind {
             Self::Argument => "0.9 [L/h]".into(),
             Self::Port => "pk.CP".into(),
             Self::Members => "pk.KA, pd.KA".into(),
+            Self::Call => {
+                r#""a-name", source = this fit, bind = {a = this fit}, n = [1, two], k = 0.5"#
+                    .into()
+            }
             Self::Phrase(of) => match of.as_str() {
                 "ScaleDistribution" => "half normal, scale 1".into(),
                 "TimeAnchor" => "IV dose record with tag FORM = tablet".into(),

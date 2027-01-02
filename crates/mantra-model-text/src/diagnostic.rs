@@ -4,7 +4,9 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 /// A half-open range of byte offsets into the source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema,
+)]
 pub struct Range {
     pub start: usize,
     pub end: usize,
@@ -79,9 +81,11 @@ pub struct Diagnostic {
 /// Every code a diagnostic has, with what it means, but for `unread_CLASS`: a warning that nothing
 /// reads a declaration of that class.
 pub const CODES: &[(&str, &str)] = &[
+    ("after_fit", "An `After fit` row names a builder, a file or an input that is not there, or gives it what it does not take."),
     ("ambiguous_name", "An expression reads a bare name that two classes share. Say which: `fixed(CL)`, `individual(CL)`."),
     ("child", "A model a composition names cannot be read, or has an error of its own. The message gives the first."),
     ("compiler", "The compiler refuses the model. The message is its own."),
+    ("column", "A figure's column has no values, too many or too few, a value outside its levels, or values from two places."),
     ("composition", "The models cannot be put together as the rows say. The message is that of what puts them together."),
     ("covariance", "A covariance row is not between two effects, or `Other covariances` is not 0."),
     ("covariance_not_stated", "A covariance that will be estimated has no starting value."),
@@ -91,9 +95,11 @@ pub const CODES: &[(&str, &str)] = &[
     ("duplicate_field", "Two rows say the same thing."),
     ("duplicate_model", "There are two `Model` headings."),
     ("duplicate_section", "A section a model has once is given twice."),
+    ("csv", "A CSV file a figure names cannot be read: the file, a header or a cell. The message gives the line and the column."),
     ("draft", "The model alone does not compile, and a build of the document expands it before anything else. That build can be made; the model as written cannot."),
     ("extension", "A module that adds to the language cannot be used or read, or what it wrote is not what it registered. The message names the module."),
     ("factor", "A `factor` row has the wrong number of values for its place in the lower triangle."),
+    ("fit_not_given", "Note: a figure reads a fit and none was given, so only its columns are checked."),
     ("generated", "A build whose recipe holds what it adds has holds of its own and does not say that it has both, or says so and no recipe holds anything."),
     ("grammar", "The rows can be read, but the declaration they make is not one the grammar takes."),
     ("heading_name", "The name after a heading has a space and no quotes, or the heading takes no name."),
@@ -101,7 +107,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("held_prior", "A build holds a parameter and puts a prior on it. The build, the hold and the prior are all given."),
     (
         "incomplete_heading",
-        "A heading lacks the name it needs, or `Observe` lacks the component it reads.",
+        "A heading lacks the name it needs, or `Observe` or `Layer` lacks what it reads.",
     ),
     ("inherited", "A build names a request where an unnamed one is inherited, and does not say `instead of base`."),
     ("initial", "A starting value is neither a number nor an individual parameter."),
@@ -122,9 +128,11 @@ pub const CODES: &[(&str, &str)] = &[
     ("not_run", "Note: a build has a recipe, which a check does not run."),
     ("not_a_number", "A number was expected."),
     ("not_a_row", "A line is neither a heading nor a row, or is a row its section does not read."),
+    ("plot", "The figure format refuses the figure. The message is its own."),
     ("port", "A connection, an exposure or a shared parameter names what its child does not have. The message lists what it has."),
     ("prior", "A prior cannot be used on the built model. The message is the prior's own check."),
     ("recipe", "A recipe could not be carried out. The message is that of what runs it."),
+    ("report", "The fit given for a figure's input cannot be read, or has no such report. The message says why."),
     ("reserved_name", "A section is named `base` or `none`, or a set of settings `default`, which a selection reads as something else."),
     ("resolved_value", "Note: the package stores a value in another form than it was given, such as an SD as a variance."),
     ("setting", "A fit setting has a value it does not take. The message says which it does."),

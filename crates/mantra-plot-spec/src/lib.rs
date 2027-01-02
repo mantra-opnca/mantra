@@ -34,7 +34,7 @@ pub use role::SeriesRole;
 pub use scene3d::*;
 pub use series::{Positions, RecordIdentity, SeriesData, SeriesInterval};
 pub use theme::{Theme, PLOT_THEME_SCHEMA};
-pub use validate::{field_grid_problem, FigureProblem};
+pub use validate::{field_grid_problem, required_aesthetics, FigureProblem};
 pub use vector::*;
 
 use sha2::{Digest, Sha256};

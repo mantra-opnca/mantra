@@ -1,0 +1,662 @@
+{
+  "$defs": {
+    "Argument": {
+      "description": "What an argument of a builder is given.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fit": {
+              "$ref": "#/$defs/OfFit"
+            }
+          },
+          "required": [
+            "fit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A word, a number or a text, as written.",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "For a flag that may be given more than once.",
+          "properties": {
+            "list": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "list"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "DocumentRecord": {
+      "description": "A document by its name and its bytes.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ExportedFile": {
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "format": {
+          "$ref": "#/$defs/RenderFormat"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "format",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "FigureRecord": {
+      "description": "One `After fit` row, drawn or not.",
+      "oneOf": [
+        {
+          "description": "A `mantra plot` builder.",
+          "properties": {
+            "arguments": {
+              "items": {
+                "$ref": "#/$defs/Named"
+              },
+              "type": "array"
+            },
+            "builder": {
+              "type": "string"
+            },
+            "from": {
+              "const": "builder",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "builder",
+            "arguments"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A document that is a figure, by its path from this one.",
+          "properties": {
+            "from": {
+              "const": "file",
+              "type": "string"
+            },
+            "inputs": {
+              "description": "Its inputs that are given this fit.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "path",
+            "inputs"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A plotset that a project has on record.",
+          "properties": {
+            "bind": {
+              "description": "Its sources that are given this fit.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "from": {
+              "const": "project",
+              "type": "string"
+            },
+            "plot": {
+              "description": "The one plot of it that is drawn; absent where all are.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plotset": {
+              "description": "Its id or a name of it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "plotset",
+            "bind"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "figure_digest": {
+          "description": "Of the figure's specification.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "What was written, by its path from this report.",
+          "items": {
+            "$ref": "#/$defs/FileRecord"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Its name among the build's figures.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "plots": {
+          "description": "The plots of a plotset, each with its own outcome.",
+          "items": {
+            "$ref": "#/$defs/PlotRendering"
+          },
+          "type": "array"
+        },
+        "plotset_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why it was not drawn.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The document of a figure, with its digest."
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "outcome",
+        "files",
+        "plots",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "FileRecord": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "FitRecord": {
+      "additionalProperties": false,
+      "description": "The fit as the figures found it. A figure that was drawn says nothing about it.",
+      "properties": {
+        "bundle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bundle_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "converged": {
+          "description": "Absent where the run has no result that says so.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "failure": {
+          "description": "Why the fit has no run to draw from, or did not end well.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Named": {
+      "description": "An argument of a builder by its name.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Argument"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "OfFit": {
+      "description": "What of the fit an argument is given.",
+      "oneOf": [
+        {
+          "const": "bundle",
+          "description": "`this fit`: the run bundle.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "`model of this fit`: the model file in it.",
+          "type": "string"
+        },
+        {
+          "const": "events",
+          "description": "`events of this fit`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Outcome": {
+      "oneOf": [
+        {
+          "enum": [
+            "written",
+            "failed",
+            "skipped"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "unchanged",
+          "description": "What is there is the same, byte for byte.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlotOutcome": {
+      "oneOf": [
+        {
+          "const": "written",
+          "description": "A new figure was recorded.",
+          "type": "string"
+        },
+        {
+          "const": "unchanged",
+          "description": "The current figure already shows this, drawn this way; nothing was recorded.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "Nothing was recorded, for the reason given.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlotRendering": {
+      "properties": {
+        "exports": {
+          "items": {
+            "$ref": "#/$defs/ExportedFile"
+          },
+          "type": "array"
+        },
+        "figure_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/PlotOutcome"
+        },
+        "plot": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "short_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/ResolvedSource"
+          },
+          "type": "array"
+        },
+        "supersedes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "plot",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "RenderFormat": {
+      "oneOf": [
+        {
+          "enum": [
+            "svg",
+            "png"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "html",
+          "description": "One self-contained page with an interactive 3-D scene (issue #361).",
+          "type": "string"
+        }
+      ]
+    },
+    "ResolvedSource": {
+      "additionalProperties": false,
+      "description": "A source rule as a rendering resolved it.",
+      "properties": {
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "description": "The command that wrote the run (`fit`, `simulate`, ...).",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/SourceRule"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunBundleStatus",
+          "description": "The run's own status."
+        }
+      },
+      "required": [
+        "name",
+        "rule",
+        "run_id",
+        "command",
+        "status"
+      ],
+      "type": "object"
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "SourceRule": {
+      "description": "Where a plot's run comes from. A pinned rule names one run for good; a query is resolved when\nthe plotset is rendered, and the figure records the run it gave.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run, by id (`run-...`).",
+          "properties": {
+            "kind": {
+              "const": "run",
+              "type": "string"
+            },
+            "run": {
+              "description": "The run's id; it must be in the project when the plotset is recorded.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run an attempt recorded, by attempt id.",
+          "properties": {
+            "attempt": {
+              "description": "The attempt's id; it must be in the project, with a run, when the plotset is recorded.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "attempt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run or attempt a ref names when the plotset is rendered.",
+          "properties": {
+            "kind": {
+              "const": "ref",
+              "type": "string"
+            },
+            "name": {
+              "description": "The ref's name, resolved when the plotset is rendered.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The attempt of an analysis that ended last with a run recorded, when the plotset is\nrendered (`an:` id or a ref name of one).",
+          "properties": {
+            "analysis": {
+              "description": "The analysis, by `an:` id or a ref name of one.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "latest",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "analysis"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.post-fit-figures/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The report `post-fit-figures.json`: what was drawn after a fit, from what, and what was not.",
+  "properties": {
+    "attempt_id": {
+      "description": "The attempt a project has of the run, where a figure is one of a project.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "build": {
+      "description": "The build's name; `base` for the model as written.",
+      "type": "string"
+    },
+    "document": {
+      "$ref": "#/$defs/DocumentRecord"
+    },
+    "failed": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "figures": {
+      "items": {
+        "$ref": "#/$defs/FigureRecord"
+      },
+      "type": "array"
+    },
+    "fit": {
+      "$ref": "#/$defs/FitRecord"
+    },
+    "mantra_version": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.post-fit-figures/v1alpha1"
+    },
+    "skipped": {
+      "description": "Those that read a run there is none of.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "unchanged": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "written": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "mantra_version",
+    "document",
+    "build",
+    "fit",
+    "figures",
+    "written",
+    "unchanged",
+    "failed",
+    "skipped"
+  ],
+  "title": "MANTRA figures after a fit",
+  "type": "object"
+}

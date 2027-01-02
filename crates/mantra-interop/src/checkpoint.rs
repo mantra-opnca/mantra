@@ -203,6 +203,24 @@ mod tests {
     }
 
     #[test]
+    fn what_is_no_checkpoint_is_refused_by_its_path() {
+        let path = scratch("unreadable");
+        let open = |path: &Path| match Checkpoint::<Outcome>::open(path, None, key) {
+            Ok(_) => panic!("{} was opened", path.display()),
+            Err(error) => error.to_string(),
+        };
+        // A directory cannot be read, and a file in one that is not there cannot be made.
+        let directory = path.parent().unwrap();
+        for wrong in [directory.to_path_buf(), directory.join("gone/outcomes")] {
+            let said = open(&wrong);
+            assert!(said.contains(&wrong.display().to_string()), "{said}");
+        }
+        std::fs::write(&path, "{\"replicate\": 1}\n").unwrap();
+        let said = open(&path);
+        assert!(said.contains("a line is not an outcome"), "{said}");
+    }
+
+    #[test]
     fn a_last_line_cut_short_is_computed_again_and_a_whole_one_is_kept() {
         let path = scratch("torn");
         Checkpoint::<Outcome>::open(&path, Some("abc"), key).unwrap();

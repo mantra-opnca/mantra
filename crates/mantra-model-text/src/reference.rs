@@ -140,6 +140,7 @@ pub fn reference() -> String {
     for table in spellings::tables() {
         assert!(written.contains(&table), "{table} has no place on the page");
     }
+    out.push_str(&crate::plot::page());
     out.push_str(
         "\n## Diagnostic codes\n\nA code is stable and its message is not. `unread_CLASS` is the one \
          family not listed: a warning\nthat nothing reads a declaration of that class.\n\n\

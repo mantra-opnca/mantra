@@ -1597,13 +1597,13 @@ fn group(
 
 /// An artifact read for a figure: its bytes, where they came from, and the verified bundle
 /// manifest when it came from one.
-struct Source {
-    bytes: Vec<u8>,
-    reference: SourceRef,
+pub(super) struct Source {
+    pub bytes: Vec<u8>,
+    pub reference: SourceRef,
     manifest: Option<RunBundleManifest>,
 }
 
-fn verified_manifest(dir: &Path) -> Result<RunBundleManifest> {
+pub(super) fn verified_manifest(dir: &Path) -> Result<RunBundleManifest> {
     let report = bundle::verify_run_bundle(dir).map_err(anyhow::Error::msg)?;
     if !report.valid {
         bail!(
@@ -1618,7 +1618,7 @@ fn verified_manifest(dir: &Path) -> Result<RunBundleManifest> {
 
 /// Reads `path`: a file as it is, or from a verified bundle the artifact of the first of
 /// `kinds` it holds (`events` names the bundle's events file).
-fn read_source(path: &Path, kinds: &[&str], what: &str) -> Result<Source> {
+pub(super) fn read_source(path: &Path, kinds: &[&str], what: &str) -> Result<Source> {
     if path.is_dir() {
         let manifest = verified_manifest(path)?;
         let file = kinds
@@ -1689,7 +1689,7 @@ fn events_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
     mantra_api::data::semantic_fingerprint(document).map_err(anyhow::Error::msg)
 }
 
-fn diagnostics_of(path: &Path) -> Result<(PopulationDiagnostics, Source)> {
+pub(super) fn diagnostics_of(path: &Path) -> Result<(PopulationDiagnostics, Source)> {
     let source = match read_source(path, &["population_diagnostics"], "diagnostics report") {
         Ok(source) => source,
         Err(error) => {

@@ -23,8 +23,9 @@ fn problem(path: impl Into<String>, message: impl Into<String>) -> FigureProblem
     }
 }
 
-/// The columns each geometry reads, and the ones that must be numbers.
-fn required(geom: &Geom) -> &'static [&'static str] {
+/// The aesthetics a layer of the geometry always maps. An error bar maps a pair along either axis,
+/// and a vector its components or its end by its kind: both are checked with the figure.
+pub fn required_aesthetics(geom: &Geom) -> &'static [&'static str] {
     match geom {
         Geom::Point | Geom::Line | Geom::Step { .. } | Geom::Bar { .. } | Geom::Area { .. } => {
             &["x", "y"]
@@ -1053,7 +1054,7 @@ impl Figure {
                 continue;
             };
             let mapped = layer.mapping.columns();
-            for need in required(&layer.geom) {
+            for need in required_aesthetics(&layer.geom) {
                 if !mapped.iter().any(|(k, _)| k == need) {
                     out.push(problem(
                         format!("{path}.mapping.{need}"),

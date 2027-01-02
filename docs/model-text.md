@@ -15,7 +15,8 @@ place in a document, or the reason it has none (`mantra dsl reference --coverage
 
 The commands are `mantra dsl check`, `build`, `builds`, `fmt`, `export` and `reference`; see "Builds",
 "Checking" and "Formatting" below. `mantra dsl fit` makes a build and fits it, and `export --bundle` and
-`restore` go back from a run to a document. A document says one model, or a `Composition` of models in other files.
+`restore` go back from a run to a document. A document says one model, or a `Composition` of models in other files,
+or one figure ("Figures" below).
 
 Headings can be added to the language by an extension. Three come with MANTRA, for a chain of transit
 compartments, the emissions of a hidden Markov chain and the items of a scale.
@@ -774,6 +775,171 @@ mantra dsl export pkpd.composition.json --child pk=pk.json --child pd=pd.json -o
 This writes `study.mantra`, `pk.mantra` and `pd.mantra`. An export of the package that `mantra compose` made gives
 one document instead, with no other files.
 
+## Figures
+
+Issue #516. A document whose first heading is `Plot` is a figure and not a model. It builds to an ordinary
+`mantra.plot-spec/v1alpha2` figure ([`plotting.md`](plotting.md)), the one `mantra plot render` draws. A `Plot` has
+its own headings: `Table`, `Layer NAME from TABLE`, `Facet wrap` and `Facet grid`.
+
+```text
+Plot "P01 and the cohort"
+    Analysis = "Oral study"
+    X axis = continuous(label = "Time after dose", unit = "h")
+    Y axis = continuous(label = "Concentration", unit = "mg/L")
+
+Table visits
+    CSV = "profile.csv"
+    Column hour   = number
+    Column p10    = number
+    Column median = number
+    Column p90    = number
+    Column P01    = number
+
+Layer range from visits
+    Geometry = ribbon
+    X = hour
+    Ymin = p10
+    Ymax = p90
+    Role = distribution
+    Name = "10th to 90th percentile"
+    Opacity = 0.23
+    Interval = "Central 80% of observed concentrations by visit"
+    Source = "Empirical percentiles"
+    Level = 0.8
+    Scale = natural
+    Qualification = not stated
+
+Layer center from visits
+    Geometry = line
+    X = hour
+    Y = median
+    Role = observed statistic
+    Name = "Visit median"
+
+Layer individual from visits
+    Geometry = point
+    X = hour
+    Y = P01
+    Role = observed
+    Name = "P01"
+```
+
+```sh
+mantra dsl check cohort.mantra
+mantra dsl build cohort.mantra --output cohort.json
+mantra plot render cohort.json --theme light --format svg --output cohort.svg
+```
+
+The first layer is drawn first, so a layer covers those above it in the text. `Geometry` says what the mark is,
+`Role` what the quantity is, and the theme how that role looks. `Name` is the text of the legend and no column.
+
+The built figure holds every value it shows and is drawn without the CSV file. A build that fails leaves the file
+at `--output` as it was. The theme and the size belong to `mantra plot render`. `mantra dsl fit`, and the flags of
+`dsl build` that are for a model, are refused for a figure by name.
+
+### Tables
+
+A table has its values in the document or in one CSV file, found from the document.
+
+- A `Column` of a CSV file is matched to the header by its exact name, in any order. A header that is absent or
+  there twice is an error. Columns no row declares are left out.
+- A cell that cannot be read is an error with its file, row and column. Nothing becomes zero and no row is
+  dropped. What stands for a missing value is said: `Missing = ".", ""`, or `missing` among values in the document.
+- Names keep their case and punctuation, and one with a space or a hyphen stands in quotes: `X = "Time (h)"`.
+- The file's digest is in the figure's provenance.
+
+### Intervals
+
+A ribbon and an error bar need `Interval`, `Source`, `Scale` and `Qualification`. `Level` is the level the interval
+was made for; changing it moves no mark. Nothing is taken from what a column is called: `p10` and `p90` are two
+columns until the document says what they bound. `Qualification` is `qualified`, `not stated`, or
+`unqualified(reason = "...")`, which is drawn dashed.
+
+A mapping that is missing is reported at its layer:
+
+<!-- of the figure above, replace:     Ymax = p90\n |  -->
+```text
+cohort.mantra:14:1: error [missing_field]
+    Layer range from visits
+    ^^^^^^^^^^^^^^^^^^^^^^^
+    a ribbon needs X, Ymin and Ymax; Ymax is missing. The number columns of `visits`: hour, p10, median, p90, P01
+```
+
+### Groups and panels
+
+```text
+Plot "Two profiles"
+    X axis = continuous(label = "Time after dose", unit = "h")
+    Y axis = continuous(label = "Concentration", unit = "mg/L")
+
+Table profiles
+    Column "Subject ID" = text("A", "B", "A", "B")
+    Column hour         = number(1, 1, 2, 2)
+    Column DV           = number(2.7, 2.5, 2.9, 3.1)
+
+Layer paths from profiles
+    Geometry = line
+    X = hour
+    Y = DV
+    Group = "Subject ID"
+    Role = observed
+    Name = "Individual profiles"
+```
+
+`Group` says which points one line joins, in the order of the rows. Without it this line would go back and forth
+between A and B. A facet says which rows share a panel:
+
+<!-- after the figure above -->
+```text
+Facet wrap
+    Column = "Subject ID"
+    Label = "Subject"
+    Levels = "A", "B"
+    Columns = 2
+    Scales = fixed
+```
+
+A table without the facet's column, such as one of visit medians, is drawn in every panel. `Facet grid` takes
+`Rows` and `Columns`, each a column's name.
+
+All sixteen geometries of the figure format can be written.
+[`model-text-reference.md`](model-text-reference.md) has a whole document for each, with the columns it needs.
+
+### A figure that reads a fit
+
+```text
+Plot "Shrinkage by random effect"
+    Input run = fit bundle
+    X axis = discrete(label = "Random effect", levels = from table)
+    Y axis = continuous(label = "SD shrinkage", unit = "%")
+
+Table effects
+    Rows = diagnostics(run).eta_shrinkage
+    Column name                 = text
+    Column sd_shrinkage_percent = number
+
+Layer estimates from effects
+    Geometry = point
+    X = name
+    Y = sd_shrinkage_percent
+    Role = estimate
+    Name = "SD shrinkage"
+```
+
+```sh
+mantra dsl build shrinkage.mantra --input run=runs/final --output shrinkage.json
+```
+
+`Input run` declares a fit and `--input run=BUNDLE` gives it, for `check` and `build` alike. The bundle is verified
+before it is read. `Rows` names one table of a closed list, which the reference gives with its columns. Values are
+the report's own: a negative shrinkage stays negative, and a report the run does not have is an error, never
+computed here. The figure's notes say how many rows have no value, and that a fit did not converge.
+
+`levels = from table` writes the names into the figure in the order they are met.
+
+Nothing in the language computes a statistic, writes a theme or defines a plotset. A percentile comes from the
+table, a theme from [`plotting.md`](plotting.md) section 4, a plotset from its section 6.
+
 ## Builds: one model, several analyses
 
 A document may say more than its model: what to hold, which prior to use, and which command should add
@@ -1064,6 +1230,64 @@ goes on from. `mantra dsl reference` lists every setting with its flag, and each
 `--out-dir DIR`, or `builds/NAME` beside the document. A later fit of the same build of the same document replaces
 that directory. Any other content there is left alone and the command is refused.
 
+### Figures after a fit
+
+A `Build` may say which figures accompany its fit:
+
+<!-- with examples/models/one-compartment-oral/model.json -->
+```text
+Held parameters fixedVolume
+    Parameter = V
+
+Build volume
+    Held parameters = fixedVolume
+    After fit plot agreement = builder("goodness-of-fit", source = this fit,
+        against = ipred)
+
+Build report
+    After fit plot effects = file("plots/shrinkage.mantra", run = this fit)
+    After fit plotset diagnostics = project("review", bind = {candidate = this fit})
+    After fit plot pair = project("review", plot = "agreement",
+        bind = {candidate = this fit})
+```
+
+| The figure is | What it is |
+| --- | --- |
+| `builder("NAME", ...)` | `mantra plot NAME` with these arguments, each named as its flag or its positional argument and checked against that command. A flag without a value is `yes` or `no`, and a flag given several times takes `[A, B]`. |
+| `file("PATH", INPUT = this fit)` | A figure's document, found from this one, with each fit it reads. |
+| `project("PLOTSET", bind = {SOURCE = this fit})` | The plots of a recorded plotset, by id or ref, in the project `--project` names. Only the bound sources read this fit. With `plot = "NAME"` it is one of them. |
+
+`this fit` is the run this command makes, and never the latest one. `model of this fit` and `events of this fit`
+are the two files in it that some builders read.
+
+```sh
+mantra dsl fit oral.mantra events.json --build volume --bundle runs/volume
+mantra dsl fit oral.mantra events.json --build report --project trial
+mantra dsl figures oral.mantra --build report --bundle runs/report-1 --project trial
+```
+
+1. Before the fit, names, arguments, documents and the plotset are checked, and an error stops the command. The
+   plan is printed; `dsl builds` lists the figures too, and `--dry-run` shows the plan and writes nothing. Two things
+   are known only after the fit: what the run has, and a word that a builder takes as any text, such as `against`.
+2. The fit is the one it would be without these rows, to the byte, and so is what it prints. Where a figure reads
+   it and no `--bundle` is given, the run goes to `runs/BUILD-N` beside the document.
+3. The figures go to `RUN-figures` beside the run, or to `--figures-dir`. The run itself is sealed and does not
+   change. Each is a `NAME.json` and a `NAME.svg`; a plotset has a directory `NAME`. A project records the run as an
+   attempt once.
+4. `post-fit-figures.json` there (`mantra.post-fit-figures/v1alpha1`) records the document, the build, the run or
+   attempt, and for each figure its source with its digest, its files with theirs, and whether it was `written`,
+   `unchanged`, `failed` or `skipped`, with the reason.
+
+A figure that fails stops no other, and the command then ends with a failure although the run is there. Where the
+fit fails, the figures that read it are skipped and the others are drawn; where the run of an earlier fit is still at
+that place, its figures are left as they are. A fit that did not converge is drawn, and
+each of its figures says so. That a figure was drawn says nothing about the fit.
+
+`mantra dsl figures` draws them again from a run on disk and fits nothing. It refuses the run of another build. What
+is the same as before is left as it is.
+
+Only `dsl fit` and `dsl figures` draw. The rows are no part of the package, of a build's directory or of the run.
+
 ## From a run back to a document
 
 An export writes a new document of what was fitted. A restore gives back the document someone wrote. Neither runs
@@ -1238,6 +1462,8 @@ package has no place in a document, and such a package is refused by path.
 | A document written with an extension builds to the package written without it, and so do its core rows. A module runs only on trust and only as locked, writes only what it registered, and a finding in a generated row is at the cell it came from. Calls in a document give what `mantra model expand` gives. | `crates/mantra-cli/tests/dsl_extensions.rs` through the binary |
 | The document of a run fits to the run's configuration, policy, estimates and subject results, byte for byte. The three golden bundles export. A bundle that lacks something, is altered or is of another command is refused by what it is. A restored document is the one that was written, and gives the same build. | `crates/mantra-cli/tests/dsl_bundle.rs` |
 | A project records the revisions on the way to a build and no others. Labels, threads and places change no identity; another model history with the same bytes is not taken for this one. | `crates/mantra-cli/tests/dsl_project.rs` |
+| A figure's document gives the figure it says: its values, layers and intervals, one worked document for each geometry. What is wrong is reported at its row with the columns there are. | `tests/plots.rs`, and `crates/mantra-cli/tests/dsl_plots.rs` through the binary |
+| A fit is the same with figures after it and without. Only the fitted build's are drawn. One of a project is bound to this run and its other sources stay. What fails is reported and stops no other. | `crates/mantra-cli/tests/dsl_after_fit.rs` |
 | Every flag of `mantra fit` is a setting or is listed as none, with the parser's own words and defaults. A fit of a document gives the bytes of the fit its build prints, and its bundle records that command. | `crates/mantra-cli/src/dsl_fit.rs`, `crates/mantra-cli/tests/dsl_cli.rs` |
 
 The files are in `crates/mantra-model-text/`, whose crate documentation follows a row from the file to the

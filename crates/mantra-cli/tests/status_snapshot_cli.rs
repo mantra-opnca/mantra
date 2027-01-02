@@ -287,3 +287,79 @@ fn the_environment_sets_what_auto_means_and_the_flag_wins() {
     fit(&["--status-snapshot", "on"]);
     assert_eq!(fs::read_dir(&runs).unwrap().count(), 1);
 }
+
+/// Snapshots of runs that are gone, on another host, or ended are told apart, and a listing
+/// removes only those that are over.
+#[test]
+fn a_run_that_is_gone_one_elsewhere_and_one_that_ended_are_told_apart() {
+    let directory = scratch("states");
+    let runs = directory.join("runs");
+    succeeded(&run(
+        &runs,
+        &[
+            "fit",
+            MODEL,
+            EVENTS,
+            "--max-iterations",
+            "1",
+            "--no-uncertainty",
+            "--status-snapshot",
+            "on",
+        ],
+    ));
+    let written = fs::read_dir(&runs).unwrap().next();
+    let ended = written.expect("a snapshot").unwrap().path();
+    let snapshot: Value = serde_json::from_slice(&fs::read(&ended).unwrap()).unwrap();
+    assert_eq!(snapshot["ended"], true);
+    // A process that has exited, so that its id names no running one.
+    let mut gone = Command::new(env!("CARGO_BIN_EXE_mantra"));
+    let mut gone = gone.arg("--version").stdout(Stdio::null()).spawn().unwrap();
+    gone.wait().unwrap();
+    let keep = |pid: u32, host: Option<&str>, elapsed: u64| {
+        let mut other = snapshot.clone();
+        other["pid"] = pid.into();
+        other["ended"] = false.into();
+        other["elapsed_ms"] = elapsed.into();
+        if let Some(host) = host {
+            other["hostname"] = host.into();
+        }
+        fs::write(runs.join(format!("{pid}.json")), other.to_string()).unwrap();
+    };
+    keep(gone.id(), None, 125_000);
+    keep(1, Some("a-node-elsewhere"), 7_500_000);
+    let text = |args: &[&str]| {
+        let output = run(&runs, args);
+        let all = [output.stdout, output.stderr].concat();
+        (output.status.success(), String::from_utf8(all).unwrap())
+    };
+    let stale = gone.id().to_string();
+    let (good, said) = text(&["status", &stale]);
+    assert!(good && said.contains("for 2m05s"), "{said}");
+    assert!(said.contains("stopped without finishing"), "{said}");
+    let (good, said) = text(&["status", &stale, "--follow"]);
+    assert!(
+        !good && said.contains("stopped without finishing"),
+        "{said}"
+    );
+    let (good, said) = text(&["status", &snapshot["pid"].to_string(), "--follow"]);
+    assert!(good && said.contains(", ended"), "{said}");
+    let (good, said) = text(&["status", "--follow"]);
+    assert!(!good && said.contains("give its PID"), "{said}");
+    let (good, listed) = text(&["status"]);
+    assert!(good, "{listed}");
+    let line = |word: &str| listed.lines().find(|l| l.contains(word));
+    assert!(
+        line("[stale]").is_some_and(|l| l.contains(&stale)),
+        "{listed}"
+    );
+    assert!(line("[ended]").is_some(), "{listed}");
+    assert!(line("2h05m").is_some_and(|l| !l.contains('[')), "{listed}");
+    // The two that are over were listed once; the one elsewhere may still run.
+    let (_, listed) = text(&["status", "--format", "jsonl"]);
+    let left: Value = serde_json::from_str(listed.trim()).unwrap();
+    assert_eq!(left["hostname"], "a-node-elsewhere");
+    fs::remove_file(runs.join("1.json")).unwrap();
+    let (_, none) = text(&["status"]);
+    assert!(none.contains("no run keeps a status snapshot"), "{none}");
+    fs::remove_dir_all(&directory).unwrap();
+}

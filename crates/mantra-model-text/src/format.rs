@@ -13,7 +13,7 @@ use crate::syntax::{
     commas, group_text, is_group_row, is_keyword_row, read, unit_end, Document, HeadingLine, Item,
     Row,
 };
-use crate::vocabulary::{normal, Heading};
+use crate::vocabulary::{normal, Heading, PlotHeading};
 
 /// The columns a line may take before it is broken.
 const WIDTH: usize = 88;
@@ -172,8 +172,9 @@ fn gap(before: &Token, after: &Token) -> bool {
         (Kind::Sign, _) => after.spaced,
         (Kind::Other, _) | (_, Kind::Other) => after.spaced,
         (Kind::Operand, Kind::Open) => before.text == "blocks" || after.text == "[",
-        // A port of a child whose name is in quotes: `"my-pk".CP`.
-        (Kind::Operand, Kind::Operand)
+        // A port of a child whose name is in quotes: `"my-pk".CP`. The rows of a report:
+        // `diagnostics(run).residuals`.
+        (Kind::Operand | Kind::Close, Kind::Operand)
             if after.text.starts_with('.') || before.text.ends_with('.') =>
         {
             after.spaced
@@ -338,6 +339,9 @@ fn aligned(document: &Document, section: Option<Heading>, row: &Row) -> bool {
                 "other",
             ]
             .contains(&first)
+        }
+        Some(Heading::Plot(PlotHeading::Table)) => {
+            normal(row.key.text(&document.clean)).starts_with("column ")
         }
         other => other.is_some_and(Heading::is_table),
     };

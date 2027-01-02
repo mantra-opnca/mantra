@@ -2914,7 +2914,7 @@ adppk-binding:
 
 # Models as text (issue #503, validation/model_text/README.md): every example library package exported,
 # laid out twice, built again and compared through the binary, with four faulty translators that must be
-# caught. Seconds; needs the release binary; part of `just validation`.
+# caught; and (issue #516) figures as text, and a fit with figures after it. Seconds; needs the release binary; part of `just validation`.
 model-text:
     python3 validation/scripts/release.py build -p mantra-cli --bin mantra
     python3 validation/scripts/model_text_evidence.py .

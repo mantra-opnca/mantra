@@ -357,15 +357,15 @@ The matrix comes from `mantra document schemas --format json`.
 | both | 5 | 1 | 1 | 0 | 7 |
 | input | 103 | 0 | 0 | 0 | 103 |
 | legacy | 0 | 0 | 3 | 0 | 3 |
-| output | 0 | 0 | 153 | 0 | 153 |
+| output | 0 | 0 | 154 | 0 | 154 |
 | record | 0 | 0 | 26 | 0 | 26 |
 | stream_header | 0 | 0 | 3 | 0 | 3 |
 | stream_row | 0 | 0 | 4 | 0 | 4 |
-| all | 108 | 1 | 190 | 0 | 299 |
+| all | 108 | 1 | 191 | 0 | 300 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 108 contracts built here, 20 describe every field. Over all 299 contracts, 32010 of 57639 fields carry a description.
+Of the 108 contracts built here, 20 describe every field. Over all 300 contracts, 32061 of 57735 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -494,7 +494,7 @@ The `execution` layer is never run here; only the consumer runs.
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 190 read-only contracts</summary>
+<details><summary>The 191 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
@@ -675,9 +675,10 @@ The `execution` layer is never run here; only the consumer runs.
 | `status-snapshot` | record | a command keeps it | typed | 34 of 45 |
 | `ui-diagnostic` | record | a command keeps it | typed | 55 of 80 |
 | `ui-agent-request` | output | a command writes it | typed | 82 of 118 |
-| `model-text-check` | output | a command writes it | schema only | 23 of 48 |
+| `model-text-check` | output | a command writes it | schema only | 38 of 69 |
 | `model-text-build` | output | a command writes it | schema only | 677 of 1362 |
 | `model-text-expansion` | output | a command writes it | schema only | 8 of 22 |
+| `post-fit-figures` | output | a command writes it | schema only | 36 of 75 |
 | `model-text-association` | output | a command writes it | schema only | 8 of 14 |
 | `extension-lock` | output | a command writes it | typed | 3 of 8 |
 | `document-check` | output | a command writes it | typed | 25 of 30 |
@@ -698,38 +699,38 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 293 | 293 |
-| `$id` | yes | 299 | 299 |
-| `$ref` | yes | 15840 | 293 |
-| `$schema` | yes | 299 | 299 |
-| `additionalProperties` | yes | 13555 | 291 |
-| `anyOf` | yes | 3226 | 203 |
-| `const` | yes | 13071 | 295 |
+| `$defs` | yes | 294 | 294 |
+| `$id` | yes | 300 | 300 |
+| `$ref` | yes | 15862 | 294 |
+| `$schema` | yes | 300 | 300 |
+| `additionalProperties` | yes | 13569 | 293 |
+| `anyOf` | yes | 3228 | 205 |
+| `const` | yes | 13095 | 296 |
 | `default` | yes | 1699 | 131 |
-| `description` | yes | 33702 | 299 |
-| `enum` | yes | 1227 | 197 |
-| `format` | yes | 13029 | 271 |
+| `description` | yes | 33777 | 300 |
+| `enum` | yes | 1230 | 198 |
+| `format` | yes | 13034 | 272 |
 | `format:double` | yes | 8588 | 230 |
 | `format:int32` | yes | 61 | 40 |
 | `format:int64` | yes | 28 | 15 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 3499 | 215 |
+| `format:uint` | yes | 3503 | 216 |
 | `format:uint16` | yes | 4 | 2 |
 | `format:uint32` | yes | 200 | 63 |
-| `format:uint64` | yes | 616 | 141 |
+| `format:uint64` | yes | 617 | 142 |
 | `format:uint8` | yes | 26 | 19 |
-| `items` | yes | 6203 | 277 |
+| `items` | yes | 6221 | 278 |
 | `maxItems` | yes | 248 | 80 |
 | `maximum` | yes | 37 | 23 |
 | `minItems` | yes | 248 | 80 |
-| `minimum` | yes | 4352 | 250 |
-| `oneOf` | yes | 3287 | 251 |
+| `minimum` | yes | 4357 | 251 |
+| `oneOf` | yes | 3297 | 252 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 69 | 29 |
-| `properties` | yes | 14192 | 299 |
-| `required` | yes | 13803 | 299 |
-| `title` | yes | 330 | 299 |
-| `type` | yes | 64320 | 299 |
+| `properties` | yes | 14221 | 300 |
+| `required` | yes | 13831 | 300 |
+| `title` | yes | 331 | 300 |
+| `type` | yes | 64456 | 300 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

@@ -686,12 +686,16 @@ pub fn command_credits(command: &str, flags: &BTreeSet<String>) -> Vec<Value> {
 /// credit's key known, every shown credit with a locator and a quote, every verified work with
 /// the text read, DOIs well formed, pending entries with a reason, every work cited.
 pub fn consistency_problems() -> Vec<String> {
+    problems_of(BIBLIOGRAPHY_TEXT, METHODS_TEXT)
+}
+
+fn problems_of(bibliography: &str, methods: &str) -> Vec<String> {
     let mut problems = Vec::new();
-    let bibliography: Bibliography = match serde_json::from_str(BIBLIOGRAPHY_TEXT) {
+    let bibliography: Bibliography = match serde_json::from_str(bibliography) {
         Ok(value) => value,
         Err(error) => return vec![format!("bibliography.json: {error}")],
     };
-    let map: MethodAttribution = match serde_json::from_str(METHODS_TEXT) {
+    let map: MethodAttribution = match serde_json::from_str(methods) {
         Ok(value) => value,
         Err(error) => return vec![format!("methods.json: {error}")],
     };
@@ -1282,4 +1286,157 @@ pub fn references_markdown() -> String {
         selectors.join(", ")
     );
     md
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Each thing a record may have wrong is named, so a clean report says that none has it.
+    #[test]
+    fn the_check_names_each_thing_that_is_wrong_with_a_record() {
+        let bibliography: Value = serde_json::from_str(BIBLIOGRAPHY_TEXT).unwrap();
+        let methods: Value = serde_json::from_str(METHODS_TEXT).unwrap();
+        let entries = bibliography["entries"].as_array().unwrap();
+        let of = |status: &str| {
+            let mut all = entries.iter();
+            all.position(|e| e["verification"]["status"] == status)
+                .unwrap()
+        };
+        let (verified, pending) = (of("verified"), of("pending"));
+        let all = methods["methods"].as_array().unwrap();
+        // The first credit with a status, by its method and its place there.
+        let credit = |status: &str| {
+            all.iter().enumerate().find_map(|(m, method)| {
+                let credits = method["credits"].as_array()?;
+                let c = credits.iter().position(|c| c["status"] == status)?;
+                Some(format!("/methods/{m}/credits/{c}"))
+            })
+        };
+        let shown = credit("verified").expect("a credit is shown");
+        let waits = credit("pending").expect("a credit waits");
+        let at = |i: usize, field: &str| format!("/entries/{i}{field}");
+        let (one, two) = (all[0]["method"].clone(), all[1]["method"].clone());
+        assert_ne!(one, two);
+        type Change = (bool, String, Value, &'static str);
+        let cases: Vec<Change> = vec![
+            (
+                true,
+                "/schema_version".into(),
+                json!("v0"),
+                "schema_version v0",
+            ),
+            (true, at(1, "/key"), entries[0]["key"].clone(), "twice"),
+            (true, at(0, "/authors"), json!([]), "has no author"),
+            (true, at(0, "/doi"), json!("doi:10.1/x"), "not a bare DOI"),
+            (true, at(0, "/url"), Value::Null, "no DOI, URL or ISBN"),
+            (
+                true,
+                at(verified, "/verification/text_read"),
+                Value::Null,
+                "verified with no text read",
+            ),
+            (
+                true,
+                at(pending, "/verification/pending_reason"),
+                Value::Null,
+                "pending with no reason",
+            ),
+            (
+                true,
+                at(0, "/key"),
+                json!("nobody1900"),
+                "cited by no method",
+            ),
+            (
+                false,
+                "/schema_version".into(),
+                json!("v0"),
+                "schema_version v0",
+            ),
+            (false, "/methods/1/method".into(), one, "twice"),
+            (false, "/methods/0/surfaces".into(), json!([]), "no surface"),
+            (
+                false,
+                "/methods/0/surfaces".into(),
+                json!([{"command": "*"}]),
+                "needs a flag",
+            ),
+            (
+                false,
+                "/methods/0/doc".into(),
+                json!("docs/none.md"),
+                "does not exist",
+            ),
+            (
+                false,
+                format!("{shown}/key"),
+                json!("nobody1900"),
+                "unknown key",
+            ),
+            (
+                false,
+                format!("{shown}/quote"),
+                json!(""),
+                "a locator or a quote",
+            ),
+            (
+                false,
+                format!("{shown}/key"),
+                entries[pending]["key"].clone(),
+                "on a pending work",
+            ),
+            (
+                false,
+                format!("{waits}/pending_reason"),
+                Value::Null,
+                "has no reason",
+            ),
+        ];
+        assert_eq!(consistency_problems(), Vec::<String>::new());
+        for (in_bibliography, place, value, says) in cases {
+            let (mut b, mut m) = (bibliography.clone(), methods.clone());
+            let changed = if in_bibliography { &mut b } else { &mut m };
+            let (parent, key) = place.rsplit_once('/').unwrap();
+            let parent = match parent {
+                "" => changed,
+                _ => changed.pointer_mut(parent).unwrap(),
+            };
+            parent[key] = value;
+            let found = problems_of(&b.to_string(), &m.to_string());
+            assert!(found.iter().any(|p| p.contains(says)), "{place}: {found:?}");
+        }
+        let unread = problems_of("{", METHODS_TEXT);
+        assert!(unread[0].starts_with("bibliography.json: "), "{unread:?}");
+        let unread = problems_of(BIBLIOGRAPHY_TEXT, "{");
+        assert!(unread[0].starts_with("methods.json: "), "{unread:?}");
+    }
+
+    /// A command, a method's choice or a whole surface that the map does not follow is named.
+    #[test]
+    fn the_check_names_what_the_map_and_the_parser_do_not_share() {
+        let spec = crate::command_spec();
+        assert_eq!(coverage_problems(&spec), Vec::<String>::new());
+        let has = |spec: &Value, says: &str| {
+            let found = coverage_problems(spec);
+            assert!(found.iter().any(|p| p.contains(says)), "{says}: {found:?}");
+        };
+        let mut more = spec.clone();
+        let commands = more["commands"].as_array_mut().unwrap();
+        commands.push(json!({
+            "name": "divine",
+            "arguments": [{"long": "optimizer", "possible_values": ["tea-leaves"]}]
+        }));
+        has(&more, "command `divine` is neither");
+        has(&more, "`divine --optimizer tea-leaves` is neither");
+        let commands = more["commands"].as_array_mut().unwrap();
+        commands.last_mut().unwrap()["arguments"][0]["possible_values"] = json!([]);
+        has(&more, "`divine --optimizer` lists no values");
+        let mut fewer = spec.clone();
+        let commands = fewer["commands"].as_array_mut().unwrap();
+        commands.retain(|c| c["name"] != "fit" && c["name"] != "bind-data");
+        has(&fewer, "surface");
+        has(&fewer, "exclusion");
+    }
 }

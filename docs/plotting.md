@@ -98,6 +98,13 @@ column it reads, an interval drawn with no definition, a level outside (0, 1), d
 scales or facet cannot hold, a required extension the reader does not know. `read_figure` reads a document of any known version, migrates it,
 and refuses it with those problems; `mantra plot validate` prints them.
 
+### Writing one
+
+A figure no builder draws can be written as text: a `.mantra` document that begins with `Plot`
+([`model-text.md`](model-text.md) "Figures", issue #516), built by `mantra dsl build`. Its tables come from the
+document, a CSV file or a finished fit. A `Build` of a model document can also name the figures that accompany its
+fit, which `mantra dsl fit` draws.
+
 ### Version 1alpha1
 
 `mantra.plot-spec/v1alpha1` (issue #189, Stage 0) is a read-only migration input, as old model package

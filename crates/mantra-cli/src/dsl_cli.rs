@@ -4,12 +4,14 @@
 
 use super::build_record::{Association, ASSOCIATION_SCHEMA};
 use super::document_catalog::{reg, reg_unread};
+use super::dsl_after_fit::{self, Places, PostFitFigures, POST_FIT_SCHEMA};
 use super::dsl_build::{self, json_text, BuildManifest, Origin, Runner, BUILD_MANIFEST_SCHEMA};
 use super::dsl_bundle;
 use super::dsl_compose;
 use super::dsl_coverage;
 use super::dsl_extensions::{self, Lock, Modules, LOCK_SCHEMA};
 use super::dsl_fit::{self, DslFitArgs};
+use super::dsl_plot::{self, PlotFiles};
 use super::frem_cli::write_new;
 use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
@@ -19,8 +21,9 @@ use mantra_api::jobs::write_file_atomically;
 use mantra_api::model::composition::document::ModelComposition;
 use mantra_document::catalog::{Entry, Role};
 use mantra_model_text::{
-    analyze_in, export, extension_reference, format_in, Analysis, BuildRefusal, BuildRequest,
-    Built, CallReport, CheckReport, Diagnostic, Host, Position, Severity, CHECK_REPORT_SCHEMA,
+    analyze_in, analyze_plot, export, extension_reference, format_in, syntax::is_plot, Analysis,
+    BuildRefusal, BuildRequest, Built, CallReport, CheckReport, Diagnostic, Host, Position,
+    Severity, CHECK_REPORT_SCHEMA,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -41,8 +44,8 @@ pub enum CheckFormat {
 #[derive(Debug, Subcommand)]
 pub enum DslCommand {
     /// Reads a document and says everything that is wrong with it, each finding at its line, and
-    /// whether the compiler takes the model. It writes no file and runs no recipe. The exit code
-    /// is 1 where anything in the document is an error.
+    /// whether the compiler takes the model, or the figure format the figure. It writes no file and
+    /// runs no recipe. The exit code is 1 where anything in the document is an error.
     Check {
         /// The `.mantra` document, or `-` for standard input.
         file: PathBuf,
@@ -53,11 +56,17 @@ pub enum DslCommand {
         /// Keeps reading the file and reports each time its text changes, until interrupted.
         #[arg(long)]
         watch: bool,
+        /// A fit that a figure reads: the name its `Input` row has, and the run bundle of `mantra
+        /// fit`. Without it the figure's columns are checked, and not its values.
+        #[arg(long = "input", value_name = "NAME=RUN")]
+        inputs: Vec<String>,
     },
     /// Makes one of a document's builds: the model with the requests and recipes a `Build`
     /// section names, or the model as written. With `--out-dir` everything a fit takes is
     /// written, and the `mantra fit` command is printed. Without a destination the package goes
-    /// to standard output. Nothing is written where the build has an error.
+    /// to standard output. Nothing is written where the build has an error. A document that is a
+    /// figure is written as one figure specification with every value in it, which `mantra plot
+    /// render` draws.
     Build {
         /// The `.mantra` document, or `-` for standard input.
         file: PathBuf,
@@ -73,7 +82,7 @@ pub enum DslCommand {
         /// FREM` recipe reads where the document names none for it.
         #[arg(long, value_name = "EVENTS.json")]
         events: Option<PathBuf>,
-        /// Where the package goes, alone.
+        /// Where the package goes, alone; or the figure.
         #[arg(short, long, value_name = "MODEL.json", group = "destination")]
         output: Option<PathBuf>,
         /// The directory the whole build goes to: the package, the held parameters and the prior
@@ -84,6 +93,10 @@ pub enum DslCommand {
         /// directory of `--out-dir` has it already.
         #[arg(long, value_name = "RECORD.json", requires = "output")]
         record: Option<PathBuf>,
+        /// A fit that a figure reads: the name its `Input` row has, and the run bundle of `mantra
+        /// fit`.
+        #[arg(long = "input", value_name = "NAME=RUN")]
+        inputs: Vec<String>,
         /// Replace an existing file, or a directory this command wrote.
         #[arg(long, requires = "destination")]
         overwrite: bool,
@@ -93,6 +106,25 @@ pub enum DslCommand {
     /// fit` given here stands over the document's `Fit settings`. Nothing is fitted where the
     /// build has an error.
     Fit(Box<DslFitArgs>),
+    /// Draws the `After fit` figures of a build again, from a finished run of it. Nothing is
+    /// fitted and the run is not changed. What is the same as before is left as it is.
+    Figures {
+        /// The `.mantra` document.
+        file: PathBuf,
+        /// The run of the build: the directory `mantra dsl fit` gave its `--bundle`, or `runs/BUILD-N`.
+        #[arg(long, value_name = "RUN")]
+        bundle: PathBuf,
+        /// The build whose figures are drawn. Without it, the one that is fitted where none is
+        /// named.
+        #[arg(long, value_name = "NAME")]
+        build: Option<String>,
+        /// The project that figures of a plotset are drawn from.
+        #[arg(long, value_name = "DIR")]
+        project: Option<PathBuf>,
+        /// Where the figures go. Without it, `RUN-figures` beside the run.
+        #[arg(long, value_name = "DIR")]
+        figures_dir: Option<PathBuf>,
+    },
     /// Lists the builds of a document: what each is made of, what its recipes read, and which is
     /// made where none is named. It runs nothing.
     Builds {
@@ -222,6 +254,7 @@ impl DslCommand {
             Self::Check { .. } => "dsl-check",
             Self::Build { .. } => "dsl-build",
             Self::Fit(_) => "dsl-fit",
+            Self::Figures { .. } => "dsl-figures",
             Self::Builds { .. } => "dsl-builds",
             Self::Fmt { .. } => "dsl-fmt",
             Self::Export { .. } => "dsl-export",
@@ -257,6 +290,17 @@ fn read(path: &Path) -> Result<String> {
     text.with_context(|| format!("read {}", source_name(path)))
 }
 
+/// Refuses a fit given to a document that is no figure.
+fn refuse_inputs(file: &Path, inputs: &dsl_plot::Inputs) -> Result<()> {
+    if inputs.is_empty() {
+        return Ok(());
+    }
+    bail!(
+        "`--input` gives a fit to a figure, and {} says a model",
+        source_name(file)
+    )
+}
+
 /// Refuses an output that is the file the command read.
 pub(super) fn refuse_input(output: &Path, input: &Path) -> Result<()> {
     let same = !is_stream(input)
@@ -276,7 +320,7 @@ fn refuse_output(output: Option<&Path>, read: &Path) -> Result<()> {
     output.map_or(Ok(()), |output| refuse_input(output, read))
 }
 
-fn exit(good: bool) -> Exit {
+pub(super) fn exit(good: bool) -> Exit {
     if good {
         Exit::Success
     } else {
@@ -290,8 +334,14 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand, trusted: bool) -> Result<E
             file,
             format,
             watch: false,
+            inputs,
         } => {
             let text = read(&file)?;
+            let inputs = dsl_plot::inputs(&inputs)?;
+            if is_plot(&text) {
+                return dsl_plot::check(ctx, &file, &text, format, &inputs);
+            }
+            refuse_inputs(&file, &inputs)?;
             let host = Runner::new(ctx, &file, None, trusted);
             let report = CheckReport::of(
                 &source_name(&file),
@@ -309,13 +359,16 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand, trusted: bool) -> Result<E
             file,
             format,
             watch: true,
+            inputs,
         } => {
+            let inputs = dsl_plot::inputs(&inputs)?;
             if is_stream(&file) {
                 bail!("`--watch` reads a file again and again; standard input is read once");
             }
             watch(
                 &source_name(&file),
                 &Runner::new(ctx, &file, None, trusted),
+                &|| PlotFiles::new(&file, &inputs),
                 || read(&file).map_err(|e| format!("{e:#}")),
                 |seen| match (seen, format) {
                     (Seen::Report(report), CheckFormat::Human) => {
@@ -341,9 +394,23 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand, trusted: bool) -> Result<E
             output,
             out_dir,
             record,
+            inputs,
             overwrite,
         } => {
             let (name, text) = source(&file)?;
+            let inputs = dsl_plot::inputs(&inputs)?;
+            if is_plot(&text) {
+                let flags = [
+                    ("--build", build.is_some()),
+                    ("--settings", settings.is_some()),
+                    ("--events", events.is_some()),
+                    ("--out-dir", out_dir.is_some()),
+                    ("--record", record.is_some()),
+                ];
+                dsl_plot::refuse_model_flags(&file, &flags)?;
+                return dsl_plot::build(ctx, &file, &text, &inputs, output.as_deref(), overwrite);
+            }
+            refuse_inputs(&file, &inputs)?;
             let runner = Runner::new(ctx, &file, events.as_deref(), trusted);
             let analysis = analyze_in(&text, 1, &runner);
             let request = BuildRequest {
@@ -400,8 +467,25 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: DslCommand, trusted: bool) -> Result<E
             deliver(ctx, &file, &package, output.as_deref(), overwrite)
         }
         DslCommand::Fit(fit) => dsl_fit::build(ctx, &fit, trusted),
+        DslCommand::Figures {
+            file,
+            bundle,
+            build,
+            project,
+            figures_dir,
+        } => {
+            let places = Places {
+                bundle: Some(&bundle),
+                figures: figures_dir.as_deref(),
+                project: project.as_deref(),
+            };
+            dsl_after_fit::again(ctx, &file, build.as_deref(), places, trusted)
+        }
         DslCommand::Builds { file, format } => {
             let text = read(&file)?;
+            if is_plot(&text) {
+                return Err(dsl_plot::refuse_command(&file, "which has no builds"));
+            }
             let analysis = analyze_in(&text, 1, &Runner::new(ctx, &file, None, trusted));
             let builds = analysis.builds();
             let name = source_name(&file);
@@ -703,6 +787,12 @@ pub(crate) fn contracts() -> Result<Vec<Entry>> {
             EXPANSION_SCHEMA,
             "MANTRA model text expansion report",
         )?,
+        reg_unread::<PostFitFigures>(
+            Role::Output,
+            "post-fit-figures",
+            POST_FIT_SCHEMA,
+            "MANTRA figures after a fit",
+        )?,
         reg_unread::<Association>(
             Role::Output,
             "model-text-association",
@@ -727,6 +817,9 @@ fn expand(
     overwrite: bool,
 ) -> Result<Exit> {
     let (name, text) = source(file)?;
+    if is_plot(&text) {
+        return Err(dsl_plot::refuse_command(file, "which no extension adds to"));
+    }
     let analysis = analyze_in(&text, 1, runner);
     if !analysis.unexpanded().is_empty() {
         for diagnostic in analysis.unexpanded() {
@@ -778,7 +871,7 @@ fn expand(
 }
 
 /// `text` at `output`, or on standard output.
-fn deliver(
+pub(super) fn deliver(
     ctx: &Ctx<'_>,
     input: &Path,
     text: &str,
@@ -805,9 +898,10 @@ enum Seen {
 /// Reads until `wait` says to stop, and emits once for each reading that differs from the one
 /// before it: a report of the text just read, or why there is no text. A file that is gone and
 /// comes back with the text it had is reported again.
-fn watch(
+fn watch<'f>(
     source: &str,
     host: &dyn Host,
+    files: &dyn Fn() -> PlotFiles<'f>,
     mut read: impl FnMut() -> Result<String, String>,
     mut emit: impl FnMut(Seen),
     mut wait: impl FnMut() -> bool,
@@ -820,8 +914,13 @@ fn watch(
             emit(match &now {
                 Ok(text) => {
                     revision += 1;
-                    let analysis = analyze_in(text, revision, host);
-                    Seen::Report(Box::new(CheckReport::of(source, text, &analysis, host)))
+                    let report = if is_plot(text) {
+                        CheckReport::of_plot(source, text, &analyze_plot(text, revision, &files()))
+                    } else {
+                        let analysis = analyze_in(text, revision, host);
+                        CheckReport::of(source, text, &analysis, host)
+                    };
+                    Seen::Report(Box::new(report))
                 }
                 Err(why) => Seen::Unreadable(why.clone()),
             });
@@ -935,11 +1034,13 @@ mod tests {
                 unreachable!("a check runs no recipe")
             }
         }
+        let inputs = dsl_plot::Inputs::new();
         let next = std::cell::Cell::new(0);
         let mut out = Vec::new();
         watch(
             "one.mantra",
             &Nothing,
+            &|| PlotFiles::new(Path::new("one.mantra"), &inputs),
             || {
                 let reading = readings[next.get()];
                 next.set(next.get() + 1);

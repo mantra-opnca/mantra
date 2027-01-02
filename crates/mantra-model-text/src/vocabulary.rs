@@ -36,6 +36,43 @@ pub enum Heading {
     Accessory(Accessory),
     /// What to build: the model with the requests and recipes it names.
     Build,
+    /// A section of a document that is a figure, and no model (issue #516).
+    Plot(PlotHeading),
+}
+
+/// The sections of a document that begins with `Plot`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PlotHeading {
+    /// The figure: its title, axes and what is said of it as a whole.
+    Plot,
+    /// A table of values.
+    Table,
+    /// Marks drawn from a table.
+    Layer,
+    /// Panels wrapped into columns.
+    FacetWrap,
+    /// Panels on rows and columns.
+    FacetGrid,
+}
+
+impl PlotHeading {
+    pub const ALL: [PlotHeading; 5] = [
+        Self::Plot,
+        Self::Table,
+        Self::Layer,
+        Self::FacetWrap,
+        Self::FacetGrid,
+    ];
+
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Plot => "Plot",
+            Self::Table => "Table",
+            Self::Layer => "Layer",
+            Self::FacetWrap => "Facet wrap",
+            Self::FacetGrid => "Facet grid",
+        }
+    }
 }
 
 /// What a document says beside its model: requests about it, and recipes that change it.
@@ -203,7 +240,12 @@ pub const ROLES: &[(&str, &str)] = &[
 ];
 
 impl Heading {
-    /// Every heading, the longer of two that begin alike first.
+    /// Every heading of a figure's document, which has none of a model's.
+    pub fn of_a_plot() -> Vec<Heading> {
+        PlotHeading::ALL.map(Heading::Plot).into()
+    }
+
+    /// Every heading of a model's document, the longer of two that begin alike first.
     pub fn all() -> Vec<Heading> {
         let mut out = vec![
             Heading::Model,
@@ -251,6 +293,7 @@ impl Heading {
             Self::Declaration(d) => d.words,
             Self::Accessory(a) => a.words(),
             Self::Build => "Build",
+            Self::Plot(p) => p.words(),
         }
     }
 
@@ -284,6 +327,7 @@ impl Heading {
             | Self::Covariates
             | Self::PackageMetadata => false,
             Self::Declaration(d) => d.id,
+            Self::Plot(p) => !matches!(p, PlotHeading::FacetWrap | PlotHeading::FacetGrid),
         }
     }
 

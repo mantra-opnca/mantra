@@ -14,6 +14,8 @@
 //! - [`CheckReport`] is what an analysis says, for a person and as JSON.
 //! - [`export`] writes a package as a document, and refuses rather than lose a field.
 //! - [`format()`] lays a document out again; it never goes through the package.
+//! - [`analyze_plot`] reads a document that is a figure and no model (issue #516), which
+//!   [`syntax::is_plot`] tells apart; its files and fits are read by a [`PlotHost`].
 //! - [`reference()`] is every readable row and diagnostic code as a page, `docs/model-text-reference.md`.
 //!
 //! # From a line to the model, and back
@@ -44,6 +46,7 @@
 //! [`vocabulary::DECLARATIONS`], and the exporter refuses a package with one it does not know.
 
 mod accessory_rows;
+mod after_fit;
 mod analysis;
 mod assemble;
 mod builds;
@@ -55,6 +58,7 @@ mod extension;
 mod format;
 mod forms;
 mod kinds;
+mod plot;
 mod reference;
 mod rows;
 mod settings;
@@ -62,13 +66,14 @@ mod spellings;
 pub mod syntax;
 pub mod vocabulary;
 
+pub use after_fit::{AfterFit, Argument, FigureFrom, Named, OfFit};
 pub use analysis::{analyze, analyze_in, Analysis, Compiled};
 pub use assemble::Declared;
 pub use builds::{
     BuildRefusal, BuildRequest, Built, ChosenBy, Construction, Created, EventsFrom, Expansion,
     Host, Listed, Report, SetChosenBy, Settings, Step, BASE,
 };
-pub use check::{CheckReport, CheckStatus, CHECK_REPORT_SCHEMA};
+pub use check::{CheckReport, CheckStatus, FigureSummary, CHECK_REPORT_SCHEMA};
 pub use composition::{Child, Composed, ComposedChild};
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion, CODES};
 pub use export::{
@@ -78,12 +83,18 @@ pub use extension::{
     CallReport, Extension, Field, FieldKind, Origin, Registration, Table, Written, WrittenKind,
 };
 pub use format::{format, format_in, Formatted};
+pub use plot::{
+    analyze_plot, BoundInput, CellKind, Cells, PlotAnalysis, PlotHost, ReportRows, ReportTable,
+    REPORTS,
+};
 pub use reference::{extension_reference, reference};
 
-/// The words of every heading, as the formatter writes them.
+/// The words of every heading, a figure's after a model's, as the formatter writes them.
 pub fn headings() -> Vec<&'static str> {
+    let figure = vocabulary::PlotHeading::ALL.map(vocabulary::Heading::Plot);
     vocabulary::Heading::all()
         .into_iter()
+        .chain(figure)
         .map(vocabulary::Heading::words)
         .collect()
 }

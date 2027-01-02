@@ -832,6 +832,21 @@ what the bundled model compiles to"
 mod tests {
 
     #[test]
+    fn a_path_of_a_manifest_stays_in_its_bundle() {
+        for (path, why) in [
+            ("", "empty"),
+            ("model\\package.json", "backslash"),
+            ("./model/package.json", "`.`"),
+            ("model/../../package.json", "`..`"),
+            ("/model/package.json", "absolute"),
+        ] {
+            let said = safe_relative_path(path).unwrap_err();
+            assert!(said.contains(why), "{path:?}: {said}");
+        }
+        assert_eq!(safe_relative_path("model/package.json"), Ok(()));
+    }
+
+    #[test]
     fn bundle_ids_made_in_one_second_are_told_apart() {
         let ids: Vec<String> = (0..64).map(|_| new_bundle_id()).collect();
         let distinct: std::collections::BTreeSet<&String> = ids.iter().collect();
@@ -1380,6 +1395,31 @@ mod tests {
             vec!["bundle".to_string()],
             "no staging or tombstone"
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The old directory has been moved aside when the new one cannot take its place, and comes back.
+    #[test]
+    fn a_directory_that_cannot_be_put_in_place_leaves_the_old_one_there() {
+        let dir = scratch("lost_staging");
+        let target = dir.join("b");
+        let write = |lose: bool| {
+            publish_directory_atomically(&target, true, |staging| {
+                write_file_with_parents(&staging.join("kept"), b"old")?;
+                if lose {
+                    fs::remove_dir_all(staging).unwrap();
+                }
+                Ok(())
+            })
+        };
+        let first = write(true).unwrap_err().to_string();
+        assert!(first.contains("failed to commit"), "{first}");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+        write(false).unwrap();
+        let second = write(true).unwrap_err().to_string();
+        assert!(second.contains("failed to commit"), "{second}");
+        assert_eq!(fs::read(target.join("kept")).unwrap(), b"old");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "no tombstone");
         let _ = fs::remove_dir_all(&dir);
     }
 

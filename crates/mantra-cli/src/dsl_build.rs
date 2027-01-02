@@ -17,8 +17,8 @@ use mantra_api::model::{
 };
 use mantra_macros::{LoadedSource, ModelSource, ModuleRef, PinnedFile, MODEL_SOURCE_SCHEMA};
 use mantra_model_text::{
-    Built, Child, ChosenBy, Construction, Created, EventsFrom, Expansion, Extension, Host, Listed,
-    SetChosenBy, Settings, Takes, Written, DEFAULT_SET,
+    AfterFit, Built, Child, ChosenBy, Construction, Created, EventsFrom, Expansion, Extension,
+    Host, Listed, SetChosenBy, Settings, Takes, Written, DEFAULT_SET,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -280,6 +280,10 @@ impl Host for Runner<'_> {
 
     fn settings(&self, arguments: &[String]) -> Result<(), String> {
         super::dsl_fit::takes(arguments)
+    }
+
+    fn after_fit(&self, figure: &AfterFit) -> Result<(), String> {
+        super::dsl_after_fit::can_be_made(figure, &self.directory).map_err(|e| format!("{e:#}"))
     }
 
     fn child(&self, path: &str) -> Result<Child, String> {
@@ -794,12 +798,26 @@ pub(super) fn write_directory(
         let name = name.to_string_lossy();
         parent.join(format!(".{name}.{what}-{}", std::process::id()))
     };
+    let manifest = json_text(&manifest)?;
+    let files = artifacts.iter().map(|a| (a.name.as_str(), a.text.as_str()));
+    let files: Vec<(&str, &str)> = files.chain([(MANIFEST, manifest.as_str())]).collect();
+    // Another process may make the same build at the same time. What is there is left where it is
+    // this build already, so a fit that reads it never finds it gone.
+    let is_there = || {
+        let same = |(name, text): &(&str, &str)| {
+            std::fs::read(target.join(name)).is_ok_and(|there| there == text.as_bytes())
+        };
+        let count = std::fs::read_dir(&target).map_or(0, Iterator::count);
+        count == files.len() && files.iter().all(same)
+    };
+    if is_there() {
+        return Ok(command);
+    }
     let staged = Staged(beside("new"));
     std::fs::create_dir(&staged.0).with_context(|| format!("create {}", staged.0.display()))?;
-    for artifact in &artifacts {
-        write_file_atomically(&staged.0.join(&artifact.name), artifact.text.as_bytes())?;
+    for (name, text) in &files {
+        write_file_atomically(&staged.0.join(name), text.as_bytes())?;
     }
-    write_file_atomically(&staged.0.join(MANIFEST), json_text(&manifest)?.as_bytes())?;
     let moved = |from: &Path, to: &Path| {
         std::fs::rename(from, to).with_context(|| format!("write {}", directory.display()))
     };
@@ -807,12 +825,16 @@ pub(super) fn write_directory(
         let old = beside("old");
         moved(&target, &old)?;
         if let Err(error) = moved(&staged.0, &target) {
-            moved(&old, &target)?;
-            return Err(error);
+            if !is_there() {
+                moved(&old, &target)?;
+                return Err(error);
+            }
         }
         std::fs::remove_dir_all(&old).with_context(|| format!("remove {}", old.display()))?;
-    } else {
-        moved(&staged.0, &target)?;
+    } else if let Err(error) = moved(&staged.0, &target) {
+        if !is_there() {
+            return Err(error);
+        }
     }
     Ok(command)
 }
@@ -1018,6 +1040,12 @@ pub(super) fn listing(builds: &[Listed], sets: &[String]) -> String {
             sets.join(", ")
         ));
     }
+    for b in builds.iter().filter(|b| !b.after_fit.is_empty()) {
+        out.push_str(&format!("\nafter a fit of {}", b.build));
+        for figure in &b.after_fit {
+            out.push_str(&format!("\n  {}: {}", figure.name, figure.shown()));
+        }
+    }
     out
 }
 
@@ -1036,6 +1064,7 @@ mod tests {
     #[test]
     fn a_table_lines_up_and_marks_the_default() {
         let row = |build: &str, default, accessories: &[&str], broken| Listed {
+            after_fit: Vec::new(),
             build: build.into(),
             default,
             model: "oral".into(),

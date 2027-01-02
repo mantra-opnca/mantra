@@ -1083,6 +1083,15 @@ fn an_export_of_a_composition_needs_the_models_it_pins() {
         "{}",
         err(&output)
     );
+    for (child, why) in [
+        ("pd", "takes NAME=MODEL.json"),
+        ("px=x.json", "no child `px`"),
+        (&pk, "more than once"),
+    ] {
+        let given = ["--child", &pk, "--child", child, "-o", &study];
+        let output = run(&[&["export", &composition][..], &given].concat());
+        assert!(err(&output).contains(why), "{child}: {}", err(&output));
+    }
     // A document named as one of its children would be written over.
     let right = format!("pd={COMPOSITION}/pd.model.json");
     let output = run(&[
