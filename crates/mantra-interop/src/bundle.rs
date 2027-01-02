@@ -832,6 +832,21 @@ what the bundled model compiles to"
 mod tests {
 
     #[test]
+    fn a_path_of_a_manifest_stays_in_its_bundle() {
+        for (path, why) in [
+            ("", "empty"),
+            ("model\\package.json", "backslash"),
+            ("./model/package.json", "`.`"),
+            ("model/../../package.json", "`..`"),
+            ("/model/package.json", "absolute"),
+        ] {
+            let said = safe_relative_path(path).unwrap_err();
+            assert!(said.contains(why), "{path:?}: {said}");
+        }
+        assert_eq!(safe_relative_path("model/package.json"), Ok(()));
+    }
+
+    #[test]
     fn bundle_ids_made_in_one_second_are_told_apart() {
         let ids: Vec<String> = (0..64).map(|_| new_bundle_id()).collect();
         let distinct: std::collections::BTreeSet<&String> = ids.iter().collect();

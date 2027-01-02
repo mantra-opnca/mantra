@@ -188,7 +188,7 @@ fn estimates(fit: &Fit, table: &ReportTable) -> Result<ReportRows> {
             Ok(json!({
                 "id": p.id,
                 "role": serde_json::to_value(p.role)?,
-                "unit": p.unit,
+                "unit": p.unit.symbol,
                 "estimate": p.value,
             }))
         })

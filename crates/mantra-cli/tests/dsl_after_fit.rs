@@ -272,6 +272,21 @@ fn what_cannot_be_drawn_is_said_before_the_fit() {
         "no input `run`",
     );
     refused(r#"plotset a = project("review")"#, "--project");
+    refused(
+        r#"plot "a/b" = file("plots/profile.mantra")"#,
+        "no name for a file",
+    );
+    refused(&given(", against = [ipred, pred]"), "is given once");
+    let wrong = PROFILE.replace("Y = DV", "Y = CONC");
+    study.write("plots/wrong.mantra", &wrong);
+    refused(r#"plot a = file("plots/wrong.mantra")"#, "line 12: ");
+    // A directory with files of someone else is not written into.
+    study.write("plots/mine.txt", "mine");
+    let given = study.fit("fixed", &["--figures-dir", "plots"]);
+    assert!(err(&given).contains("no fit drew"), "{}", err(&given));
+    study.write("simple.mantra", &text);
+    let idle = study.fit("plain", &["--figures-dir", "there", "--dry-run"]);
+    assert!(err(&idle).contains("has none"), "{}", err(&idle));
     // A check says the same at the row, where no project is asked for.
     study.write(
         "simple.mantra",
@@ -361,6 +376,32 @@ fn a_projects_plotset_is_bound_to_this_run_and_its_other_sources_stay() {
     });
     study.write("review.json", &plotset.to_string());
     study.project("add-plotset", &["review.json", "--name", "review"]);
+    let text = fs::read_to_string(study.0.join("simple.mantra")).unwrap();
+    for (from, to, why) in [
+        (
+            "plot = \"compared\"",
+            "plot = \"compard\"",
+            "it has compared, kept",
+        ),
+        (
+            "{candidate = this fit}",
+            "{rival = this fit}",
+            "no source `rival`",
+        ),
+        (
+            "project(\"review\", bind",
+            "project(\"other\", bind",
+            "other",
+        ),
+    ] {
+        assert!(text.contains(from), "{from}");
+        study.write("simple.mantra", &text.replace(from, to));
+        let refused = study.fit("reported", &["--project", "trial"]);
+        assert!(!refused.status.success(), "{to}");
+        assert!(err(&refused).contains(why), "{to}: {}", err(&refused));
+        assert!(!study.has("runs/reported-1"), "{to}");
+    }
+    study.write("simple.mantra", &text);
     let fitted = study.fit("reported", &["--project", "trial"]);
     assert!(fitted.status.success(), "{}", err(&fitted));
     let report = study.json("runs/reported-1-figures/post-fit-figures.json");
@@ -396,5 +437,56 @@ fn a_projects_plotset_is_bound_to_this_run_and_its_other_sources_stay() {
     assert_eq!(
         outcomes(&again),
         [("diagnostics", "unchanged"), ("one", "unchanged")]
+    );
+}
+
+#[test]
+fn figures_of_a_run_are_of_the_document_it_was_fitted_from() {
+    let study = Study::new("later");
+    study.fit("volume", &["--bundle", "runs/one"]);
+    let figures = |more: &[&str]| {
+        let again = ["dsl", "figures", "simple.mantra", "--bundle", "runs/one"];
+        study.run(&[&again[..], more].concat())
+    };
+    let none = figures(&["--build", "plain"]);
+    assert!(!none.status.success());
+    let text = fs::read_to_string(study.0.join("simple.mantra")).unwrap();
+    study.write("simple.mantra", &format!("# looked at again\n{text}"));
+    let moved = figures(&["--build", "volume"]);
+    assert!(moved.status.success(), "{}", err(&moved));
+    assert!(err(&moved).contains("has changed since"), "{}", err(&moved));
+    // A build that cannot be made draws nothing, and a figure's document has no builds.
+    study.write("simple.mantra", &text.replace("= ipred)", "= ipred"));
+    let broken = figures(&["--build", "volume"]);
+    assert!(!broken.status.success());
+    let own = [
+        "dsl",
+        "figures",
+        "plots/profile.mantra",
+        "--bundle",
+        "runs/one",
+    ];
+    let refused = study.run(&own);
+    assert!(err(&refused).contains("no builds"), "{}", err(&refused));
+    // A run no build is recorded in is drawn as the build that is named, and it is said so.
+    let (model, events) = (root().join(SIMPLE), "events.json");
+    let model = model.display().to_string();
+    let plain = [
+        "fit",
+        &model,
+        events,
+        "--max-iterations",
+        "1",
+        "--no-uncertainty",
+    ];
+    study.good(&[&plain[..], &["--bundle", "runs/typed"]].concat());
+    study.write("simple.mantra", &text);
+    let typed = ["dsl", "figures", "simple.mantra", "--bundle", "runs/typed"];
+    let typed = study.run(&[&typed[..], &["--build", "volume"]].concat());
+    assert!(typed.status.success(), "{}", err(&typed));
+    assert!(
+        err(&typed).contains("does not say which build"),
+        "{}",
+        err(&typed)
     );
 }

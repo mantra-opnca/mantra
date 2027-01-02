@@ -283,3 +283,130 @@ fn a_figure_is_written_the_same_way_twice() {
     assert!(once.contains(&format!("    # the visit\n{row}")), "{once}");
     dir.good(&["dsl", "fmt", "cohort.mantra", "--check"]);
 }
+
+const RESIDUALS: &str = r#"Plot "Residuals over time"
+    Input run = fit bundle
+    X axis = continuous(label = "Time", unit = "h")
+    Y axis = continuous(label = "CWRES", unit = "1")
+
+Table records
+    Rows = diagnostics(run).residuals
+    Column subject = text
+    Column time    = number
+    Column cwres   = number
+
+Layer points from records
+    Geometry = point
+    X = time
+    Y = cwres
+    Role = observed
+    Name = "CWRES"
+"#;
+
+const ESTIMATES: &str = r#"Plot "Estimates"
+    Input run = fit bundle
+    X axis = discrete(label = "Parameter", levels = from table)
+    Y axis = continuous(label = "Estimate", unit = "1")
+
+Table parameters
+    Rows = estimates(run).parameters
+    Column id       = text
+    Column unit     = text
+    Column estimate = number
+
+Layer points from parameters
+    Geometry = point
+    X = id
+    Y = estimate
+    Role = estimate
+    Name = "Estimate"
+"#;
+
+fn cells(figure: &Value, column: usize) -> &Value {
+    &figure["tables"][0]["columns"][column]["values"]["data"]
+}
+
+#[test]
+fn residuals_and_estimates_are_the_runs_own_in_its_order() {
+    let dir = Dir::new("tables");
+    let run = format!("run={}", golden());
+    dir.write("residuals.mantra", RESIDUALS)
+        .write("estimates.mantra", ESTIMATES);
+    for name in ["residuals", "estimates"] {
+        let (from, to) = (format!("{name}.mantra"), format!("{name}.json"));
+        dir.good(&["dsl", "build", &from, "--input", &run, "--output", &to]);
+    }
+    let of_run = |name: &str| -> Value {
+        let bytes = fs::read(Path::new(&golden()).join(name)).unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    let column = |rows: &Value, key: &str| -> Value {
+        let rows = rows.as_array().unwrap().iter();
+        rows.map(|r| r[key].clone()).collect()
+    };
+    let figure = dir.json("residuals.json");
+    let report = of_run("diagnostics.json");
+    for (i, key) in ["subject", "time", "cwres"].into_iter().enumerate() {
+        assert_eq!(
+            cells(&figure, i),
+            &column(&report["residuals"], key),
+            "{key}"
+        );
+    }
+    // The estimates are the fitted model's, and not those the fit began at.
+    let figure = dir.json("estimates.json");
+    let fitted = of_run("estimates.json");
+    let parameters = &fitted["model"]["parameters"];
+    for (i, key) in ["id", "unit", "value"].into_iter().enumerate() {
+        let mut reported = column(parameters, key);
+        if key == "unit" {
+            reported = column(&reported, "symbol");
+        }
+        assert_eq!(cells(&figure, i), &reported, "{key}");
+    }
+    let began = of_run("model/package.json");
+    let began = column(&began["scientific_model"]["parameters"], "value");
+    assert_ne!(cells(&figure, 2), &began);
+}
+
+/// What a report says it cannot give is said on the figure, or is why there is none.
+#[test]
+fn what_a_report_does_not_define_is_said_and_never_a_number() {
+    let dir = Dir::new("undefined");
+    dir.write("residuals.mantra", RESIDUALS)
+        .write("shrinkage.mantra", SHRINKAGE);
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/models");
+    let fit = |model: &str| {
+        let file = |name: &str| root.join(model).join(name).display().to_string();
+        let files = [file("model.json"), file("events.json")];
+        let fit = ["fit", &files[0], &files[1], "--max-iterations", "1"];
+        dir.good(&[&fit[..], &["--no-uncertainty", "--bundle", model]].concat());
+        format!("run={model}")
+    };
+    let chain = fit("hmm-fev1");
+    let build = ["dsl", "build", "residuals.mantra", "--output", "chain.json"];
+    dir.good(&[&build[..], &["--input", &chain]].concat());
+    let figure = dir.json("chain.json");
+    let drawn = cells(&figure, 2).as_array().unwrap();
+    assert!(!drawn.is_empty() && drawn.iter().all(Value::is_null));
+    let notes = figure["notes"].to_string();
+    assert!(notes.contains("did not converge"), "{notes}");
+    assert!(notes.contains("scored by a hidden chain"), "{notes}");
+    let survival = fit("weibull-tte-exposure");
+    dir.refused(
+        &["dsl", "build", "shrinkage.mantra", "--input", &survival],
+        "the model declares no random effect",
+    );
+}
+
+#[test]
+fn an_input_is_given_once() {
+    let dir = Dir::new("inputs");
+    dir.write("shrinkage.mantra", SHRINKAGE);
+    let run = format!("run={}", golden());
+    let twice = ["--input", &run, "--input", &run];
+    dir.refused(
+        &[&["dsl", "check", "shrinkage.mantra"][..], &twice].concat(),
+        "given twice",
+    );
+}
