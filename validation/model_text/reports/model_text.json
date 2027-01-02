@@ -356,6 +356,253 @@
    "each set has its own flags": true
   }
  },
+ "figures": [
+  {
+   "figure": "worked-01",
+   "title": "Measured concentrations in P01",
+   "geometries": [
+    "point"
+   ],
+   "values": 6,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-02",
+   "title": "Two profiles",
+   "geometries": [
+    "line"
+   ],
+   "values": 12,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-03",
+   "title": "Participants still in the study",
+   "geometries": [
+    "step"
+   ],
+   "values": 8,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-04",
+   "title": "Participants by dose",
+   "geometries": [
+    "bar"
+   ],
+   "values": 6,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-05",
+   "title": "Doses taken",
+   "geometries": [
+    "tick"
+   ],
+   "values": 10,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-06",
+   "title": "P01 and the cohort",
+   "geometries": [
+    "ribbon"
+   ],
+   "values": 9,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-07",
+   "title": "Ratio of exposures",
+   "geometries": [
+    "error_bar",
+    "point"
+   ],
+   "values": 8,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-08",
+   "title": "Distribution of clearance",
+   "geometries": [
+    "area"
+   ],
+   "values": 10,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-09",
+   "title": "Ages at entry",
+   "geometries": [
+    "rect"
+   ],
+   "values": 12,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-10",
+   "title": "Change from baseline",
+   "geometries": [
+    "segment"
+   ],
+   "values": 8,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-11",
+   "title": "Participants to look at",
+   "geometries": [
+    "text"
+   ],
+   "values": 6,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-12",
+   "title": "Observed and predicted",
+   "geometries": [
+    "point",
+    "reference"
+   ],
+   "values": 6,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-13",
+   "title": "Region of the design",
+   "geometries": [
+    "polygon"
+   ],
+   "values": 8,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-14",
+   "title": "Objective around the estimate",
+   "geometries": [
+    "field"
+   ],
+   "values": 18,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-15",
+   "title": "Steps of a search",
+   "geometries": [
+    "vector"
+   ],
+   "values": 8,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "worked-16",
+   "title": "Objective as a surface",
+   "geometries": [
+    "surface"
+   ],
+   "values": 18,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "cohort",
+   "title": "P01 and the cohort",
+   "geometries": [
+    "line",
+    "point",
+    "ribbon"
+   ],
+   "values": 30,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  },
+  {
+   "figure": "shrinkage",
+   "title": "Shrinkage by random effect",
+   "geometries": [
+    "point"
+   ],
+   "values": 6,
+   "checks": {
+    "every value is its source's": true,
+    "formatting changes nothing": true,
+    "it is drawn": true
+   }
+  }
+ ],
+ "after_a_fit": {
+  "the model, the configuration, the estimates and the subject results are the same bytes": true,
+  "only the build with figures has any": true,
+  "both figures are drawn": true,
+  "drawing again from the run changes no figure": true,
+  "drawing changes no file of the run": true
+ },
  "cases": [
   {
    "group": "Basic pharmacokinetics",

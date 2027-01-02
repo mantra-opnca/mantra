@@ -128,9 +128,56 @@ must give the document back byte for byte. One or two iterations are enough for 
 | each set has its own flags | yes |
 <!-- study:end -->
 
+## Figures
+
+Issue #516, [`docs/model-text.md`](../../docs/model-text.md) "Figures". A document can be a figure. The worked
+document of each geometry on the reference page is built and drawn, and so are the two in [`figures/`](figures): one
+of a CSV file, and one that reads the golden run bundle. The script reads every value a second time from its source
+(the document's text, the CSV file, the bundle's `diagnostics.json`) and compares it with the built figure.
+
+<!-- figures:start -->
+| figure | marks | values | every value is its source's | formatting changes nothing | it is drawn |
+|---|---|---:|---|---|---|
+| Measured concentrations in P01 | point | 6 | yes | yes | yes |
+| Two profiles | line | 12 | yes | yes | yes |
+| Participants still in the study | step | 8 | yes | yes | yes |
+| Participants by dose | bar | 6 | yes | yes | yes |
+| Doses taken | tick | 10 | yes | yes | yes |
+| P01 and the cohort | ribbon | 9 | yes | yes | yes |
+| Ratio of exposures | error bar, point | 8 | yes | yes | yes |
+| Distribution of clearance | area | 10 | yes | yes | yes |
+| Ages at entry | rect | 12 | yes | yes | yes |
+| Change from baseline | segment | 8 | yes | yes | yes |
+| Participants to look at | text | 6 | yes | yes | yes |
+| Observed and predicted | point, reference | 6 | yes | yes | yes |
+| Region of the design | polygon | 8 | yes | yes | yes |
+| Objective around the estimate | field | 18 | yes | yes | yes |
+| Steps of a search | vector | 8 | yes | yes | yes |
+| Objective as a surface | surface | 18 | yes | yes | yes |
+| P01 and the cohort | line, point, ribbon | 30 | yes | yes | yes |
+| Shrinkage by random effect | point | 6 | yes | yes | yes |
+<!-- figures:end -->
+
+A build may name figures that accompany its fit. One fit is made without them and once more with two of them, a
+builder's and a document's. Both stop after two iterations.
+
+<!-- after:start -->
+| a fit with figures after it and the same fit without | holds |
+|---|---|
+| the model, the configuration, the estimates and the subject results are the same bytes | yes |
+| only the build with figures has any | yes |
+| both figures are drawn | yes |
+| drawing again from the run changes no figure | yes |
+| drawing changes no file of the run | yes |
+<!-- after:end -->
+
+`crates/mantra-cli/tests/dsl_after_fit.rs` has what goes wrong: a figure that fails beside one that does not, a fit
+that fails, and a project's plotset whose other source must stay the run it was.
+
 ## What this does not show
 
-That the notation is easy to read or to write. No one was asked to use it for this study.
+That the notation is easy to read or to write. No one was asked to use it for this study. Nor does it judge how a
+figure looks; it shows that the values in it are the source's.
 
 `crates/mantra-model-text/tests/round_trip.rs` does the same inside the library for every package in
 `fixtures/` and under `validation/`, and `tests/documents.rs` there holds what a broken document reports.

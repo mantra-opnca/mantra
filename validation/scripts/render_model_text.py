@@ -61,8 +61,14 @@ def main():
                    *("yes" if good else "**no**" for good in r["checks"].values())] for r in runs])
     whole = table(["over the nine runs", "holds"], ["---", "---"],
                   [[name, "yes" if good else "**no**"] for name, good in report["study"]["checks"].items()])
+    drawn = report["figures"]
+    figures = table(["figure", "marks", "values", *drawn[0]["checks"]], ["---", "---", "---:", "---", "---", "---"],
+                    [[f["title"], ", ".join(f["geometries"]).replace("_", " "), str(f["values"]),
+                      *("yes" if good else "**no**" for good in f["checks"].values())] for f in drawn])
+    after = table(["a fit with figures after it and the same fit without", "holds"], ["---", "---"],
+                  [[name, "yes" if good else "**no**"] for name, good in report["after_a_fit"].items()])
     blocks = {"packages": packages, "checks": checks, "controls": controls, "extensions": extensions,
-              "compositions": compositions, "runs": fits, "study": whole}
+              "compositions": compositions, "runs": fits, "study": whole, "figures": figures, "after": after}
     render(layer / "README.md", blocks, args.check,
            "python3 validation/scripts/render_model_text.py")
 

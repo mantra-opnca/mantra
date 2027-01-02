@@ -1,0 +1,40 @@
+Plot "P01 and the cohort"
+    Analysis = "Oral study"
+    X axis = continuous(label = "Time after dose", unit = "h")
+    Y axis = continuous(label = "Concentration", unit = "mg/L")
+
+Table visits
+    CSV = "profile.csv"
+    Column hour   = number
+    Column p10    = number
+    Column median = number
+    Column p90    = number
+    Column P01    = number
+
+Layer range from visits
+    Geometry = ribbon
+    X = hour
+    Ymin = p10
+    Ymax = p90
+    Role = distribution
+    Name = "10th to 90th percentile"
+    Opacity = 0.23
+    Interval = "Central 80% of observed concentrations by visit"
+    Source = "Empirical percentiles"
+    Level = 0.8
+    Scale = natural
+    Qualification = not stated
+
+Layer center from visits
+    Geometry = line
+    X = hour
+    Y = median
+    Role = observed statistic
+    Name = "Visit median"
+
+Layer individual from visits
+    Geometry = point
+    X = hour
+    Y = P01
+    Role = observed
+    Name = "P01"

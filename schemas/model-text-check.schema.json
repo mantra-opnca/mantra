@@ -1,5 +1,148 @@
 {
   "$defs": {
+    "AfterFit": {
+      "description": "One `After fit` row.",
+      "oneOf": [
+        {
+          "description": "A `mantra plot` builder.",
+          "properties": {
+            "arguments": {
+              "items": {
+                "$ref": "#/$defs/Named"
+              },
+              "type": "array"
+            },
+            "builder": {
+              "type": "string"
+            },
+            "from": {
+              "const": "builder",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "builder",
+            "arguments"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A document that is a figure, by its path from this one.",
+          "properties": {
+            "from": {
+              "const": "file",
+              "type": "string"
+            },
+            "inputs": {
+              "description": "Its inputs that are given this fit.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "path",
+            "inputs"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A plotset that a project has on record.",
+          "properties": {
+            "bind": {
+              "description": "Its sources that are given this fit.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "from": {
+              "const": "project",
+              "type": "string"
+            },
+            "plot": {
+              "description": "The one plot of it that is drawn; absent where all are.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plotset": {
+              "description": "Its id or a name of it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "plotset",
+            "bind"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "name": {
+          "description": "Its name among the build's figures.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Argument": {
+      "description": "What an argument of a builder is given.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fit": {
+              "$ref": "#/$defs/OfFit"
+            }
+          },
+          "required": [
+            "fit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A word, a number or a text, as written.",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "For a flag that may be given more than once.",
+          "properties": {
+            "list": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "list"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CallReport": {
       "description": "A call as it was expanded, for a report.",
       "properties": {
@@ -58,10 +201,51 @@
         },
         {
           "const": "has_errors",
-          "description": "The document is no model until its errors are repaired.",
+          "description": "The document is no model, or no figure, until its errors are repaired.",
+          "type": "string"
+        },
+        {
+          "const": "figure",
+          "description": "The document is a figure, and nothing is wrong with it.",
+          "type": "string"
+        },
+        {
+          "const": "figure_needs_fit",
+          "description": "The document is a figure that reads a fit, and none was given: all but its values is checked.",
           "type": "string"
         }
       ]
+    },
+    "FigureSummary": {
+      "description": "What a check says of a figure.",
+      "properties": {
+        "digest": {
+          "description": "The digest of the specification a build writes; `null` where there is none yet.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "The files its tables are read from, as the document names them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inputs": {
+          "description": "The fits it reads, by the names the document gives them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "inputs",
+        "files"
+      ],
+      "type": "object"
     },
     "Finding": {
       "description": "A [`Diagnostic`] with its lines and columns.",
@@ -110,6 +294,13 @@
           },
           "type": "array"
         },
+        "after_fit": {
+          "description": "The figures that accompany its fit.",
+          "items": {
+            "$ref": "#/$defs/AfterFit"
+          },
+          "type": "array"
+        },
         "broken": {
           "description": "Whether the document has an error that stops it.",
           "type": "boolean"
@@ -145,9 +336,46 @@
         "model",
         "accessories",
         "inputs",
+        "after_fit",
         "broken"
       ],
       "type": "object"
+    },
+    "Named": {
+      "description": "An argument of a builder by its name.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Argument"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "OfFit": {
+      "description": "What of the fit an argument is given.",
+      "oneOf": [
+        {
+          "const": "bundle",
+          "description": "`this fit`: the run bundle.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "`model of this fit`: the model file in it.",
+          "type": "string"
+        },
+        {
+          "const": "events",
+          "description": "`events of this fit`.",
+          "type": "string"
+        }
+      ]
     },
     "Place": {
       "description": "A range of the source in bytes and in lines and columns, both from 1, the end past the last\ncharacter.",
@@ -288,6 +516,17 @@
         "$ref": "#/$defs/Finding"
       },
       "type": "array"
+    },
+    "figure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FigureSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the figure is, where the document is one."
     },
     "language_version": {
       "type": "string"

@@ -1,0 +1,16 @@
+Plot "Shrinkage by random effect"
+    Input run = fit bundle
+    X axis = discrete(label = "Random effect", levels = from table)
+    Y axis = continuous(label = "SD shrinkage", unit = "%")
+
+Table effects
+    Rows = diagnostics(run).eta_shrinkage
+    Column name                 = text
+    Column sd_shrinkage_percent = number
+
+Layer estimates from effects
+    Geometry = point
+    X = name
+    Y = sd_shrinkage_percent
+    Role = estimate
+    Name = "SD shrinkage"
