@@ -35,7 +35,7 @@ CHAPTERS = {
     'response': ('Multiple endpoints', 'observation-models.html#sec-observation-models-5'),
     'counts': ('Discrete responses', 'observation-models.html#sec-observation-models-4'),
 }
-ASSETS = ('site.js', 'site.css', 'mantra.png', 'inter-latin-wght-normal.woff2', 'OFL-Inter.txt')
+ASSETS = ('site.js', 'site.css', 'mantra.png', 'social-card.png', 'inter-latin-wght-normal.woff2', 'OFL-Inter.txt')
 BOOK = 'https://book.mantra.tools/'
 PATHS = {
     'arrow': 'M3 12h17m-7-7 7 7-7 7',
