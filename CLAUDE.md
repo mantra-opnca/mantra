@@ -395,6 +395,9 @@ CI is narrow (`docs/ci.md`): a pull request gets format, consistency, Clippy and
 tests. `just check`, `just validation` and the other gates are local; don't assume one ran unless you
 ran it. Release runs bill paid runners: ask the owner before starting one.
 
+`main` here and in the other `mantra-opnca` repositories takes changes only through a pull request
+(no approval required); a direct push is rejected. Work on a branch.
+
 ## Issue and roadmap hygiene
 
 Work is tracked against the G0-G4/X roadmap tiers (`AGENTS.md`,
