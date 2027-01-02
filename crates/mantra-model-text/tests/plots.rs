@@ -700,3 +700,324 @@ fn every_geometry_has_an_example_that_builds() {
         assert!(drawn.contains(&name), "{name}");
     }
 }
+
+/// `text` with one row or phrase changed, or with `to` at its end where `from` is nothing.
+fn changed(text: &str, from: &str, to: &str) -> String {
+    if from.is_empty() {
+        return format!("{text}{to}");
+    }
+    assert!(text.contains(from), "{from}");
+    text.replacen(from, to, 1)
+}
+
+const Y_AXIS: &str = "    Y axis = continuous(label = \"Concentration\", unit = \"mg/L\")\n";
+
+#[test]
+fn every_part_that_cannot_be_read_says_what_it_takes() {
+    let hour = "number(0.5, 1, 2)";
+    let layer = &SCATTER[SCATTER.find("\nLayer").unwrap()..];
+    let more = |rows: &str| format!("{Y_AXIS}{rows}");
+    let cases = [
+        // The figure.
+        (layer, "", "missing_field", "the figure draws nothing"),
+        (
+            Y_AXIS,
+            &more("    Input run = fit\n"),
+            "unknown_word",
+            "is a `fit bundle`",
+        ),
+        (
+            Y_AXIS,
+            &more("    X axis = continuous(label = \"a\")\n"),
+            "duplicate_field",
+            "`X axis` is given twice",
+        ),
+        (
+            "continuous(label = \"Time after dose\", unit = \"h\")",
+            "discrete(label = \"T\", levels = from table)",
+            "column",
+            "no layer maps one to X",
+        ),
+        // The layers.
+        (
+            "X = hour",
+            "X = \"hour",
+            "unreadable",
+            "not one text in quotes",
+        ),
+        (
+            "X = hour",
+            "X = hour of day",
+            "name",
+            "is written in quotes",
+        ),
+        (
+            "X = hour",
+            "X = hour\n    Occlude = yes",
+            "unreadable",
+            "true or false",
+        ),
+        (
+            "X = hour",
+            "X = hour\n    Attached to = nobody",
+            "plot",
+            "no layer `nobody`",
+        ),
+        (
+            "X = hour",
+            "X = hour\n    Graph lift = {surface = individual}",
+            "plot",
+            "the figure has no scene",
+        ),
+        (
+            "Layer individual from visits",
+            "Layer individual",
+            "missing_field",
+            "from TABLE",
+        ),
+        (
+            "Geometry = point",
+            "Geometry = reference(line = identity)",
+            "plot",
+            "reads no table",
+        ),
+        // The tables.
+        (
+            "\nLayer",
+            "\nTable visits\n    Column a = number(1)\n\nLayer",
+            "duplicate_declaration",
+            "declared twice",
+        ),
+        (
+            "\nLayer",
+            "\nTable empty\n\nLayer",
+            "missing_field",
+            "`empty` has no column",
+        ),
+        (
+            "Table visits",
+            "Table visits\n    Missing = \"NA\"",
+            "column",
+            "write `missing` itself",
+        ),
+        (
+            hour,
+            "integer(1, 2, 3)",
+            "unknown_word",
+            "no kind of column",
+        ),
+        (
+            hour,
+            "number(0.5, 1, 2), role = king",
+            "unreadable",
+            "none of value, subject",
+        ),
+        (
+            hour,
+            "number(0.5, 1, 2), colour = 2",
+            "unreadable",
+            "after its kind",
+        ),
+        (
+            hour,
+            "category(\"a\", \"b\", \"a\")",
+            "unreadable",
+            "a category takes `levels",
+        ),
+        (
+            hour,
+            "category(levels = [\"a\"], values = [\"a\", \"b\", \"a\"])",
+            "column",
+            "`b` is not one of the levels of `hour`: a",
+        ),
+        // The panels.
+        (
+            "",
+            "\nFacet wrap\n    Columns = 2\n",
+            "missing_field",
+            "`Column = NAME`",
+        ),
+        (
+            "",
+            "\nFacet wrap\n    Label = \"x\"\n",
+            "missing_field",
+            "comes before this",
+        ),
+        (
+            "",
+            "\nFacet grid\n    Scales = fixed\n",
+            "missing_field",
+            "`Rows = NAME`",
+        ),
+        (
+            "",
+            "\nFacet wrap\n    Column = hour\n",
+            "missing_field",
+            "`Columns = N`",
+        ),
+        (
+            "",
+            "\nFacet wrap\n    Column = hour\n    Label = \"a\"\n    Label = \"b\"\n",
+            "duplicate_field",
+            "twice for one column",
+        ),
+        (
+            "",
+            "\nFacet wrap\n    Column = hour\n\nFacet grid\n    Rows = hour\n",
+            "duplicate_section",
+            "one facet",
+        ),
+    ];
+    for (from, to, code, says) in cases {
+        let text = changed(SCATTER, from, to);
+        let found = findings(&text, &Files::default());
+        let said = found.iter().any(|f| f.0 == code && f.2.contains(says));
+        assert!(said, "{to}: {found:#?}");
+        assert!(read(&text).figure.is_none(), "{to}");
+    }
+    for (from, to, code, says) in [
+        (
+            "CSV = \"profile.csv\"",
+            "CSV = \"profile.csv\"\n    Rows = diagnostics(run).eta_shrinkage",
+            "column",
+            "one source",
+        ),
+        (
+            "CSV = \"profile.csv\"",
+            "Rows = diagnostics",
+            "unreadable",
+            "REPORT(INPUT).ROWS",
+        ),
+        (
+            "p10    = number",
+            "p10 = number(1, 2)",
+            "column",
+            "has values of its own",
+        ),
+        (
+            "median = number",
+            "median = category",
+            "missing_field",
+            "says its levels in order",
+        ),
+        (
+            "median = number",
+            "median = text",
+            "plot",
+            "on a continuous scale",
+        ),
+    ] {
+        let found = findings(&changed(COHORT, from, to), &with_csv(CSV));
+        let said = found.iter().any(|f| f.0 == code && f.2.contains(says));
+        assert!(said, "{to}: {found:#?}");
+    }
+    // Many bad cells of one column are counted and not all listed.
+    let mut csv = String::from("hour,p10,median,p90\n");
+    (0..9).for_each(|_| csv.push_str("1,x,2,3\n"));
+    let found = findings(COHORT, &with_csv(csv.leak()));
+    assert_eq!(found.len(), 6, "{found:#?}");
+    assert!(found[5].2.contains("4 more cells"), "{found:#?}");
+}
+
+#[test]
+fn what_the_format_has_beside_the_readable_rows_is_read_by_its_own_names() {
+    let text = changed(
+        SCATTER,
+        "X = hour",
+        "X = hour\n    Outline opacity = 0.5\n    Occlude = true\n    Tiled = false\n    \
+         In legend = false",
+    );
+    let text = changed(
+        &text,
+        Y_AXIS,
+        &format!(
+            "{Y_AXIS}    Annotation = {{text = \"peak\", x = 2, y = 2.9}}\n    \
+             Panel note = {{panel = [[\"hour\", \"1\"]], text = \"n\"}}\n"
+        ),
+    );
+    let figure = built(&text);
+    let layer = &figure.layers[0];
+    assert_eq!(layer.outline_opacity, Some(0.5));
+    assert!(layer.occlude && !layer.tiled && !layer.in_legend);
+    assert_eq!(figure.annotations[0].text, "peak");
+    assert_eq!(figure.panel_notes[0].text, "n");
+    let role = built(&changed(SCATTER, "1, 2)", "1, 2), role = source_row"));
+    assert_ne!(
+        role.tables[0].columns[0].role,
+        built(SCATTER).tables[0].columns[0].role
+    );
+}
+
+/// A fit that cannot be read, and a second one of another run.
+struct Runs;
+
+impl PlotHost for Runs {
+    fn file(&self, path: &str) -> Result<Vec<u8>, String> {
+        Err(path.into())
+    }
+    fn input(&self, input: &str) -> Option<Result<BoundInput, String>> {
+        let run = |id: &str| {
+            Ok(BoundInput {
+                provenance: Provenance {
+                    run_id: Some(id.into()),
+                    objective: Some("LaplaceContinuous".into()),
+                    ..Provenance::default()
+                },
+                notes: Vec::new(),
+            })
+        };
+        Some(match input {
+            "lost" => Err("it is no bundle".into()),
+            other => run(other),
+        })
+    }
+    fn rows(&self, input: &str, table: &ReportTable) -> Result<ReportRows, String> {
+        match input {
+            "bare" => Err("the run has no diagnostics report".into()),
+            _ => Files {
+                files: BTreeMap::new(),
+                fit: Some(vec![Some(-4.4)]),
+            }
+            .rows(input, table),
+        }
+    }
+}
+
+#[test]
+fn a_figure_of_two_fits_names_neither_as_its_run() {
+    let text = |one: &str, two: &str| {
+        let table = |id: &str, run: &str| {
+            format!(
+                "Table {id}\n    Rows = diagnostics({run}).eta_shrinkage\n    Column name = text\n    \
+                 Column sd_shrinkage_percent = number\n\nLayer l{id} from {id}\n    Geometry = point\n    \
+                 X = name\n    Y = sd_shrinkage_percent\n    Role = estimate\n    Name = \"{run}\"\n\n"
+            )
+        };
+        format!(
+            "Plot \"Two runs\"\n    Input {one} = fit bundle\n    Input {two} = fit bundle\n    \
+             X axis = discrete(label = \"Effect\", levels = from table)\n    \
+             Y axis = continuous(label = \"SD shrinkage\", unit = \"%\")\n\n{}{}",
+            table("a", one),
+            table("b", two)
+        )
+    };
+    let figure = analyze_plot(&text("first", "second"), 1, &Runs).figure;
+    let provenance = figure.expect("a figure").provenance;
+    assert_eq!(provenance.run_id, None);
+    assert_eq!(provenance.objective.as_deref(), Some("LaplaceContinuous"));
+    for (input, says) in [
+        (
+            "lost",
+            "the fit given for `lost` cannot be read: it is no bundle",
+        ),
+        ("bare", "the run has no diagnostics report"),
+    ] {
+        let analysis = analyze_plot(&text("first", input), 1, &Runs);
+        assert!(analysis.figure.is_none());
+        let found = &analysis.diagnostics;
+        let said = found
+            .iter()
+            .any(|d| d.code == "report" && d.message.contains(says));
+        assert!(said, "{found:#?}");
+    }
+}

@@ -900,7 +900,7 @@ Facet wrap
 ```
 
 A table without the facet's column, such as one of visit medians, is drawn in every panel. `Facet grid` takes
-`Row` and `Column`.
+`Rows` and `Columns`, each a column's name.
 
 All sixteen geometries of the figure format can be written.
 [`model-text-reference.md`](model-text-reference.md) has a whole document for each, with the columns it needs.
